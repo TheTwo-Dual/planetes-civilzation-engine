@@ -1,0 +1,369 @@
+#include <iostream>
+#include <fstream>
+#include <vector>
+#include <string>
+#include <array>
+#include <random>
+#include <cmath>
+#include <algorithm>
+#include <cstdint>
+#include <cfloat>
+#include <climits>
+#include <limits>
+#include <queue>
+#include <unordered_set>
+#include <unordered_map>
+#include <memory>
+#include <functional>
+#include <sstream>
+#include <iomanip>
+#include <ctime>
+#include <map>
+
+#include "Constants.h"
+#include "contracts/BalanceTable.h"
+#include "Enums.h"
+#include "Types.h"
+#include "Kingdom.h"
+#include "WorldData.h"
+#include "PopulationSystem.h"
+#include "GlobalState.h"
+#include "TechData.h"
+#include "BuildingData.h"
+#include "Common.h"
+#include "DataRegistry.h"
+
+void distribute_garrison(Kingdom& k) {
+    if (k.territory.settlements.empty()) return;
+    // 找到首都
+    Position capital_pos(-1, -1);
+    for (const auto& s : k.territory.settlements) {
+        if (s.is_capital) { capital_pos = s.pos; break; }
+    }
+    if (capital_pos.x == -1) return; // 没有首都（异常）
+
+    // 计算每个定居点的距离和权重
+    std::vector<double> distances;
+    std::vector<double> weights;
+    double total_weight = 0.0;
+    for (const auto& s : k.territory.settlements) {
+        double dist = std::sqrt((s.pos.x - capital_pos.x)*(s.pos.x - capital_pos.x) +
+                                (s.pos.y - capital_pos.y)*(s.pos.y - capital_pos.y));
+        distances.push_back(dist);
+        // 权重：距离越近权重越高，且首都额外加成
+        double weight = 1.0 - dist * kBalanceDefinitions.at(BalanceKey::GARRISON_DISTANCE_DECAY_RATE);
+        if (s.is_capital) weight *= kBalanceDefinitions.at(BalanceKey::GARRISON_CAPITAL_BONUS);
+        weight = std::max(0.1, weight); // 最低权重
+        weights.push_back(weight);
+        total_weight += weight;
+    }
+
+    // 分配军队
+    double total_army = k.military.army;
+    double remaining_army = total_army;
+    // 先计算每个定居点的初步分配（按权重），然后调整
+    std::vector<double> assigned(k.territory.settlements.size(), 0.0);
+    for (size_t i = 0; i < k.territory.settlements.size(); ++i) {
+        double max_garrison = k.territory.settlements[i].population * kBalanceDefinitions.at(BalanceKey::GARRISON_MAX_RATIO);
+        double min_garrison = k.territory.settlements[i].population * kBalanceDefinitions.at(BalanceKey::GARRISON_MIN_RATIO);
+        double raw = (weights[i] / total_weight) * total_army;
+        // 初步限制
+        assigned[i] = std::max(min_garrison, std::min(max_garrison, raw));
+        remaining_army -= assigned[i];
+    }
+
+    // 如果还有剩余军队，按比例分配给各定居点（但不超过最大限制）
+    if (remaining_army > 0.001) {
+        // 计算每个定居点还能容纳多少（最大-当前）
+        double total_remaining_capacity = 0.0;
+        std::vector<double> remaining_capacity(k.territory.settlements.size(), 0.0);
+        for (size_t i = 0; i < k.territory.settlements.size(); ++i) {
+            double max_garrison = k.territory.settlements[i].population * kBalanceDefinitions.at(BalanceKey::GARRISON_MAX_RATIO);
+            double cap = max_garrison - assigned[i];
+            if (cap > 0) {
+                remaining_capacity[i] = cap;
+                total_remaining_capacity += cap;
+            }
+        }
+        if (total_remaining_capacity > 0) {
+            for (size_t i = 0; i < k.territory.settlements.size(); ++i) {
+                double extra = remaining_army * (remaining_capacity[i] / total_remaining_capacity);
+                assigned[i] += extra;
+                remaining_army -= extra;
+                if (remaining_army < 0.001) break;
+            }
+        }
+    }
+
+    // 如果还有剩余军队（容量已满），全部归首都
+    if (remaining_army > 0.001) {
+        for (auto& s : k.territory.settlements) {
+            if (s.is_capital) {
+                s.garrison += remaining_army;
+                remaining_army = 0;
+                break;
+            }
+        }
+    }
+
+    // 更新每个定居点的驻军
+    for (size_t i = 0; i < k.territory.settlements.size(); ++i) {
+        k.territory.settlements[i].garrison = assigned[i];
+    }
+}
+void grow_population(GameContext& ctx, Kingdom& k, int turn) {
+    // ---------- 1. 计算基础增长率 ----------
+    double base_rate = kBalanceDefinitions.at(BalanceKey::BASE_POP_GROWTH_RATE);
+    double effective_growth_mod = std::max(0.6, k.mods.growth_mod);
+    double total_rate_factor = k.personality.industriousness * effective_growth_mod;
+
+    // ---------- 2. 计算人口承载力 ----------
+    // 承载力 = 领土格数 * 每格承载力 + 科技等级 * 每级科技承载力
+    double carrying_capacity = static_cast<double>(k.territory.tiles.size()) * kBalanceDefinitions.at(BalanceKey::CARRYING_CAPACITY_PER_TILE)
+                               + k.tech.level * kBalanceDefinitions.at(BalanceKey::CARRYING_CAPACITY_PER_TECH);
+    // 确保承载力至少为 10（避免初始时过小）
+    carrying_capacity = std::max(10.0, carrying_capacity);
+
+    int total_pop = k.total_population();
+    for (auto& s : k.territory.settlements) s.age_population();
+    for (auto& s : k.territory.settlements) s.update_happiness(k, ctx);
+    int total_pop_for_food = k.total_population();
+    for (auto& s : k.territory.settlements) {
+        int total_deaths = 0;
+        double food_per_pop = (total_pop_for_food > 0) ? (k.population.food / total_pop_for_food) : 1.0;
+        for (int g = 0; g < kBalanceCounts.at(BalanceCountKey::AGE_GROUP_COUNT); ++g) {
+            double base = kAgeMortality.at(g);
+            double stab_factor = 1.0 + std::max(0.0, (kBalanceDefinitions.at(BalanceKey::STABILITY_MORTALITY_THRESHOLD) - k.politics.stability) / kBalanceDefinitions.at(BalanceKey::STABILITY_MORTALITY_THRESHOLD)) * kBalanceDefinitions.at(BalanceKey::STABILITY_MORTALITY_FACTOR);
+            double food_factor = 1.0 + std::max(0.0, (kBalanceDefinitions.at(BalanceKey::FOOD_MORTALITY_THRESHOLD) - food_per_pop) / kBalanceDefinitions.at(BalanceKey::FOOD_MORTALITY_THRESHOLD)) * kBalanceDefinitions.at(BalanceKey::FOOD_MORTALITY_FACTOR);
+            double medical_mod = k.mods.mortality_mod;
+            for (BuildingType bt : s.buildings)
+                if (bt == BuildingType::HOSPITAL || bt == BuildingType::BATHHOUSE || bt == BuildingType::AQUEDUCT)
+                    medical_mod *= kBalanceDefinitions.at(BalanceKey::MEDICAL_MOD_FACTOR);
+            double war_factor = (k.war.timer > 0) ? kBalanceDefinitions.at(BalanceKey::WAR_MORTALITY_FACTOR) : 1.0;
+            double mortality = std::min(kBalanceDefinitions.at(BalanceKey::MAX_MORTALITY), base * stab_factor * food_factor * medical_mod * war_factor);
+            int deaths = static_cast<int>(s.age_groups[g] * mortality);
+            if (deaths > 0) { s.age_groups[g] -= deaths; total_deaths += deaths; }
+        }
+        s.population = s.get_total_pop();
+    }
+    total_pop = k.total_population();
+    double load_factor = static_cast<double>(total_pop) / carrying_capacity;
+
+    // ---------- 3. 计算承载力衰减因子 ----------
+    // load_factor = 0.5 时衰减到 0.67；=1.0 时衰减到 0.33；>1.5 时变为负数（人口减少）
+    double carrying_factor = 1.0 / (1.0 + load_factor * kBalanceDefinitions.at(BalanceKey::CARRYING_FACTOR_SCALE));
+    // 限制范围，避免极端负增长（但若超载严重，factor 可低至 0.1 以下）
+    carrying_factor = std::max(0.1, std::min(1.0, carrying_factor));
+
+    // ---------- 4. 最终增长率（至少保证 0.1% 的微增长，避免绝对停滞） ----------
+    double load = static_cast<double>(total_pop) / carrying_capacity;
+    double logistic_factor = std::max(0.01, 1.0 - load);
+    double growth_rate = base_rate * total_rate_factor * logistic_factor;
+    growth_rate = std::max(kBalanceDefinitions.at(BalanceKey::MIN_GROWTH_RATE), growth_rate);
+
+    // ---------- 5. 计算每个定居点的潜在增长 ----------
+    std::vector<int> potential_growth(k.territory.settlements.size(), 0);
+    int total_potential_growth = 0;
+    for (size_t i = 0; i < k.territory.settlements.size(); ++i) {
+        double growth = k.territory.settlements[i].population * growth_rate;
+        int int_growth = static_cast<int>(std::llround(growth));
+        if (int_growth < 0) int_growth = 0;
+        potential_growth[i] = int_growth;
+        total_potential_growth += int_growth;
+    }
+
+    // ---------- 6. 食物消耗与增长 ----------
+    double food_required = static_cast<double>(total_potential_growth);
+    k.population.food -= food_required;
+
+    if (k.population.food >= 0.0) {
+        for (size_t i = 0; i < k.territory.settlements.size(); ++i) {
+            k.territory.settlements[i].population += potential_growth[i];
+            k.territory.settlements[i].age_groups[0] += potential_growth[i];
+        }
+    } else {
+        double deficit = -k.population.food;
+        int total_pop_now = k.total_population();
+        if (total_pop_now <= 0) return;
+        double famine_ratio = std::min(0.15, deficit / static_cast<double>(total_pop_now));
+        famine_ratio = std::min(famine_ratio, 0.05);
+        for (auto& s : k.territory.settlements) {
+            if (s.is_capital) {
+                int reduction = static_cast<int>(s.population * std::min(famine_ratio, 0.05));
+                s.population = std::max(20, s.population - reduction);
+            } else {
+                int reduction = static_cast<int>(s.population * famine_ratio);
+                s.population = std::max(kBalanceCounts.at(BalanceCountKey::MIN_SETTLEMENT_POP), s.population - reduction);
+            }
+        }
+        k.population.food = 0.0;
+    }
+    for (auto& s : k.territory.settlements) s.update_total_workers();
+    for (auto& s : k.territory.settlements) s.advance_construction();
+
+    // ---------- 7. 移除废弃定居点（人口低于阈值） ----------
+    remove_deserted_settlements(ctx, k);
+
+    // ---------- 8. 更新峰值记录 ----------
+    int current_pop = k.total_population();
+    if (current_pop > k.population.max_population) k.population.max_population = current_pop;
+    if (static_cast<int>(k.territory.tiles.size()) > k.territory.max_territory_size)
+        k.territory.max_territory_size = static_cast<int>(k.territory.tiles.size());
+}
+void remove_deserted_settlements(GameContext& ctx, Kingdom& k) {
+    std::vector<Settlement> surviving;
+    for (auto& s : k.territory.settlements) {
+        if (!s.is_capital && s.population <= kBalanceCounts.at(BalanceCountKey::DESERTED_POP_THRESHOLD)) {
+            int idx = linear_index(s.pos.x, s.pos.y, WORLD_WIDTH);
+            if (idx >= 0 && idx < WORLD_WIDTH * WORLD_HEIGHT) {
+                ctx.ownerMap[s.pos.y][s.pos.x] = -1;
+                ctx.controlMap[s.pos.y][s.pos.x] = 0.0;
+                k.territory.tiles.erase(idx);
+            }
+        } else {
+            surviving.push_back(s);
+        }
+    }
+    k.territory.settlements = surviving;
+    for (auto& s : k.territory.settlements) s.update_total_workers();
+}
+void manage_settlements(GameContext& ctx, Kingdom& k, const WorldData& world, int turn) {
+    // ---------- 1. 前置计算 ----------
+    double food_ratio = (k.total_population() > 0) ? (k.population.food / k.total_population()) : 1.5;
+    bool gold_shortage = (k.economy.gold < 50.0);
+    bool food_shortage = (food_ratio < 1.0);
+    bool army_shortage = (k.military.army < 30.0 && k.total_population() > 100);
+    bool stability_low = (k.politics.stability < 50.0);
+    bool tech_low = (k.tech.level < 5.0);
+
+    // ---------- 2. 生成候选建筑列表 ----------
+    struct BuildCandidate {
+        double score;
+        int settlement_index;
+        BuildingType type;
+    };
+    std::vector<BuildCandidate> candidates;
+
+    for (size_t si = 0; si < k.territory.settlements.size(); ++si) {
+        Settlement& s = k.territory.settlements[si];
+
+        // 单城建筑上限检查（原有）
+        int max_buildings = 5 + s.population / 10;
+        max_buildings = std::min(20, max_buildings);
+        if (static_cast<int>(s.buildings.size()) >= max_buildings) {
+            continue;
+        }
+
+        int x = s.pos.x;
+        int y = s.pos.y;
+
+        bool coastal = false;
+        const int dx[8] = {1,1,0,-1,-1,-1,0,1};
+        const int dy[8] = {0,1,1,1,0,-1,-1,-1};
+        for (int d = 0; d < 8; ++d) {
+            int nx = x + dx[d];
+            int ny = y + dy[d];
+            if (nx >= 0 && nx < WORLD_WIDTH && ny >= 0 && ny < WORLD_HEIGHT) {
+                if (world.get(LAYER_ELEVATION, nx, ny) <= 0.0) {
+                    coastal = true;
+                    break;
+                }
+            }
+        }
+
+        for (const BuildingData& bd : globalBuildingData) {
+            int existing_count = 0;
+            for (BuildingType bt : s.buildings) {
+                if (bt == bd.type) existing_count++;
+            }
+            if (bd.max_per_settlement > 0 && existing_count >= bd.max_per_settlement) continue;
+            double cost = bd.cost * k.mods.building_cost_mod;
+            if (k.economy.gold < cost) continue;
+
+            double desire = 0.0;
+            if (bd.category == "agriculture" && food_shortage) desire += 3.0;
+            if (bd.category == "economy" && gold_shortage) desire += 3.0;
+            if (bd.category == "military" && army_shortage) desire += 3.0;
+            if (bd.category == "defense" && k.war.timer > 0) desire += 2.0;
+            if (bd.category == "tech" && tech_low) desire += 2.5;
+            if (bd.category == "culture" && stability_low) desire += 2.5;
+            if (bd.category == "welfare" && stability_low) desire += 2.0;
+            if (bd.category == "naval" && coastal) desire += 2.5;
+            desire += k.personality.industriousness * 1.0;
+            for (const Effect& eff : bd.effects) {
+                if (eff.stat == EffectStat::STABILITY && stability_low) desire += 0.5;
+                if (eff.stat == EffectStat::FOOD && food_shortage) desire += 0.5;
+                if (eff.stat == EffectStat::GOLD && gold_shortage) desire += 0.5;
+                if (eff.stat == EffectStat::MILITARY_POWER_MOD && army_shortage) desire += 0.5;
+            }
+			// 确定性边际修正：同类建筑重复建造收益递减
+			desire -= kBalanceDefinitions.at(BalanceKey::AI_BUILD_DUPLICATE_PENALTY) * existing_count;
+            if (desire > 0.0) {
+                candidates.push_back({desire, static_cast<int>(si), bd.type});
+            }
+        }
+    }
+
+    if (candidates.empty()) return;
+
+    std::sort(candidates.begin(), candidates.end(),
+              [&](const BuildCandidate& a, const BuildCandidate& b) {
+                  return a.score > b.score;
+              });
+
+    // ---------- 3. 批量人口检查（新增） ----------
+    // 统计每个定居点本回合计划建造的建筑数量及人口消耗
+    std::unordered_map<int, int> pop_cost_per_settlement;
+    // 由于我们最多建造 MAX_BUILDINGS_PER_TURN（通常为2）个，所以不会过多，但为通用性保留分组
+    // 先统计前 MAX_BUILDINGS_PER_TURN 个候选（因为最终最多建这么多）
+    int max_to_consider = std::min(MAX_BUILDINGS_PER_TURN, static_cast<int>(candidates.size()));
+    for (int i = 0; i < max_to_consider; ++i) {
+        int idx = candidates[i].settlement_index;
+        pop_cost_per_settlement[idx] += 1;  // 每建筑消耗2人口
+    }
+
+    // ---------- 4. 执行建造（带人口检查） ----------
+    int buildings_built = 0;
+    for (const BuildCandidate& cand : candidates) {
+        if (buildings_built >= MAX_BUILDINGS_PER_TURN) break;
+
+        int si = cand.settlement_index;
+        Settlement& s = k.territory.settlements[si];
+
+        // 检查该定居点本回合所有计划建造的总人口消耗是否超出当前人口
+        int total_pop_cost = pop_cost_per_settlement[si];
+        if (s.population - total_pop_cost < kBalanceCounts.at(BalanceCountKey::MIN_SETTLEMENT_POP)) {
+            // 人口不足，跳过该定居点的所有建造（本回合不再为其建造）
+            // 但为了简化，我们直接跳过当前这个，并且将该定居点的剩余计划建造计数置零，避免重复检查
+            pop_cost_per_settlement[si] = 0;
+            continue;
+        }
+
+        const BuildingData* bd_ptr = nullptr;
+        for (const auto& bd : globalBuildingData) {
+            if (bd.type == cand.type) {
+                bd_ptr = &bd;
+                break;
+            }
+        }
+        if (!bd_ptr) continue;
+
+        double gold_cost = bd_ptr->cost * k.mods.building_cost_mod;
+        double food_cost = gold_cost * 0.8;          // 食物消耗为金币成本的80%
+        if (k.economy.gold < gold_cost || k.population.food < food_cost) continue;
+
+        // 扣除资源
+        k.economy.gold -= gold_cost;
+        k.population.food -= food_cost;
+        s.population -= 1;      // 扣除人口（已通过批量检查确保安全）
+        s.construction_queue.push_back(cand.type);
+        s.construction_progress.push_back(0);
+        // 注意：原来的 s.assign_worker_to_building 会在建造完成时由 advance_construction 调用，所以这里不重复分配
+        buildings_built++;
+        // 减少该定居点剩余计划建造计数
+        pop_cost_per_settlement[si] -= 1;
+    }
+
+    // 最终更新缓存
+    k.update_cached_effects(ctx);
+}

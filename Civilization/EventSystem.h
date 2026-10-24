@@ -1,0 +1,79 @@
+// ============================================================
+// EventSystem.h - 事件系统（模板与全局事件）
+// 拆分自文明模拟器 2.0.0（C++14），零逻辑变更
+// ============================================================
+#ifndef CIVILIZATION_EVENTSYSTEM_H
+#define CIVILIZATION_EVENTSYSTEM_H
+
+#include <functional>
+#include <vector>
+#include <string>
+
+#include "Enums.h"
+#include "Types.h"
+#include "Constants.h"
+#include "Kingdom.h"
+#include "WorldData.h"
+#include "GameContext.h"
+
+struct Kingdom;  // 前置声明，避免与 Kingdom.h 的包含循环
+
+struct EventTemplate {
+    int id;
+    std::string name;
+    EventType type;
+    double probability;
+    std::string scope;
+    int cooldown = 0;
+    int last_triggered_turn = -1;
+    std::vector<Condition> conditions;
+    std::vector<Effect> effects;
+    bool record = true;
+    bool is_international = false;
+    std::string message;
+    EventTemplate() = default;
+    EventTemplate(int _id, const std::string& _name, EventType _type,
+                  double _prob, const std::string& _scope,
+                  const std::vector<Condition>& _cond,
+                  const std::vector<Effect>& _eff,
+                  bool _record = true, bool _intl = false,
+                  const std::string& _msg = "")
+        : id(_id), name(_name), type(_type), probability(_prob),
+          scope(_scope), conditions(_cond), effects(_eff),
+          record(_record), is_international(_intl), message(_msg) {}
+};
+struct GlobalEvent {
+    int id;
+    std::string name;
+    std::string description;
+    std::function<bool(const std::vector<Kingdom>&, const WorldData&, int)> condition;  // 全局条件
+    std::vector<Effect> effects;   // 对每个存活王国应用
+    int global_cooldown;
+    int last_triggered_turn;
+    bool is_one_time;
+    bool triggered_once;
+
+    GlobalEvent() : id(-1), global_cooldown(0), last_triggered_turn(-1),
+                    is_one_time(false), triggered_once(false) {}
+
+    GlobalEvent(int _id, const std::string& _name, const std::string& _desc,
+            	std::function<bool(const std::vector<Kingdom>&, const WorldData&, int)> _cond,
+                const std::vector<Effect>& _eff,
+                int _cooldown, bool _one_time = false)
+        : id(_id), name(_name), description(_desc), condition(_cond), effects(_eff),
+          global_cooldown(_cooldown), last_triggered_turn(-1),
+          is_one_time(_one_time), triggered_once(false) {}
+};
+
+bool event_on_cooldown(int event_id, int kingdom_id, int current_turn, int cooldown);
+void mark_event_triggered(int event_id, int kingdom_id, int turn);
+void check_global_events(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldData& world, int turn);
+void process_domestic_events(GameContext& ctx, Kingdom& k, int turn);
+void process_hidden_events(GameContext& ctx, Kingdom& k, int turn);
+void apply_disasters(GameContext& ctx, Kingdom& k, const WorldData& world, int turn);
+void recover_disaster_environment(Kingdom& k, WorldData& world, int turn);
+void destroy_buildings_prioritized(GameContext& ctx, Settlement& s, int count);
+bool is_settlement_affected_by_disaster(const Settlement& s, const WorldData& world,
+                                        const EventTemplate& ev, double& intensity);
+
+#endif // CIVILIZATION_EVENTSYSTEM_H

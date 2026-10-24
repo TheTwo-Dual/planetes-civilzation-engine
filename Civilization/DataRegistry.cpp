@@ -1,0 +1,1121 @@
+#include "DataRegistry.h"
+#include "Constants.h"
+#include "KingdomFactory.h"
+#include "WorldData.h"
+#include "Kingdom.h"
+#include "GlobalState.h"
+#include "Common.h"
+#include "contracts/ContractAdapters.h"
+#include <random>
+#include <cmath>
+#include <algorithm>
+#include <sstream>
+#include <iomanip>
+#include <iostream>
+
+std::vector<BuildingData> globalBuildingData;
+std::vector<TechNode> globalTechPool;
+std::vector<EventTemplate> globalEventTemplates;
+std::vector<GlobalEvent> globalGlobalEvents;
+
+static std::vector<BuildingData> create_building_data() {
+    std::vector<BuildingData> data;
+    auto add_common = [&](BuildingType type, const std::string& name, const std::string& cat,
+                          double cost, double maint, int max_per_sett,
+    std::vector<Effect> effects) {
+        data.emplace_back(type, name, cat, cost, maint, max_per_sett,
+                          effects, std::vector<std::string> {});
+    };
+
+    // 农业
+    add_common(BuildingType::FARM, "农场", "agriculture", 30.0, 0.2, 3,
+    { Effect(EffectStat::FOOD, 4.0) });
+    add_common(BuildingType::GRANARY, "谷仓", "agriculture", 40.0, 0.3, 1,
+    { Effect(EffectStat::FOOD, 3.0), Effect(EffectStat::FOOD_MOD, 0.05) });
+    add_common(BuildingType::IRRIGATION_DITCH, "灌溉渠", "agriculture", 50.0, 0.4, 1,
+    { Effect(EffectStat::FOOD_MOD, 0.15) });
+    add_common(BuildingType::WINDMILL, "风车磨坊", "agriculture", 60.0, 0.5, 1,
+    { Effect(EffectStat::FOOD, 4.0), Effect(EffectStat::FOOD_MOD, 0.05) });
+    add_common(BuildingType::GREENHOUSE, "温室", "agriculture", 70.0, 0.6, 1,
+    {   Effect(EffectStat::FOOD, 5.0), Effect(EffectStat::FOOD_MOD, 0.05),
+        Effect(EffectStat::STABILITY, 1.0)
+    });
+
+    // 经济
+    add_common(BuildingType::MARKET, "市场", "economy", 35.0, 0.3, 2,
+    { Effect(EffectStat::GOLD, 3.0) });
+    add_common(BuildingType::MARKET_SQUARE, "市场广场", "economy", 50.0, 0.5, 1,
+    { Effect(EffectStat::GOLD, 5.0), Effect(EffectStat::TRADE_MOD, 0.05) });
+    add_common(BuildingType::TRADING_POST, "商栈", "economy", 45.0, 0.4, 1,
+    { Effect(EffectStat::GOLD, 3.0), Effect(EffectStat::TRADE_MOD, 0.10) });
+    add_common(BuildingType::MINT, "铸币厂", "economy", 60.0, 0.6, 1,
+    { Effect(EffectStat::GOLD, 3.0), Effect(EffectStat::TAX_MOD, 0.10) });
+    add_common(BuildingType::GUILD_HALL, "商会", "economy", 80.0, 0.8, 1,
+    {   Effect(EffectStat::GOLD, 5.0), Effect(EffectStat::TRADE_MOD, 0.15),
+        Effect(EffectStat::STABILITY, 1.0)
+    });
+    add_common(BuildingType::WAREHOUSE, "仓库", "economy", 30.0, 0.2, 2,
+    { Effect(EffectStat::FOOD, 2.0), Effect(EffectStat::GOLD, 1.0) });
+    add_common(BuildingType::TAVERN, "酒馆", "economy", 25.0, 0.2, 2,
+    { Effect(EffectStat::GOLD, 3.0), Effect(EffectStat::STABILITY, 1.0) });
+
+    // 军事
+    add_common(BuildingType::BARRACKS, "兵营", "military", 40.0, 0.4, 2,
+    {   Effect(EffectStat::MILITARY_POWER_MOD, 0.05),
+        Effect(EffectStat::ARMY_MAINTENANCE_MOD, -0.05)
+    });
+    add_common(BuildingType::TRAINING_GROUND, "训练场", "military", 50.0, 0.5, 1,
+    { Effect(EffectStat::MILITARY_POWER_MOD, 0.08) });
+    add_common(BuildingType::ARCHERY_RANGE, "靶场", "military", 45.0, 0.4, 1,
+    {   Effect(EffectStat::MILITARY_POWER_MOD, 0.05),
+        Effect(EffectStat::ATTACK_BONUS, 0.1)
+    });
+    add_common(BuildingType::STABLE, "马厩", "military", 55.0, 0.5, 1,
+    {   Effect(EffectStat::MILITARY_POWER_MOD, 0.05),
+        Effect(EffectStat::ROAD_SPEED_MOD, 0.10)
+    });
+    add_common(BuildingType::SIEGE_WORKSHOP, "攻城工坊", "military", 70.0, 0.7, 1,
+    {   Effect(EffectStat::MILITARY_POWER_MOD, 0.10),
+        Effect(EffectStat::ATTACK_BONUS, 0.15)
+    });
+
+    // 防御
+    add_common(BuildingType::WALL, "城墙", "defense", 50.0, 0.5, 1,
+    { Effect(EffectStat::DEFENSE_BONUS, 0.5) });
+    add_common(BuildingType::FORTRESS, "要塞", "defense", 80.0, 0.8, 1,
+    {   Effect(EffectStat::DEFENSE_BONUS, 1.0),
+        Effect(EffectStat::STABILITY, 2.0)
+    });
+    add_common(BuildingType::WATCHTOWER, "瞭望塔", "defense", 20.0, 0.2, 3,
+    { Effect(EffectStat::DEFENSE_BONUS, 0.2) });
+    add_common(BuildingType::MOAT, "护城河", "defense", 60.0, 0.6, 1,
+    {   Effect(EffectStat::DEFENSE_BONUS, 0.4),
+        Effect(EffectStat::STABILITY, 1.0)
+    });
+
+    // 科技
+    add_common(BuildingType::ACADEMY, "学院", "tech", 60.0, 0.6, 2,
+    { Effect(EffectStat::RESEARCH_POINTS, 0.02) });
+    add_common(BuildingType::LIBRARY, "图书馆", "tech", 50.0, 0.5, 2,
+    { Effect(EffectStat::RESEARCH_POINTS, 0.03) });
+    add_common(BuildingType::UNIVERSITY, "大学", "tech", 100.0, 1.0, 1,
+    {   Effect(EffectStat::RESEARCH_POINTS, 0.05),
+        Effect(EffectStat::STABILITY, 2.0)
+    });
+    add_common(BuildingType::OBSERVATORY, "天文台", "tech", 80.0, 0.8, 1,
+    { Effect(EffectStat::RESEARCH_POINTS, 0.03) });
+    add_common(BuildingType::SAGE_HALL, "贤者厅", "tech", 90.0, 0.9, 1,
+    {   Effect(EffectStat::RESEARCH_POINTS, 0.03),
+        Effect(EffectStat::STABILITY, 3.0)
+    });
+
+    // 文化
+    add_common(BuildingType::TEMPLE, "神庙", "culture", 40.0, 0.4, 3,
+    { Effect(EffectStat::STABILITY, 3.0) });
+    add_common(BuildingType::CATHEDRAL, "大教堂", "culture", 80.0, 0.8, 1,
+    {   Effect(EffectStat::STABILITY, 5.0),
+        Effect(EffectStat::CULTURE_CHANGE_MOD, 0.05)
+    });
+    add_common(BuildingType::THEATER, "剧院", "culture", 70.0, 0.7, 1,
+    {   Effect(EffectStat::STABILITY, 4.0),
+        Effect(EffectStat::CULTURE_CHANGE_MOD, 0.03)
+    });
+    add_common(BuildingType::ARENA, "竞技场", "culture", 65.0, 0.6, 1,
+    {   Effect(EffectStat::STABILITY, 3.0),
+        Effect(EffectStat::GOLD, 5.0)
+    });
+    add_common(BuildingType::MONUMENT, "纪念碑", "culture", 55.0, 0.5, 2,
+    {   Effect(EffectStat::STABILITY, 2.0),
+        Effect(EffectStat::CULTURE_CHANGE_MOD, 0.02)
+    });
+
+    // 民生/福利
+    add_common(BuildingType::HOSPITAL, "医院", "welfare", 70.0, 0.7, 1,
+    {   Effect(EffectStat::GROWTH_MOD, 0.10),
+        Effect(EffectStat::STABILITY, 2.0)
+    });
+    add_common(BuildingType::ORPHANAGE, "孤儿院", "welfare", 40.0, 0.4, 1,
+    {   Effect(EffectStat::STABILITY, 2.0),
+        Effect(EffectStat::GROWTH_MOD, 0.05)
+    });
+    add_common(BuildingType::BATHHOUSE, "浴场", "welfare", 45.0, 0.4, 1,
+    {   Effect(EffectStat::STABILITY, 2.0),
+        Effect(EffectStat::GOLD, 3.0)
+    });
+    add_common(BuildingType::AQUEDUCT, "水渠", "welfare", 60.0, 0.6, 1,
+    {   Effect(EffectStat::FOOD_MOD, 0.05),
+        Effect(EffectStat::GROWTH_MOD, 0.05)
+    });
+    add_common(BuildingType::WELL, "水井", "welfare", 15.0, 0.1, 5,
+    {   Effect(EffectStat::FOOD_MOD, 0.02),
+        Effect(EffectStat::GROWTH_MOD, 0.02)
+    });
+
+    // 航海
+    add_common(BuildingType::HARBOR, "港口", "naval", 55.0, 0.5, 1,
+    {   Effect(EffectStat::GOLD, 10.0),
+        Effect(EffectStat::TRADE_MOD, 0.05)
+    });
+    add_common(BuildingType::SHIPYARD, "船坞", "naval", 60.0, 0.6, 1,
+    {   Effect(EffectStat::GOLD, 5.0),
+        Effect(EffectStat::TRADE_MOD, 0.10),
+        Effect(EffectStat::ROAD_SPEED_MOD, 0.05)
+    });
+    add_common(BuildingType::LIGHTHOUSE, "灯塔", "naval", 50.0, 0.5, 1,
+    {   Effect(EffectStat::GOLD, 4.0),
+        Effect(EffectStat::STABILITY, 1.0)
+    });
+    add_common(BuildingType::FISHERY, "渔场", "naval", 30.0, 0.3, 2,
+    { Effect(EffectStat::FOOD, 6.0) });
+
+    // 通用矿场
+    add_common(BuildingType::MINE, "矿场", "economy", 40.0, 0.5, 1,
+    { Effect(EffectStat::GOLD, 5.0) });
+
+    return data;
+}
+
+static void init_tech_pool() {
+    globalTechPool.clear();
+
+    // ========================================================================
+    // 通用基础 (General)
+    // ========================================================================
+
+    globalTechPool.emplace_back(
+        TechID::ORAL_TRADITION, "口头传统", "General",
+        std::vector<TechID>{}, TechEra::ANCIENT, 1.2,
+        std::vector<Effect>{ Effect(EffectStat::STABILITY, 2.0), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "oral_tradition") },
+        std::vector<TechID>{},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::PRIMITIVE_COUNTING, "原始计数", "General",
+        std::vector<TechID>{}, TechEra::ANCIENT, 1.1,
+        std::vector<Effect>{ Effect(EffectStat::TAX_MOD, 0.02), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "counting") },
+        std::vector<TechID>{},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::WRITING, "文字", "General",
+        std::vector<TechID>{TechID::PRIMITIVE_COUNTING}, TechEra::CLASSICAL, 1.5,
+        std::vector<Effect>{ Effect(EffectStat::RESEARCH_RATE_MOD, 0.10), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "literate") },
+        std::vector<TechID>{},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::MATHEMATICS, "数学", "General",
+        std::vector<TechID>{TechID::WRITING}, TechEra::CLASSICAL, 1.3,
+        std::vector<Effect>{ Effect(EffectStat::BUILDING_COST_MOD, -0.05), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "geometry") },
+        std::vector<TechID>{},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::PHILOSOPHY, "哲学", "General",
+        std::vector<TechID>{TechID::WRITING}, TechEra::CLASSICAL, 1.4,
+        std::vector<Effect>{ Effect(EffectStat::RESEARCH_RATE_MOD, 0.08), Effect(EffectStat::STABILITY, 3.0) },
+        std::vector<TechID>{},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::LOGIC, "逻辑学", "General",
+        std::vector<TechID>{TechID::MATHEMATICS, TechID::PHILOSOPHY}, TechEra::MEDIEVAL, 1.2,
+        std::vector<Effect>{ Effect(EffectStat::RESEARCH_RATE_MOD, 0.05), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "logical_reasoning") },
+        std::vector<TechID>{},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::RHETORIC, "修辞学", "General",
+        std::vector<TechID>{TechID::WRITING}, TechEra::CLASSICAL, 1.0,
+        std::vector<Effect>{ Effect(EffectStat::DIPLOMACY, 0.10), Effect(EffectStat::STABILITY, 2.0) },
+        std::vector<TechID>{},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::EDUCATION, "教育体系", "General",
+        std::vector<TechID>{TechID::WRITING, TechID::PHILOSOPHY}, TechEra::MEDIEVAL, 1.3,
+        std::vector<Effect>{ Effect(EffectStat::RESEARCH_RATE_MOD, 0.15), Effect(EffectStat::GROWTH_MOD, 0.05) },
+        std::vector<TechID>{},
+        false, -1
+    );
+
+    // ========================================================================
+    // 农业 (Agriculture)
+    // ========================================================================
+
+    globalTechPool.emplace_back(
+        TechID::SLASH_BURN, "刀耕火种", "Agriculture",
+        std::vector<TechID>{}, TechEra::ANCIENT, 1.2,
+        std::vector<Effect>{ Effect(EffectStat::FOOD, 2.0) },
+        std::vector<TechID>{},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::PLOUGH_AND_DRAUGHT, "犁与畜力", "Agriculture",
+        std::vector<TechID>{TechID::SLASH_BURN}, TechEra::CLASSICAL, 1.4,
+        std::vector<Effect>{ Effect(EffectStat::FOOD_MOD, 0.15), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "heavy_plow") },
+        std::vector<TechID>{},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::TERRACE_FARMING, "梯田", "Agriculture",
+        std::vector<TechID>{TechID::PLOUGH_AND_DRAUGHT}, TechEra::CLASSICAL, 1.2,
+        std::vector<Effect>{ Effect(EffectStat::FOOD_MOD, 0.08), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "terrace_farming") },
+        std::vector<TechID>{},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::THREE_FIELD_SYSTEM, "三圃轮作", "Agriculture",
+        std::vector<TechID>{TechID::TERRACE_FARMING}, TechEra::MEDIEVAL, 1.5,
+        std::vector<Effect>{ Effect(EffectStat::FOOD_MOD, 0.20), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "crop_rotation") },
+        std::vector<TechID>{},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::FERTILIZER_APPLICATION, "肥料应用", "Agriculture",
+        std::vector<TechID>{TechID::THREE_FIELD_SYSTEM}, TechEra::RENAISSANCE, 1.3,
+        std::vector<Effect>{ Effect(EffectStat::FOOD_MOD, 0.15), Effect(EffectStat::SOIL_DEGRADE_PROB, -0.5) },
+        std::vector<TechID>{},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::AGRICULTURAL_REVOLUTION, "农业革命", "Agriculture",
+        std::vector<TechID>{TechID::FERTILIZER_APPLICATION, TechID::WATER_MILL}, TechEra::RENAISSANCE, 1.6,
+        std::vector<Effect>{ Effect(EffectStat::FOOD_MOD, 0.25), Effect(EffectStat::POPULATION_CAP_MOD, 0.30), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "agrarian") },
+        std::vector<TechID>{},
+        false, -1,
+        std::vector<std::string>{"crop_rotation"}
+    );
+    globalTechPool.emplace_back(
+        TechID::VINEYARD_CULTIVATION, "葡萄栽培", "Agriculture",
+        std::vector<TechID>{TechID::PLOUGH_AND_DRAUGHT}, TechEra::CLASSICAL, 0.9,
+        std::vector<Effect>{ Effect(EffectStat::FOOD, 3.0), Effect(EffectStat::GOLD, 2.0) },
+        std::vector<TechID>{},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::OLIVE_CULTIVATION, "橄榄栽培", "Agriculture",
+        std::vector<TechID>{TechID::PLOUGH_AND_DRAUGHT}, TechEra::CLASSICAL, 0.9,
+        std::vector<Effect>{ Effect(EffectStat::FOOD, 2.0), Effect(EffectStat::GOLD, 3.0) },
+        std::vector<TechID>{},
+        false, -1
+    );
+
+    // ========================================================================
+    // 工业与工程 (Industry)
+    // ========================================================================
+
+    globalTechPool.emplace_back(
+        TechID::STONEWORKING, "石工技术", "Industry",
+        std::vector<TechID>{}, TechEra::CLASSICAL, 1.2,
+        std::vector<Effect>{ Effect(EffectStat::BUILDING_COST_MOD, -0.05) },
+        std::vector<TechID>{},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::ARCH_STRUCTURE, "拱券结构", "Industry",
+        std::vector<TechID>{TechID::STONEWORKING}, TechEra::CLASSICAL, 1.3,
+        std::vector<Effect>{ Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "arches") },
+        std::vector<TechID>{},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::WATER_MILL, "水力机械", "Industry",
+        std::vector<TechID>{TechID::ARCH_STRUCTURE, TechID::MATHEMATICS}, TechEra::MEDIEVAL, 1.4,
+        std::vector<Effect>{ Effect(EffectStat::FOOD_MOD, 0.10), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "water_mill") },
+        std::vector<TechID>{},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::BLAST_FURNACE, "冶铁高炉", "Industry",
+        std::vector<TechID>{TechID::IRON_WEAPONS, TechID::ARCH_STRUCTURE}, TechEra::MEDIEVAL, 1.5,
+        std::vector<Effect>{ Effect(EffectStat::GOLD_MOD, 0.08), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "bloomery") },
+        std::vector<TechID>{},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::PRECISION_CLOCKWORK, "精密钟表", "Industry",
+        std::vector<TechID>{TechID::MACHINERY, TechID::MATHEMATICS}, TechEra::RENAISSANCE, 1.3,
+        std::vector<Effect>{ Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "precision") },
+        std::vector<TechID>{},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::MINING_TECHNIQUES, "采矿技术", "Industry",
+        std::vector<TechID>{TechID::STONEWORKING}, TechEra::CLASSICAL, 1.1,
+        std::vector<Effect>{ Effect(EffectStat::GOLD_MOD, 0.05) },
+        std::vector<TechID>{},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::METALLURGY, "冶金术", "Industry",
+        std::vector<TechID>{TechID::MINING_TECHNIQUES, TechID::BRONZE_WEAPONS}, TechEra::CLASSICAL, 1.3,
+        std::vector<Effect>{ Effect(EffectStat::GOLD_MOD, 0.05), Effect(EffectStat::MILITARY_POWER_MOD, 0.05) },
+        std::vector<TechID>{},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::MACHINERY, "机械", "Industry",
+        std::vector<TechID>{TechID::METALLURGY, TechID::MATHEMATICS}, TechEra::MEDIEVAL, 1.4,
+        std::vector<Effect>{ Effect(EffectStat::BUILDING_COST_MOD, -0.08), Effect(EffectStat::FOOD_MOD, 0.03) },
+        std::vector<TechID>{},
+        false, -1
+    );
+
+    // ========================================================================
+    // 军事 (Military)
+    // ========================================================================
+
+    globalTechPool.emplace_back(
+        TechID::TRIBAL_WARRIORS, "部落勇士", "Military",
+        std::vector<TechID>{}, TechEra::ANCIENT, 1.3,
+        std::vector<Effect>{ Effect(EffectStat::ARMY, 5.0) },
+        std::vector<TechID>{},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::BRONZE_WEAPONS, "青铜兵器", "Military",
+        std::vector<TechID>{TechID::MINING_TECHNIQUES}, TechEra::CLASSICAL, 1.4,
+        std::vector<Effect>{ Effect(EffectStat::ATTACK_BONUS, 0.10) },
+        std::vector<TechID>{},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::MILITARY_DRILL, "军事训练", "Military",
+        std::vector<TechID>{TechID::BRONZE_WEAPONS}, TechEra::CLASSICAL, 1.3,
+        std::vector<Effect>{ Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "drilled") },
+        std::vector<TechID>{},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::IRON_WEAPONS, "铁器兵器", "Military",
+        std::vector<TechID>{TechID::BRONZE_WEAPONS, TechID::METALLURGY}, TechEra::CLASSICAL, 1.5,
+        std::vector<Effect>{ Effect(EffectStat::ATTACK_BONUS, 0.15), Effect(EffectStat::DEFENSE_BONUS, 0.05) },
+        std::vector<TechID>{},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::CAVALRY_TAMING, "骑兵驯化", "Military",
+        std::vector<TechID>{TechID::PLOUGH_AND_DRAUGHT, TechID::MILITARY_DRILL}, TechEra::CLASSICAL, 1.4,
+        std::vector<Effect>{ Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "cavalry") },
+        std::vector<TechID>{},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::SIEGE_ENGINEERING, "攻城工程", "Military",
+        std::vector<TechID>{TechID::MATHEMATICS, TechID::IRON_WEAPONS}, TechEra::MEDIEVAL, 1.5,
+        std::vector<Effect>{ Effect(EffectStat::ATTACK_BONUS, 0.10), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "siege_engineering") },
+        std::vector<TechID>{},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::GUNPOWDER, "火药", "Military",
+        std::vector<TechID>{TechID::ALCHEMY, TechID::BLAST_FURNACE}, TechEra::RENAISSANCE, 1.8,
+        std::vector<Effect>{ Effect(EffectStat::ATTACK_BONUS, 0.25), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "gunpowder") },
+        std::vector<TechID>{},
+        false, -1,
+        std::vector<std::string>{"alchemy"}
+    );
+    globalTechPool.emplace_back(
+        TechID::PROFESSIONAL_ARMY, "军事职业化", "Military",
+        std::vector<TechID>{TechID::GUNPOWDER, TechID::CENTRALIZATION}, TechEra::RENAISSANCE, 1.6,
+        std::vector<Effect>{ Effect(EffectStat::MILITARY_POWER_MOD, 0.30), Effect(EffectStat::ARMY_MAINTENANCE_MOD, 0.20), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "professional_army") },
+        std::vector<TechID>{TechID::FEUDALISM},
+        false, -1,
+        std::vector<std::string>{"drilled"}
+    );
+    globalTechPool.emplace_back(
+        TechID::FORTIFICATION_TECHNIQUE, "防御工事技术", "Military",
+        std::vector<TechID>{TechID::ARCH_STRUCTURE}, TechEra::MEDIEVAL, 1.2,
+        std::vector<Effect>{ Effect(EffectStat::DEFENSE_BONUS, 0.15), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "fortified") },
+        std::vector<TechID>{},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::NAVAL_WARFARE, "海战战术", "Military",
+        std::vector<TechID>{TechID::LATEEN_SAIL, TechID::BRONZE_WEAPONS}, TechEra::CLASSICAL, 1.2,
+        std::vector<Effect>{ Effect(EffectStat::ATTACK_BONUS, 0.05), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "naval_warfare") },
+        std::vector<TechID>{},
+        false, -1
+    );
+
+
+    // ========================================================================
+    // 航海与探索 (Naval)
+    // ========================================================================
+    globalTechPool.emplace_back(
+        TechID::CANOE, "独木舟", "Naval",
+        std::vector<TechID>{}, TechEra::ANCIENT, 1.1,
+        std::vector<Effect>{ Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "canoe") },
+        std::vector<TechID>{},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::LATEEN_SAIL, "三角帆", "Naval",
+        std::vector<TechID>{TechID::CANOE}, TechEra::CLASSICAL, 1.3,
+        std::vector<Effect>{ Effect(EffectStat::TRADE_MOD, 0.05), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "lateen_sail") },
+        std::vector<TechID>{},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::ASTRONOMICAL_NAVIGATION, "天文导航", "Naval",
+        std::vector<TechID>{TechID::LATEEN_SAIL, TechID::MATHEMATICS}, TechEra::MEDIEVAL, 1.5,
+        std::vector<Effect>{ Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "astronomy") },
+        std::vector<TechID>{},
+        false, -1,
+        std::vector<std::string>{"lateen_sail"}
+    );
+    globalTechPool.emplace_back(
+        TechID::CARAVEL, "远洋大帆船", "Naval",
+        std::vector<TechID>{TechID::ASTRONOMICAL_NAVIGATION, TechID::PORT_HARBOR_TECH}, TechEra::RENAISSANCE, 1.6,
+        std::vector<Effect>{ Effect(EffectStat::TRADE_MOD, 0.15), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "caravel") },
+        std::vector<TechID>{},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::PORT_HARBOR_TECH, "港口技术", "Naval",
+        std::vector<TechID>{TechID::LATEEN_SAIL}, TechEra::CLASSICAL, 1.2,
+        std::vector<Effect>{ Effect(EffectStat::GOLD_MOD, 0.05), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "harbor_tech") },
+        std::vector<TechID>{},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::DEEP_SEA_FISHING, "远洋渔业", "Naval",
+        std::vector<TechID>{TechID::CARAVEL}, TechEra::RENAISSANCE, 1.1,
+        std::vector<Effect>{ Effect(EffectStat::FOOD_MOD, 0.10) },
+        std::vector<TechID>{},
+        false, -1,
+        std::vector<std::string>{"caravel"}
+    );
+    globalTechPool.emplace_back(
+        TechID::COMPASS, "指南针", "Naval",
+        std::vector<TechID>{TechID::ASTRONOMICAL_NAVIGATION}, TechEra::MEDIEVAL, 1.3,
+        std::vector<Effect>{ Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "compass") },
+        std::vector<TechID>{},
+        false, -1
+    );
+
+    // ========================================================================
+    // 经济与商业 (Economy)
+    // ========================================================================
+    globalTechPool.emplace_back(
+        TechID::BARTER, "物物交换", "Economy",
+        std::vector<TechID>{}, TechEra::ANCIENT, 1.0,
+        std::vector<Effect>{ Effect(EffectStat::TRADE_MOD, 0.02) },
+        std::vector<TechID>{},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::WEIGHTED_CURRENCY, "称量货币", "Economy",
+        std::vector<TechID>{TechID::PRIMITIVE_COUNTING}, TechEra::CLASSICAL, 1.2,
+        std::vector<Effect>{ Effect(EffectStat::TAX_MOD, 0.05) },
+        std::vector<TechID>{},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::COINAGE, "铸币", "Economy",
+        std::vector<TechID>{TechID::WEIGHTED_CURRENCY, TechID::METALLURGY}, TechEra::CLASSICAL, 1.4,
+        std::vector<Effect>{ Effect(EffectStat::TAX_MOD, 0.05), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "coinage") },
+        std::vector<TechID>{},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::EARLY_BANKING, "早期银行业", "Economy",
+        std::vector<TechID>{TechID::COINAGE, TechID::WRITING}, TechEra::MEDIEVAL, 1.5,
+        std::vector<Effect>{ Effect(EffectStat::GOLD_MOD, 0.05), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "banking") },
+        std::vector<TechID>{},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::GUILD_SYSTEM, "行会制度", "Economy",
+        std::vector<TechID>{TechID::COINAGE}, TechEra::MEDIEVAL, 1.3,
+        std::vector<Effect>{ Effect(EffectStat::BUILDING_COST_MOD, -0.05), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "guilds") },
+        std::vector<TechID>{TechID::MERCANTILISM},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::CHARTER_COMPANY, "公司特许状", "Economy",
+        std::vector<TechID>{TechID::GUILD_SYSTEM, TechID::CARAVEL}, TechEra::RENAISSANCE, 1.6,
+        std::vector<Effect>{ Effect(EffectStat::TRADE_MOD, 0.20), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "capitalism") },
+        std::vector<TechID>{TechID::MERCANTILISM},
+        false, -1,
+        std::vector<std::string>{"banking"}
+    );
+    globalTechPool.emplace_back(
+        TechID::MERCANTILISM, "重商主义", "Economy",
+        std::vector<TechID>{TechID::CARAVEL, TechID::COINAGE}, TechEra::RENAISSANCE, 1.5,
+        std::vector<Effect>{ Effect(EffectStat::TRADE_MOD, 0.10), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "mercantilism") },
+        std::vector<TechID>{TechID::CHARTER_COMPANY, TechID::FREE_TRADE, TechID::GUILD_SYSTEM},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::FREE_TRADE, "自由贸易", "Economy",
+        std::vector<TechID>{TechID::CHARTER_COMPANY}, TechEra::RENAISSANCE, 1.5,
+        std::vector<Effect>{ Effect(EffectStat::TRADE_MOD, 0.25), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "free_trade") },
+        std::vector<TechID>{TechID::MERCANTILISM},
+        false, -1,
+        std::vector<std::string>{"banking"}
+    );
+    globalTechPool.emplace_back(
+        TechID::ACCOUNTING, "会计学", "Economy",
+        std::vector<TechID>{TechID::WRITING, TechID::MATHEMATICS}, TechEra::MEDIEVAL, 1.2,
+        std::vector<Effect>{ Effect(EffectStat::TAX_MOD, 0.05), Effect(EffectStat::GOLD_MOD, 0.03) },
+        std::vector<TechID>{},
+        false, -1
+    );
+
+    // ========================================================================
+    // 文化与宗教 (Culture)
+    // ========================================================================
+    globalTechPool.emplace_back(
+        TechID::TOTEMISM, "图腾崇拜", "Culture",
+        std::vector<TechID>{}, TechEra::ANCIENT, 1.1,
+        std::vector<Effect>{ Effect(EffectStat::STABILITY, 2.0), Effect(EffectStat::CULTURE_CHANGE_MOD, 0.02) },
+        std::vector<TechID>{},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::POLYTHEISM, "多神教", "Culture",
+        std::vector<TechID>{TechID::PHILOSOPHY}, TechEra::CLASSICAL, 1.3,
+        std::vector<Effect>{ Effect(EffectStat::CULTURE_CHANGE_MOD, 0.05), Effect(EffectStat::STABILITY, 2.0) },
+        std::vector<TechID>{},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::MONOTHEISM, "一神教", "Culture",
+        std::vector<TechID>{TechID::POLYTHEISM}, TechEra::CLASSICAL, 1.4,
+        std::vector<Effect>{ Effect(EffectStat::STABILITY, 5.0), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "organized_religion") },
+        std::vector<TechID>{},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::SCRIPTURE, "宗教经典", "Culture",
+        std::vector<TechID>{TechID::MONOTHEISM, TechID::WRITING}, TechEra::MEDIEVAL, 1.3,
+        std::vector<Effect>{ Effect(EffectStat::CULTURE_CHANGE_MOD, 0.05), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "scripture") },
+        std::vector<TechID>{TechID::RENAISSANCE_HUMANISM},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::RENAISSANCE_HUMANISM, "文艺复兴人文主义", "Culture",
+        std::vector<TechID>{TechID::PHILOSOPHY, TechID::ART_PATRONAGE}, TechEra::RENAISSANCE, 1.7,
+        std::vector<Effect>{ Effect(EffectStat::RESEARCH_RATE_MOD, 0.20), Effect(EffectStat::STABILITY, 5.0), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "humanism") },
+        std::vector<TechID>{TechID::SCRIPTURE},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::ART_PATRONAGE, "艺术赞助", "Culture",
+        std::vector<TechID>{TechID::COINAGE, TechID::EPIC_POETRY}, TechEra::MEDIEVAL, 1.2,
+        std::vector<Effect>{ Effect(EffectStat::STABILITY, 3.0), Effect(EffectStat::CULTURE_CHANGE_MOD, 0.03) },
+        std::vector<TechID>{},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::EPIC_POETRY, "史诗诗歌", "Culture",
+        std::vector<TechID>{TechID::ORAL_TRADITION, TechID::WRITING}, TechEra::CLASSICAL, 1.1,
+        std::vector<Effect>{ Effect(EffectStat::STABILITY, 2.0), Effect(EffectStat::CULTURE_CHANGE_MOD, 0.02) },
+        std::vector<TechID>{},
+        false, -1
+    );
+
+    // ========================================================================
+    // 政治与治理 (Politics)
+    // ========================================================================
+    globalTechPool.emplace_back(
+        TechID::TRIBAL_COUNCIL, "部落议事", "Politics",
+        std::vector<TechID>{}, TechEra::ANCIENT, 1.1,
+        std::vector<Effect>{ Effect(EffectStat::STABILITY, 2.0) },
+        std::vector<TechID>{},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::CUSTOMARY_LAW, "习惯法", "Politics",
+        std::vector<TechID>{TechID::ORAL_TRADITION}, TechEra::CLASSICAL, 1.2,
+        std::vector<Effect>{ Effect(EffectStat::STABILITY, 3.0) },
+        std::vector<TechID>{},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::STATUTORY_LAW, "成文法", "Politics",
+        std::vector<TechID>{TechID::CUSTOMARY_LAW, TechID::WRITING}, TechEra::CLASSICAL, 1.4,
+        std::vector<Effect>{ Effect(EffectStat::STABILITY, 5.0), Effect(EffectStat::REBELLION_RISK_MOD, -0.05) },
+        std::vector<TechID>{},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::BUREAUCRACY, "官僚制", "Politics",
+        std::vector<TechID>{TechID::STATUTORY_LAW, TechID::EDUCATION}, TechEra::MEDIEVAL, 1.5,
+        std::vector<Effect>{ Effect(EffectStat::TAX_MOD, 0.05), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "bureaucracy") },
+        std::vector<TechID>{TechID::FEUDALISM},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::CENTRALIZATION, "中央集权", "Politics",
+        std::vector<TechID>{TechID::BUREAUCRACY}, TechEra::MEDIEVAL, 1.6,
+        std::vector<Effect>{ Effect(EffectStat::TAX_MOD, 0.10), Effect(EffectStat::REBELLION_RISK_MOD, -0.05), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "centralized") },
+        std::vector<TechID>{TechID::FEUDALISM},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::FEUDALISM, "封建制", "Politics",
+        std::vector<TechID>{TechID::CAVALRY_TAMING, TechID::CUSTOMARY_LAW}, TechEra::MEDIEVAL, 1.5,
+        std::vector<Effect>{ Effect(EffectStat::ARMY_MAINTENANCE_MOD, -0.20), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "feudal") },
+        std::vector<TechID>{TechID::CENTRALIZATION, TechID::PROFESSIONAL_ARMY, TechID::BUREAUCRACY, TechID::IMPERIAL_ADMINISTRATION},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::REPUBLICANISM, "共和主义", "Politics",
+        std::vector<TechID>{TechID::PHILOSOPHY, TechID::STATUTORY_LAW}, TechEra::RENAISSANCE, 1.6,
+        std::vector<Effect>{ Effect(EffectStat::RESEARCH_RATE_MOD, 0.15), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "republic") },
+        std::vector<TechID>{TechID::ABSOLUTISM, TechID::IMPERIAL_ADMINISTRATION},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::ABSOLUTISM, "君主专制", "Politics",
+        std::vector<TechID>{TechID::CENTRALIZATION}, TechEra::RENAISSANCE, 1.5,
+        std::vector<Effect>{ Effect(EffectStat::STABILITY, 5.0), Effect(EffectStat::MILITARY_POWER_MOD, 0.10), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "absolutism") },
+        std::vector<TechID>{TechID::REPUBLICANISM, TechID::CONSTITUTIONALISM, TechID::DEMOCRACY},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::NATIONALISM, "民族主义", "Politics",
+        std::vector<TechID>{TechID::EPIC_POETRY, TechID::STATUTORY_LAW}, TechEra::RENAISSANCE, 1.7,
+        std::vector<Effect>{ Effect(EffectStat::STABILITY, 5.0), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "nationalism") },
+        std::vector<TechID>{},
+        false, -1,
+        std::vector<std::string>{"literate"}
+    );
+    globalTechPool.emplace_back(
+        TechID::CONSTITUTIONALISM, "宪政主义", "Politics",
+        std::vector<TechID>{TechID::STATUTORY_LAW, TechID::PHILOSOPHY}, TechEra::RENAISSANCE, 1.6,
+        std::vector<Effect>{ Effect(EffectStat::REBELLION_RISK_MOD, -0.10), Effect(EffectStat::STABILITY_REGEN_MOD, 0.20), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "constitutional") },
+        std::vector<TechID>{TechID::ABSOLUTISM},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::DEMOCRACY, "民主制度", "Politics",
+        std::vector<TechID>{TechID::CONSTITUTIONALISM, TechID::REPUBLICANISM}, TechEra::RENAISSANCE, 1.8,
+        std::vector<Effect>{ Effect(EffectStat::STABILITY_REGEN_MOD, 0.30), Effect(EffectStat::REBELLION_RISK_MOD, -0.15), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "democracy") },
+        std::vector<TechID>{TechID::ABSOLUTISM},
+        false, -1,
+        std::vector<std::string>{"humanism"}
+    );
+    globalTechPool.emplace_back(
+        TechID::IMPERIAL_ADMINISTRATION, "帝国行政", "Politics",
+        std::vector<TechID>{TechID::CENTRALIZATION, TechID::BUREAUCRACY}, TechEra::RENAISSANCE, 1.5,
+        std::vector<Effect>{ Effect(EffectStat::TAX_MOD, 0.08), Effect(EffectStat::EXPANSION_COST_MOD, -0.15), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "imperial") },
+        std::vector<TechID>{TechID::REPUBLICANISM, TechID::FEUDALISM},
+        false, -1,
+        std::vector<std::string>{"centralized"}
+    );
+
+    // ========================================================================
+    // 医学与卫生 (Medicine)
+    // ========================================================================
+    globalTechPool.emplace_back(
+        TechID::HERBALISM, "草药学", "Medicine",
+        std::vector<TechID>{}, TechEra::CLASSICAL, 1.2,
+        std::vector<Effect>{ Effect(EffectStat::GROWTH_MOD, 0.03), Effect(EffectStat::STABILITY, 1.0) },
+        std::vector<TechID>{},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::PUBLIC_SANITATION, "公共卫生", "Medicine",
+        std::vector<TechID>{TechID::HERBALISM, TechID::ARCH_STRUCTURE}, TechEra::MEDIEVAL, 1.4,
+        std::vector<Effect>{ Effect(EffectStat::GROWTH_MOD, 0.08), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "sanitation") },
+        std::vector<TechID>{},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::ANATOMY, "解剖学", "Medicine",
+        std::vector<TechID>{TechID::HERBALISM, TechID::RENAISSANCE_HUMANISM}, TechEra::RENAISSANCE, 1.5,
+        std::vector<Effect>{ Effect(EffectStat::GROWTH_MOD, 0.10), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "anatomy") },
+        std::vector<TechID>{},
+        false, -1,
+        std::vector<std::string>{"sanitation"}
+    );
+    globalTechPool.emplace_back(
+        TechID::SURGERY, "外科手术", "Medicine",
+        std::vector<TechID>{TechID::ANATOMY}, TechEra::RENAISSANCE, 1.4,
+        std::vector<Effect>{ Effect(EffectStat::GROWTH_MOD, 0.05), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "surgery") },
+        std::vector<TechID>{},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::EPIDEMIOLOGY, "流行病学", "Medicine",
+        std::vector<TechID>{TechID::PUBLIC_SANITATION}, TechEra::RENAISSANCE, 1.3,
+        std::vector<Effect>{ Effect(EffectStat::GROWTH_MOD, 0.05), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "epidemiology") },
+        std::vector<TechID>{},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::PHARMACOPOEIA, "药典", "Medicine",
+        std::vector<TechID>{TechID::HERBALISM, TechID::WRITING}, TechEra::MEDIEVAL, 1.2,
+        std::vector<Effect>{ Effect(EffectStat::STABILITY, 2.0), Effect(EffectStat::GROWTH_MOD, 0.03) },
+        std::vector<TechID>{},
+        false, -1
+    );
+
+    // ========================================================================
+    // 补充与交叉 (Cross)
+    // ========================================================================
+    globalTechPool.emplace_back(
+        TechID::ALCHEMY, "炼金术", "Industry",
+        std::vector<TechID>{TechID::METALLURGY, TechID::PHILOSOPHY}, TechEra::MEDIEVAL, 1.3,
+        std::vector<Effect>{ Effect(EffectStat::RESEARCH_RATE_MOD, 0.03), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "alchemy") },
+        std::vector<TechID>{},
+        false, -1
+    );
+    globalTechPool.emplace_back(
+        TechID::PRINTING_PRESS, "印刷术", "Culture",
+        std::vector<TechID>{TechID::WRITING, TechID::MACHINERY}, TechEra::RENAISSANCE, 1.6,
+        std::vector<Effect>{ Effect(EffectStat::RESEARCH_RATE_MOD, 0.20), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "printing") },
+        std::vector<TechID>{},
+        false, -1,
+        std::vector<std::string>{"logical_reasoning"}
+    );
+
+    std::cout << "[INFO] 科技树初始化完成，共 " << globalTechPool.size() << " 个科技节点。" << std::endl;
+}
+
+static void init_event_templates() {
+    globalEventTemplates.clear();
+
+    // ==================== 国内显性事件 ====================
+    // 政治类
+    globalEventTemplates.emplace_back(1, "贵族内斗", EventType::POLITICAL, 0.008, "domestic",
+                                      std::vector<Condition> {},
+    std::vector<Effect> { {EffectStat::STABILITY, -8.0}, {EffectStat::GOLD, -30.0} },
+    true, false, "{kingdom} 爆发贵族内斗，朝堂陷入混乱。");
+    globalEventTemplates.emplace_back(2, "国王改革", EventType::POLITICAL, 0.005, "domestic",
+    std::vector<Condition> { {ConditionStat::STABILITY, ">", 60.0} },
+    std::vector<Effect> { {EffectStat::STABILITY, 5.0}, {EffectStat::TAX_MOD, 0.05} },
+    true, false, "{kingdom} 的国王推行改革，国力有所增强。");
+    globalEventTemplates.emplace_back(3, "宫廷政变", EventType::POLITICAL, 0.003, "domestic",
+    std::vector<Condition> { {ConditionStat::STABILITY, "<", 40.0} },
+    std::vector<Effect> { {EffectStat::STABILITY, -15.0}, {EffectStat::ARMY, -10.0} },
+    true, false, "{kingdom} 发生宫廷政变，王位易主。");
+    globalEventTemplates.emplace_back(4, "地方自治", EventType::POLITICAL, 0.006, "domestic",
+    std::vector<Condition> { {ConditionStat::STABILITY, "<", 50.0} },
+    std::vector<Effect> { {EffectStat::STABILITY, -5.0}, {EffectStat::REBELLION_RISK_MOD, 0.1} },
+    true, false, "{kingdom} 的地方贵族要求更多自治权。");
+
+    // 经济类
+    globalEventTemplates.emplace_back(5, "贸易繁荣", EventType::ECONOMIC, 0.01, "domestic",
+    std::vector<Condition> { {ConditionStat::GOLD, ">", 100.0} },
+    std::vector<Effect> { {EffectStat::GOLD, 80.0} },
+    true, false, "{kingdom} 贸易繁荣，国库充盈。");
+    globalEventTemplates.emplace_back(6, "商人捐献", EventType::ECONOMIC, 0.008, "domestic",
+                                      std::vector<Condition> {},
+    std::vector<Effect> { {EffectStat::GOLD, 40.0}, {EffectStat::STABILITY, 2.0} },
+    true, false, "{kingdom} 的商人向王国捐献巨款。");
+    globalEventTemplates.emplace_back(7, "虫害", EventType::ECONOMIC, 0.006, "domestic",
+    std::vector<Condition> { {ConditionStat::FOOD_PER_POP, "<", 1.2} },
+    std::vector<Effect> { {EffectStat::FOOD, -60.0} },
+    true, false, "{kingdom} 遭遇大规模虫害，粮食歉收。");
+    globalEventTemplates.emplace_back(8, "经济危机", EventType::ECONOMIC, 0.004, "domestic",
+    std::vector<Condition> { {ConditionStat::GOLD, "<", 200.0} },
+    std::vector<Effect> { {EffectStat::GOLD, -100.0}, {EffectStat::STABILITY, -10.0} },
+    true, false, "{kingdom} 陷入经济危机，民生凋敝。");
+    globalEventTemplates.emplace_back(9, "大丰收", EventType::ECONOMIC, 0.012, "domestic",
+                                      std::vector<Condition> {},
+    std::vector<Effect> { {EffectStat::FOOD, 100.0}, {EffectStat::STABILITY, 5.0} },
+    true, false, "{kingdom} 迎来前所未有的大丰收。");
+
+    // 社会类
+    globalEventTemplates.emplace_back(10, "农民请愿", EventType::SOCIAL, 0.01, "domestic",
+    std::vector<Condition> { {ConditionStat::TAX_RATE, ">", 0.3} },
+    std::vector<Effect> { {EffectStat::STABILITY, -5.0} },
+    true, false, "{kingdom} 农民请愿减税，否则将暴动。");
+    globalEventTemplates.emplace_back(11, "商人请愿减税", EventType::SOCIAL, 0.008, "domestic",
+    std::vector<Condition> { {ConditionStat::TAX_RATE, ">", 0.25} },
+    std::vector<Effect> { {EffectStat::STABILITY, -3.0} },
+    true, false, "{kingdom} 商人团体请求降低税率。");
+    globalEventTemplates.emplace_back(12, "民间建神庙", EventType::SOCIAL, 0.006, "domestic",
+    std::vector<Condition> { {ConditionStat::STABILITY, ">", 50.0} },
+    std::vector<Effect> { {EffectStat::STABILITY, 3.0} },
+    true, false, "{kingdom} 民间自发修建神庙，信仰更加虔诚。");
+    globalEventTemplates.emplace_back(13, "医院救治", EventType::SOCIAL, 0.005, "domestic",
+    std::vector<Condition> { {ConditionStat::POPULATION, ">", 500.0} },
+    std::vector<Effect> { {EffectStat::POPULATION, 0.01}, {EffectStat::STABILITY, 2.0} },
+    true, false, "{kingdom} 医院救治了许多病患，人口增长。");
+
+    // ==================== 隐性事件（不记录） ====================
+    // 农业
+    globalEventTemplates.emplace_back(100, "土壤自然改良", EventType::ECONOMIC, 0.02, "hidden",
+                                      std::vector<Condition> {},
+    std::vector<Effect> { {EffectStat::FOOD_MOD, 0.02} },
+    false, false, "");
+    globalEventTemplates.emplace_back(101, "秘密灌溉", EventType::ECONOMIC, 0.015, "hidden",
+                                      std::vector<Condition> {},
+    std::vector<Effect> { {EffectStat::FOOD_MOD, 0.05} },
+    false, false, "");
+    globalEventTemplates.emplace_back(102, "猎人丰收", EventType::ECONOMIC, 0.02, "hidden",
+                                      std::vector<Condition> {},
+    std::vector<Effect> { {EffectStat::FOOD, 20.0} },
+    false, false, "");
+    globalEventTemplates.emplace_back(103, "作物病害", EventType::ECONOMIC, 0.01, "hidden",
+                                      std::vector<Condition> {},
+    std::vector<Effect> { {EffectStat::FOOD, -30.0} },
+    false, false, "");
+
+    // 经济
+    globalEventTemplates.emplace_back(104, "黑市交易", EventType::ECONOMIC, 0.02, "hidden",
+                                      std::vector<Condition> {},
+    std::vector<Effect> { {EffectStat::GOLD, 15.0}, {EffectStat::STABILITY, -2.0} },
+    false, false, "");
+    globalEventTemplates.emplace_back(105, "资源浪费", EventType::ECONOMIC, 0.015, "hidden",
+                                      std::vector<Condition> {},
+    std::vector<Effect> { {EffectStat::GOLD, -20.0} },
+    false, false, "");
+    globalEventTemplates.emplace_back(106, "税收调整", EventType::ECONOMIC, 0.02, "hidden",
+                                      std::vector<Condition> {},
+    std::vector<Effect> { {EffectStat::TAX_MOD, 0.02} },
+    false, false, "");
+
+    // 军事
+    globalEventTemplates.emplace_back(107, "边境巡逻加强", EventType::WAR, 0.02, "hidden",
+                                      std::vector<Condition> {},
+    std::vector<Effect> { {EffectStat::DEFENSE_BONUS, 0.05} },
+    false, false, "");
+    globalEventTemplates.emplace_back(108, "士兵逃役", EventType::WAR, 0.015, "hidden",
+                                      std::vector<Condition> {},
+    std::vector<Effect> { {EffectStat::ARMY, -5.0} },
+    false, false, "");
+    globalEventTemplates.emplace_back(109, "武器改进", EventType::WAR, 0.01, "hidden",
+                                      std::vector<Condition> {},
+    std::vector<Effect> { {EffectStat::MILITARY_POWER_MOD, 0.03} },
+    false, false, "");
+
+    // 科技
+    globalEventTemplates.emplace_back(110, "意外发现", EventType::TECHNOLOGICAL, 0.02, "hidden",
+                                      std::vector<Condition> {},
+    std::vector<Effect> { {EffectStat::RESEARCH_POINTS, 0.02} },
+    false, false, "");
+    globalEventTemplates.emplace_back(111, "学者争论", EventType::TECHNOLOGICAL, 0.015, "hidden",
+                                      std::vector<Condition> {},
+    std::vector<Effect> { {EffectStat::RESEARCH_POINTS, -0.01} },
+    false, false, "");
+
+    // 文化
+    globalEventTemplates.emplace_back(112, "民间艺术繁荣", EventType::CULTURAL, 0.02, "hidden",
+                                      std::vector<Condition> {},
+    std::vector<Effect> { {EffectStat::STABILITY, 2.0} },
+    false, false, "");
+    globalEventTemplates.emplace_back(113, "传统节日", EventType::CULTURAL, 0.03, "hidden",
+                                      std::vector<Condition> {},
+    std::vector<Effect> { {EffectStat::STABILITY, 3.0} },
+    false, false, "");
+
+    // 人口
+    globalEventTemplates.emplace_back(114, "婴儿潮", EventType::SOCIAL, 0.02, "hidden",
+                                      std::vector<Condition> {},
+    std::vector<Effect> { {EffectStat::POPULATION, 0.03} },
+    false, false, "");
+    globalEventTemplates.emplace_back(115, "瘟疫苗头", EventType::SOCIAL, 0.01, "hidden",
+                                      std::vector<Condition> {},
+    std::vector<Effect> { {EffectStat::POPULATION, -0.02} },
+    false, false, "");
+
+    // 环境
+    globalEventTemplates.emplace_back(116, "河流改道", EventType::DISASTER, 0.005, "hidden",
+                                      std::vector<Condition> {},
+    std::vector<Effect> { {EffectStat::FOOD, -20.0} },
+    false, false, "");
+    globalEventTemplates.emplace_back(117, "森林恢复", EventType::DISASTER, 0.01, "hidden",
+                                      std::vector<Condition> {},
+    std::vector<Effect> { {EffectStat::FOOD_MOD, 0.02} },
+    false, false, "");
+
+    // ==================== 自然灾害（显性） ====================
+    globalEventTemplates.emplace_back(200, "火山爆发", EventType::DISASTER, 0.001, "domestic",
+                                      std::vector<Condition> {},
+    std::vector<Effect> { {EffectStat::STABILITY, -20.0}, {EffectStat::ARMY, -15.0},
+        {EffectStat::POPULATION, -0.1}, {EffectStat::GOLD, -100.0}
+    },
+    true, false, "{kingdom} 发生火山爆发，造成巨大灾难！");
+    globalEventTemplates.emplace_back(201, "地震", EventType::DISASTER, 0.002, "domestic",
+                                      std::vector<Condition> {},
+    std::vector<Effect> { {EffectStat::STABILITY, -15.0}, {EffectStat::GOLD, -80.0},
+        {EffectStat::POPULATION, -0.05}
+    },
+    true, false, "{kingdom} 遭遇强烈地震，房屋倒塌。");
+    globalEventTemplates.emplace_back(202, "洪水", EventType::DISASTER, 0.003, "domestic",
+                                      std::vector<Condition> {},
+    std::vector<Effect> { {EffectStat::FOOD, -50.0}, {EffectStat::STABILITY, -10.0},
+        {EffectStat::POPULATION, -0.03}
+    },
+    true, false, "{kingdom} 洪水泛滥，农田被淹。");
+    globalEventTemplates.emplace_back(203, "干旱", EventType::DISASTER, 0.004, "domestic",
+                                      std::vector<Condition> {},
+    std::vector<Effect> { {EffectStat::FOOD, -80.0}, {EffectStat::STABILITY, -12.0} },
+    true, false, "{kingdom} 长期干旱，庄稼枯死。");
+    globalEventTemplates.emplace_back(204, "瘟疫", EventType::DISASTER, 0.002, "domestic",
+                                      std::vector<Condition> {},
+    std::vector<Effect> { {EffectStat::POPULATION, -0.15}, {EffectStat::STABILITY, -15.0} },
+    true, false, "{kingdom} 爆发瘟疫，人口锐减。");
+    globalEventTemplates.emplace_back(205, "暴风雪", EventType::DISASTER, 0.002, "domestic",
+                                      std::vector<Condition> {},
+    std::vector<Effect> { {EffectStat::FOOD, -30.0}, {EffectStat::STABILITY, -8.0} },
+    true, false, "{kingdom} 遭遇罕见暴风雪，交通中断。");
+}
+
+void init_global_events(GameContext& ctx) {
+    globalGlobalEvents.clear();
+
+    // 1. 黑死病大瘟疫
+    // 条件：至少存在 5 个王国，全球平均人口 > 200，世界总回合 > 100，且至少一个王国稳定度 < 40
+    globalGlobalEvents.emplace_back(
+        1001, "黑死病大瘟疫",
+        "一场致命的瘟疫席卷全球，各国人口锐减，经济崩溃。",
+        [&](const std::vector<Kingdom>& kingdoms, const WorldData& world, int turn) -> bool {
+            if (turn < 100) return false;
+            int alive = 0;
+            int total_pop = 0;
+            int unstable = 0;
+            for (const auto& k : kingdoms) {
+                if (!k.alive) continue;
+                alive++;
+                total_pop += k.total_population();
+                if (k.politics.stability < 40.0) unstable++;
+            }
+            if (alive < 5) return false;
+            double avg_pop = static_cast<double>(total_pop) / alive;
+            if (avg_pop < 200.0) return false;
+            if (unstable < 1) return false;
+            return true;
+        },
+        std::vector<Effect>{
+            {EffectStat::POPULATION, -0.15},   // 人口减少15%
+            {EffectStat::GOLD, -200.0},
+            {EffectStat::STABILITY, -15.0},
+            {EffectStat::FOOD, -100.0}
+        },
+        100,   // 全局冷却100回合
+        true  // 仅触发一次
+    );
+
+    // 2. 黄金时代
+    // 条件：存在至少3个王国，全球平均科技 > 5，平均稳定度 > 70，且至少一个王国文明等级 >= 5
+    globalGlobalEvents.emplace_back(
+        1002, "全球黄金时代",
+        "世界进入前所未有的繁荣时期，科技、文化、经济全面腾飞。",
+        [&](const std::vector<Kingdom>& kingdoms, const WorldData& world, int turn) -> bool {
+            if (turn < 50) return false;
+            int alive = 0;
+            double sum_tech = 0.0;
+            double sum_stab = 0.0;
+            int high_civ = 0;
+            for (const auto& k : kingdoms) {
+                if (!k.alive) continue;
+                alive++;
+                sum_tech += k.tech.level;
+                sum_stab += k.politics.stability;
+                if (k.civilization.level >= 5) high_civ++;
+            }
+            if (alive < 3) return false;
+            if (sum_tech / alive < 5.0) return false;
+            if (sum_stab / alive < 70.0) return false;
+            if (high_civ < 1) return false;
+            return true;
+        },
+        std::vector<Effect>{
+            {EffectStat::GOLD, 300.0},
+            {EffectStat::STABILITY, 10.0},
+            {EffectStat::RESEARCH_POINTS, 0.3},
+            {EffectStat::FOOD, 200.0}
+        },
+        80,
+        true
+    );
+
+    // 3. 世界战争浪潮
+    // 条件：存在至少4个王国，至少有两对战争，且总战争数 >= 3，平均稳定度 < 50
+    globalGlobalEvents.emplace_back(
+        1003, "世界战争浪潮",
+        "多国陷入战争泥潭，全球陷入动荡。",
+        [&](const std::vector<Kingdom>& kingdoms, const WorldData& world, int turn) -> bool {
+            if (turn < 30) return false;
+            WarQueryAdapter war(ctx);
+            int alive = 0;
+            int war_pairs = 0;
+            double sum_stab = 0.0;
+            for (const auto& k : kingdoms) {
+                if (!k.alive) continue;
+                alive++;
+                sum_stab += k.politics.stability;
+                for (const auto& other : kingdoms) {
+                    if (!other.alive || other.id <= k.id) continue;
+                    if (war.is_at_war(k.id, other.id)) war_pairs++;
+                }
+            }
+            if (alive < 4) return false;
+            if (war_pairs < 2) return false;
+            if (sum_stab / alive > 50.0) return false;
+            return true;
+        },
+        std::vector<Effect>{
+            {EffectStat::STABILITY, -10.0},
+            {EffectStat::GOLD, -100.0},
+            {EffectStat::FOOD, -50.0},
+            {EffectStat::ARMY, -20.0}
+        },
+        60,
+        true
+    );
+
+    // 4. 大规模移民潮
+    // 条件：至少有 3 个王国，其中一个领土过大（>300格）且人口密度低（<0.5人/格），另一个人口密度高（>2人/格）
+    globalGlobalEvents.emplace_back(
+        1005, "大规模移民潮",
+        "人口从拥挤地区涌向地广人稀之地，改变世界人口分布。",
+        [&](const std::vector<Kingdom>& kingdoms, const WorldData& world, int turn) -> bool {
+            if (turn < 60) return false;
+            int alive = 0;
+            bool has_sparse = false, has_dense = false;
+            for (const auto& k : kingdoms) {
+                if (!k.alive) continue;
+                alive++;
+                double area = static_cast<double>(k.territory.tiles.size());
+                if (area < 10) continue;
+                double pop = static_cast<double>(k.total_population());
+                double density = pop / area;
+                if (area > 300 && density < 0.5) has_sparse = true;
+                if (density > 2.0) has_dense = true;
+            }
+            if (alive < 3) return false;
+            if (!has_sparse || !has_dense) return false;
+            return true;
+        },
+        std::vector<Effect>{
+            {EffectStat::POPULATION, 0.05},   // 每个王国人口增长5%
+            {EffectStat::STABILITY, -5.0},
+            {EffectStat::FOOD, -30.0}
+        },
+        40,
+        false
+    );
+}
+
+extern const std::vector<std::string> HUMAN_NAMES = {
+    "阿尔弗雷德", "爱德华", "威廉", "亨利", "理查德", "罗伯特", "威廉明娜", "伊莎贝拉",
+    "乔治", "查理", "菲利普", "路易", "弗朗西斯", "约翰", "托马斯", "詹姆斯",
+    "玛丽", "安妮", "凯瑟琳", "伊丽莎白", "维多利亚", "亚瑟", "埃德蒙", "奥利弗"
+};
+
+// 称号/姓氏（用于组合）
+extern const std::vector<std::string> KING_TITLES = {
+    "大帝", "征服者", "智者", "公正者", "勇者", "铁腕", "仁王", "雄狮",
+    "鹰眼", "圣王", "大公", "元帅", "炼金术师", "龙裔", "星行者", "暗影",
+    "银手", "金鬃", "霜狼", "炎心", "风行者", "山岭之王"
+};
+
+extern const std::vector<std::string> COMMANDER_TITLES = {
+    "将军", "统领", "勇士", "领主", "队长", "铁卫", "先锋", "统帅",
+    "元帅", "骑士", "剑圣", "弩手", "骑兵", "射手", "旗手", "战歌"
+};
+
+void init_data_registry() {
+    globalBuildingData = create_building_data();
+    init_tech_pool();
+    init_event_templates();
+}

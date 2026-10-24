@@ -1,0 +1,264 @@
+// ============================================================
+// test_serialization.cpp - ISerializable contract + version policy
+//
+// Phase 4 exit criteria: contract tests and serialization round-trip
+// tests. These use the in-memory snapshot backend; no on-disk format
+// is committed in this phase.
+// ============================================================
+#include "test_framework.h"
+
+#include <cmath>
+#include <stdexcept>
+#include <vector>
+
+#include "contracts/MemorySnapshot.h"
+#include "contracts/StateSerializers.h"
+#include "Constants.h"
+#include "Kingdom.h"
+
+TEST_CASE(snapshot_header_accepts_current_rejects_newer) {
+    MemorySnapshotWriter writer;
+    write_snapshot_header(writer, kSnapshotSchemaVersion);
+    MemorySnapshotReader reader(writer.bytes());
+    uint32_t version = 0;
+    CHECK(read_snapshot_header(reader, version));
+    CHECK_EQ(version, kSnapshotSchemaVersion);
+
+    MemorySnapshotWriter newer;
+    write_snapshot_header(newer, kSnapshotSchemaVersion + 1);
+    MemorySnapshotReader newer_reader(newer.bytes());
+    uint32_t newer_version = 0;
+    CHECK(!read_snapshot_header(newer_reader, newer_version));
+    CHECK_EQ(newer_version, kSnapshotSchemaVersion + 1);
+}
+
+TEST_CASE(serialize_politics_roundtrip) {
+    PoliticsState source;
+    source.stability = 61.5;
+    source.tax_rate = 0.27;
+    source.cohesion = 0.83;
+
+    MemorySnapshotWriter writer;
+    PoliticsStateSerializer out(source);
+    CHECK_EQ(out.schema_version(), kSnapshotSchemaVersion);
+    out.serialize_into(writer);
+
+    PoliticsState restored;
+    MemorySnapshotReader reader(writer.bytes());
+    PoliticsStateSerializer in(restored);
+    in.deserialize_from(reader);
+
+    CHECK(std::abs(restored.stability - source.stability) < 1e-12);
+    CHECK(std::abs(restored.tax_rate - source.tax_rate) < 1e-12);
+    CHECK(std::abs(restored.cohesion - source.cohesion) < 1e-12);
+    CHECK(reader.eof());
+}
+
+TEST_CASE(serialize_war_domain_roundtrip) {
+    WarDomainState source;
+    source.timer = 12;
+    source.peace_timer = 7;
+    source.total_wars = 3;
+    source.in_world_war = true;
+
+    MemorySnapshotWriter writer;
+    WarDomainStateSerializer out(source);
+    out.serialize_into(writer);
+
+    WarDomainState restored;
+    MemorySnapshotReader reader(writer.bytes());
+    WarDomainStateSerializer in(restored);
+    in.deserialize_from(reader);
+
+    CHECK_EQ(restored.timer, source.timer);
+    CHECK_EQ(restored.peace_timer, source.peace_timer);
+    CHECK_EQ(restored.total_wars, source.total_wars);
+    CHECK(restored.in_world_war == source.in_world_war);
+    CHECK(reader.eof());
+}
+
+TEST_CASE(serialize_tech_roundtrip) {
+    TechState source;
+    source.level = 9.25;
+    source.owned = {static_cast<TechID>(1), static_cast<TechID>(4),
+                    static_cast<TechID>(9)};
+
+    MemorySnapshotWriter writer;
+    TechStateSerializer out(source);
+    out.serialize_into(writer);
+
+    TechState restored;
+    MemorySnapshotReader reader(writer.bytes());
+    TechStateSerializer in(restored);
+    in.deserialize_from(reader);
+
+    CHECK(std::abs(restored.level - source.level) < 1e-12);
+    CHECK_EQ(restored.owned.size(), source.owned.size());
+    for (size_t i = 0; i < source.owned.size(); ++i)
+        CHECK(restored.owned[i] == source.owned[i]);
+    CHECK(reader.eof());
+}
+
+TEST_CASE(serialize_culture_roundtrip) {
+    CultureState source;
+    for (size_t i = 0; i < source.values.size(); ++i)
+        source.values[i] = 0.1 * static_cast<double>(i + 1);
+
+    MemorySnapshotWriter writer;
+    CultureStateSerializer out(source);
+    out.serialize_into(writer);
+
+    CultureState restored;
+    MemorySnapshotReader reader(writer.bytes());
+    CultureStateSerializer in(restored);
+    in.deserialize_from(reader);
+
+    for (size_t i = 0; i < source.values.size(); ++i)
+        CHECK(std::abs(restored.values[i] - source.values[i]) < 1e-12);
+    CHECK(reader.eof());
+}
+
+TEST_CASE(serialize_military_roundtrip) {
+    MilitaryState source;
+    source.army = 42.0;
+    source.commanders.push_back(Commander("Han", 0.7, 0.2));
+    source.commanders[0].wins = 4;
+    source.commanders[0].losses = 1;
+    source.commanders[0].active = false;
+
+    MemorySnapshotWriter writer;
+    MilitaryStateSerializer out(source);
+    out.serialize_into(writer);
+
+    MilitaryState restored;
+    MemorySnapshotReader reader(writer.bytes());
+    MilitaryStateSerializer in(restored);
+    in.deserialize_from(reader);
+
+    CHECK(std::abs(restored.army - source.army) < 1e-12);
+    CHECK_EQ(restored.commanders.size(), static_cast<size_t>(1));
+    CHECK(restored.commanders[0].name == "Han");
+    CHECK(std::abs(restored.commanders[0].aggression - 0.7) < 1e-12);
+    CHECK(std::abs(restored.commanders[0].caution - 0.2) < 1e-12);
+    CHECK_EQ(restored.commanders[0].wins, 4);
+    CHECK_EQ(restored.commanders[0].losses, 1);
+    CHECK(!restored.commanders[0].active);
+    CHECK(reader.eof());
+}
+
+TEST_CASE(serialize_territory_roundtrip) {
+    TerritoryState source;
+    Settlement a(3, 4, 120, true, "alpha", 0.6, 0.4);
+    a.buildings.push_back(static_cast<BuildingType>(1));
+    a.buildings.push_back(static_cast<BuildingType>(5));
+    a.age_groups = {10, 20, 30};
+    a.assigned_workers[static_cast<BuildingType>(1)] = 2;
+    a.total_workers = 2;
+    a.construction_queue.push_back(static_cast<BuildingType>(5));
+    a.construction_progress.push_back(3);
+    a.happiness = 0.75;
+    source.settlements.push_back(a);
+
+    Settlement b(9, 8, 60, false, "beta", 0.2, 0.1);
+    b.garrison = 7.5;
+    b.support_arrival_turn = 12;
+    b.support_source_settlement_id = 0;
+    source.settlements.push_back(b);
+
+    source.tiles.insert(42);
+    source.tiles.insert(7);
+    source.tiles.insert(1001);
+    source.max_territory_size = 3;
+
+    MemorySnapshotWriter writer;
+    TerritoryStateSerializer out(source);
+    out.serialize_into(writer);
+
+    TerritoryState restored;
+    MemorySnapshotReader reader(writer.bytes());
+    TerritoryStateSerializer in(restored);
+    in.deserialize_from(reader);
+
+    CHECK_EQ(restored.settlements.size(), static_cast<size_t>(2));
+    const Settlement& ra = restored.settlements[0];
+    CHECK(ra.pos == a.pos);
+    CHECK_EQ(ra.population, a.population);
+    CHECK(ra.is_capital);
+    CHECK(ra.name == "alpha");
+    CHECK(std::abs(ra.political_weight - 0.6) < 1e-12);
+    CHECK(std::abs(ra.military_weight - 0.4) < 1e-12);
+    CHECK_EQ(ra.buildings.size(), static_cast<size_t>(2));
+    CHECK_EQ(ra.age_groups.size(), static_cast<size_t>(3));
+    CHECK_EQ(ra.age_groups[2], 30);
+    CHECK_EQ(ra.assigned_workers.size(), static_cast<size_t>(1));
+    CHECK_EQ(ra.total_workers, 2);
+    CHECK_EQ(ra.construction_queue.size(), static_cast<size_t>(1));
+    CHECK_EQ(ra.construction_progress[0], 3);
+    CHECK(std::abs(ra.happiness - 0.75) < 1e-12);
+
+    const Settlement& rb = restored.settlements[1];
+    CHECK(std::abs(rb.garrison - 7.5) < 1e-12);
+    CHECK_EQ(rb.support_arrival_turn, 12);
+    CHECK_EQ(rb.support_source_settlement_id, 0);
+
+    CHECK_EQ(restored.tiles.size(), static_cast<size_t>(3));
+    CHECK(restored.tiles.count(7) == 1);
+    CHECK(restored.tiles.count(42) == 1);
+    CHECK(restored.tiles.count(1001) == 1);
+    CHECK_EQ(restored.max_territory_size, 3);
+    CHECK(reader.eof());
+}
+
+TEST_CASE(serialize_states_share_one_snapshot) {
+    PopulationState population;
+    population.food = 88.5;
+    population.max_population = 900;
+
+    EconomyState economy;
+    economy.gold = 250.0;
+
+    PoliticsState politics;
+    politics.stability = 55.0;
+    politics.tax_rate = 0.2;
+    politics.cohesion = 0.5;
+
+    MemorySnapshotWriter writer;
+    write_snapshot_header(writer, kSnapshotSchemaVersion);
+    PopulationStateSerializer(population).serialize_into(writer);
+    EconomyStateSerializer(economy).serialize_into(writer);
+    PoliticsStateSerializer(politics).serialize_into(writer);
+
+    MemorySnapshotReader reader(writer.bytes());
+    uint32_t version = 0;
+    CHECK(read_snapshot_header(reader, version));
+    CHECK_EQ(version, kSnapshotSchemaVersion);
+
+    PopulationState restored_population;
+    PopulationStateSerializer(restored_population).deserialize_from(reader);
+    EconomyState restored_economy;
+    EconomyStateSerializer(restored_economy).deserialize_from(reader);
+    PoliticsState restored_politics;
+    PoliticsStateSerializer(restored_politics).deserialize_from(reader);
+
+    CHECK(std::abs(restored_population.food - 88.5) < 1e-12);
+    CHECK_EQ(restored_population.max_population, 900);
+    CHECK(std::abs(restored_economy.gold - 250.0) < 1e-12);
+    CHECK(std::abs(restored_politics.stability - 55.0) < 1e-12);
+    CHECK(reader.eof());
+}
+
+TEST_CASE(memory_snapshot_rejects_string_overrun) {
+    // A declared string length larger than the remaining buffer must be
+    // rejected, not used to index past the end.
+    MemorySnapshotWriter writer;
+    writer.write_u32(0xFFFFFFFFu);
+    MemorySnapshotReader reader(writer.bytes());
+
+    bool threw = false;
+    try {
+        reader.read_string();
+    } catch (const std::runtime_error&) {
+        threw = true;
+    }
+    CHECK(threw);
+}
