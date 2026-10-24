@@ -69,5 +69,12 @@ Entries discovered by the Agent during task execution should follow this format:
 - Category: Operations & Deployment
 - Instructions:
   - 异地备份仓库：`https://github.com/TheTwo-Dual/planetes-civilzation-engine.git`（private），GitHub 用户 `TheTwo-Dual`。
-  - 本地工作区默认无 `git remote`；push 前需自行 `git remote add origin`。
+  - 远程 `origin` 已配置；开发主分支为 `main`。
   - 2026-10-24 恢复快照：Phase 0-5 + Bug 1-8，`make test` 为 `checks=881 failures=0`，golden 13/13 SAME，指纹 `turns=500 sim_seed=12345 map_seed=12345 files=13 hash=c7a62a08dbbd177d`。
+
+[User Instruction Summary]
+- Date: 2026-10-24
+- Context: 恢复快照已推送后，明确后续开发与备份流程
+- Instructions:
+  - 以后的开发和提交直接在 `main` 分支上进行。
+  - 每次 commit 后都 push 到远程 `origin`。
