@@ -62,3 +62,12 @@ Entries discovered by the Agent during task execution should follow this format:
   - 回归基线：`Civilization/tools/baseline.sh capture|update|check`；`update`（等同 `capture`）用于行为修复后重设金标准；默认 `BASELINE_TURNS=500`、`BASELINE_SIM_SEED=12345`、`MAP_SEED=12345`；每次运行输出指纹 `turns/sim_seed/map_seed/files/hash16` 供前后对比；金标准存于 `Civilization/tools/baseline/golden/`（当前 13 文件，指纹 `hash=c7a62a08dbbd177d`）。
   - `worldmap.bin`、`worldmap_rivers.bin`、`build/`、`output/` 均不入库，由 `Civilization/.gitignore` 忽略。
   - 修改 `Kingdom.h` 等核心头文件后必须全量重编译；Makefile 已启用 `-MMD -MP` 头文件依赖跟踪与 `-include $(DEPS)`，`clean` 可用。改动结构体字段顺序会改变对象布局，若混用旧目标文件会出现读写错位并导致段错误。
+
+[Project Knowledge Summary]
+- Date: 2026-10-24
+- Context: Discovered by Agent while backing up the restored Phase 0-5 + Bug 1-8 snapshot to GitHub
+- Category: Operations & Deployment
+- Instructions:
+  - 异地备份仓库：`https://github.com/TheTwo-Dual/planetes-civilzation-engine.git`（private），GitHub 用户 `TheTwo-Dual`。
+  - 本地工作区默认无 `git remote`；push 前需自行 `git remote add origin`。
+  - 2026-10-24 恢复快照：Phase 0-5 + Bug 1-8，`make test` 为 `checks=881 failures=0`，golden 13/13 SAME，指纹 `turns=500 sim_seed=12345 map_seed=12345 files=13 hash=c7a62a08dbbd177d`。
