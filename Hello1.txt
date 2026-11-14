@@ -1,0 +1,1179 @@
+Hello1.txt
+planetes-civilzation-engine 全源码状况说明书
+版本对应提交：G2 物价平滑与均值回归（本轮）/ 文档同步本轮
+撰写目的：读完本文即可在不打开源码的前提下理解全部结构、接口、数据与行为，并正确组织修改任务。
+
+==============================================================================
+0. 如何使用这份文档
+==============================================================================
+
+0.1 本文覆盖范围
+- 仓库根：当前工作区
+- 模拟器主体：当前工作区/Civilization
+- 架构迁移记录：当前工作区/.monkeycode/specs/civilization-architecture-decoupling/migration-log.md
+- 行为备忘：当前工作区/.monkeycode/MEMORY.md
+- 不覆盖：世界地图生成器内部算法的每一行（生成器在「所需的其他文件」目录，GBK 路径；模拟器只消费 600x600、BUFFER=0 的 worldmap.bin）
+
+0.2 修改代码前必读的硬约束
+1. 绝大多数 Civilization/*.h *.cpp 是 GBK。用会转码的编辑器直接改中文注释/字符串会把基线打成乱码。ASCII 标识符可安全改。新 UTF-8 文件（TradeState.h、TradeSystem.*、contracts/*、war/*、tests/test_trade*.cpp）可按 UTF-8 编辑。
+2. 改 Kingdom.h 字段顺序等于改 ABI，必须 make clean 后全量重编译。
+3. 所有随机数必须走 GameContext.global_rng。插入/删除/重排任何 rand 调用都会改变 golden。
+4. 跨系统只读必须走 Query Adapter；跨系统写入走 Command 或本系统自己的 State。禁止直接翻别的系统内部容器，除非本文明确写了「遗留直写点」。
+5. 开发在 main；每次 commit 后 push origin。
+6. 回归：make -C Civilization test；Civilization/tools/baseline.sh check。当前金标准 17 文件，hash=6225b55d547b9489。
+
+0.3 语言与单位
+- 一回合 = 3 个月（MONTHS_PER_TURN=3）。
+- 地图像素一格 = 2500 km2（AREA_PER_TILE_KM2）。
+- 线性地块下标 = y * WORLD_WIDTH + x，WORLD_WIDTH=600。
+- 地图数组下标一律 [y][x]。
+- 外交矩阵 0..100，默认 50；性格 diplomacy 是 0..1。两者不是同一量纲。
+
+==============================================================================
+1. 项目定位与当前完成状态
+==============================================================================
+
+1.1 是什么
+C++14 单进程程序化文明模拟器，给文字 RPG「Planetes」提供世界史引擎。输入一张 600x600、24 层的 worldmap.bin 和一个仿真种子，输出一组确定性 .bin 快照（王国、道路、领土、历史、国际贸易）。
+
+1.2 当前版本线
+- Phase 0–5 架构解耦 + Bug 1–8：checks=881，golden 13 文件 hash=c7a62a08dbbd177d
+- Batch A：Bug 13 / 10 / 9
+- Trade T0–T5 已闭环（见第 16 章）
+- D：逻辑缺陷 1–4 + 每城 Active 商路上限 5
+- C：civsim-view.py 贸易快照消费工具
+- B：建筑 required_flags + 高级外交事件 Flag 门槛
+- A：MilitaryState 拆步/骑/弓，差异化招募，战斗克制，RPG 战报
+- E：科技驱动政体与宗教；E3 转型摩擦与一神异端
+- F：阶级与社会结构；F1 贵族/商人/教士；F2 间谍与反间谍
+- G：全球市场；G1 供需动态物价；G2 平滑与均值回归
+- 当前 make test：checks=1290 failures=0
+- 当前 golden：17 文件（含 trade.bin、kingdom_8.bin..kingdom_10.bin），指纹
+  turns=500 sim_seed=12345 map_seed=12345 files=17 hash=6225b55d547b9489
+- 远程：https://github.com/TheTwo-Dual/planetes-civilzation-engine.git ，分支 main
+- kSnapshotSchemaVersion = 7（G1 只改 TRADE v1 文本，不升 schema）
+
+1.3 Trade System 完成表
+
+阶段   提交      内容                                              测试     golden
+T0/T1  17a9994   稳定 Settlement.id、登记/对账、支援按 id、每回合 update_trade  908/0  13 文件不变
+T2     ecfd958   Chebyshev R=2 半径产出缓存                         924/0  不变
+T3     1aa4259   按 id 排序撮合、ITradeQuery、establish_trade_route 961/0  不变
+T4     c884397   战争/外交/废墟中断，条件解除后同一路线恢复           986/0  不变
+T5     078f195   Active 利润入账 + TRADE v1 snapshot                1000/0 改变，重捕 14 文件
+
+1.4 A/B/C/D 系统设计升级
+
+阶段  提交      内容                                                         测试      golden
+D1    4a1c33c   投降割让清定居点                                               不变路径
+D2    2d7d694   research 刷新 cached effects
+D3    c8af945   rebellion_risk_mod 与文明系数相乘
+D4    ff6bf07   building_cost_mod /= effect_mod，clamp [0.3,3.0]              改 golden
+      d03ae3b   缺陷后重捕
+C     6e77614   tools/civsim-view.py 消费 TRADE v1
+D限   b912ad7   每城 Active 商路上限 5                                        1087/0   19 文件后收敛
+B1    2edca85   BuildingData.required_flags；大学 printing 等                 1115/0   18 文件 da89f2f9
+B2    172f714   高级外交事件 Flag 门槛                                        1134/0   15 文件 3e54f422
+A1    4f879f9   MilitaryState 拆 infantry/cavalry/archers，army() 宏观读取   1139/0   SAME 3e54f422
+A2    736c4cd   成本步 2 / 骑 4 / 弓 3；AI 配比招募                           1152/0   9ae6841e
+A3    4c30d8e   步克弓 / 骑克步 / 弓克骑 系数 0.5                             1160/0   SAME 9ae6841e
+A4    1776170   格子易主 RPG 战报；王国文件军事倾向                           1166/0   15 文件 ccb1d5dc
+E1    673ffcb   GovernmentType 由科技驱动；王国文件政体行                     1179/0   15 文件 b4bad79b
+E2    92a6e51   ReligionType 由科技驱动；同异教外交；王国文件国教行           1192/0   14 文件 8ed39110
+E3    ae40ce7   政体转型摩擦（金/稳定门槛）；一神异端与正统仇恨               1212/0   SAME 8ed39110
+F1    43bb0d2   贵族/商人/教士影响力、红利与阶级冲突叛乱                     1231/0   14 文件 edc26345
+F2    fe96d71   情报点数、窃密/煽动/破坏后勤、反间谍曝光                     1257/0   16 文件 26ac9eaa
+G1    05910e4   全球供需动态物价；路线利润按市价；TRADE v1 追加 M 行         1265/0   19 文件 9d55fd68
+G2    本轮      物价平滑 20% + 均值回归 5%；高粮价抬农场权重；国际物价警示   1290/0   17 文件 6225b55d
+
+==============================================================================
+2. 仓库布局（每一个文件的职责）
+==============================================================================
+
+2.1 根目录
+- README.md / README.txt：一句话项目名。
+- Civilization/：模拟器。
+- .monkeycode/：代理记忆与规格。
+- 「所需的其他文件」：GBK 目录名，内含 Weather-Terrain.cpp（UTF-8）等地图生成相关。脚本用 glob ../*/Weather-Terrain.cpp 引用，不要手写 UTF-8 中文路径。
+
+2.2 Civilization 根文件
+
+Makefile
+  CXX=g++，-std=c++14 -I. -O2 -MMD -MP
+  LIB_SRCS = 除 Simulation.cpp 外的 *.cpp + contracts/*.cpp + war/*.cpp
+  目标：
+    app  -> build/civsim
+    test -> build/run_tests 然后立刻运行
+    clean 删除 build/
+  改头文件会靠 .d 依赖自动重编；Kingdom.h 结构体顺序变化仍建议 clean。
+
+.gitignore：build/、worldmap.bin、worldmap_rivers.bin、output/ 不入库。golden 在 tools/baseline/golden/，入库。
+
+Constants.h     世界尺寸、上限、Balance::、FeatureToggle::
+Enums.h         全部枚举（生物群系、地形、建筑、科技、事件、效果、条件、图层、TroopType）
+Types.h/.cpp    Position、Effect、Condition、Commander、Settlement、KingRecord、EventRecord、Ruin、WarState
+Kingdom.h/.cpp  王国 + 全部嵌套 State + CachedModifiers + update_cached_effects
+GameContext.h/.cpp  运行时地图、矩阵、事件队列、RNG、TradeState
+GlobalState.h   空壳，只 include GameContext.h，兼容旧 include
+WorldData.h/.cpp 24 层 float 网格
+TradeState.h    贸易数据（UTF-8）
+TradeSystem.h/.cpp 贸易逻辑与 snapshot（UTF-8）
+BuildingData.h  建筑表行
+TechData.h      科技表行
+DataRegistry.h/.cpp 全局建筑/科技/事件模板/名字池，init_data_registry()
+Common.h/.cpp   线性下标、余弦、apply_one_effect/apply_effects、evaluate_condition、format_time、building_name
+KingdomFactory.h/.cpp 创国、首国、动态建国、人名/国名
+Simulation.h/.cpp 回合循环 + main（GBK）
+Logger.h/.cpp   控制台日志开关与捕获
+AIDecision.h/.cpp 确定性 AI 效用
+SystemCalc.h/.cpp 科技/战争纯函数
+EconomySystem.* 资源、退化、征兵、冷却
+PopulationSystem.* 驻军、增长、废弃城、城管
+TerritorySystem.* 扩张、新城、废墟
+TechSystem.* 研究、传播
+PoliticsSystem.* 政体转型、宗教/异端、阶级、稳定、凝聚力、叛乱、革命、国王死亡、文明等级、灭亡
+DiplomacySystem.* 外交、同盟、国际事件、税率 AI
+EspionageSystem.* 情报点数、反间谍、窃密/煽动/破坏
+WarSystem.* 战争编排、支援、投降、世界大战检测
+RoadSystem.* A*、道路、补给站
+CultureSystem.* 文化扩散、控制度恢复
+EventSystem.* 事件模板、灾害、恢复
+OutputSystem.* 王国/道路/领土/历史输出（GBK 中文）
+
+worldmap.bin / worldmap_rivers.bin：运行输入，gitignored。基线脚本在缺失时用 tools/gen_worldmap.sh 生成。
+
+2.3 contracts/（全部 UTF-8）
+IKingdomQuery.h IWorldQuery.h IWarQuery.h IDiplomacyQuery.h ITradeQuery.h
+IGameCommand.h（含 CommandStatus/CommandResult）
+ISerializable.h（SnapshotWriter/Reader，schema v5）
+MemorySnapshot.h 内存后端
+StateSerializers.h 各 State 的 ISerializable 适配
+ContractAdapters.h/.cpp Query 适配器
+GameCommandAdapter.h/.cpp Command 适配器
+DefinitionTable.h 编译期稠密表
+BalanceTable.h BalanceKey / BalanceCountKey / kAgeMortality
+
+2.4 war/（UTF-8，纯计算，无 GameContext 依赖）
+CombatContext.h  CombatInputs（含双方三兵种）/CombatResult/Casualty*/ExhaustionInputs；compute_effective_army
+AttackCalc.*     compute_attack_power，0 次 RNG
+DefenseCalc.*    compute_defense_power，0 次 RNG
+CombatResolver.* resolve_combat，恰好 2 次 RNG
+CasualtyCalc.*   compute_casualties，恰好 2 次 RNG
+ExhaustionUpdater.* compute_exhaustion_delta，恰好 1 次 RNG
+
+2.5 tests/
+test_framework.h  TEST_CASE / CHECK / CHECK_EQ
+test_main.cpp     运行全部用例
+其余见第 18 章。当前 124 个 TEST_CASE，1290 个 CHECK。
+
+2.6 tools/
+baseline.sh       capture|update|check
+gen_worldmap.sh   生成 600x600 BUFFER=0 的 worldmap.bin
+dump_trade.py     解析 TRADE v1（latin-1，因为城名是 GBK 字节；含 M 物价行）
+civsim-view.py    贸易快照消费：summary / routes / ruins；按 M 行市价估利润
+baseline/golden/  17 个金标准文件
+
+==============================================================================
+3. 构建、运行、测试、基线
+==============================================================================
+
+3.1 构建
+  make -C Civilization app
+  产物：Civilization/build/civsim
+
+3.2 运行契约
+  工作目录必须同时有 worldmap.bin 和 output/
+  cd <run_dir> && build/civsim <sim_seed> <max_turns> [--no-log|--quiet|--log]
+  默认种子 Constants.h SIMULATION_RANDOM_SEED=12345
+  argv[1] 会 ctx.global_rng.seed(sim_seed)
+  地图必须 600x600、24 层、magic WORLDMAPBIN、BUFFER_SIZE=0
+
+3.3 测试
+  make -C Civilization test
+  当前：checks=1290 failures=0
+  框架是自研的，不是 gtest。CHECK 失败会记 failures 但继续跑完。
+
+3.4 基线
+  Civilization/tools/baseline.sh capture|update|check
+  环境变量：BASELINE_TURNS=500，BASELINE_SIM_SEED=12345，MAP_SEED=12345
+  流程：make app -> 若无 worldmap.bin 则 gen_worldmap.sh -> 在临时目录跑 civsim seed turns --no-log -> 比对 tools/baseline/golden/*
+  compare 对每个 golden 文件输出 SAME / DIFF / MISSING；对 run 多出来的文件输出 EXTRA
+  指纹：turns/sim_seed/map_seed/files/sha256前16位，对 output/ 下所有文件按 LC_ALL=C 排序后拼接再哈希
+  当前指纹：turns=500 sim_seed=12345 map_seed=12345 files=17 hash=6225b55d547b9489
+  17 个文件：fallen_kingdoms.bin history.bin international.bin kingdom_0.bin .. kingdom_10.bin roads.bin territory.bin trade.bin
+  G2 为 17 文件 hash=6225b55d547b9489；G1 为 19 文件 hash=9d55fd687107fa5d；F2 为 16 文件 hash=26ac9eaa8f42f997
+  行为改变并确认可解释后用 update 重捕，不要用 check 的 DIFF 当失败恐慌。
+
+3.5 查看贸易快照
+  python3 Civilization/tools/dump_trade.py Civilization/tools/baseline/golden/trade.bin
+  python3 Civilization/tools/civsim-view.py summary Civilization/tools/baseline/golden/trade.bin
+  用 latin-1 读，因为 S 行的 name 是 GBK 城名原字节。
+
+==============================================================================
+4. 架构原则（改任何代码都要遵守）
+==============================================================================
+
+4.1 状态解耦
+每个系统有自己的 State 结构。Kingdom 只是这些 State 的值类型容器，不是上帝对象。贸易是唯一不进 Kingdom 的系统状态：TradeState 挂在 GameContext。
+
+4.2 依赖倒置
+系统间只读走接口：
+  IWarQuery IDiplomacyQuery IKingdomQuery IWorldQuery ITradeQuery
+实现是 Adapter，包一层 GameContext 或 Kingdom。系统类本身不继承这些接口。
+
+4.3 数据驱动
+建筑、科技、事件效果全部登记在 DataRegistry。逻辑层查表执行。高频平衡常量另有编译期 DefinitionTable（BalanceTable.h），四条主线（War/Economy/Politics/Population 及 war/*）应走 kBalanceDefinitions.at(BalanceKey::X)。其余系统仍可直接读 Balance::。
+
+4.4 单一职责
+战斗判定拆成 AttackCalc / DefenseCalc / CombatResolver / CasualtyCalc / ExhaustionUpdater。WarSystem::process_wars 只编排与写回。
+
+4.5 面向接入的契约
+对外读写：Query 读、Command 写。Command 必须校验，失败零副作用。CommandResult 默认 Rejected，禁止「忘了赋值变成成功」。
+
+4.6 遗留直写点（Phase 1 退出时明确保留，改这些要知道你在碰共享可变状态）
+- ownerMap / controlMap / cultureMap / roadMap 的赋值（占领、投降、修路）
+- warMatrix / warStateMatrix 的赋值（宣战、议和、加入战争）
+- DiplomacySystem 对自己的 allianceMatrix / diplomacyMatrix 的访问
+这些不是「可以随便直写」的许可证，是「目前还没迁到 Command」的清单。新增跨系统写，走 Command。
+
+==============================================================================
+5. 数据存储全景
+==============================================================================
+
+5.1 三块互不嵌套的数据根
+A. WorldData world          24 层地理，Simulation 局部变量，传引用给系统
+B. GameContext ctx          共享地图、矩阵、RNG、事件、贸易
+C. vector<Kingdom> kingdoms 每个王国的领域状态
+
+改 A 不影响对象布局。改 B/C 的字段顺序要全量重编。
+
+5.2 地块所有权如何表示
+- ctx.ownerMap[y][x] = kingdom id，-1 无主
+- ctx.controlMap[y][x] = 0..1 控制度
+- k.territory.tiles = 该国拥有的线性下标集合（与 ownerMap 应对齐）
+- 占领时必须同时改 ownerMap、controlMap、tiles；漏一项会让扩张/战争/贸易产出算错
+
+5.3 人口存在哪
+- 权威人口：Settlement.population 以及 Settlement.age_groups（9 档，和应为人口）
+- Kingdom.population.food / max_population 是全国食物和容量，不是人口数
+- Kingdom.total_population() 是各城 population 之和
+- Bug 1 修复后，食物分母用死亡结算前的全国人口 total_pop_for_food，循环中途不重算
+
+5.4 金币存在哪
+- 权威：Kingdom.economy.gold，上限 MAX_GOLD=100000
+- 贸易 T5 只做加法：k.economy.gold += amount，再 clamp MAX_GOLD
+- 禁止改 EconomySystem 内部公式来「接入贸易」；贸易在 update_trade 末尾单独加
+
+5.5 随机数
+唯一引擎：ctx.global_rng，类型 mt19937。
+构造时用 SIMULATION_RANDOM_SEED，main 再用 CLI 种子 reseed。
+任何新的 uniform 抽签都会改变后续全部历史。需要随机且不想动基线：不要在 T0–T4 路径抽；T5 已承诺不抽。
+
+==============================================================================
+6. 枚举全集（改表必须同步 DataRegistry）
+==============================================================================
+
+6.1 地理
+Biome（0..NUM_BIOMES-1）：CORAL_REEF, SHALLOW_OCEAN, MID_OCEAN, DEEP_OCEAN, ABYSS, SEA_ICE, DESERT, SAVANNA, GRASSLAND, DECID_FOREST, MIXED_FOREST, BOREAL_FOREST, RAINFOREST, WETLAND, MOUNT_GRASS, MOUNT_TUNDRA, BARE_ROCK, GLACIER, SNOW_PLAINS, SNOW_FOREST, SNOW_BOREAL, TUNDRA, ICE_CAP
+TerrainClass：ABYSS, DEEP_OCEAN, MID_OCEAN, SHALLOW_OCEAN, COASTAL_PLAIN, LOW_PLAIN, HILL, PLATEAU, MOUNTAIN, HIGH_MOUNTAIN
+VegetationClass：NONE, DESERT, GRASS, FOREST, RAINFOREST, BOREAL, TUNDRA, ICE, WETLAND
+CoastType：NONE=-1, SAND=0, CLIFF=1, FJORD=2, MARSH=3
+VolcanicActivity：NONE, DORMANT, ACTIVE
+WildlifePotential：NONE, LOW, MEDIUM, HIGH
+BedrockType：SEDIMENTARY, GRANITE, BASALT, LIMESTONE, METAMORPHIC, VOLCANIC, SERPENTINE
+
+6.2 图层 LayerIndex（与 WORLD_LAYERS=24、all_layer_names 锁死）
+0 ELEVATION  1 TEMP  2 PRECIP  3 BIOME  4 LAND_OCEAN  5 TERRAIN
+6 VEGETATION 7 SOIL_FERT  8 MINERAL  9 BEDROCK  10 GROUNDWATER  11 COASTTYPE
+12 VOLCANIC  13 WILDLIFE  14 WIND_U  15 WIND_V  16 PET  17 SLOPE
+18 ARIDITY   19 NPP  20 CRUST_THICK  21 DIST_OCEAN  22 CONTINENTALITY  23 MOISTURE
+加图层必须：枚举、WORLD_LAYERS、TOTAL_LAYERS、all_layer_names、重新生成 worldmap.bin，四者一起改。
+
+6.3 建筑 BuildingType（0 起连续到 NUM_BUILDING_TYPES-1）
+农：FARM GRANARY IRRIGATION_DITCH WINDMILL GREENHOUSE
+商：MARKET MARKET_SQUARE TRADING_POST MINT GUILD_HALL WAREHOUSE TAVERN
+军：BARRACKS TRAINING_GROUND ARCHERY_RANGE STABLE SIEGE_WORKSHOP WALL FORTRESS WATCHTOWER MOAT
+科：ACADEMY LIBRARY UNIVERSITY OBSERVATORY SAGE_HALL
+文：TEMPLE CATHEDRAL THEATER ARENA MONUMENT
+卫：HOSPITAL ORPHANAGE BATHHOUSE AQUEDUCT WELL
+海：HARBOR SHIPYARD LIGHTHOUSE FISHERY
+矿：MINE
+新增建筑：在此枚举末尾、NUM 之前插入，并在 DataRegistry.cpp 加 BuildingData 行（type/name/category/cost/maintenance/max_per_settlement/effects/tags/required_flags）。required_flags 默认空；非空则建造候选循环无对应 Flag 就跳过。门槛：SIEGE_WORKSHOP→gunpowder，UNIVERSITY→printing，OBSERVATORY→astronomy，MINT/GUILD_HALL→banking，AQUEDUCT→sanitation。天文导航用真实串 astronomy。
+
+6.4 科技 TechID（ORAL_TRADITION=0 .. NUM_TECHS-1）
+通识：ORAL_TRADITION PRIMITIVE_COUNTING WRITING MATHEMATICS PHILOSOPHY LOGIC RHETORIC EDUCATION
+农：SLASH_BURN PLOUGH_AND_DRAUGHT TERRACE_FARMING THREE_FIELD_SYSTEM FERTILIZER_APPLICATION AGRICULTURAL_REVOLUTION VINEYARD_CULTIVATION OLIVE_CULTIVATION
+工：STONEWORKING ARCH_STRUCTURE WATER_MILL BLAST_FURNACE PRECISION_CLOCKWORK MINING_TECHNIQUES METALLURGY MACHINERY
+军：TRIBAL_WARRIORS BRONZE_WEAPONS MILITARY_DRILL IRON_WEAPONS CAVALRY_TAMING SIEGE_ENGINEERING GUNPOWDER PROFESSIONAL_ARMY FORTIFICATION_TECHNIQUE NAVAL_WARFARE
+海：CANOE LATEEN_SAIL ASTRONOMICAL_NAVIGATION CARAVEL PORT_HARBOR_TECH DEEP_SEA_FISHING COMPASS
+经：BARTER WEIGHTED_CURRENCY COINAGE EARLY_BANKING GUILD_SYSTEM CHARTER_COMPANY MERCANTILISM FREE_TRADE ACCOUNTING
+文：TOTEMISM POLYTHEISM MONOTHEISM SCRIPTURE RENAISSANCE_HUMANISM ART_PATRONAGE EPIC_POETRY
+政：TRIBAL_COUNCIL CUSTOMARY_LAW STATUTORY_LAW BUREAUCRACY CENTRALIZATION FEUDALISM REPUBLICANISM ABSOLUTISM NATIONALISM CONSTITUTIONALISM DEMOCRACY IMPERIAL_ADMINISTRATION
+医：HERBALISM PUBLIC_SANITATION ANATOMY SURGERY EPIDEMIOLOGY PHARMACOPOEIA
+交叉：ALCHEMY PRINTING_PRESS
+新增科技：枚举 + DataRegistry TechNode（prerequisites/era/weight/effects/conflicts/required_flags）。研究命令会查前置、冲突、旗标。
+
+TechEra：ANCIENT CLASSICAL MEDIEVAL RENAISSANCE
+
+6.5 效果与条件
+EffectStat：FOOD GOLD STABILITY POPULATION ARMY RESEARCH_POINTS，以及各类 *_MOD，UNLOCK_FLAG TRIGGER_EVENT DIPLOMACY SOIL_DEGRADE_PROB MORTALITY_MOD
+ConditionStat：FOOD GOLD POPULATION ARMY STABILITY TECH_LEVEL FOOD_PER_POP AT_PEACE AT_WAR HAS_BUILDING HAS_TECH CULTURE_SIMILARITY CIVILIZATION_LEVEL TURN TAX_RATE HAS_FLAG
+
+apply_one_effect 只改 CachedModifiers。
+apply_effects 另外处理一次性：FOOD->population.food，GOLD->economy.gold，STABILITY 夹紧，POPULATION（|v|<=1 相对否则绝对分摊），ARMY，RESEARCH_POINTS->tech.level，CULTURE_CHANGE_MOD，UNLOCK_FLAG，TRIGGER_EVENT（REVOLUTION/REFORM/TECH_REVOLUTION）。
+
+新定性效果：加 EffectStat + 在 apply_one_effect 或 update_cached_effects 加分支，否则登记了也不会生效。
+
+6.6 事件
+EventType：POLITICAL ECONOMIC SOCIAL DISASTER INTERNATIONAL WAR FOUNDATION EXTINCTION ROAD CULTURAL TECHNOLOGICAL RELIGIOUS MIGRATION
+InternalEventType：REBELLION REVOLUTION KING_DEATH SURRENDER WAR_DECLARED ALLIANCE_BROKEN ALLIANCE_FORMED PEACE_OFFER PEACE_ACCEPTED TRADE_PROSPERITY CIVILIZATION_UPGRADE CIVILIZATION_DOWNGRADE DIPLOMATIC_EVENT DISASTER_OCCURRED TECH_UNLOCKED
+
+6.7 贸易枚举（TradeState.h）
+TradeGood：Food Metal Wood
+RouteStatus：Active=0 Interrupted=1 Closed=2
+InterruptReason：None=0 War=1 Diplomacy=2 RoadBroken=3 SettlementFallen=4
+TradeEventType：Established=0 Interrupted=1 Resumed=2 Closed=3
+RoadBroken 在枚举里，T0–T5 从不置位（空 roadMap 会误中断全部路线）。
+
+6.8 兵种 TroopType（Enums.h）
+INFANTRY=0 CAVALRY=1 ARCHERS=2
+招募命令默认 INFANTRY。成本 Balance::COST_INFANTRY=2 / COST_CAVALRY=4 / COST_ARCHERS=3。
+克制 Balance::TROOP_COUNTER_INF_VS_ARC / CAV_VS_INF / ARC_VS_CAV 均为 0.5（步克弓、骑克步、弓克骑）。
+
+==============================================================================
+7. 核心类型字段（Types.h）
+==============================================================================
+
+Position：int x=0, y=0；== !=；hash = hash(x) ^ (hash(y)<<1)
+
+Effect：EffectStat stat; double value; int duration=0; string target="self"; double chance=1.0; string tag
+
+Condition：ConditionStat stat; string op; double value_num=0; bool value_bool=true; string value_str; bool has_value_num/has_value_bool
+三个重载构造：数值 / bool / 字符串
+
+Commander：name; double aggression, caution; int wins=0, losses=0; bool active=true
+
+Settlement（权威城市对象，活在 Kingdom.territory.settlements）
+  int id = -1                    必须由 found_settlement 分配，禁止手写正 id 当新建
+  Position pos
+  int population                 构造函数写入
+  bool is_capital
+  string name
+  double political_weight, military_weight
+  double garrison = 0
+  int support_arrival_turn = -1
+  int support_source_settlement_id = -1    支援按稳定 id，不再按向量下标
+  vector<BuildingType> buildings
+  vector<int> age_groups         长度 AGE_GROUP_COUNT=9
+  unordered_map<BuildingType,int> assigned_workers
+  int total_workers = 0
+  vector<BuildingType> construction_queue
+  vector<int> construction_progress
+  double happiness = 50
+方法：init_age_groups, age_population（每档 10% 进入下一档）, get_total_pop, init_workers（人口*0.6，每建筑 1 工人）, assign_worker_to_building, advance_construction, get_build_turns_for_type = BASE_BUILD_TURNS*(1+pop*BUILD_TIME_POP_WEIGHT) 上限 MAX_BUILD_TURNS, update_happiness
+构造函数不设置 id。
+
+KingRecord：name; reign_start_turn; reign_end_turn=-1
+
+EventRecord：turn; timestamp; EventType type; primary_kingdom_id; involved_kingdom_ids; description; is_international; x=-1 y=-1
+
+Ruin：x y; danger; wealth; name; origin_kingdom_id=-1
+
+WarState（成对，存在 ctx.warStateMatrix[a][b]）
+  start_turn=-1; exhaustion=0; offered_peace=false; peace_offer_turn=-1
+
+==============================================================================
+8. Kingdom 对象布局（字段顺序即 ABI）
+==============================================================================
+
+声明顺序，插字段只能追加到末尾或接受全量重编：
+
+id=-1
+name
+culture                 CultureState  values[4] 工厂写入约 0.5±0.1，默认未初始化
+territory               settlements, tiles, max_territory_size=0
+military                infantry=0, cavalry=0, archers=0, commanders；宏观 army()=三者之和
+economy                 gold=0
+population              food=0, max_population=0
+politics                stability=80, tax_rate=0.2, cohesion=60
+tech                    level=1.0, owned 空
+personality             五项均 0.5
+alive=true
+establish_turn=0
+death_turn=-1
+death_reason
+last_auto_settlement_turn=-999
+war                     timer=0, peace_timer=0, total_wars=0, in_world_war=false
+active_cmd_index=0
+civilization            level=0 points=0 health=1 effect_mod=1 两个 timer=0
+ruler                   name空 age=30 history/recent_names 空
+diplomacy               allies 空
+unlocked_flags
+domain_urgency / domain_progress     AI 研究偏好
+mods                    CachedModifiers，每回合重算，不要当持久状态用
+road_tiles / supply_stations         线性下标
+disaster                npp_penalty / soil_penalty，key=线性下标
+
+方法：
+  get_capital_position() 第一个 is_capital，否则 (-1,-1)
+  total_population() 各城 population 之和
+  has_coastal_settlement() 当前实现是 !settlements.empty()（不是真的查海岸）
+  get_mortality_rate() clamp(0.010 * mods.mortality_mod, 0, 0.5)
+  has_flag(string)
+  effective_tech() = tech.level * (1 + civ.level * 0.2)
+  effective_diplomacy() clamp(personality.diplomacy + mods.diplomacy_mod, 0, 1)
+  update_cached_effects(ctx) 见 8.1
+
+create_kingdom 随后覆盖：gold 1000, food 1000, infantry 120（cavalry/archers 保持 0），stability 80, tax 0.2, tech 1.0，一座首都人口 80（NEW_SETTLEMENT_INITIAL_POP 顶层常量，注意 Balance::NEW_SETTLEMENT_POP=50 是另一套，工厂首都用 80）。
+动态新国再覆盖为 NEW_KINGDOM_*：gold 200 food 200 infantry 30 stability 55。
+
+8.1 update_cached_effects 精确步骤
+1. 全部 mods 复位到默认（乘性 1.0，加性 0.0）
+2. 扫描所有定居点建筑 + 已拥有科技，apply_one_effect 累加
+3. 按 unlocked_flags 加旗标奖金（banking gold_mod+0.05，coinage tax+0.03，bureaucracy tax+0.04，harbor_tech gold+0.03，caravel gold+0.05，crop_rotation soil_degrade-0.30，terrace_farming soil-0.10，heavy_plow food+0.05，agrarian pop_cap+0.05，sanitation/anatomy/surgery/epidemiology 降死亡率，alchemy/printing/humanism 加研究，drilled 军力+0.05，siege_engineering 攻+0.05，fortified 防+0.05，naval_warfare 攻+0.03，gunpowder 攻+0.10，professional_army 维护-0.10，feudal 维护-0.05，centralized/constitutional 叛乱风险-0.05，democracy 稳定回复+0.10，organized_religion 稳定回复+0.05，compass 道路速度+0.03）
+4. mortality_mod 夹到 [0.2, 2.0]
+5. rebellion_risk_mod *= 1+(1-effect_mod)*0.5（与科技/旗标贡献相乘，不再覆盖）
+6. food/gold/military/research/research_points_flat/growth/defense/attack/tax/road_speed/maintenance 再乘 civilization.effect_mod；building_cost_mod /= effect_mod 后 clamp [0.3, 3.0]
+7. UNLOCK_FLAG 标签同步进 unlocked_flags
+
+growth_mod 在效果扫描后有下限 0.6，再乘 civ.effect_mod。
+
+TRADE_MOD 效果加到 gold_mod，不是独立字段。WAR_LOOT_MOD 以 0.5 系数加到 military_mod。
+
+==============================================================================
+9. GameContext
+==============================================================================
+
+字段：
+  ownerMap[y][x] int          -1 无主
+  controlMap[y][x] double     0..1
+  cultureMap[y][x] array<double,4>
+  roadMap[y][x] int           0 无路
+  warMatrix[a][b] int         0/1，对称写入
+  warStateMatrix[a][b] WarState
+  allianceMatrix[a][b] bool
+  diplomacyMatrix[a][b] double 0..100 默认 50
+  globalEventLog vector<EventRecord>
+  eventQueue queue<InternalEvent>
+  global_rng mt19937
+  trade TradeState
+
+InternalEvent：type, kingdom_id, target_id, value, turn, sub_type, extra_data
+
+构造：global_rng(SIMULATION_RANDOM_SEED)
+init_maps(w,h)：四张地图填默认，并 clear warMatrix 与 allianceMatrix（不碰 warState/diplomacy/trade）
+resize_matrices(n)：每次建国后调用。把战争/同盟/战争状态/外交矩阵扩到 n x n。新单元格：war=0，alliance=false，WarState()，diplomacy=50
+
+地图尺寸永远 600x600。矩阵尺寸 = 当前王国数（含已灭亡，id 不复用，所以矩阵只增不缩）。
+
+==============================================================================
+10. WorldData
+==============================================================================
+
+存储：vector<float> data，下标 (layer * height + y) * width + x
+get/set 用 double。inside(x,y) 为 [0,width) x [0,height)
+
+load_world：
+  优先二进制：11 字节 magic "WORLDMAPBIN"，int32 gen_w gen_h num_layers
+  要求 num_layers==24，且裁掉 BUFFER 后等于 600x600
+  每层：uint16 名长 + 名字 + gen_w*gen_h 个 double
+  失败再试文本：首行 WORLDMAP
+失败则 Simulation 中止。
+
+is_land：elevation > 0
+is_habitable：陆地，且 biome 不是 ICE_CAP/GLACIER，地形不是 HIGH_MOUNTAIN
+
+WorldData 不在 GameContext 里。灾害会改 world 的 NPP/土壤，并在 Kingdom.disaster 记惩罚，恢复时按惩罚表加回去。
+
+==============================================================================
+11. 常量与开关（改数值的正确入口）
+==============================================================================
+
+11.1 世界与上限
+WORLD_WIDTH=HEIGHT=600，BUFFER_SIZE=0，WORLD_LAYERS=24，CULTURE_DIM=4
+MAX_TURNS=20000，MONTHS_PER_TURN=3
+INITIAL_KINGDOMS=1，MAX_KINGDOM_COUNT=30，MAX_SETTLEMENTS_PER_KINGDOM=200
+ARMY_POP_RATIO_LIMIT=0.3，ARMY_BASE_LIMIT=50
+MAX_GOLD=1e5，MAX_FOOD=1e5，MAX_ARMY=5e4，MAX_POPULATION=1e6
+MAX_STABILITY=100，MAX_TECH_LEVEL=10，MAX_CIVILIZATION_LEVEL=10
+SIMULATION_RANDOM_SEED=12345
+
+11.2 每回合动作上限
+MAX_EXPANSION_PER_TURN=10
+MAX_NEW_SETTLEMENT_PER_TURN=1
+MAX_BUILDINGS_PER_TURN=2
+MAX_RESEARCH_TRIGGER_PER_TURN=3
+MAX_ROAD_BUILD_PER_TURN=1
+MAX_DOMESTIC_EVENTS_PER_TURN=3
+MAX_HIDDEN_EVENTS_PER_TURN=1
+MAX_DISASTERS_PER_TURN=1
+
+11.3 两套道路常量（不要混用）
+顶层：ROAD_MAINTENANCE_PER_TILE=0.5，ROAD_BUILD_COST_BASE=5，SLOPE_FACTOR=20，ASTAR_SLOPE=10，ASTAR_MAX_NODES=5000
+Balance：ROAD_MAINTENANCE=0.1，ROAD_COST_BASE=3，ROAD_COST_SLOPE=0.1，ROAD_ASTAR_SLOPE=2.0
+逻辑层走哪套以该 .cpp 的引用为准；四条主线应走 BalanceTable。
+
+11.4 两套新城人口
+顶层 NEW_SETTLEMENT_INITIAL_POP=80（工厂首都）
+Balance::NEW_SETTLEMENT_POP=50
+改「出生人口」要先确认调用点。
+
+11.5 FeatureToggle
+RUINS=true ROADS=true ALLIANCES=true DYNAMIC_KINGDOMS=true RESOURCE_DEGRADATION=true
+ENABLE_CONSOLE_LOG=true
+DEBUG_MODE=0
+  0 只写 .bin
+  1 .bin + .txt
+  2 只 .txt，stdout 另存 output/console.txt
+trade.bin 由 TradeSystem 直接 ofstream 写，不受 DEBUG_MODE 分叉，永远是 dir/trade.bin。
+
+11.6 外交量纲
+性格 diplomacy 0..1，effective_diplomacy 同。
+矩阵 diplomacyMatrix 0..100，DEFAULT_DIPLOMACY=50。
+贸易门槛 kDiplomacyThreshold = 50，用的是矩阵，不是 0..1 性格。
+
+11.7 给四条主线加新平衡项的步骤
+1. Constants.h Balance:: 加常量
+2. BalanceTable.h 的 BalanceKey 枚举按稠密 0..N-1 追加（COUNT 前）
+3. kBalanceEntries 同步追加，static_assert entries_are_dense
+4. 逻辑改为 kBalanceDefinitions.at(BalanceKey::X)
+5. tests/test_definition_table.cpp 会因完备性断言失败，按新项补
+
+==============================================================================
+12. 契约层 API（接入层只准走这里）
+==============================================================================
+
+12.1 CommandResult
+status: Ok / Rejected / InvalidArgument / UnknownKingdom
+默认构造：Rejected "unspecified"
+ok() / rejected(reason) / invalid(reason) / unknown_kingdom()
+success() 等价 status==Ok
+被拒绝的命令不得改任何状态。
+
+12.2 IGameCommand（GameCommandAdapter 实现）
+构造：GameCommandAdapter(GameContext& ctx, vector<Kingdom>& kingdoms)
+
+set_tax_rate(kingdom_id, rate)
+  死/未知 -> UnknownKingdom
+  rate 不在 [0.05, 0.5] -> InvalidArgument "tax rate out of range"
+  写 politics.tax_rate，无金币
+
+recruit(kingdom_id, count, TroopType type = INFANTRY)
+  count<=0 -> InvalidArgument
+  army()+count > pop*0.3+50 -> Rejected "army cap exceeded"
+  金币花费 count * COST_{type}（步 2 / 骑 4 / 弓 3），不足 -> Rejected "insufficient gold"
+  成功：gold-=cost，对应兵种字段 +=count
+  人口：ratio=min(0.1, count/total_pop)，每城 llround(pop*ratio)，下限 MIN_SETTLEMENT_POP=1
+  稳定：max(0, stability-5)
+
+research(kingdom_id, tech_id)
+  不在 globalTechPool -> InvalidArgument
+  已研究 / 缺前置 / 缺 required_flags / 与已有冲突 -> Rejected
+  成功：owned.push_back，apply_effects(node.effects)
+  无固定金币价（效果本身可能改金币）
+
+declare_war(attacker, defender, turn)
+  非法对（同 id、越界）-> InvalidArgument "invalid war pair"
+  已开战 -> Rejected
+  双方 warMatrix=1；双方 WarState start_turn=turn, exhaustion=0, peace 标志清空
+  双方 war.timer=0, peace_timer=0, total_wars++
+  无金币（注意：AI 宣战路径 DiplomacySystem 另扣 50 金 30 食物，那是系统内部，不是这条 Command）
+
+make_peace(a, b, turn)
+  未开战 -> Rejected "not at war"
+  双方 warMatrix=0，WarState 复位。turn 未使用。
+
+establish_trade_route(from_id, to_id, turn)
+  参数是定居点 id，不是王国 id
+  委托 TradeSystem::establish_trade_route，见 16.5。无金币。
+
+12.3 Query
+
+IWarQuery
+  is_at_war(a,b)  warMatrix[a][b]||warMatrix[b][a]，越界 false
+  war_count(id)   该行非对角非零个数
+  kingdom_count() warMatrix.size()
+  war_state(a,b)  越界返回静态默认 WarState
+
+IDiplomacyQuery
+  relation(a,b)  越界返回 50
+  allied(a,b)    越界 false
+
+IKingdomQuery 映射：
+  id/name/alive
+  territory -> k.territory.tiles
+  settlements -> k.territory.settlements
+  total_population / army / food / gold / stability / tech_level(tech.level)
+
+IWorldQuery
+  width/height = 600
+  owner_at 越界 -1；control 0；road 0；culture {0,0,0,0}
+
+ITradeQuery
+  route_count / settlement_count
+  route_between 第一条非 Closed、无向匹配的路线，否则 nullptr
+  settlement(id) records.find，否则 nullptr
+
+12.4 序列化（给存档/测试，不是 output/*.bin）
+schema_version=7
+SnapshotWriter/Reader：u32 / i64 / double / string
+string 线格式：u32 长度 + 原始字节，无 NUL
+MemorySnapshot 本机 endian memcpy，读不足抛 runtime_error("snapshot underflow")
+新版本头：read_snapshot_header 若 version>1 拒绝，不消费 payload
+
+各 State 字段顺序（改 State 必须同步 StateSerializers.h 并加 roundtrip 测试）：
+  Population：food, max_population
+  Economy：gold
+  Politics：stability, tax_rate, cohesion, gov_type, religion_type, has_heresy, noble_power, merchant_power, clergy_power, counter_intel
+  WarDomain：timer, peace_timer, total_wars, in_world_war
+  Diplomacy：allies int 向量, espionage_points
+  Culture：4 个 double
+  Tech：level, owned TechID 向量
+  Military：army, n, n 个 Commander(name,agg,cau,wins,losses,active)
+  Territory：n Settlements, 排序后的 tiles 集合, max_territory_size
+Settlement 线顺序：id, pos, population, is_capital, name, pol_w, mil_w, garrison, support_arrival_turn, support_source_settlement_id, buildings, age_groups, 按 BuildingType 排序的工人表, total_workers, construction_queue, construction_progress, happiness
+
+output/*.bin 不是这套二进制协议。那是 MultiFileStream 写出的「看起来像文本」的内容，DEBUG_MODE=0 时扩展名仍是 .bin。
+
+==============================================================================
+13. 战斗纯函数（war/）
+==============================================================================
+
+全部在 namespace war。测试可走 *_impl 模板注入假 RNG。
+
+13.1 CombatInputs（28 字段）
+attacker_army=0, attacker_infantry/cavalry/archers=0, attacker_aggression=0.5,
+attacker_military_mod=1, attacker_attack_bonus=0, attacker_capital_x/y=-1
+defender_army=0, defender_infantry/cavalry/archers=0, defender_garrison=0,
+on_settlement=false, defender_caution=0.5, defender_military_mod=1,
+defender_defense_bonus=0, defender_capital_x/y=-1
+tile_x=0 tile_y=0 terrain=0 coast=0 road=false
+coast 只给 DefenseCalc。road 不进攻防公式，给 CombatResolver 当独立 bool。
+兵种合计为 0 时攻防回退 army 字段，旧测试保持原结果。
+
+13.1.1 compute_effective_army（CombatContext.h，0 RNG）
+my_total / enemy_total 为三兵种之和。my_total<=0 返回 0；enemy_total<=0 返回 my_total。
+否则按敌方比例做乘法加成：
+  inf_bonus = 1 + e_arc_ratio * TROOP_COUNTER_INF_VS_ARC
+  cav_bonus = 1 + e_inf_ratio * TROOP_COUNTER_CAV_VS_INF
+  arc_bonus = 1 + e_cav_ratio * TROOP_COUNTER_ARC_VS_CAV
+返回 my_inf*inf_bonus + my_cav*cav_bonus + my_arc*arc_bonus。系数均为 0.5。
+
+13.2 AttackCalc  0 RNG
+atk_force = 兵种合计>0 则 compute_effective_army(攻, 守)，否则 army
+atk_base = atk_force * 0.2
+atk_factor = 0.8 + aggression*0.4          // 0.8..1.2
+atk *= military_mod
+dist_penalty = 1/(1+dist_to_atk_capital/50)
+atk *= dist_penalty * (1+attack_bonus)
+地形：山/高山 -0.4，丘 -0.2，低地/海岸平原 +0.2
+最后 max(1.0, atk)
+
+13.3 DefenseCalc  0 RNG
+counter_ratio = 兵种合计>0 则 effective/my_sum，否则 1
+定居点：garrison * 1.5 * counter_ratio
+野外：def_force * 0.1（def_force 同 AttackCalc 的有效兵力）
+def_factor = 1 + caution*0.4               // 1.0..1.4
+补给加成 = 1 + 0.5/(1+dist_to_def_capital/50)   // 首都 1.5，远处 ->1
+地形：山/高山 +0.6，丘 +0.3；海岸 CLIFF/FJORD 再 +0.3
+再 *(1+defense_bonus)，max(1.0, def)
+
+13.4 CombatResolver  恰好 2 次 U(0.9,1.1)，先攻后守
+effective_atk/def = power * 抽签
+attacker_wins = effective_atk > effective_def   // 相等算防守方胜
+若胜：control_change = min(0.3, (atk-def)/max(1,def))
+      若 FeatureToggle::ROADS && road：再 *1.2，故最大 0.36
+若负：control_change=0
+
+13.5 CasualtyCalc  恰好 2 次，每次调用都抽，无论胜负
+胜：先 U(80,200)*ratio 给守，再 U(30,100)/(1+ratio) 给攻
+    ratio = atk_power/def_power（无零保护）
+    百分比损失 = army*0.02*对应 multiplier
+    人口损失 = (int)(abs_loss * 0.5 * multiplier) 向 0 截断，multiplier 乘了两次（一次在 abs_loss 内）
+    金币 delta = -20 * multiplier
+负：先 U(1,4) 攻，再 U(1,3) 守；百分比 1%；金币各 -5；人口 0
+未占领的成功回合禁止调用（那一路径 0 抽签）。
+
+13.6 ExhaustionUpdater  恰好 1 次 U(-0.05,0.05)
+war_duration = max(1, turn-start)
+avg_loss_ratio = 双方 (1 - after/before) 平均，before<=0 则 0
+delta = (ln(1+duration)*1.5 + min(10, avg_loss*15) + max(0,(100-avg_stab)/100*3) + clamp((0.5-avg_agg)*4,-2,2)) * (1+noise)
+再 clamp 到 [0.5, 10]
+高侵略性减缓厌战。
+
+13.7 process_wars 编排顺序（每块被打的边境格）
+构造 CombatInputs（填入双方 infantry/cavalry/archers，防守方兵种在 compute_attack_power 之前写入）
+compute_attack_power        0
+compute_defense_power       0
+resolve_combat              2
+若占领成功或失败：compute_casualties  2
+一对交战国稍后：compute_exhaustion_delta  1
+打乱最多 5 个防守方接壤格。50% 对换攻守。无首都或无共同边境则跳过。
+格子易主（new_control<=0）时写 EventType::WAR 战报，文案含双方主兵种与坐标；摧毁定居点再追加洗劫句。每对交战方每回合最多 1 条。不抽 RNG。
+
+==============================================================================
+14. 模拟主循环（Simulation.cpp，改顺序即改历史）
+==============================================================================
+
+14.1 main
+解析 argv：sim_seed、max_turns、--no-log/--quiet/--log
+DEBUG_MODE==2 时 init_console_capture(output/console.txt)
+调用 run_simulation(ctx, "worldmap.bin", "output", max_turns)
+
+14.2 一次性初始化
+load_world -> 失败即 abort
+ctx.init_maps(600,600)
+init_data_registry()
+init_global_events(ctx)     4 个全球事件
+initialize_first_kingdom    随机宜居格放首国
+generate_ruins(ctx, world, 20)
+
+14.3 每回合 t=0..max_turns-1
+若无存活国提前结束。
+total_months=t*3，current_month=total_months%12
+季节：0 冬(12/1/2) 1 春 2 夏 3 秋
+
+14.3.1 存活国先全体 update_cooldowns，再 shuffle_kingdoms（抽 RNG！）
+对每个存活国，严格按下表：
+
+  1 k.ruler.age++
+  2 update_government / update_religion / update_classes
+  3 k.update_cached_effects(ctx)
+  4 adjust_tax_rate
+  5 distribute_garrison
+  6 process_support_arrivals          按 support_source_settlement_id 找源城
+  7 collect_resources                 经济主循环，含征兵维护、腐败等
+  8 recover_disaster_environment
+  9 grow_population
+ 10 manage_settlements                建造/拆/幸福/废弃
+ 11 expand_territory
+ 12 build_new_settlement              内部会 found_settlement，分配稳定 id
+ 13 recruit_army                      AI 征兵，走经济系统不是 Command
+ 14 update_technology
+ 15 update_stability                  战争计时器惩罚只一次 min(20, timer*WAR_STABILITY_DECAY)
+ 16 update_cohesion
+ 17 t>20: handle_rebellion, check_king_death, check_revolution
+ 18 update_civilization_level
+ 19 build_roads, maintain_roads, maintain_supply_stations, ai_build_supply_stations
+ 20 explore_ruins
+ 21 process_domestic_events, process_hidden_events
+ 22 t>20: apply_disasters
+ 23 check_extinction
+
+14.3.2 全局阶段（每回合一次，在所有王国之后）
+ 1 t%5==0: spread_culture
+ 2 recover_control
+ 3 update_alliances
+ 4 process_international_events
+ 5 process_strong_aid
+ 6 propagate_tech_globally
+ 7 ally_join_wars
+ 8 process_wars
+  9 update_diplomacy（末尾 check_surrender）
+ 10 update_espionage                 攒点、反间谍刷新、对敌/低外交邻国行动
+ 11 update_diplomacy_values
+ 12 check_world_war
+ 13 check_for_new_kingdoms            会 resize_matrices
+ 14 update_trade                      必须在战争/外交之后，才能看到本回合宣战与废墟
+
+14.3.3 一月（current_month==0）
+每存活国：文化向 0.5 漂移 0.01*(1+culture_change_mod)；人口按稳定对 50 的偏离 ±0.5%；稳定向 60 以 0.5% 靠拢。
+然后 check_global_events（每年最多触发一个全球事件）。
+
+14.3.4 间歇事件与队列
+RNG 间隔 1–12 月，每回合减 3。触发时：年事件<=2 则 15%「和平年」；否则约 30%/国季节事件 + 20% 邻国外溢。
+排空 eventQueue：REBELLION / REVOLUTION / KING_DEATH / CIVILIZATION_UPGRADE / DOWNGRADE。
+
+每 20 回合 checkpoint 日志；每 5 回合金币下限与状态转储。
+
+14.4 结束输出（顺序锁死，基线按文件名比）
+write_kingdom_file（仅 alive）
+write_fallen_kingdoms_file
+write_international_events_file
+append_world_stability_assessment     追加进 international
+write_roads_file
+write_territory_file
+write_history_file
+write_trade_file                      T5 新增，不受 DEBUG_MODE 控制扩展名
+
+==============================================================================
+15. 各系统行为要点（改逻辑时的锚点）
+==============================================================================
+
+15.1 EconomySystem
+collect_resources：按地块地形/NPP/矿物/野生动物算 base_gold，建筑 GOLD 效果，税收，乘 gold_mod；扣军队金、行政、距离附加、国王挥霍、腐败；clamp [0, MAX_GOLD]；超额衰减。
+apply_resource_degradation：土壤/矿物/森林按概率退化。
+recruit_army：AI 征兵，金上限 gold/2。按侵略性/国库招骑兵、交战/威胁招弓兵，剩余为步兵；金币不够先砍骑弓再砍步兵。成本步 2 / 骑 4 / 弓 3。不抽 RNG。扣人口、扣稳定。与 Command::recruit 对齐了上限和人口扣除（Bug 6）。
+update_cooldowns：各种冷却减一。
+
+15.2 PopulationSystem
+distribute_garrison：按军事权重和距离衰减把全国军队分到各城 garrison。
+grow_population：食物分母用结算前全国人口（Bug 1）；死亡后重算 total_pop（Bug 2）；年龄组死亡率表 kAgeMortality。
+manage_settlements：建造队列、工人、幸福、人口低于 DESERTED_POP_THRESHOLD=5 变废墟。
+
+15.3 TerritorySystem
+expand_territory：相邻无主宜居格，花金/食物，control 初值 0.5，受扩张成本指数与 mods.expansion_cost_mod 限制，每回合最多 10 格。
+build_new_settlement：评分阈值 5.0，花费 60 金（可加自动殖民附加费），found_settlement 分配 id，登记 TradeState。
+废墟：灭亡或弃城生成 Ruin。
+
+15.4 TechSystem
+每回合研究点数：RESEARCH_BASE_POINTS * research_mod + research_points_flat，战争时 *0.5，高等级瓶颈。
+发现：从候选 TechID 抽，需前置、旗标、不冲突。
+全球传播：已 global 发现的科技按 TECH_SPREAD_PROB 扩散。
+Command::research 与这里同一套门槛（Bug 5）。
+
+15.5 PoliticsSystem
+稳定：食物好坏、战争、税率、计时器惩罚（只留一处 min(20, timer*0.5)，Bug 8）。
+凝聚力：稳定、幸福、文化方差、文明等级、外交、战争、叛乱、军队士气，每回合变化夹在 ±2。
+叛乱/革命：稳定阈值 30/10，幸福<20 额外加倍叛乱概率。
+国王死亡：年龄基 50 + 每年 0.025 + 战争 0.05。继承性格 0.7 旧 + 0.3 新（Bug 3 修过权重和）。
+文明升降级：积分、健康、stabilize 10 回合。
+灭亡：无城或人口过低。
+
+15.6 DiplomacySystem
+宣战：接壤、非同盟、peace_timer=0，概率 clamp(max(war_utility)*scale,0,0.9)，扣 50 金 30 食物。
+议和：开战满 5 回合；意愿>0.6 发要约，要约 5 回合过期；成功 peace_timer=40。
+同盟：必须接壤；文化*0.6 + 共同敌人 0.3 > 0.75。战争强制解散。
+国际事件：build_event_pool(a, b, at_war) 从 process_international_events 抽出。门槛：cultural_exchange 需一方 printing/literate；trade_agreement 需一方 banking/coinage；alliance_formation 需一方 organized_religion/humanism；diplomatic_marriage 需双方 scripture/nationalism。权重抽取仍消耗 1 次 RNG。
+强援：donor 有效外交>0.7 且金食>2000；recipient 稳定<40 或交战、接壤、文化相似>=0.3；转 200 金 100 食，对方实收 100/50 +10 稳定。
+外交数值：仅接壤对。战争 -2，同盟 +1，中立 +0.5，夹 [0,100]。
+税率 AI：金<200 税率 +0.02 上限 0.5；金>1000 -0.01 下限 0.05。
+
+15.7 RoadSystem
+A*：四邻，代价含坡度，ASTAR_MAX_NODES=5000。测试 test_astar 锁直线长度 30。
+道路维护按格扣金。补给站上限 20，造价 300 递增 50，AI 在金>1000 且军>200 时以 0.02 概率建。
+
+15.8 CultureSystem
+每 5 回合向邻格扩散。控制度按 CONTROL_RECOVERY_RATE=0.05 回升。
+
+15.9 EventSystem
+国内最多 3、隐藏最多 1、灾害最多 1（t>20）。
+灾害强度由图层驱动：火山 VOLCANIC/2，洪水 高程/降水，干旱 干旱度/降水，地震 基岩+坡度（>0.3 才触发），瘟疫 人口>100，暴雪 高程>100 或冷生物群系。
+全球四件套（每年至多一，一月检）：黑死病 / 黄金时代 / 世界大战浪潮 / 迁徙。各有冷却与一次性旗。
+
+15.10 KingdomFactory
+id = kingdoms.size()，不复用。
+性格：抖动 ±0.15 再与 0.5 按 0.7/0.3 混合。
+首都：found_settlement + 认领自身及四邻宜居无主格（control 1.0 / 0.8）。
+动态建国：p = 0.03/(1+0.1*n)，距现有首都 >=20 格，资源 NEW_KINGDOM_*。
+人名池/国名池在 DataRegistry，GBK 中文。改名字必须字节补丁。
+
+15.11 AIDecision（纯函数，确定性）
+assess / mobilization / war_utility / peace_willingness / supply_value
+输入性格、军力、稳定、接壤、威胁。不抽 RNG。测试锁边界与驱动方向。
+
+15.12 SystemCalc
+tech_era_factor、research_points、候选发现、at_war 查询、share_border、稳定战争计时器单次惩罚。全部无副作用。
+
+15.13 OutputSystem
+economy_rating = min(1, (gold/pop)/10)
+tech_rating = min(1, effective_tech/10)
+military_rating = min(1, (army/pop)/0.1)
+political_rating = stability/100
+王国文件含性格、文化向量、四维评分、资源（军队行带 步/骑/弓 分项）、国名下军事倾向（步兵为主/骑兵大国/弓兵见长）、政体、国教（泛灵论/多神教/一神教/人文主义，异端时追加「（内部爆发异端）」）、阶级（贵族/商人/教士百分比）、情报网络（点数/反间谍能力）、领土、人口、战争、同盟、定居点建筑、国王史。
+international 末尾追加世界评估：平均稳定、战争密度、文明方差 -> 和平繁荣 / 动荡不安 / 相对平衡（中文 GBK）。两国以上情报点数>=30 再追加「暗流涌动」。粮价>4.0 追加「国际粮价高企，民生艰难」；木价>4.0 追加「木材短缺，造船业受阻」。
+这些中文字符串是基线字节的一部分。改任何中文输出必须保持 GBK。
+
+==============================================================================
+16. 贸易系统（T0–T5 + G1 完整规格）
+==============================================================================
+
+16.1 设计不变式
+- TradeState 只在 ctx.trade。Kingdom 无贸易字段。
+- 删除城市不删记录。fallen_turn>=0 表示废墟，历史保留。
+- 易主只改 SettlementRecord.kingdom_id，founded_turn 不变，last_calc_turn=-1 强制重算产出。
+- Settlement.id 全局单调，从 1 起，allocate 不抽 RNG。
+- 产出、撮合、结算都不抽 RNG。
+- 金币只在 settle_active_routes 加法写入 economy.gold。
+
+16.2 TradeBalance
+kProdRadius=2
+kProdInterval=5
+kMatchInterval=5
+kFoodPerPlainTile=1
+kMetalPerMineralUnit=1
+kWoodPerForestTile=1
+kDiplomacyThreshold=50
+kBaseValue=0.5                   遗留，G1 利润不再使用
+kValuePerUnit=0.05               遗留，G1 利润不再使用
+kMaxProfitPerRoute=2.0
+kMaxProfitPerKingdomTurn=8.0     防止通胀把金币顶到 MAX_GOLD
+kMaxActiveRoutesPerSettlement=5  maybe_match_routes 两端均未满才建立；establish_trade_route 命令不加此限
+kFoodBasePrice=2.0
+kMetalBasePrice=4.0
+kWoodBasePrice=1.5
+kPriceScale=0.01
+kPriceFloorMul=0.2
+kPriceCeilMul=5.0
+kPriceSmooth=0.2                 每回合向目标价靠拢 20%
+kPriceMeanReversion=0.05         向基价回拉 5%
+kFoodPriceFarmBoost=3.0          粮价超此值时 FARM 建筑欲望 *1.5
+kFoodPriceWarn=4.0
+kWoodPriceWarn=4.0
+
+16.3 数据结构
+Goods：food metal wood 默认 0
+SettlementRecord：id, kingdom_id, name, pos, founded_turn, last_seen_turn, fallen_turn=-1, is_hub=false, production, last_calc_turn=-1
+TradeRoute：id, from_id, to_id, from_kingdom, to_kingdom, established_turn, last_active_turn, interrupted_turn=-1, status, reason, last_flow
+TradeEvent：route_id, turn, type, reason
+TradeState：kMaxEvents=1000, next_settlement_id=1, next_route_id=1, records map, routes, events, price_food/metal/wood 默认 1.0
+事件超 1000 丢最旧。物价由 update_market_prices 每回合覆盖。
+
+16.4 公开函数
+allocate_settlement_id(ctx) -> int
+register_settlement(ctx, s, kingdom_id, turn)
+found_settlement(ctx, s, kingdom_id, turn)   先 allocate 再 register，写 s.id
+record_trade_event(...)
+reconcile_settlements(ctx, kingdoms, turn)
+update_trade(ctx, kingdoms, world, turn)
+update_market_prices(ctx, kingdoms)  需求=存活国人口和；供应=未废墟定居点产量和
+compute_settlement_production(rec, world, ctx) -> Goods
+goods_are_complementary(a,b)  任一货物两侧不等即为互补
+find_trade_route(trade,a,b)   跳过 Closed，无向
+establish_trade_route(ctx, from, to, turn) -> CommandResult
+find_settlement_by_id(Kingdom&, id)  按 s.id 不是下标
+write_trade_snapshot(ostream, trade)
+write_trade_file(ctx, dir)    写 dir/trade.bin
+
+16.5 establish_trade_route 拒绝表
+from==to                         InvalidArgument "same settlement"
+id 不在 records                  InvalidArgument "unknown settlement"
+任一方 fallen_turn>=0            Rejected "settlement fallen"
+已有非 Closed 无向路线           Rejected "route exists"
+产出完全相同（无互补）            Rejected "no complementary goods"
+两国交战                         Rejected "at war"
+跨国且 relation<50               Rejected "diplomacy too low"
+国内路线不查外交。
+成功：next_route_id++，Active，reason None，写 Established 事件。不改金币。
+
+16.6 update_trade 六段（顺序锁死）
+1 reconcile_settlements
+  扫所有存活国的 settlements，id<0 忽略
+  记录仍活：更新 kingdom_id/name/pos/last_seen，fallen_turn=-1；若易主则 last_calc_turn=-1
+  记录不在活表且 fallen_turn<0：fallen_turn=turn
+2 maybe_recalc_production
+  跳过废墟；last_calc_turn<0 或间隔>=5 则重算
+  Chebyshev 半径 2（max(|dx|,|dy|)<=2，即 5x5 含中心）
+  越界、非 world.inside、非本国 ownerMap 跳过
+  LOW_PLAIN 或 COASTAL_PLAIN：food += 1
+  mineral>0：metal += mineral * 1
+  FOREST/RAINFOREST/BOREAL：wood += 1
+3 reconcile_routes
+  跳过 Closed
+  同步 from_kingdom/to_kingdom
+  block 优先级：记录缺失或废墟 -> SettlementFallen；交战 -> War；跨国外交<50 -> Diplomacy
+  Active 被 block -> Interrupted，记事件
+  已 Interrupted 但 reason 变了 -> 更新 reason 再记 Interrupted
+  Interrupted 且 block 解除 -> Active，interrupted_turn=-1，last_active_turn=turn，记 Resumed
+  不删路线，不新建
+4 maybe_match_routes
+  若 turn%5!=0 且本回合没重算产出，则跳过
+  维护每城 Active 计数，两端均 < kMaxActiveRoutesPerSettlement 才 establish_trade_route，成功后双向 +1
+  活城 id 升序两两尝试，失败忽略。命令路径不加此限。
+5 update_market_prices
+  demand = 存活国 total_population() 之和
+  supply_* = 未废墟 SettlementRecord.production 之和
+  target = base * demand/supply；supply<=0 取 base*5
+  price += (target - price) * 0.2
+  price += (base - price) * 0.05
+  最后 clamp 到 [base*0.2, base*5]
+  基价粮 2.0 / 金属 4.0 / 木 1.5
+6 settle_active_routes
+  仅 Active
+  flow = 各货物 abs(from.prod - to.prod)
+  写入 route.last_flow 与 last_active_turn
+  profit = min(2.0, max(0, (flow.food*price_food + metal*price_metal + wood*price_wood) * 0.01))
+  累加到 payout[kingdom]；同一王国的城际贸易只加一次
+  每国实际入账 min(累计, 8.0)，加到 economy.gold，再 clamp MAX_GOLD
+
+16.7 支援查找
+WarSystem 派支援必须 find_settlement_by_id，源 id 存在 Settlement.support_source_settlement_id。向量下标会在插删城后错位。
+
+16.8 TRADE v1 文本协议（trade.bin）
+首行：TRADE v1
+随后四类行，空格分隔，城名原样写出（GBK 字节）。空名写成 -
+协议仍叫 v1；G1 在首行后追加 M 行，不 bump 版本、不升 schema。
+
+M 行（恰好一行，全球市价）：
+M price_food price_metal price_wood
+
+S 行（按 id 升序）：
+S id kingdom_id name x y founded last_seen fallen is_hub food metal wood last_calc
+fallen=-1 表示仍活。is_hub 0/1。
+
+R 行（vector 插入序）：
+R id from_id to_id from_kingdom to_kingdom established last_active interrupted status reason flow_food flow_metal flow_wood
+status 0/1/2，reason 0..4
+
+E 行（最旧在前，最多 1000）：
+E route_id turn type reason
+
+当前 500 回合金标准摘要：S=301 R=759 E=801 M=1，Active=752 Interrupted=7；M 10 20 7.5（500 回合后仍顶到 ceil，路径经平滑/均值回归）。事件含 Established/Interrupted/Resumed。
+
+16.9 改贸易的合法方式
+- 改利润：只动 TradeBalance，不要动 EconomySystem。
+- 加中断原因：扩展 InterruptReason，在 route_block_reason 加判断，补测试，更新 dump_trade.py 的字典。
+- 想用 RoadBroken：必须先保证 roadMap 对「有路」有可靠定义，否则空图会全断。
+- 想让 Closed 生效：今天没有任何路径把 status 设成 Closed。
+- snapshot 加字段：加在该行末尾；G1 已在 TRADE v1 追加 M 行。再加字段时 dump / civsim-view / trade_snapshot_emits_sre_rows 一起改，然后 baseline update。
+- 改物价：只动 TradeBalance 的 base/floor/ceil/scale；利润公式在 TradeSystem::route_profit。
+
+==============================================================================
+17. 输出文件字典
+==============================================================================
+
+DEBUG_MODE=0 时下列「文本」写入 *.bin，编码随源码：王国/历史/国际为 GBK，trade.bin 为 ASCII 头 + GBK 名。
+
+kingdom_N.bin     存活王国 N 的档案（含军队分项、军事倾向、政体与国教）
+fallen_kingdoms.bin 灭亡列表（当前窗口 11 存活：kingdom_0..10）
+international.bin 国际事件 + 世界稳定评估
+history.bin       全局事件日志
+roads.bin         道路
+territory.bin     领土
+trade.bin         TRADE v1
+
+T5 相对 c7a62a08dbbd177d 的差异：
+  SAME  fallen_kingdoms.bin
+  DIFF  history, international, kingdom_0..7, roads, territory
+  EXTRA trade.bin
+原因：每回合最多 +8 金/国进入征兵与扩张，道路和事件链偏移。不是 RNG 被打乱。
+
+==============================================================================
+18. 测试地图（124 cases / 1290 checks）
+==============================================================================
+
+test_core (7)：format_time、linear_index、cosine、WorldData 扁平存储、apply_one_effect、evaluate_condition
+test_astar (1)：直线长度 30、恒等空、四邻
+test_systemcalc (6)：时代因子、研究点、候选发现、at_war、接壤、战争计时器单次惩罚
+test_aidecision (5)：确定性、动员、战争效用边界、议和意愿、补给价值
+test_definition_table (6)：双精度表完备、计数表完备、与 Balance:: 等值（含 COST_* 与 TROOP_COUNTER_*）、死亡率曲线、迭代顺序、稠密守卫
+test_tech_tree (2)：完整性、前置无环
+test_system_states (13)：各 State 默认值 + effective_tech + rebellion_risk_mod 相乘 + building_cost 随文明下降
+test_war_units (12)：攻防地板与地形序、定居点 vs 野外、兵种克制、resolver 2 抽、伤亡胜/负 2 抽、比例缩放、厌战 1 抽且有界、投降清定居点、战报含骑兵/弓兵
+test_serialization (9)：头版本、各 State roundtrip（军事按 infantry/cavalry/archers）、多 State 同一 snapshot、字符串 overrun
+test_contracts (6)：五个 Query 适配器与直读一致
+test_commands (8)：未知国、税率范围、征兵要钱（骑兵 4 金/人）、研究拒未知/重复、research 刷新缓存、研究推进政体、宣战议和、贸易路线校验
+test_trade (18)：id 默认 -1、单调且不抽 RNG、废墟保留历史、易主保留 founded、事件封顶 1000、按 id 查找、撮合、跳过战争/低外交、跳过相同产出、战争中断议和恢复同 id、Active 加金且不超过单路上限、snapshot 含 M/S/R/E、外交下降中断、Query 可读、每城 Active 上限 5、粮价向地板/天花板步进、利润随物价上升、平滑一步约 1.8 且十步逼近不封顶
+test_trade_units (5)：平原产粮、矿产金、跳过他国格、缓存间隔 5、地图边缘夹紧
+test_ai_recruit (1)：AI 按性格/处境拆分步骑弓
+test_building_flags (3)：无 Flag 不能建、有 Flag 能建、Flag 拼写检查
+test_diplomacy_events (1)：高级外交事件池被 Flag 门槛过滤
+test_government (6)：缺金不转、平滑转型扣 500 金、多项取最高、低稳强转革命、强转可失败、民主研究/增长修正
+test_religion (7)：科技推进信仰、多项取最高、人文清异端、一神军事/人文科研、同教外交加分、正统对异端外交惩罚
+test_classes (3)：专制抬贵族、商人过强触发叛乱、教士>60 压科研
+test_espionage (4)：情报增长封顶、反间谍科技/政体、破坏后勤成功、反间谍失败外交-10
+
+加功能：先在对应 test_*.cpp 用 TEST_CASE 写失败用例，再改产品代码。贸易相关不要用会抽 RNG 的断言当「无副作用」证明，直接比 ctx.global_rng 对象。
+
+==============================================================================
+19. 修改任务操作手册（不看源码也能派工）
+==============================================================================
+
+19.1 改一个平衡数字
+- 若属于四条主线高频项：改 Constants.h 的 Balance:: 与 BalanceTable.h 两处，跑 test_definition_table 与 baseline check。
+- 若只被非主线引用：只改 Balance:: 或顶层常量，并搜索调用点确认没有第二套同义常量。
+- 道路/新城人口有双份，必须点名改哪一套。
+
+19.2 加建筑
+1. BuildingType 在 NUM 前追加
+2. DataRegistry.cpp 加 BuildingData（GBK 中文名用字节补丁）
+3. 效果只用已支持的 EffectStat
+4. 若要新效果：加 EffectStat + apply_one_effect 分支 + 可能的 CachedModifiers 字段（字段追加在 CachedModifiers 末尾，然后 clean 编译）
+5. 单测：给一座城塞该建筑，update_cached_effects，断言对应 mod
+6. baseline：大概率改变，准备 update
+
+19.3 加科技
+同建筑，另加前置、冲突、required_flags。Command::research 与 TechSystem 发现必须同时能通过。跑 test_tech_tree。
+
+19.4 加王国字段
+1. 放进正确的 *State，给默认值
+2. 若需快照：改 StateSerializers.h 对应 Serializer，补 roundtrip
+3. make clean && make test
+4. 输出文件若打印该字段，OutputSystem 是 GBK，用字节补丁
+
+19.5 加跨系统读取
+写或扩展 I*Query + Adapter，调用方只拿接口。不要 #include 对方的内部容器。
+
+19.6 加跨系统写入
+IGameCommand 加纯虚函数，GameCommandAdapter 实现，校验失败零副作用，补 test_commands。默认 CommandResult 是 Rejected。
+
+19.7 改战斗公式
+只动 war/* 对应单元。RNG 次数必须保持：判定 2、伤亡 2、厌战 1、攻防 0。test_war_units 会抓抽签次数。公式变了 golden 必变。
+
+19.8 改回合顺序
+视为新仿真。任何插入点只要碰到 RNG 或金币，500 回合基线会全面 DIFF。先说明可解释差异再 update。
+
+19.9 改贸易利润
+只改 TradeBalance。G1 后利润走市价 * kPriceScale，单路仍 cap 2.0。kMaxProfitPerKingdomTurn 是防止通胀的闸。拿掉它会在 500 回合把多国金币顶到 100000，征兵膨胀，历史改写幅度极大。
+
+19.10 改中文文案
+GBK 源码禁止 UTF-8 写回。流程：iconv 到临时 UTF-8 -> 改 -> iconv 回 GBK 写源文件；或 Python 按字节替换。TradeSystem 自己的 snapshot 是 UTF-8 源码写出 ASCII 标签，城名透传原字节，不要在 snapshot 里转码。
+
+19.11 提交
+git add . && git commit -m "..." && git push origin main
+不要改 git config，不要 force push，不要把 worldmap.bin / build / output 加进去。
+
+==============================================================================
+20. 已知陷阱与已修复缺陷（避免回潮）
+==============================================================================
+
+Bug 1 人口食物分母曾用单城人口 -> 现用全国结算前人口
+Bug 2 total_pop 曾在死亡前取值 -> 死后重算
+Bug 3 性格继承权重和 0.8 导致衰减 -> 0.7+0.3
+Bug 4 DefinitionTable::at 越界读 -> assert/守卫
+Bug 5 research 曾绕过门槛 -> 与 TechSystem 对齐
+Bug 6 recruit 未扣人口/未查上限 -> 与 EconomySystem 对齐
+Bug 7 CommandResult 默认曾是 Ok -> 现 Rejected
+Bug 8 战争计时器稳定惩罚算两次 -> 只留 min(20, timer*0.5)
+Bug 9/10/13 Batch A，见提交 662689f / a920654 / 0906931
+缺陷 1 投降割让清定居点 4a1c33c
+缺陷 2 research 刷新 cached effects 2d7d694
+缺陷 3 rebellion_risk_mod 与文明系数相乘 c8af945
+缺陷 4 building_cost_mod /= effect_mod clamp [0.3,3.0] ff6bf07
+
+GBK 被 UTF-8 污染会导致 golden 全 DIFF。一旦发生，用 git checkout 恢复 GBK 文件，不要在 DIFF 上继续堆。
+
+Trade T4 故意不做 RoadBroken。
+
+has_coastal_settlement 名不副实，目前是「有没有城」。若要真海岸判定，改这个函数并预期基线变化。
+
+Command::declare_war 不扣金；AI 宣战扣金。两条路径经济后果不同，改「宣战代价」要两边一起看。
+
+shuffle_kingdoms 每回合抽 RNG。在它之前插入抽签会平移整个王国处理顺序。
+
+==============================================================================
+21. 关键类型速查（给「打开哪个头文件」用）
+==============================================================================
+
+要改的东西                         打开
+世界尺寸/开关/平衡                 Constants.h 以及可能 BalanceTable.h
+新枚举                             Enums.h
+城市/效果/事件记录                 Types.h
+王国外形                           Kingdom.h
+共享地图与 RNG                     GameContext.h
+贸易数据                           TradeState.h
+贸易算法                           TradeSystem.cpp
+战斗公式                           war/*.cpp
+宣战议和征兵研究税率贸易命令       contracts/GameCommandAdapter.cpp
+只读适配                           contracts/ContractAdapters.cpp
+建筑科技事件内容                   DataRegistry.cpp（GBK）
+回合顺序                           Simulation.cpp（GBK）
+输出格式                           OutputSystem.cpp（GBK）或 TradeSystem.cpp（trade.bin）
+金标准                             tools/baseline/golden/ 与 baseline.sh
+
+==============================================================================
+22. 当前指纹与完成声明
+==============================================================================
+
+模拟器：C++14，单二进制 civsim。
+测试：1257 checks / 0 failures。
+金标准：16 文件，turns=500 sim_seed=12345 map_seed=12345 hash=26ac9eaa8f42f997。
+Trade System T0–T5 完成。每城 Active 商路上限 5。
+架构 Phase 0–5、Bug 1–8、缺陷 1–4 完成。
+B 阶段科技 Flag 门槛、A 阶段兵种/克制/战报完成。
+E1 政体、E2 宗教、E3 制度摩擦与异端、F1 阶级、F2 间谍完成。
+
+若后续代码变更，先改代码与测试，再 baseline update，最后同步：
+- 当前工作区/.monkeycode/MEMORY.md 的指纹与 checks 数
+- 当前工作区/.monkeycode/specs/civilization-architecture-decoupling/migration-log.md 的差异说明
+- 必要时更新本 Hello1.txt 第 1、6、8、13、16、18、22 章

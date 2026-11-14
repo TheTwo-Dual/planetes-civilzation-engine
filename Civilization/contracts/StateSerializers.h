@@ -1,0 +1,380 @@
+// ============================================================
+// StateSerializers.h - ISerializable adapters for the System States
+//
+// Consistent with the Query side, each State keeps its plain struct
+// shape and a small adapter moves it through a SnapshotWriter /
+// SnapshotReader. This keeps serialization out of the state types
+// themselves while every State still satisfies the ISerializable
+// contract under its owning system.
+// ============================================================
+#ifndef CIVILIZATION_STATESERIALIZERS_H
+#define CIVILIZATION_STATESERIALIZERS_H
+
+#include <algorithm>
+#include <utility>
+#include <vector>
+
+#include "contracts/ISerializable.h"
+#include "Enums.h"
+#include "Types.h"
+#include "Kingdom.h"
+
+namespace snapshot_detail {
+
+inline void write_int_vector(SnapshotWriter& out, const std::vector<int>& values) {
+    out.write_u32(static_cast<uint32_t>(values.size()));
+    for (int value : values) out.write_i64(value);
+}
+
+inline void read_int_vector(SnapshotReader& in, std::vector<int>& values) {
+    values.clear();
+    uint32_t count = in.read_u32();
+    for (uint32_t i = 0; i < count; ++i) values.push_back(static_cast<int>(in.read_i64()));
+}
+
+inline void write_double_vector(SnapshotWriter& out, const std::vector<double>& values) {
+    out.write_u32(static_cast<uint32_t>(values.size()));
+    for (double value : values) out.write_double(value);
+}
+
+inline void read_double_vector(SnapshotReader& in, std::vector<double>& values) {
+    values.clear();
+    uint32_t count = in.read_u32();
+    for (uint32_t i = 0; i < count; ++i) values.push_back(in.read_double());
+}
+
+template <typename Enum>
+inline void write_enum_vector(SnapshotWriter& out, const std::vector<Enum>& values) {
+    out.write_u32(static_cast<uint32_t>(values.size()));
+    for (Enum value : values) out.write_i64(static_cast<int64_t>(static_cast<int>(value)));
+}
+
+template <typename Enum>
+inline void read_enum_vector(SnapshotReader& in, std::vector<Enum>& values) {
+    values.clear();
+    uint32_t count = in.read_u32();
+    for (uint32_t i = 0; i < count; ++i)
+        values.push_back(static_cast<Enum>(static_cast<int>(in.read_i64())));
+}
+
+inline void write_position(SnapshotWriter& out, const Position& pos) {
+    out.write_i64(pos.x);
+    out.write_i64(pos.y);
+}
+
+inline Position read_position(SnapshotReader& in) {
+    int x = static_cast<int>(in.read_i64());
+    int y = static_cast<int>(in.read_i64());
+    return Position(x, y);
+}
+
+inline void write_commander(SnapshotWriter& out, const Commander& c) {
+    out.write_string(c.name);
+    out.write_double(c.aggression);
+    out.write_double(c.caution);
+    out.write_i64(c.wins);
+    out.write_i64(c.losses);
+    out.write_u32(c.active ? 1u : 0u);
+}
+
+inline Commander read_commander(SnapshotReader& in) {
+    Commander c;
+    c.name = in.read_string();
+    c.aggression = in.read_double();
+    c.caution = in.read_double();
+    c.wins = static_cast<int>(in.read_i64());
+    c.losses = static_cast<int>(in.read_i64());
+    c.active = in.read_u32() != 0;
+    return c;
+}
+
+inline void write_settlement(SnapshotWriter& out, const Settlement& s) {
+    out.write_i64(s.id);
+    write_position(out, s.pos);
+    out.write_i64(s.population);
+    out.write_u32(s.is_capital ? 1u : 0u);
+    out.write_string(s.name);
+    out.write_double(s.political_weight);
+    out.write_double(s.military_weight);
+    out.write_double(s.garrison);
+    out.write_i64(s.support_arrival_turn);
+    out.write_i64(s.support_source_settlement_id);
+    write_enum_vector(out, s.buildings);
+    write_int_vector(out, s.age_groups);
+
+    std::vector<std::pair<int, int>> workers;
+    workers.reserve(s.assigned_workers.size());
+    for (const auto& kv : s.assigned_workers)
+        workers.push_back(std::make_pair(static_cast<int>(kv.first), kv.second));
+    std::sort(workers.begin(), workers.end());
+    out.write_u32(static_cast<uint32_t>(workers.size()));
+    for (const auto& kv : workers) {
+        out.write_i64(kv.first);
+        out.write_i64(kv.second);
+    }
+
+    out.write_i64(s.total_workers);
+    write_enum_vector(out, s.construction_queue);
+    write_int_vector(out, s.construction_progress);
+    out.write_double(s.happiness);
+}
+
+inline Settlement read_settlement(SnapshotReader& in) {
+    Settlement s;
+    s.id = static_cast<int>(in.read_i64());
+    s.pos = read_position(in);
+    s.population = static_cast<int>(in.read_i64());
+    s.is_capital = in.read_u32() != 0;
+    s.name = in.read_string();
+    s.political_weight = in.read_double();
+    s.military_weight = in.read_double();
+    s.garrison = in.read_double();
+    s.support_arrival_turn = static_cast<int>(in.read_i64());
+    s.support_source_settlement_id = static_cast<int>(in.read_i64());
+    read_enum_vector(in, s.buildings);
+    read_int_vector(in, s.age_groups);
+
+    s.assigned_workers.clear();
+    uint32_t worker_count = in.read_u32();
+    for (uint32_t i = 0; i < worker_count; ++i) {
+        int key = static_cast<int>(in.read_i64());
+        int value = static_cast<int>(in.read_i64());
+        s.assigned_workers[static_cast<BuildingType>(key)] = value;
+    }
+
+    s.total_workers = static_cast<int>(in.read_i64());
+    read_enum_vector(in, s.construction_queue);
+    read_int_vector(in, s.construction_progress);
+    s.happiness = in.read_double();
+    return s;
+}
+
+inline void write_int_set(SnapshotWriter& out, const std::unordered_set<int>& values) {
+    std::vector<int> sorted(values.begin(), values.end());
+    std::sort(sorted.begin(), sorted.end());
+    write_int_vector(out, sorted);
+}
+
+inline void read_int_set(SnapshotReader& in, std::unordered_set<int>& values) {
+    std::vector<int> sorted;
+    read_int_vector(in, sorted);
+    values.clear();
+    for (int value : sorted) values.insert(value);
+}
+
+} // namespace snapshot_detail
+
+class PopulationStateSerializer : public ISerializable {
+public:
+    explicit PopulationStateSerializer(PopulationState& state) : state_(state) {}
+
+    uint32_t schema_version() const override { return kSnapshotSchemaVersion; }
+
+    void serialize_into(SnapshotWriter& out) const override {
+        out.write_double(state_.food);
+        out.write_i64(state_.max_population);
+    }
+
+    void deserialize_from(SnapshotReader& in) override {
+        state_.food = in.read_double();
+        state_.max_population = static_cast<int>(in.read_i64());
+    }
+
+private:
+    PopulationState& state_;
+};
+
+class EconomyStateSerializer : public ISerializable {
+public:
+    explicit EconomyStateSerializer(EconomyState& state) : state_(state) {}
+
+    uint32_t schema_version() const override { return kSnapshotSchemaVersion; }
+
+    void serialize_into(SnapshotWriter& out) const override {
+        out.write_double(state_.gold);
+    }
+
+    void deserialize_from(SnapshotReader& in) override {
+        state_.gold = in.read_double();
+    }
+
+private:
+    EconomyState& state_;
+};
+
+class PoliticsStateSerializer : public ISerializable {
+public:
+    explicit PoliticsStateSerializer(PoliticsState& state) : state_(state) {}
+
+    uint32_t schema_version() const override { return kSnapshotSchemaVersion; }
+
+    void serialize_into(SnapshotWriter& out) const override {
+        out.write_double(state_.stability);
+        out.write_double(state_.tax_rate);
+        out.write_double(state_.cohesion);
+        out.write_u32(static_cast<uint32_t>(state_.gov_type));
+        out.write_u32(static_cast<uint32_t>(state_.religion_type));
+        out.write_u32(state_.has_heresy ? 1u : 0u);
+        out.write_double(state_.noble_power);
+        out.write_double(state_.merchant_power);
+        out.write_double(state_.clergy_power);
+        out.write_double(state_.counter_intel);
+    }
+
+    void deserialize_from(SnapshotReader& in) override {
+        state_.stability = in.read_double();
+        state_.tax_rate = in.read_double();
+        state_.cohesion = in.read_double();
+        state_.gov_type = static_cast<GovernmentType>(in.read_u32());
+        state_.religion_type = static_cast<ReligionType>(in.read_u32());
+        state_.has_heresy = in.read_u32() != 0;
+        state_.noble_power = in.read_double();
+        state_.merchant_power = in.read_double();
+        state_.clergy_power = in.read_double();
+        state_.counter_intel = in.read_double();
+    }
+
+private:
+    PoliticsState& state_;
+};
+
+class WarDomainStateSerializer : public ISerializable {
+public:
+    explicit WarDomainStateSerializer(WarDomainState& state) : state_(state) {}
+
+    uint32_t schema_version() const override { return kSnapshotSchemaVersion; }
+
+    void serialize_into(SnapshotWriter& out) const override {
+        out.write_i64(state_.timer);
+        out.write_i64(state_.peace_timer);
+        out.write_i64(state_.total_wars);
+        out.write_u32(state_.in_world_war ? 1u : 0u);
+    }
+
+    void deserialize_from(SnapshotReader& in) override {
+        state_.timer = static_cast<int>(in.read_i64());
+        state_.peace_timer = static_cast<int>(in.read_i64());
+        state_.total_wars = static_cast<int>(in.read_i64());
+        state_.in_world_war = in.read_u32() != 0;
+    }
+
+private:
+    WarDomainState& state_;
+};
+
+class DiplomacyStateSerializer : public ISerializable {
+public:
+    explicit DiplomacyStateSerializer(DiplomacyState& state) : state_(state) {}
+
+    uint32_t schema_version() const override { return kSnapshotSchemaVersion; }
+
+    void serialize_into(SnapshotWriter& out) const override {
+        snapshot_detail::write_int_vector(out, state_.allies);
+        out.write_double(state_.espionage_points);
+    }
+
+    void deserialize_from(SnapshotReader& in) override {
+        snapshot_detail::read_int_vector(in, state_.allies);
+        state_.espionage_points = in.read_double();
+    }
+
+private:
+    DiplomacyState& state_;
+};
+
+class CultureStateSerializer : public ISerializable {
+public:
+    explicit CultureStateSerializer(CultureState& state) : state_(state) {}
+
+    uint32_t schema_version() const override { return kSnapshotSchemaVersion; }
+
+    void serialize_into(SnapshotWriter& out) const override {
+        for (double value : state_.values) out.write_double(value);
+    }
+
+    void deserialize_from(SnapshotReader& in) override {
+        for (size_t i = 0; i < state_.values.size(); ++i)
+            state_.values[i] = in.read_double();
+    }
+
+private:
+    CultureState& state_;
+};
+
+class TechStateSerializer : public ISerializable {
+public:
+    explicit TechStateSerializer(TechState& state) : state_(state) {}
+
+    uint32_t schema_version() const override { return kSnapshotSchemaVersion; }
+
+    void serialize_into(SnapshotWriter& out) const override {
+        out.write_double(state_.level);
+        snapshot_detail::write_enum_vector(out, state_.owned);
+    }
+
+    void deserialize_from(SnapshotReader& in) override {
+        state_.level = in.read_double();
+        snapshot_detail::read_enum_vector(in, state_.owned);
+    }
+
+private:
+    TechState& state_;
+};
+
+class MilitaryStateSerializer : public ISerializable {
+public:
+    explicit MilitaryStateSerializer(MilitaryState& state) : state_(state) {}
+
+    uint32_t schema_version() const override { return kSnapshotSchemaVersion; }
+
+    void serialize_into(SnapshotWriter& out) const override {
+        out.write_double(state_.infantry);
+        out.write_double(state_.cavalry);
+        out.write_double(state_.archers);
+        out.write_u32(static_cast<uint32_t>(state_.commanders.size()));
+        for (const Commander& c : state_.commanders)
+            snapshot_detail::write_commander(out, c);
+    }
+
+    void deserialize_from(SnapshotReader& in) override {
+        state_.infantry = in.read_double();
+        state_.cavalry = in.read_double();
+        state_.archers = in.read_double();
+        state_.commanders.clear();
+        uint32_t count = in.read_u32();
+        for (uint32_t i = 0; i < count; ++i)
+            state_.commanders.push_back(snapshot_detail::read_commander(in));
+    }
+
+private:
+    MilitaryState& state_;
+};
+
+class TerritoryStateSerializer : public ISerializable {
+public:
+    explicit TerritoryStateSerializer(TerritoryState& state) : state_(state) {}
+
+    uint32_t schema_version() const override { return kSnapshotSchemaVersion; }
+
+    void serialize_into(SnapshotWriter& out) const override {
+        out.write_u32(static_cast<uint32_t>(state_.settlements.size()));
+        for (const Settlement& s : state_.settlements)
+            snapshot_detail::write_settlement(out, s);
+        snapshot_detail::write_int_set(out, state_.tiles);
+        out.write_i64(state_.max_territory_size);
+    }
+
+    void deserialize_from(SnapshotReader& in) override {
+        state_.settlements.clear();
+        uint32_t count = in.read_u32();
+        for (uint32_t i = 0; i < count; ++i)
+            state_.settlements.push_back(snapshot_detail::read_settlement(in));
+        snapshot_detail::read_int_set(in, state_.tiles);
+        state_.max_territory_size = static_cast<int>(in.read_i64());
+    }
+
+private:
+    TerritoryState& state_;
+};
+
+#endif // CIVILIZATION_STATESERIALIZERS_H

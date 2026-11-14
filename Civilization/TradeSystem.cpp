@@ -1,0 +1,452 @@
+#include "TradeSystem.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <fstream>
+#include <ostream>
+#include <unordered_map>
+#include <vector>
+
+#include "Constants.h"
+#include "Enums.h"
+#include "contracts/ContractAdapters.h"
+
+int allocate_settlement_id(GameContext& ctx) {
+    return ctx.trade.next_settlement_id++;
+}
+
+void register_settlement(GameContext& ctx, const Settlement& s, int kingdom_id, int turn) {
+    SettlementRecord rec;
+    rec.id = s.id;
+    rec.kingdom_id = kingdom_id;
+    rec.name = s.name;
+    rec.pos = s.pos;
+    rec.founded_turn = turn;
+    rec.last_seen_turn = turn;
+    rec.fallen_turn = -1;
+    rec.is_hub = false;
+    rec.production = Goods();
+    rec.last_calc_turn = -1;
+    ctx.trade.records[s.id] = rec;
+}
+
+void found_settlement(GameContext& ctx, Settlement& s, int kingdom_id, int turn) {
+    s.id = allocate_settlement_id(ctx);
+    register_settlement(ctx, s, kingdom_id, turn);
+}
+
+void record_trade_event(TradeState& trade, int route_id, int turn,
+                        TradeEventType type, InterruptReason reason) {
+    TradeEvent ev;
+    ev.route_id = route_id;
+    ev.turn = turn;
+    ev.type = type;
+    ev.reason = reason;
+    trade.events.push_back(ev);
+    if (trade.events.size() > TradeState::kMaxEvents) {
+        const size_t drop = trade.events.size() - TradeState::kMaxEvents;
+        trade.events.erase(trade.events.begin(), trade.events.begin() + static_cast<std::ptrdiff_t>(drop));
+    }
+}
+
+Settlement* find_settlement_by_id(Kingdom& k, int id) {
+    for (auto& s : k.territory.settlements) {
+        if (s.id == id) return &s;
+    }
+    return nullptr;
+}
+
+const Settlement* find_settlement_by_id(const Kingdom& k, int id) {
+    for (const auto& s : k.territory.settlements) {
+        if (s.id == id) return &s;
+    }
+    return nullptr;
+}
+
+void reconcile_settlements(GameContext& ctx, const std::vector<Kingdom>& kingdoms, int turn) {
+    std::unordered_map<int, std::pair<int, const Settlement*>> living;
+    for (const auto& k : kingdoms) {
+        if (!k.alive) continue;
+        for (const auto& s : k.territory.settlements) {
+            if (s.id < 0) continue;
+            living[s.id] = std::make_pair(k.id, &s);
+        }
+    }
+
+    for (auto& kv : ctx.trade.records) {
+        SettlementRecord& rec = kv.second;
+        auto it = living.find(rec.id);
+        if (it != living.end()) {
+            const int new_kingdom = it->second.first;
+            const Settlement* s = it->second.second;
+            if (rec.kingdom_id != new_kingdom) {
+                rec.kingdom_id = new_kingdom;
+                rec.last_calc_turn = -1;
+            }
+            rec.last_seen_turn = turn;
+            rec.name = s->name;
+            rec.pos = s->pos;
+            rec.fallen_turn = -1;
+        } else if (rec.fallen_turn < 0) {
+            rec.fallen_turn = turn;
+        }
+    }
+}
+
+bool goods_are_complementary(const Goods& a, const Goods& b) {
+    return (a.food > b.food) || (b.food > a.food) ||
+           (a.metal > b.metal) || (b.metal > a.metal) ||
+           (a.wood > b.wood) || (b.wood > a.wood);
+}
+
+const TradeRoute* find_trade_route(const TradeState& trade, int a, int b) {
+    for (const auto& r : trade.routes) {
+        if (r.status == RouteStatus::Closed) continue;
+        if ((r.from_id == a && r.to_id == b) || (r.from_id == b && r.to_id == a)) {
+            return &r;
+        }
+    }
+    return nullptr;
+}
+
+CommandResult establish_trade_route(GameContext& ctx, int from_id, int to_id, int turn) {
+    if (from_id == to_id) return CommandResult::invalid("same settlement");
+    auto it_from = ctx.trade.records.find(from_id);
+    auto it_to = ctx.trade.records.find(to_id);
+    if (it_from == ctx.trade.records.end() || it_to == ctx.trade.records.end()) {
+        return CommandResult::invalid("unknown settlement");
+    }
+    SettlementRecord& from = it_from->second;
+    SettlementRecord& to = it_to->second;
+    if (from.fallen_turn >= 0 || to.fallen_turn >= 0) {
+        return CommandResult::rejected("settlement fallen");
+    }
+    if (find_trade_route(ctx.trade, from_id, to_id) != nullptr) {
+        return CommandResult::rejected("route exists");
+    }
+    if (!goods_are_complementary(from.production, to.production)) {
+        return CommandResult::rejected("no complementary goods");
+    }
+
+    WarQueryAdapter war(ctx);
+    if (war.is_at_war(from.kingdom_id, to.kingdom_id)) {
+        return CommandResult::rejected("at war");
+    }
+    if (from.kingdom_id != to.kingdom_id) {
+        DiplomacyQueryAdapter diplo(ctx);
+        if (diplo.relation(from.kingdom_id, to.kingdom_id) < TradeBalance::kDiplomacyThreshold) {
+            return CommandResult::rejected("diplomacy too low");
+        }
+    }
+
+    TradeRoute route;
+    route.id = ctx.trade.next_route_id++;
+    route.from_id = from_id;
+    route.to_id = to_id;
+    route.from_kingdom = from.kingdom_id;
+    route.to_kingdom = to.kingdom_id;
+    route.established_turn = turn;
+    route.last_active_turn = turn;
+    route.interrupted_turn = -1;
+    route.status = RouteStatus::Active;
+    route.reason = InterruptReason::None;
+    ctx.trade.routes.push_back(route);
+    record_trade_event(ctx.trade, route.id, turn, TradeEventType::Established, InterruptReason::None);
+    return CommandResult::ok();
+}
+
+Goods compute_settlement_production(const SettlementRecord& rec,
+                                    const WorldData& world,
+                                    const GameContext& ctx) {
+    Goods out;
+    const int R = TradeBalance::kProdRadius;
+    for (int dy = -R; dy <= R; ++dy) {
+        for (int dx = -R; dx <= R; ++dx) {
+            const int x = rec.pos.x + dx;
+            const int y = rec.pos.y + dy;
+            if (x < 0 || x >= WORLD_WIDTH || y < 0 || y >= WORLD_HEIGHT) continue;
+            if (!world.inside(x, y)) continue;
+            if (y >= static_cast<int>(ctx.ownerMap.size())) continue;
+            if (x >= static_cast<int>(ctx.ownerMap[y].size())) continue;
+            if (ctx.ownerMap[y][x] != rec.kingdom_id) continue;
+
+            const int terrain = static_cast<int>(world.get(LAYER_TERRAIN, x, y));
+            if (terrain == static_cast<int>(TerrainClass::LOW_PLAIN) ||
+                terrain == static_cast<int>(TerrainClass::COASTAL_PLAIN)) {
+                out.food += TradeBalance::kFoodPerPlainTile;
+            }
+
+            const int mineral = static_cast<int>(world.get(LAYER_MINERAL, x, y));
+            if (mineral > 0) {
+                out.metal += static_cast<double>(mineral) * TradeBalance::kMetalPerMineralUnit;
+            }
+
+            const int vegetation = static_cast<int>(world.get(LAYER_VEGETATION, x, y));
+            if (vegetation == static_cast<int>(VegetationClass::FOREST) ||
+                vegetation == static_cast<int>(VegetationClass::RAINFOREST) ||
+                vegetation == static_cast<int>(VegetationClass::BOREAL)) {
+                out.wood += TradeBalance::kWoodPerForestTile;
+            }
+        }
+    }
+    return out;
+}
+
+static bool maybe_recalc_production(GameContext& ctx, const WorldData& world, int turn) {
+    bool updated = false;
+    for (auto& kv : ctx.trade.records) {
+        SettlementRecord& rec = kv.second;
+        if (rec.fallen_turn >= 0) continue;
+        const bool due = (rec.last_calc_turn < 0) ||
+                         ((turn - rec.last_calc_turn) >= TradeBalance::kProdInterval);
+        if (!due) continue;
+        rec.production = compute_settlement_production(rec, world, ctx);
+        rec.last_calc_turn = turn;
+        updated = true;
+    }
+    return updated;
+}
+
+static InterruptReason route_block_reason(const GameContext& ctx, const TradeRoute& route) {
+    auto it_from = ctx.trade.records.find(route.from_id);
+    auto it_to = ctx.trade.records.find(route.to_id);
+    if (it_from == ctx.trade.records.end() || it_to == ctx.trade.records.end()) {
+        return InterruptReason::SettlementFallen;
+    }
+    const SettlementRecord& from = it_from->second;
+    const SettlementRecord& to = it_to->second;
+    if (from.fallen_turn >= 0 || to.fallen_turn >= 0) {
+        return InterruptReason::SettlementFallen;
+    }
+
+    WarQueryAdapter war(ctx);
+    if (war.is_at_war(from.kingdom_id, to.kingdom_id)) {
+        return InterruptReason::War;
+    }
+    if (from.kingdom_id != to.kingdom_id) {
+        DiplomacyQueryAdapter diplo(ctx);
+        if (diplo.relation(from.kingdom_id, to.kingdom_id) < TradeBalance::kDiplomacyThreshold) {
+            return InterruptReason::Diplomacy;
+        }
+    }
+    return InterruptReason::None;
+}
+
+static void reconcile_routes(GameContext& ctx, int turn) {
+    for (auto& route : ctx.trade.routes) {
+        if (route.status == RouteStatus::Closed) continue;
+        auto it_from = ctx.trade.records.find(route.from_id);
+        auto it_to = ctx.trade.records.find(route.to_id);
+        if (it_from != ctx.trade.records.end()) route.from_kingdom = it_from->second.kingdom_id;
+        if (it_to != ctx.trade.records.end()) route.to_kingdom = it_to->second.kingdom_id;
+
+        const InterruptReason block = route_block_reason(ctx, route);
+        if (block != InterruptReason::None) {
+            if (route.status == RouteStatus::Active) {
+                route.status = RouteStatus::Interrupted;
+                route.reason = block;
+                route.interrupted_turn = turn;
+                record_trade_event(ctx.trade, route.id, turn, TradeEventType::Interrupted, block);
+            } else if (route.reason != block) {
+                route.reason = block;
+                route.interrupted_turn = turn;
+                record_trade_event(ctx.trade, route.id, turn, TradeEventType::Interrupted, block);
+            }
+        } else if (route.status == RouteStatus::Interrupted) {
+            route.status = RouteStatus::Active;
+            route.reason = InterruptReason::None;
+            route.interrupted_turn = -1;
+            route.last_active_turn = turn;
+            record_trade_event(ctx.trade, route.id, turn, TradeEventType::Resumed, InterruptReason::None);
+        }
+    }
+}
+
+static Kingdom* find_kingdom_by_id(std::vector<Kingdom>& kingdoms, int id) {
+    for (auto& k : kingdoms) {
+        if (k.id == id) return &k;
+    }
+    return nullptr;
+}
+
+static double clamp_market_price(double price, double base) {
+    const double lo = base * TradeBalance::kPriceFloorMul;
+    const double hi = base * TradeBalance::kPriceCeilMul;
+    if (price < lo) return lo;
+    if (price > hi) return hi;
+    return price;
+}
+
+static double target_from_supply(double base, double demand, double supply) {
+    if (supply <= 0.0) return base * TradeBalance::kPriceCeilMul;
+    return base * (demand / supply);
+}
+
+static double step_market_price(double current, double base, double target) {
+    current += (target - current) * TradeBalance::kPriceSmooth;
+    current += (base - current) * TradeBalance::kPriceMeanReversion;
+    return clamp_market_price(current, base);
+}
+
+void update_market_prices(GameContext& ctx, const std::vector<Kingdom>& kingdoms) {
+    double demand = 0.0;
+    for (const auto& k : kingdoms) {
+        if (!k.alive) continue;
+        demand += static_cast<double>(k.total_population());
+    }
+    double supply_food = 0.0;
+    double supply_metal = 0.0;
+    double supply_wood = 0.0;
+    for (const auto& kv : ctx.trade.records) {
+        if (kv.second.fallen_turn >= 0) continue;
+        supply_food += kv.second.production.food;
+        supply_metal += kv.second.production.metal;
+        supply_wood += kv.second.production.wood;
+    }
+    ctx.trade.price_food = step_market_price(
+        ctx.trade.price_food, TradeBalance::kFoodBasePrice,
+        target_from_supply(TradeBalance::kFoodBasePrice, demand, supply_food));
+    ctx.trade.price_metal = step_market_price(
+        ctx.trade.price_metal, TradeBalance::kMetalBasePrice,
+        target_from_supply(TradeBalance::kMetalBasePrice, demand, supply_metal));
+    ctx.trade.price_wood = step_market_price(
+        ctx.trade.price_wood, TradeBalance::kWoodBasePrice,
+        target_from_supply(TradeBalance::kWoodBasePrice, demand, supply_wood));
+}
+
+static double route_profit(const Goods& flow, const TradeState& trade) {
+    const double raw = (flow.food * trade.price_food +
+                        flow.metal * trade.price_metal +
+                        flow.wood * trade.price_wood) * TradeBalance::kPriceScale;
+    if (raw <= 0.0) return 0.0;
+    return std::min(TradeBalance::kMaxProfitPerRoute, raw);
+}
+
+static void add_trade_gold(Kingdom& k, double amount) {
+    k.economy.gold += amount;
+    if (k.economy.gold > MAX_GOLD) k.economy.gold = MAX_GOLD;
+}
+
+static void settle_active_routes(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn) {
+    std::unordered_map<int, double> payout;
+    for (auto& route : ctx.trade.routes) {
+        if (route.status != RouteStatus::Active) continue;
+        auto it_from = ctx.trade.records.find(route.from_id);
+        auto it_to = ctx.trade.records.find(route.to_id);
+        if (it_from == ctx.trade.records.end() || it_to == ctx.trade.records.end()) continue;
+
+        const SettlementRecord& from = it_from->second;
+        const SettlementRecord& to = it_to->second;
+        Goods flow;
+        flow.food = std::abs(from.production.food - to.production.food);
+        flow.metal = std::abs(from.production.metal - to.production.metal);
+        flow.wood = std::abs(from.production.wood - to.production.wood);
+        route.last_flow = flow;
+        route.last_active_turn = turn;
+
+        const double profit = route_profit(flow, ctx.trade);
+        payout[from.kingdom_id] += profit;
+        if (to.kingdom_id != from.kingdom_id) payout[to.kingdom_id] += profit;
+    }
+    for (auto& kv : payout) {
+        const double amount = std::min(kv.second, TradeBalance::kMaxProfitPerKingdomTurn);
+        Kingdom* k = find_kingdom_by_id(kingdoms, kv.first);
+        if (k != nullptr) add_trade_gold(*k, amount);
+    }
+}
+
+static const char* snapshot_token(const std::string& name) {
+    return name.empty() ? "-" : name.c_str();
+}
+
+void write_trade_snapshot(std::ostream& out, const TradeState& trade) {
+    out << "TRADE v1\n";
+    out << "M " << trade.price_food << " " << trade.price_metal << " " << trade.price_wood << "\n";
+    std::vector<int> ids;
+    ids.reserve(trade.records.size());
+    for (const auto& kv : trade.records) ids.push_back(kv.first);
+    std::sort(ids.begin(), ids.end());
+    for (int id : ids) {
+        const SettlementRecord& rec = trade.records.at(id);
+        out << "S " << rec.id
+            << " " << rec.kingdom_id
+            << " " << snapshot_token(rec.name)
+            << " " << rec.pos.x << " " << rec.pos.y
+            << " " << rec.founded_turn
+            << " " << rec.last_seen_turn
+            << " " << rec.fallen_turn
+            << " " << (rec.is_hub ? 1 : 0)
+            << " " << rec.production.food
+            << " " << rec.production.metal
+            << " " << rec.production.wood
+            << " " << rec.last_calc_turn
+            << "\n";
+    }
+    for (const auto& route : trade.routes) {
+        out << "R " << route.id
+            << " " << route.from_id << " " << route.to_id
+            << " " << route.from_kingdom << " " << route.to_kingdom
+            << " " << route.established_turn
+            << " " << route.last_active_turn
+            << " " << route.interrupted_turn
+            << " " << static_cast<int>(route.status)
+            << " " << static_cast<int>(route.reason)
+            << " " << route.last_flow.food
+            << " " << route.last_flow.metal
+            << " " << route.last_flow.wood
+            << "\n";
+    }
+    for (const auto& ev : trade.events) {
+        out << "E " << ev.route_id
+            << " " << ev.turn
+            << " " << static_cast<int>(ev.type)
+            << " " << static_cast<int>(ev.reason)
+            << "\n";
+    }
+}
+
+void write_trade_file(const GameContext& ctx, const std::string& dir) {
+    std::ofstream out(dir + "/trade.bin");
+    if (!out) return;
+    write_trade_snapshot(out, ctx.trade);
+}
+
+static void maybe_match_routes(GameContext& ctx, int turn, bool production_updated) {
+    if ((turn % TradeBalance::kMatchInterval != 0) && !production_updated) return;
+
+    std::vector<int> ids;
+    ids.reserve(ctx.trade.records.size());
+    for (const auto& kv : ctx.trade.records) {
+        if (kv.second.fallen_turn >= 0) continue;
+        ids.push_back(kv.first);
+    }
+    std::sort(ids.begin(), ids.end());
+
+    std::unordered_map<int, int> active_count;
+    for (const auto& route : ctx.trade.routes) {
+        if (route.status != RouteStatus::Active) continue;
+        active_count[route.from_id]++;
+        active_count[route.to_id]++;
+    }
+
+    for (size_t i = 0; i < ids.size(); ++i) {
+        for (size_t j = i + 1; j < ids.size(); ++j) {
+            if (active_count[ids[i]] >= TradeBalance::kMaxActiveRoutesPerSettlement) continue;
+            if (active_count[ids[j]] >= TradeBalance::kMaxActiveRoutesPerSettlement) continue;
+            if (!establish_trade_route(ctx, ids[i], ids[j], turn).success()) continue;
+            active_count[ids[i]]++;
+            active_count[ids[j]]++;
+        }
+    }
+}
+
+void update_trade(GameContext& ctx, std::vector<Kingdom>& kingdoms,
+                  const WorldData& world, int turn) {
+    reconcile_settlements(ctx, kingdoms, turn);
+    const bool production_updated = maybe_recalc_production(ctx, world, turn);
+    reconcile_routes(ctx, turn);
+    maybe_match_routes(ctx, turn, production_updated);
+    update_market_prices(ctx, kingdoms);
+    settle_active_routes(ctx, kingdoms, turn);
+}

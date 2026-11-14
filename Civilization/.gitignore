@@ -1,0 +1,5 @@
+# Simulator build artifacts and generated inputs
+build/
+worldmap.bin
+worldmap_rivers.bin
+output/

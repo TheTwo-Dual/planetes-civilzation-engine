@@ -1,0 +1,160 @@
+// ============================================================
+// Types.h - 基础数据类型
+// 拆分自文明模拟器 2.0.0（C++14），零逻辑变更
+// ============================================================
+#ifndef CIVILIZATION_TYPES_H
+#define CIVILIZATION_TYPES_H
+
+#include <vector>
+#include <string>
+#include <array>
+#include <functional>
+#include <unordered_map>
+
+#include "Constants.h"
+#include "Enums.h"
+
+struct Position {
+    int x, y;
+    Position(int _x = 0, int _y = 0) : x(_x), y(_y) {}
+    bool operator==(const Position& other) const {
+        return x == other.x && y == other.y;
+    }
+    bool operator!=(const Position& other) const {
+        return !(*this == other);
+    }
+};
+namespace std {
+template<> struct hash<Position> {
+    size_t operator()(const Position& p) const {
+        return std::hash<int>()(p.x) ^ (std::hash<int>()(p.y) << 1);
+    }
+};
+}
+
+struct Effect {
+    EffectStat stat;
+    double value;
+    int duration = 0;
+    std::string target = "self";
+    double chance = 1.0;
+    std::string tag;   // 用于 UNLOCK_FLAG 或 TRIGGER_EVENT 时的附加信息
+    Effect() = default;
+    Effect(EffectStat s, double v, int d = 0, std::string t = "self", double c = 1.0, std::string tg = "")
+        : stat(s), value(v), duration(d), target(t), chance(c), tag(tg) {}
+};
+
+struct Condition {
+    ConditionStat stat;
+    std::string op;
+    double value_num = 0.0;
+    bool value_bool = true;
+    std::string value_str;
+    bool has_value_num = false;
+    bool has_value_bool = false;
+    Condition() = default;
+    Condition(ConditionStat s, const std::string& o, double v)
+        : stat(s), op(o), value_num(v), has_value_num(true) {}
+    Condition(ConditionStat s, const std::string& o, bool v)
+        : stat(s), op(o), value_bool(v), has_value_bool(true) {}
+    Condition(ConditionStat s, const std::string& o, const std::string& v)
+        : stat(s), op(o), value_str(v), has_value_num(false), has_value_bool(false) {}
+};
+
+struct GameContext;
+struct Kingdom;
+struct WorldData;
+
+struct Commander {
+    std::string name;
+    double aggression;
+    double caution;
+    int wins = 0;
+    int losses = 0;
+    bool active = true;
+    Commander() = default;
+    Commander(const std::string& n, double agg, double cau)
+        : name(n), aggression(agg), caution(cau) {}
+};
+
+struct Settlement {
+    int id = -1;
+    Position pos;
+    int population;
+    bool is_capital;
+    std::string name;
+    double political_weight;
+    double military_weight;
+    double garrison = 0.0;
+    int support_arrival_turn = -1;
+    int support_source_settlement_id = -1;
+    std::vector<BuildingType> buildings;
+    Settlement() = default;
+    Settlement(int x, int y, int pop, bool capital, const std::string& nm,
+               double pol_w, double mil_w)
+        : pos(x, y), population(pop), is_capital(capital), name(nm),
+          political_weight(pol_w), military_weight(mil_w) {}
+    std::vector<int> age_groups;
+    void init_age_groups(int total_pop, GameContext& ctx);
+    void age_population();
+    int get_total_pop() const;
+    std::unordered_map<BuildingType, int> assigned_workers;
+    int total_workers = 0;
+    void init_workers(GameContext& ctx);
+    void assign_worker_to_building(BuildingType bt);
+    int get_assigned_workers(BuildingType bt) const;
+    void update_total_workers();
+    std::vector<BuildingType> construction_queue;
+    std::vector<int> construction_progress;
+    void advance_construction();
+    bool has_construction() const;
+    int get_build_turns_for_type(BuildingType bt) const;
+    double happiness = Balance::INITIAL_HAPPINESS;
+    void update_happiness(const Kingdom& k, const GameContext& ctx);
+};
+
+struct KingRecord {
+    std::string name;
+    int reign_start_turn;
+    int reign_end_turn;
+    KingRecord() = default;
+    KingRecord(const std::string& n, int start)
+        : name(n), reign_start_turn(start), reign_end_turn(-1) {}
+};
+
+struct EventRecord {
+    int turn;
+    std::string timestamp;
+    EventType type;
+    int primary_kingdom_id;
+    std::vector<int> involved_kingdom_ids;
+    std::string description;
+    bool is_international;
+    int x = -1, y = -1;
+    EventRecord() = default;
+    EventRecord(int t, const std::string& ts, EventType ty, int k,
+                const std::string& desc, bool intl = false, int _x = -1, int _y = -1)
+        : turn(t), timestamp(ts), type(ty), primary_kingdom_id(k),
+          description(desc), is_international(intl), x(_x), y(_y) {}
+};
+
+struct Ruin {
+    int x, y;
+    double danger;
+    double wealth;
+    std::string name;
+    int origin_kingdom_id = -1;
+    Ruin() = default;
+    Ruin(int _x, int _y, double d, double w, const std::string& n, int oid = -1)
+        : x(_x), y(_y), danger(d), wealth(w), name(n), origin_kingdom_id(oid) {}
+};
+
+struct WarState {
+    int start_turn;
+    double exhaustion;
+    bool offered_peace;
+    int peace_offer_turn;
+    WarState() : start_turn(-1), exhaustion(0.0), offered_peace(false), peace_offer_turn(-1) {}
+};
+
+#endif // CIVILIZATION_TYPES_H
