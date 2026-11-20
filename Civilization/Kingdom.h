@@ -78,6 +78,8 @@ struct DisasterState {
 struct PopulationState {
     double food = 0.0;
     int max_population = 0;
+    double sanitation = 100.0; // 0~100
+    int plague_timer = 0;      // >0 = plague active
 };
 
 struct CultureState {

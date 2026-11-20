@@ -188,6 +188,10 @@ void write_kingdom_file(GameContext& ctx, const Kingdom& k, const std::string& d
     out << "资源: 金币=" << k.economy.gold << ", 食物=" << k.population.food << ", 军队=" << k.military.army() << " (步:" << (int)k.military.infantry << ", 骑:" << (int)k.military.cavalry << ", 弓:" << (int)k.military.archers << ")"
         << ", 稳定度=" << k.politics.stability << ", 税率=" << k.politics.tax_rate
         << ", 科技等级=" << k.tech.level << "\n";
+    out << "卫生状况: 卫生度 " << static_cast<int>(k.population.sanitation + 0.5)
+        << " (状态: "
+        << (k.population.plague_timer > 0 ? "瘟疫肆虐" : "健康")
+        << ")\n";
     out << "社会凝聚力: " << k.politics.cohesion << "\n";
     out << "----------------------------------------\n";
     out << "领土面积: " << k.territory.tiles.size() << " 格 ("

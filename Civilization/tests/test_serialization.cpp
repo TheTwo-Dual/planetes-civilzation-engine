@@ -257,6 +257,8 @@ TEST_CASE(serialize_states_share_one_snapshot) {
     PopulationState population;
     population.food = 88.5;
     population.max_population = 900;
+    population.sanitation = 42.5;
+    population.plague_timer = 3;
 
     EconomyState economy;
     economy.gold = 250.0;
@@ -286,6 +288,8 @@ TEST_CASE(serialize_states_share_one_snapshot) {
 
     CHECK(std::abs(restored_population.food - 88.5) < 1e-12);
     CHECK_EQ(restored_population.max_population, 900);
+    CHECK(std::abs(restored_population.sanitation - 42.5) < 1e-12);
+    CHECK_EQ(restored_population.plague_timer, 3);
     CHECK(std::abs(restored_economy.gold - 250.0) < 1e-12);
     CHECK(std::abs(restored_politics.stability - 55.0) < 1e-12);
     CHECK(reader.eof());

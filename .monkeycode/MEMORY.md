@@ -93,7 +93,7 @@ Entries discovered by the Agent during task execution should follow this format:
 - Context: Discovered by Agent after completing Trade System T0-T5
 - Category: Build Methods
 - Instructions:
-  - 当前 golden：17 文件（含 `trade.bin`、`kingdom_8.bin`..`kingdom_10.bin`），指纹 `turns=500 sim_seed=12345 map_seed=12345 files=17 hash=6225b55d547b9489`。schema 仍为 7。此前 G1 `hash=9d55fd687107fa5d`（19 文件）；F2 `hash=26ac9eaa8f42f997`（16 文件）；F1 `hash=edc263456235bce0`（14 文件）。
+  - 当前 golden：14 文件（`kingdom_0.bin`..`kingdom_7.bin` + 公共文件），指纹 `turns=500 sim_seed=12345 map_seed=12345 files=14 hash=269ed3fe7e846aab`。schema 仍为 7。此前 G2 `hash=6225b55d547b9489`（17 文件）；G1 `hash=9d55fd687107fa5d`（19 文件）；F2 `hash=26ac9eaa8f42f997`（16 文件）。
   - Trade System T0-T5 + G1/G2：稳定 `Settlement.id`、半径产出、自动撮合、路线中断/恢复、平滑市价利润入账、`TRADE v1` M/S/R/E snapshot。
   - 贸易物价 G2：`target = base * demand/supply`；`price += (target-price)*0.2 + (base-price)*0.05`，再 clamp `[base*0.2, base*5]`。基价粮 2.0 / 金属 4.0 / 木 1.5；`profit = (flow * prices) * 0.01`，单路 cap 2.0、每国每回合 cap 8.0。粮价>3.0 时 FARM 欲望 *1.5；粮价>4.0 / 木价>4.0 写国际警示。
   - 查看 snapshot：`python3 Civilization/tools/dump_trade.py Civilization/tools/baseline/golden/trade.bin`。
@@ -104,7 +104,7 @@ Entries discovered by the Agent during task execution should follow this format:
 - Context: Discovered by Agent while archiving A/B/C/D system upgrade
 - Category: Build Methods
 - Instructions:
-  - 指纹历程：T5 `a888d6e7fe6ce153`（14 文件）→ 缺陷 3/4 `d05505206b91389e`（17）→ 商路上限 `912baaf3808a3fa3`（19）→ B1 `da89f2f9fed411e3`（18）→ B2 `3e54f4222710976f`（15）→ A1 SAME → A2 `9ae6841ea9188b50` → A3 SAME → A4 `ccb1d5dcb66a43e5` → E1 `b4bad79b955b8233`（15 文件）→ E2/E3 `8ed3911024ce87ae`（14 文件）→ F1 `edc263456235bce0`（14 文件）→ F2 `26ac9eaa8f42f997`（16 文件）→ G1 `9d55fd687107fa5d`（19 文件）→ G2 `6225b55d547b9489`（17 文件）。
-  - 当前 `make test`：`checks=1290 failures=0`。schema 7。
+  - 指纹历程：T5 `a888d6e7fe6ce153`（14 文件）→ 缺陷 3/4 `d05505206b91389e`（17）→ 商路上限 `912baaf3808a3fa3`（19）→ B1 `da89f2f9fed411e3`（18）→ B2 `3e54f4222710976f`（15）→ A1 SAME → A2 `9ae6841ea9188b50` → A3 SAME → A4 `ccb1d5dcb66a43e5` → E1 `b4bad79b955b8233`（15 文件）→ E2/E3 `8ed3911024ce87ae`（14 文件）→ F1 `edc263456235bce0`（14 文件）→ F2 `26ac9eaa8f42f997`（16 文件）→ G1 `9d55fd687107fa5d`（19 文件）→ G2 `6225b55d547b9489`（17 文件）→ H1 `269ed3fe7e846aab`（14 文件）。
+  - 当前 `make test`：`checks=1313 failures=0`。schema 7。H1 卫生度/瘟疫：`PopulationState.sanitation` + `plague_timer`；`update_sanitation` 在 `grow_population` 之前；爆发抽 1 次 RNG，持续 5 回合，人口/军队每回合 -2%。
   - `tools/baseline.sh update` 只 `cp` 新产物，不会删 golden 里已不存在的 EXTRA 文件。存活王国减少后需把多余 `kingdom_N.bin` 移出 golden，否则 check 会报 EXTRA。
   - D：缺陷 1–4 + 每城 Active 上限 5。C：`tools/civsim-view.py`。B：建筑 `required_flags` 与外交事件 Flag 门槛。A：`MilitaryState` 拆步/骑/弓，成本 2/4/3，克制 0.5，RPG 战报与军事倾向。

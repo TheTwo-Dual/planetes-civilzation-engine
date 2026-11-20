@@ -123,6 +123,7 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
             process_support_arrivals(ctx, k, turn);
             collect_resources(ctx, k, world, turn);
             recover_disaster_environment(k, world, turn);   // ÐÂÔö
+            update_sanitation(k);
             grow_population(ctx, k, turn);
             manage_settlements(ctx, k, world, turn);
             expand_territory(ctx, k, world, turn);

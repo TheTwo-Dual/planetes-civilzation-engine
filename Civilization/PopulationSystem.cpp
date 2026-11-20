@@ -32,6 +32,26 @@
 #include "BuildingData.h"
 #include "Common.h"
 #include "DataRegistry.h"
+#include "EventSystem.h"
+
+void update_sanitation(Kingdom& k) {
+    double score = 100.0;
+    for (const auto& s : k.territory.settlements) {
+        if (s.population > 500) {
+            score -= (s.population - 500) / 20.0;
+        }
+        for (BuildingType bt : s.buildings) {
+            if (bt == BuildingType::AQUEDUCT)   score += 20.0;
+            if (bt == BuildingType::BATHHOUSE)  score += 15.0;
+            if (bt == BuildingType::HOSPITAL)   score += 20.0;
+        }
+    }
+    for (TechID tid : k.tech.owned) {
+        if (tid == TechID::PUBLIC_SANITATION) score += 15.0;
+        if (tid == TechID::EPIDEMIOLOGY)      score += 15.0;
+    }
+    k.population.sanitation = std::max(0.0, std::min(100.0, score));
+}
 
 void distribute_garrison(Kingdom& k) {
     if (k.territory.settlements.empty()) return;
@@ -200,6 +220,46 @@ void grow_population(GameContext& ctx, Kingdom& k, int turn) {
     }
     for (auto& s : k.territory.settlements) s.update_total_workers();
     for (auto& s : k.territory.settlements) s.advance_construction();
+
+    // ---------- Plague dynamics ----------
+    if (k.population.plague_timer == 0) {
+        double plague_prob = 0.01;
+        if (k.population.sanitation < 40.0) plague_prob = 0.03;
+        std::uniform_real_distribution<double> plague_roll(0.0, 1.0);
+        if (plague_roll(ctx.global_rng) < plague_prob) {
+            k.population.plague_timer = 5;
+            EventRecord ev(turn, format_time(turn), EventType::DISASTER, k.id,
+                           k.name + "爆发严重瘟疫，卫生系统崩溃！", false);
+            ev.involved_kingdom_ids.push_back(k.id);
+            ctx.globalEventLog.push_back(ev);
+        }
+    }
+    if (k.population.plague_timer > 0) {
+        int min_pop = kBalanceCounts.at(BalanceCountKey::MIN_SETTLEMENT_POP);
+        for (auto& s : k.territory.settlements) {
+            int loss = static_cast<int>(s.population * 0.02);
+            int new_pop = std::max(min_pop, s.population - loss);
+            int to_remove = s.population - new_pop;
+            if (s.age_groups.size() < static_cast<size_t>(Balance::AGE_GROUP_COUNT))
+                s.age_groups.resize(Balance::AGE_GROUP_COUNT, 0);
+            for (int g = static_cast<int>(s.age_groups.size()) - 1; g >= 0 && to_remove > 0; --g) {
+                int take = std::min(s.age_groups[g], to_remove);
+                s.age_groups[g] -= take;
+                to_remove -= take;
+            }
+            s.population = new_pop;
+        }
+        k.military.infantry *= 0.98;
+        k.military.cavalry *= 0.98;
+        k.military.archers *= 0.98;
+        k.population.plague_timer--;
+        if (k.population.plague_timer == 0) {
+            EventRecord ev(turn, format_time(turn), EventType::DISASTER, k.id,
+                           k.name + "的瘟疫终于平息，人口锐减。", false);
+            ev.involved_kingdom_ids.push_back(k.id);
+            ctx.globalEventLog.push_back(ev);
+        }
+    }
 
     // ---------- 7. 移除废弃定居点（人口低于阈值） ----------
     remove_deserted_settlements(ctx, k);

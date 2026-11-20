@@ -173,11 +173,15 @@ public:
     void serialize_into(SnapshotWriter& out) const override {
         out.write_double(state_.food);
         out.write_i64(state_.max_population);
+        out.write_double(state_.sanitation);
+        out.write_i64(state_.plague_timer);
     }
 
     void deserialize_from(SnapshotReader& in) override {
         state_.food = in.read_double();
         state_.max_population = static_cast<int>(in.read_i64());
+        state_.sanitation = in.read_double();
+        state_.plague_timer = static_cast<int>(in.read_i64());
     }
 
 private:

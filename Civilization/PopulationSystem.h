@@ -1,6 +1,6 @@
 // ============================================================
 // PopulationSystem.h - PopulationSystem
-// ²ð·Ö×ÔÎÄÃ÷Ä£ÄâÆ÷ 2.0.0£¨C++14£©£¬ÁãÂß¼­±ä¸ü
+// ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä£ï¿½ï¿½ï¿½ï¿½ 2.0.0ï¿½ï¿½C++14ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ß¼ï¿½ï¿½ï¿½ï¿½
 // ============================================================
 #ifndef CIVILIZATION_POPULATIONSYSTEM_H
 #define CIVILIZATION_POPULATIONSYSTEM_H
@@ -12,6 +12,7 @@
 #include "GameContext.h"
 
 void distribute_garrison(Kingdom& k);
+void update_sanitation(Kingdom& k);
 void grow_population(GameContext& ctx, Kingdom& k, int turn);
 void remove_deserted_settlements(GameContext& ctx, Kingdom& k);
 void manage_settlements(GameContext& ctx, Kingdom& k, const WorldData& world, int turn);

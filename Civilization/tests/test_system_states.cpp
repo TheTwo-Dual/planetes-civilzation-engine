@@ -39,6 +39,8 @@ TEST_CASE(population_state_defaults) {
     Kingdom k;
     CHECK(std::abs(k.population.food) < 1e-12);
     CHECK_EQ(k.population.max_population, 0);
+    CHECK(std::abs(k.population.sanitation - 100.0) < 1e-12);
+    CHECK_EQ(k.population.plague_timer, 0);
 }
 
 TEST_CASE(territory_state_defaults) {
