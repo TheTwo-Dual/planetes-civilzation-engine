@@ -117,6 +117,14 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
     double stability_tax_factor = 0.5 + (k.politics.stability / 200.0);
     double tax_income = k.total_population() * k.politics.tax_rate * k.mods.tax_mod 
                         * corruption_factor * stability_tax_factor;
+    if (k.politics.merchant_power > 60.0) {
+        tax_income *= (1.0 - 0.2);
+        std::ostringstream oss;
+        oss << k.name << " 商人阶级议会拒绝缴纳重税，国库收入锐减。";
+        EventRecord event(turn, format_time(turn), EventType::ECONOMIC, k.id, oss.str(), false);
+        ctx.globalEventLog.push_back(event);
+        std::cout << "[" << turn << "] " << oss.str() << std::endl;
+    }
 
     // 净资源（应用修正）
     double total_food = base_food * k.mods.food_mod + building_food;
@@ -151,7 +159,7 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
     k.economy.gold -= army_gold_cost;
     double admin_cost = static_cast<double>(k.territory.tiles.size()) * kBalanceDefinitions.at(BalanceKey::ADMIN_COST_PER_TILE);
     k.economy.gold -= admin_cost;
-    if (k.economy.gold < 0) k.economy.gold = 0;
+    if (k.economy.gold < -5000.0) k.economy.gold = -5000.0;
 
     // ===== 远征消耗（基于最近的补给站或首都） =====
     // 计算平均领土到最近补给站/首都的距离
@@ -239,7 +247,7 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
     if (k.population.food > MAX_FOOD) k.population.food = MAX_FOOD;
     if (k.population.food < 0.0) k.population.food = 0.0;
     if (k.economy.gold > MAX_GOLD) k.economy.gold = MAX_GOLD;
-    if (k.economy.gold < 0.0) k.economy.gold = 0.0;
+    if (k.economy.gold < -5000.0) k.economy.gold = -5000.0;
 
     // ---------- 资源溢出损耗（保留原有的溢出衰减） ----------
     constexpr double SURPLUS_THRESHOLD = 90000.0;
@@ -257,8 +265,40 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
     if (k.population.food > MAX_FOOD) k.population.food = MAX_FOOD;
     if (k.population.food < 0.0) k.population.food = 0.0;
     if (k.economy.gold > MAX_GOLD) k.economy.gold = MAX_GOLD;
-    if (k.economy.gold < 0.0) k.economy.gold = 0.0;
+    if (k.economy.gold < -5000.0) k.economy.gold = -5000.0;
 
+    if (k.economy.gold < 0.0) {
+        k.military.infantry *= 0.97;
+        k.military.cavalry *= 0.97;
+        k.military.archers *= 0.97;
+        k.politics.stability = std::max(MIN_STABILITY, k.politics.stability - 2.0);
+        std::ostringstream oss;
+        oss << k.name << " 因拖欠军饷，前线士兵大量逃亡，国内暗流涌动！";
+        EventRecord event(turn, format_time(turn), EventType::ECONOMIC, k.id, oss.str(), false);
+        ctx.globalEventLog.push_back(event);
+        std::cout << "[" << turn << "] " << oss.str() << std::endl;
+    }
+
+    if (k.economy.gold <= -2000.0) {
+        GameContext::InternalEvent ev;
+        ev.type = InternalEventType::REBELLION;
+        ev.kingdom_id = k.id;
+        ev.target_id = -1;
+        ev.value = 0.0;
+        ev.turn = turn;
+        ev.sub_type = 0;
+        ctx.eventQueue.push(ev);
+    }
+
+    if (k.economy.gold > 5000.0 && k.politics.stability < 70.0) {
+        k.economy.gold -= 2000.0;
+        k.politics.stability = std::min(MAX_STABILITY, k.politics.stability + 15.0);
+        std::ostringstream oss;
+        oss << k.name << " 国王下令举办盛大庆典，普天同庆，民心大悦。";
+        EventRecord event(turn, format_time(turn), EventType::SOCIAL, k.id, oss.str(), false);
+        ctx.globalEventLog.push_back(event);
+        std::cout << "[" << turn << "] " << oss.str() << std::endl;
+    }
     // 资源退化
     if (FeatureToggle::RESOURCE_DEGRADATION) {
         apply_resource_degradation(ctx, k, world, turn);

@@ -402,7 +402,6 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
                       << alive << "/" << kingdoms.size() << " =====" << std::endl;
         }
         if (turn % 5 == 0) {
-            for (auto& k : kingdoms) { if (k.alive && k.economy.gold < 0.0) k.economy.gold = 0.0; }
             std::cout << "\n--- 回合 " << turn << " 王国状态摘要 ---\n";
             for (const auto& k : kingdoms) {
                 if (!k.alive) continue;
