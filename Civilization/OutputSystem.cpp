@@ -506,3 +506,31 @@ void append_world_stability_assessment(GameContext& ctx, const std::vector<Kingd
     out << "========================================\n";
     out.close();
 }
+
+void write_chronicle_file(const std::vector<EventRecord>& events, const std::string& dir) {
+    std::ofstream out(dir + "/chronicle.txt");
+    if (!out) {
+        std::cerr << "cannot create chronicle.txt" << std::endl;
+        return;
+    }
+    const int epoch_turns = 40;
+    out << "========================================\n";
+    out << "[World Chronicle]\n";
+    out << "========================================\n";
+    int current_epoch = -1;
+    for (const auto& ev : events) {
+        bool major = (ev.type == EventType::WAR || ev.type == EventType::EXTINCTION ||
+                      ev.type == EventType::DISASTER || ev.type == EventType::CULTURAL);
+        if (!major) continue;
+        int epoch = ev.turn / epoch_turns;
+        if (epoch != current_epoch) {
+            current_epoch = epoch;
+            int year_start = epoch * 10 + 1;
+            int year_end = year_start + 9;
+            out << "\n=== Years " << year_start << " to " << year_end << " ===\n";
+        }
+        out << "[" << ev.turn << "] " << ev.description << "\n";
+    }
+    out << "\n========================================\n";
+    out.close();
+}

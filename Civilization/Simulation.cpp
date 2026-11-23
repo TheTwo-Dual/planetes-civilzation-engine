@@ -56,6 +56,8 @@ std::vector<int> shuffle_kingdoms(GameContext& ctx, const std::vector<Kingdom>& 
     return indices;
 }
 void run_simulation(GameContext& ctx, const std::string& world_file, const std::string& output_dir, int max_turns) {
+    std::vector<std::string> csv_lines;
+    csv_lines.push_back("turn,kingdom_id,name,pop,gold,army,stability,tech_level");
     // ---------- 1. 初始化世界与全局数据 ----------
     WorldData world;
     if (!load_world(world_file, world)) {
@@ -97,6 +99,17 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
             break;
         }
         // 计算当前月份（0~11）
+        if (turn % 10 == 0) {
+            for (const auto& k : kingdoms) {
+                if (!k.alive) continue;
+                std::ostringstream csv_row;
+                csv_row << turn << "," << k.id << "," << k.name << ","
+                        << k.total_population() << "," << k.economy.gold << ","
+                        << k.military.army() << "," << k.politics.stability << ","
+                        << k.tech.level;
+                csv_lines.push_back(csv_row.str());
+            }
+        }
         int total_months = turn * 3;
         int current_month = total_months % 12;
 
@@ -416,6 +429,11 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
     write_territory_file(kingdoms, output_dir);
     write_history_file(ctx.globalEventLog, output_dir);
     write_trade_file(ctx, output_dir);
+    write_chronicle_file(ctx.globalEventLog, output_dir);
+    {
+        std::ofstream csv_out(output_dir + "/timeline.csv");
+        for (const auto& line : csv_lines) csv_out << line << "\n";
+    }
     std::cout << "所有输出文件已生成。" << std::endl;
 }
 int main(int argc, char** argv) {
