@@ -1,6 +1,6 @@
 Hello1.txt
 planetes-civilzation-engine 全源码状况说明书
-版本对应提交：G2 物价平滑与均值回归（本轮）/ 文档同步本轮
+版本对应提交：J1 时间序列导出（本轮）/ 文档同步本轮
 撰写目的：读完本文即可在不打开源码的前提下理解全部结构、接口、数据与行为，并正确组织修改任务。
 
 ==============================================================================
@@ -20,7 +20,7 @@ planetes-civilzation-engine 全源码状况说明书
 3. 所有随机数必须走 GameContext.global_rng。插入/删除/重排任何 rand 调用都会改变 golden。
 4. 跨系统只读必须走 Query Adapter；跨系统写入走 Command 或本系统自己的 State。禁止直接翻别的系统内部容器，除非本文明确写了「遗留直写点」。
 5. 开发在 main；每次 commit 后 push origin。
-6. 回归：make -C Civilization test；Civilization/tools/baseline.sh check。当前金标准 17 文件，hash=6225b55d547b9489。
+6. 回归：make -C Civilization test；Civilization/tools/baseline.sh check。当前金标准 21 文件，hash=6cdf64474f3dbbb9。
 
 0.3 语言与单位
 - 一回合 = 3 个月（MONTHS_PER_TURN=3）。
@@ -34,7 +34,7 @@ planetes-civilzation-engine 全源码状况说明书
 ==============================================================================
 
 1.1 是什么
-C++14 单进程程序化文明模拟器，给文字 RPG「Planetes」提供世界史引擎。输入一张 600x600、24 层的 worldmap.bin 和一个仿真种子，输出一组确定性 .bin 快照（王国、道路、领土、历史、国际贸易）。
+C++14 单进程程序化文明模拟器，给文字 RPG「Planetes」提供世界史引擎。输入一张 600x600、24 层的 worldmap.bin 和一个仿真种子，输出一组确定性 .bin 快照（王国、道路、领土、历史、国际贸易）与 timeline.csv 时间序列。
 
 1.2 当前版本线
 - Phase 0–5 架构解耦 + Bug 1–8：checks=881，golden 13 文件 hash=c7a62a08dbbd177d
@@ -47,9 +47,12 @@ C++14 单进程程序化文明模拟器，给文字 RPG「Planetes」提供世�
 - E：科技驱动政体与宗教；E3 转型摩擦与一神异端
 - F：阶级与社会结构；F1 贵族/商人/教士；F2 间谍与反间谍
 - G：全球市场；G1 供需动态物价；G2 平滑与均值回归
-- 当前 make test：checks=1290 failures=0
-- 当前 golden：17 文件（含 trade.bin、kingdom_8.bin..kingdom_10.bin），指纹
-  turns=500 sim_seed=12345 map_seed=12345 files=17 hash=6225b55d547b9489
+- H：卫生与瘟疫；H1 卫生度计算与瘟疫爆发/持续伤害
+- J：时间序列；J1 timeline.csv 每王国每 10 回合快照
+- N：财政；N1 赤字欠饷、贸易税与阶级逃税、庆典蓄水池，金库允许为负（下限 -5000）
+- 当前 make test：checks=1313 failures=0
+- 当前 golden：21 文件（含 timeline.csv / chronicle.txt），指纹
+  turns=500 sim_seed=12345 map_seed=12345 files=21 hash=6cdf64474f3dbbb9
 - 远程：https://github.com/TheTwo-Dual/planetes-civilzation-engine.git ，分支 main
 - kSnapshotSchemaVersion = 7（G1 只改 TRADE v1 文本，不升 schema）
 
@@ -84,7 +87,10 @@ E3    ae40ce7   政体转型摩擦（金/稳定门槛）；一神异端与正统
 F1    43bb0d2   贵族/商人/教士影响力、红利与阶级冲突叛乱                     1231/0   14 文件 edc26345
 F2    fe96d71   情报点数、窃密/煽动/破坏后勤、反间谍曝光                     1257/0   16 文件 26ac9eaa
 G1    05910e4   全球供需动态物价；路线利润按市价；TRADE v1 追加 M 行         1265/0   19 文件 9d55fd68
-G2    本轮      物价平滑 20% + 均值回归 5%；高粮价抬农场权重；国际物价警示   1290/0   17 文件 6225b55d
+G2    fe437d5   物价平滑 20% + 均值回归 5%；高粮价抬农场权重；国际物价警示   1290/0   17 文件 6225b55d
+H1    99788f5   卫生度计算与瘟疫爆发；持续伤害                           1313/0   14 文件 269ed3fe
+J1    本轮      时间序列导出（timeline.csv 每王国每 10 回合快照）        1313/0   15 文件 9e9610e5c44baa71
+N1    e1962c3   赤字欠饷、贸易税与阶级逃税、庆典蓄水池；金库允许为负（下限 -5000）  1313/0   21 文件 6cdf64474f3dbbb9
 
 ==============================================================================
 2. 仓库布局（每一个文件的职责）
@@ -164,14 +170,14 @@ ExhaustionUpdater.* compute_exhaustion_delta，恰好 1 次 RNG
 2.5 tests/
 test_framework.h  TEST_CASE / CHECK / CHECK_EQ
 test_main.cpp     运行全部用例
-其余见第 18 章。当前 124 个 TEST_CASE，1290 个 CHECK。
+其余见第 18 章。当前 130 个 TEST_CASE，1313 个 CHECK。
 
 2.6 tools/
 baseline.sh       capture|update|check
 gen_worldmap.sh   生成 600x600 BUFFER=0 的 worldmap.bin
 dump_trade.py     解析 TRADE v1（latin-1，因为城名是 GBK 字节；含 M 物价行）
 civsim-view.py    贸易快照消费：summary / routes / ruins；按 M 行市价估利润
-baseline/golden/  17 个金标准文件
+baseline/golden/  15 个金标准文件
 
 ==============================================================================
 3. 构建、运行、测试、基线
@@ -190,7 +196,7 @@ baseline/golden/  17 个金标准文件
 
 3.3 测试
   make -C Civilization test
-  当前：checks=1290 failures=0
+  当前：checks=1313 failures=0
   框架是自研的，不是 gtest。CHECK 失败会记 failures 但继续跑完。
 
 3.4 基线
@@ -199,9 +205,9 @@ baseline/golden/  17 个金标准文件
   流程：make app -> 若无 worldmap.bin 则 gen_worldmap.sh -> 在临时目录跑 civsim seed turns --no-log -> 比对 tools/baseline/golden/*
   compare 对每个 golden 文件输出 SAME / DIFF / MISSING；对 run 多出来的文件输出 EXTRA
   指纹：turns/sim_seed/map_seed/files/sha256前16位，对 output/ 下所有文件按 LC_ALL=C 排序后拼接再哈希
-  当前指纹：turns=500 sim_seed=12345 map_seed=12345 files=17 hash=6225b55d547b9489
-  17 个文件：fallen_kingdoms.bin history.bin international.bin kingdom_0.bin .. kingdom_10.bin roads.bin territory.bin trade.bin
-  G2 为 17 文件 hash=6225b55d547b9489；G1 为 19 文件 hash=9d55fd687107fa5d；F2 为 16 文件 hash=26ac9eaa8f42f997
+  当前指纹：turns=500 sim_seed=12345 map_seed=12345 files=21 hash=6cdf64474f3dbbb9
+  21 个文件：fallen_kingdoms.bin history.bin international.bin kingdom_0.bin .. kingdom_12.bin roads.bin territory.bin timeline.csv trade.bin chronicle.txt
+  J1 为 15 文件 hash=9e9610e5c44baa71（新增 timeline.csv）；N1 为 21 文件 hash=6cdf64474f3dbbb9（新增 kingdom_8..12 / chronicle.txt ）。H1 为 14 文件 hash=269ed3fe7e846aab；G2 为 17 文件 hash=6225b55d547b9489；G1 为 19 文件 hash=9d55fd687107fa5d；F2 为 16 文件 hash=26ac9eaa8f42f997
   行为改变并确认可解释后用 update 重捕，不要用 check 的 DIFF 当失败恐慌。
 
 3.5 查看贸易快照
@@ -1039,7 +1045,7 @@ T5 相对 c7a62a08dbbd177d 的差异：
 原因：每回合最多 +8 金/国进入征兵与扩张，道路和事件链偏移。不是 RNG 被打乱。
 
 ==============================================================================
-18. 测试地图（124 cases / 1290 checks）
+18. 测试地图（130 cases / 1313 checks）
 ==============================================================================
 
 test_core (7)：format_time、linear_index、cosine、WorldData 扁平存储、apply_one_effect、evaluate_condition
@@ -1050,7 +1056,7 @@ test_definition_table (6)：双精度表完备、计数表完备、与 Balance::
 test_tech_tree (2)：完整性、前置无环
 test_system_states (13)：各 State 默认值 + effective_tech + rebellion_risk_mod 相乘 + building_cost 随文明下降
 test_war_units (12)：攻防地板与地形序、定居点 vs 野外、兵种克制、resolver 2 抽、伤亡胜/负 2 抽、比例缩放、厌战 1 抽且有界、投降清定居点、战报含骑兵/弓兵
-test_serialization (9)：头版本、各 State roundtrip（军事按 infantry/cavalry/archers）、多 State 同一 snapshot、字符串 overrun
+test_serialization (10)：头版本、各 State roundtrip（军事按 infantry/cavalry/archers）、多 State 同一 snapshot、字符串 overrun
 test_contracts (6)：五个 Query 适配器与直读一致
 test_commands (8)：未知国、税率范围、征兵要钱（骑兵 4 金/人）、研究拒未知/重复、research 刷新缓存、研究推进政体、宣战议和、贸易路线校验
 test_trade (18)：id 默认 -1、单调且不抽 RNG、废墟保留历史、易主保留 founded、事件封顶 1000、按 id 查找、撮合、跳过战争/低外交、跳过相同产出、战争中断议和恢复同 id、Active 加金且不超过单路上限、snapshot 含 M/S/R/E、外交下降中断、Query 可读、每城 Active 上限 5、粮价向地板/天花板步进、利润随物价上升、平滑一步约 1.8 且十步逼近不封顶
@@ -1059,6 +1065,7 @@ test_ai_recruit (1)：AI 按性格/处境拆分步骑弓
 test_building_flags (3)：无 Flag 不能建、有 Flag 能建、Flag 拼写检查
 test_diplomacy_events (1)：高级外交事件池被 Flag 门槛过滤
 test_government (6)：缺金不转、平滑转型扣 500 金、多项取最高、低稳强转革命、强转可失败、民主研究/增长修正
+test_health (6)：卫生度默认满、高人口无药低卫生、建筑与科技提高评分、人口惩罚可加、瘟疫削减人口与军队、低卫生触发爆发
 test_religion (7)：科技推进信仰、多项取最高、人文清异端、一神军事/人文科研、同教外交加分、正统对异端外交惩罚
 test_classes (3)：专制抬贵族、商人过强触发叛乱、教士>60 压科研
 test_espionage (4)：情报增长封顶、反间谍科技/政体、破坏后勤成功、反间谍失败外交-10
@@ -1158,7 +1165,7 @@ shuffle_kingdoms 每回合抽 RNG。在它之前插入抽签会平移整个王�
 只读适配                           contracts/ContractAdapters.cpp
 建筑科技事件内容                   DataRegistry.cpp（GBK）
 回合顺序                           Simulation.cpp（GBK）
-输出格式                           OutputSystem.cpp（GBK）或 TradeSystem.cpp（trade.bin）
+输出格式                           OutputSystem.cpp（GBK）或 TradeSystem.cpp（trade.bin）；timeline.csv 在 Simulation.cpp
 金标准                             tools/baseline/golden/ 与 baseline.sh
 
 ==============================================================================
@@ -1166,12 +1173,16 @@ shuffle_kingdoms 每回合抽 RNG。在它之前插入抽签会平移整个王�
 ==============================================================================
 
 模拟器：C++14，单二进制 civsim。
-测试：1257 checks / 0 failures。
-金标准：16 文件，turns=500 sim_seed=12345 map_seed=12345 hash=26ac9eaa8f42f997。
+测试：1313 checks / 0 failures。
+金标准：21 文件，turns=500 sim_seed=12345 map_seed=12345 hash=6cdf64474f3dbbb9。
 Trade System T0–T5 完成。每城 Active 商路上限 5。
 架构 Phase 0–5、Bug 1–8、缺陷 1–4 完成。
 B 阶段科技 Flag 门槛、A 阶段兵种/克制/战报完成。
 E1 政体、E2 宗教、E3 制度摩擦与异端、F1 阶级、F2 间谍完成。
+G1/G2 全球市场（供需物价、平滑与均值回归）完成。
+H1 卫生度计算与瘟疫爆发/持续伤害完成。
+J1 时间序列导出（timeline.csv）完成。
+N1 赤字欠饷、贸易税与阶级逃税、庆典蓄水池完成，金库允许为负（下限 -5000）。
 
 若后续代码变更，先改代码与测试，再 baseline update，最后同步：
 - 当前工作区/.monkeycode/MEMORY.md 的指纹与 checks 数
