@@ -66,9 +66,12 @@ void update_diplomacy(GameContext& ctx, std::vector<Kingdom>& kingdoms, const Wo
                 if (FeatureToggle::ALLIANCES && ctx.allianceMatrix[i][j]) continue;
 
 				// 效用模型：由更想开战的一方主导，取双方意愿较大值
-				double u = std::max(AIDecision::war_utility(ai[i], a, b),
-				                    AIDecision::war_utility(ai[j], b, a));
-				double p = std::max(0.0, std::min(0.9, u * Balance::AI_WAR_HAZARD_SCALE));
+				double ua = AIDecision::war_utility(ai[i], a, b);
+				double ub = AIDecision::war_utility(ai[j], b, a);
+				const Kingdom& eager = (ua >= ub) ? a : b;
+				double personality_factor = eager.personality.aggression / (eager.personality.caution + 0.2);
+				double u = std::max(ua, ub);
+				double p = std::max(0.0, std::min(0.9, u * Balance::AI_WAR_HAZARD_SCALE * personality_factor));
 
 				if (prob(ctx.global_rng) < p) {
                     ctx.warMatrix[i][j] = 1;

@@ -174,6 +174,13 @@ void write_kingdom_file(GameContext& ctx, const Kingdom& k, const std::string& d
     out << "国王性格: 侵略性=" << k.personality.aggression << ", 贪婪=" << k.personality.greed
         << ", 谨慎=" << k.personality.caution << ", 勤劳=" << k.personality.industriousness
         << ", 外交=" << k.personality.diplomacy << "\n";
+    double best_tendency = k.personality.aggression;
+    const char* tendency_label = "极度好战";
+    if (k.personality.greed > best_tendency) { best_tendency = k.personality.greed; tendency_label = "贪婪无度"; }
+    if (k.personality.caution > best_tendency) { best_tendency = k.personality.caution; tendency_label = "谨慎多疑"; }
+    if (k.personality.industriousness > best_tendency) { best_tendency = k.personality.industriousness; tendency_label = "励精图治"; }
+    if (k.personality.diplomacy > best_tendency) { best_tendency = k.personality.diplomacy; tendency_label = "外交大师"; }
+    out << "君主倾向: " << tendency_label << "\n";
     out << "文化向量: [";
     for (int c = 0; c < CULTURE_DIM; ++c) {
         if (c) out << ", ";

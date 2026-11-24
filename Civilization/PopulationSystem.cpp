@@ -358,6 +358,10 @@ void manage_settlements(GameContext& ctx, Kingdom& k, const WorldData& world, in
             if (bd.category == "welfare" && stability_low) desire += 2.0;
             if (bd.category == "naval" && coastal) desire += 2.5;
             desire += k.personality.industriousness * 1.0;
+            if (bd.category == "tech") desire += k.personality.industriousness * 1.0;
+            if (bd.category == "agriculture") desire += k.personality.industriousness * 1.0;
+            if (bd.category == "military") desire -= k.personality.greed * 1.0;
+            if (bd.category == "economy") desire += k.personality.greed * 1.0;
             for (const Effect& eff : bd.effects) {
                 if (eff.stat == EffectStat::STABILITY && stability_low) desire += 0.5;
                 if (eff.stat == EffectStat::FOOD && food_shortage) desire += 0.5;

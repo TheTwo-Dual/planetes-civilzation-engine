@@ -355,6 +355,9 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
             in.defender_capital_x = def_cap.x;
             in.defender_capital_y = def_cap.y;
             double def_power = war::compute_defense_power(in);
+            if (defender.personality.caution > 0.7) {
+                def_power *= 1.2;
+            }
 
             // ---------- 3. Õ½¶·ÅÐ¶¨£¨CombatResolver£© ----------
             war::CombatResult combat = war::resolve_combat(atk_power, def_power, in.road, ctx.global_rng);

@@ -196,6 +196,9 @@ void update_classes(GameContext& ctx, Kingdom& k, int turn) {
 void update_stability(GameContext& ctx, Kingdom& k, const WorldData& world, int turn) {
     double adjustment = 0.0;
     WarQueryAdapter war(ctx);
+    if (k.personality.greed > 0.7 && k.personality.diplomacy < 0.3) {
+        k.politics.tax_rate += 0.05;
+    }
 
     // 1. 食物/人口比
     int total_pop = k.total_population();

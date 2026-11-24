@@ -127,8 +127,9 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
     }
 
     // 净资源（应用修正）
-    double total_food = base_food * k.mods.food_mod + building_food;
-    double total_gold = base_gold * k.mods.gold_mod + building_gold + tax_income;
+    double industriousness_factor = 0.8 + k.personality.industriousness * 0.4;
+    double total_food = base_food * k.mods.food_mod * industriousness_factor + building_food;
+    double total_gold = base_gold * k.mods.gold_mod * industriousness_factor + building_gold + tax_income;
 
     // ---------- 维护费 ----------
     double building_maintenance = 0.0;
@@ -384,7 +385,8 @@ void recruit_army(GameContext& ctx, Kingdom& k, int turn) {
     double base_recruit = std::max(1.0, pop * 0.02);
     double max_recruitable = std::min(max_army - k.military.army(), base_recruit);
 
-    double gold_limit = k.economy.gold / 2.0;
+    double gold_cost_multiplier = 1.0 - (k.personality.greed * 0.5);
+    double gold_limit = (k.economy.gold * gold_cost_multiplier) / 2.0;
     double possible = std::min(max_recruitable, std::max(1.0, gold_limit));
     if (possible < 1.0) return;
 
