@@ -129,10 +129,10 @@ std::array<double, CULTURE_DIM> generate_initial_culture(GameContext& ctx) {
 std::array<double, 5> generate_personality(GameContext& ctx) {
     std::array<double, 5> ideal = {{0.5, 0.5, 0.5, 0.5, 0.5}};
     std::array<double, 5> base = ideal;
-    std::uniform_real_distribution<double> jitter(-0.15, 0.15);
+    std::uniform_real_distribution<double> jitter(-0.35, 0.35);
     for (int i = 0; i < 5; ++i) {
         base[i] = std::max(0.0, std::min(1.0, base[i] + jitter(ctx.global_rng)));
-        base[i] = base[i] * 0.7 + ideal[i] * 0.3; // »Ø¹é30%
+        base[i] = base[i] * 0.9 + ideal[i] * 0.1; // »Ø¹é10%
     }
     return base;
 }
