@@ -117,3 +117,12 @@ Entries discovered by the Agent during task execution should follow this format:
   - N1 阶段：引入赤字欠饷、贸易税与阶级逃税、庆典蓄水池。金库允许为负（下限 -5000）。
   - 当前 golden：21 文件，指纹 `turns=500 sim_seed=12345 map_seed=12345 files=21 hash=6cdf64474f3dbbb9`（提交 `e1962c3`）；`make test` 仍 `checks=1313 failures=0`。
   - N1 允许负金库：`EconomySystem::collect_resources` 与 `Simulation.cpp` 每 5 回合摘要中的 `gold<0→0` 钳制已移除，下限 -5000；`gold<0` 欠饷逃兵、`gold<=-2000` 入队 REBELLION、`merchant_power>60` 逃税、`gold>5000` 庆典。
+
+[Project Knowledge Summary]
+- Date: 2026-11-25
+- Context: Discovered by Agent while implementing M1 (grand wonders) and refreshing golden
+- Category: Build Methods
+- Instructions:
+  - M1 奇观：`industrial>0.5`（勤劳）才开工；`0.75` 在 500 回合内不可达（国王继任 `old*0.7+new*0.3` 把勤劳拉回 ~0.5，末态最大 0.62），会导致奇观永不建造、baseline 不变。诊断时临时把阈值放宽到 0.0 可确认该阈值是唯一阻塞。默认 seed 下 `大城翠翠湾王国`（id=1）在 turn 238 建成「长城」（type=44，flag `fortified`），4 个奇观只建成 1 个是正常现象（其余 flag 无人同时满足 gold+勤劳）。
+  - 源码行尾并非统一 CRLF：`Enums.h` 纯 CRLF、`DataRegistry.cpp` 纯 LF；`Kingdom.h`/`BuildingData.h`/`OutputSystem.cpp`/`PopulationSystem.cpp`/`Simulation.cpp`/`WarSystem.cpp` 为「同一文件内混合 CRLF+LF」。用 Python 脚本整文件重写会把这些文件归一成纯 CRLF，产生巨量行尾噪音 diff。正确做法：用 `difflib.SequenceMatcher` 对比 HEAD 与 work 内容，按「不变行保留 HEAD 原始行尾、新增行沿用相邻行行尾」重建，再用 `git diff --stat` 与 `git diff --ignore-space-at-eol --stat` 核对两者一致。
+  - 当前 golden：25 文件，指纹 `turns=500 sim_seed=12345 map_seed=12345 files=25 hash=614fc5a9c6c57550`（提交 `a7b5af8`）；`make test` 为 `checks=1317 failures=0`（M1 新增 4 奇观用例）。
