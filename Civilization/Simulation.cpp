@@ -138,7 +138,7 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
             recover_disaster_environment(k, world, turn);   // ÐÂÔö
             update_sanitation(k);
             grow_population(ctx, k, turn);
-            manage_settlements(ctx, k, world, turn);
+            manage_settlements(ctx, k, kingdoms, world, turn);
             expand_territory(ctx, k, world, turn);
             build_new_settlement(ctx, k, world, turn);
             recruit_army(ctx, k, turn);

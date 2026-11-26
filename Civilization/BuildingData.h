@@ -21,6 +21,7 @@ struct BuildingData {
     std::vector<Effect> effects;
     std::vector<std::string> tags;
     std::vector<std::string> required_flags;
+    bool is_wonder = false;
 
     BuildingData() = default;
     BuildingData(BuildingType t, const std::string& n, const std::string& cat,

@@ -287,7 +287,7 @@ void remove_deserted_settlements(GameContext& ctx, Kingdom& k) {
     k.territory.settlements = surviving;
     for (auto& s : k.territory.settlements) s.update_total_workers();
 }
-void manage_settlements(GameContext& ctx, Kingdom& k, const WorldData& world, int turn) {
+void manage_settlements(GameContext& ctx, Kingdom& k, const std::vector<Kingdom>& kingdoms, const WorldData& world, int turn) {
     // ---------- 1. 前置计算 ----------
     double food_ratio = (k.total_population() > 0) ? (k.population.food / k.total_population()) : 1.5;
     bool gold_shortage = (k.economy.gold < 50.0);
@@ -332,6 +332,7 @@ void manage_settlements(GameContext& ctx, Kingdom& k, const WorldData& world, in
         }
 
         for (const BuildingData& bd : globalBuildingData) {
+            if (bd.is_wonder) continue;
             int existing_count = 0;
             for (BuildingType bt : s.buildings) {
                 if (bt == bd.type) existing_count++;
@@ -435,6 +436,50 @@ void manage_settlements(GameContext& ctx, Kingdom& k, const WorldData& world, in
         buildings_built++;
         // 减少该定居点剩余计划建造计数
         pop_cost_per_settlement[si] -= 1;
+    }
+
+    // ---------- 5. 奇观建造（全服唯一） ----------
+    for (const BuildingData& bd : globalBuildingData) {
+        if (!bd.is_wonder) continue;
+        bool taken = false;
+        for (const Kingdom& other : kingdoms) {
+            for (BuildingType wt : other.territory.wonders_built) {
+                if (wt == bd.type) { taken = true; break; }
+            }
+            if (taken) break;
+        }
+        if (taken) continue;
+        if (k.economy.gold <= 15000.0) continue;
+        bool has_all_flags = true;
+        for (const auto& flag : bd.required_flags) {
+            if (!k.has_flag(flag)) { has_all_flags = false; break; }
+        }
+        if (!has_all_flags) continue;
+        if (k.territory.settlements.empty()) continue;
+        int wonder_site = 0;
+        for (size_t si = 0; si < k.territory.settlements.size(); ++si) {
+            if (k.territory.settlements[si].is_capital) { wonder_site = static_cast<int>(si); break; }
+        }
+        Settlement& s = k.territory.settlements[wonder_site];
+        double cost = bd.cost * k.mods.building_cost_mod;
+        if (k.economy.gold < cost) continue;
+        double desire = 0.0;
+        if (k.personality.industriousness > 0.5) desire += 10.0;
+        if (k.personality.greed > 0.75 && k.war.timer > 0) desire -= 5.0;
+        if (desire <= 0.0) continue;
+        double food_cost = cost * 0.8;
+        if (k.population.food < food_cost) continue;
+        if (s.population <= 1) continue;
+        k.economy.gold -= cost;
+        k.population.food -= food_cost;
+        s.population -= 1;
+        s.construction_queue.push_back(bd.type);
+        s.construction_progress.push_back(0);
+        k.territory.wonders_built.push_back(bd.type);
+        EventRecord event(turn, format_time(turn), EventType::CULTURAL, k.id,
+                          k.name + " 倾尽国力，终于建成了宏伟的 " + building_name(bd.type) + "！", false);
+        event.involved_kingdom_ids.push_back(k.id);
+        ctx.globalEventLog.push_back(event);
     }
 
     // 最终更新缓存

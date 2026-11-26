@@ -55,6 +55,7 @@ bool university_in_candidates(const Kingdom& k) {
 struct BuildFlagFixture {
     GameContext ctx;
     Kingdom k;
+    std::vector<Kingdom> kingdoms;
     WorldData world;
 
     BuildFlagFixture() : world(8, 8) {
@@ -70,6 +71,7 @@ struct BuildFlagFixture {
 
         Settlement s(3, 3, 200, true, "Keep", 1.0, 1.0);
         k.territory.settlements.push_back(s);
+        kingdoms.push_back(k);
     }
 };
 
@@ -79,7 +81,7 @@ TEST_CASE(test_building_requires_flag) {
     BuildFlagFixture fx;
     CHECK(fx.k.unlocked_flags.empty());
     CHECK(!university_in_candidates(fx.k));
-    manage_settlements(fx.ctx, fx.k, fx.world, 1);
+    manage_settlements(fx.ctx, fx.k, fx.kingdoms, fx.world, 1);
     CHECK(!university_in_candidates(fx.k));
     for (BuildingType bt : fx.k.territory.settlements[0].construction_queue) {
         CHECK(bt != BuildingType::UNIVERSITY);

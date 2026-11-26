@@ -95,6 +95,7 @@ struct TerritoryState {
     std::vector<Settlement> settlements;
     std::unordered_set<int> tiles;
     int max_territory_size = 0;
+    std::vector<BuildingType> wonders_built;
 };
 
 struct MilitaryState {

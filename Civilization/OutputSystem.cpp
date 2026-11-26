@@ -254,6 +254,16 @@ void write_kingdom_file(GameContext& ctx, const Kingdom& k, const std::string& d
         else out << ", 在位中";
         out << ")\n";
     }
+    if (!k.territory.wonders_built.empty()) {
+        out << "宏伟奇观: ";
+        bool first_w = true;
+        for (BuildingType wt : k.territory.wonders_built) {
+            if (!first_w) out << ", ";
+            out << building_name(wt);
+            first_w = false;
+        }
+        out << "\n";
+    }
     out << "========================================\n";
     out.close();
 }

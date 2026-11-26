@@ -172,6 +172,22 @@ static std::vector<BuildingData> create_building_data() {
     add_common(BuildingType::MINE, "矿场", "economy", 40.0, 0.5, 1,
     { Effect(EffectStat::GOLD, 5.0) });
 
+    // 奇观（全服唯一）
+    auto add_wonder = [&](BuildingType type, const std::string& name, double cost,
+                          std::vector<Effect> effects, std::vector<std::string> required_flags = {}) {
+        data.emplace_back(type, name, "wonder", cost, 0.0, 1, effects,
+                          std::vector<std::string> {}, required_flags);
+        data.back().is_wonder = true;
+    };
+    add_wonder(BuildingType::GREAT_PYRAMID, "大金字塔", 12000.0,
+    { Effect(EffectStat::STABILITY, 20.0) }, {"geometry"});
+    add_wonder(BuildingType::GRAND_LIBRARY, "大图书馆", 10000.0,
+    { Effect(EffectStat::RESEARCH_RATE_MOD, 0.5) }, {"literate"});
+    add_wonder(BuildingType::COLOSSUS, "巨像", 9000.0,
+    { Effect(EffectStat::GOLD, 10.0) }, {"lateen_sail"});
+    add_wonder(BuildingType::GREAT_WALL, "长城", 11000.0,
+    { Effect(EffectStat::DEFENSE_BONUS, 1.0) }, {"fortified"});
+
     return data;
 }
 

@@ -388,6 +388,32 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                     std::string captured_settlement;
                     if (settlement_idx != -1) {
                         captured_settlement = defender.territory.settlements[settlement_idx].name;
+
+                        // 城陷后掠走城内奇观，易主给攻占方
+                        std::vector<BuildingType> captured_wonders;
+                        for (BuildingType bt : defender.territory.settlements[settlement_idx].buildings) {
+                            for (const auto& bd : globalBuildingData) {
+                                if (bd.type == bt && bd.is_wonder) { captured_wonders.push_back(bt); break; }
+                            }
+                        }
+                        for (BuildingType bt : defender.territory.settlements[settlement_idx].construction_queue) {
+                            for (const auto& bd : globalBuildingData) {
+                                if (bd.type == bt && bd.is_wonder) { captured_wonders.push_back(bt); break; }
+                            }
+                        }
+                        for (BuildingType wt : captured_wonders) {
+                            auto& def_w = defender.territory.wonders_built;
+                            def_w.erase(std::remove(def_w.begin(), def_w.end(), wt), def_w.end());
+                            attacker.territory.wonders_built.push_back(wt);
+                            std::ostringstream woss;
+                            woss << attacker.name << " 攻陷 " << captured_settlement
+                                 << "，将奇观 " << building_name(wt) << " 掠为己有！";
+                            EventRecord wev(turn, format_time(turn), EventType::WAR, attacker.id, woss.str(), true);
+                            wev.involved_kingdom_ids = {attacker.id, defender.id};
+                            wev.x = tx;
+                            wev.y = ty;
+                            ctx.globalEventLog.push_back(wev);
+                        }
                         // 移除该定居点
                         defender.territory.settlements.erase(defender.territory.settlements.begin() + settlement_idx);
                         defender.update_cached_effects(ctx);
