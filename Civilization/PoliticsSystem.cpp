@@ -318,7 +318,7 @@ void update_stability(GameContext& ctx, Kingdom& k, const WorldData& world, int 
     
 
 }
-void handle_rebellion(GameContext& ctx, Kingdom& k, int turn) {
+void handle_rebellion(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdoms, const WorldData& world, int turn) {
     if (k.politics.stability >= kBalanceDefinitions.at(BalanceKey::REBELLION_STABILITY_THRESHOLD)) return;
 
     if (k.territory.settlements.empty()) return;
@@ -352,27 +352,43 @@ void handle_rebellion(GameContext& ctx, Kingdom& k, int turn) {
     std::uniform_int_distribution<size_t> dist(0, non_capital_indices.size() - 1);
     int idx = non_capital_indices[dist(ctx.global_rng)];
     Settlement& rebel_sett = k.territory.settlements[idx];
+    Position rebel_pos = rebel_sett.pos;
+    std::string rebel_name = rebel_sett.name;
+    int rebel_pop = rebel_sett.population;
+    int old_kingdom_id = k.id;
 
-    // 释放居住区中心格
-    int center_idx = linear_index(rebel_sett.pos.x, rebel_sett.pos.y, WORLD_WIDTH);
-    ctx.ownerMap[rebel_sett.pos.y][rebel_sett.pos.x] = -1;
-    ctx.controlMap[rebel_sett.pos.y][rebel_sett.pos.x] = 0.0;
-    k.territory.tiles.erase(center_idx);
+    // 叛军建国：以叛军城为首都创建新国家，并扩容矩阵
+    if (static_cast<int>(kingdoms.size()) >= MAX_KINGDOM_COUNT) return;
+    int new_id = create_kingdom(ctx, kingdoms, world, rebel_pos.x, rebel_pos.y, turn);
+    ctx.resize_matrices(kingdoms.size());
 
-    // 移除居住区
-    k.territory.settlements.erase(k.territory.settlements.begin() + idx);
+    // 扩容后重新定位母国与新国
+    Kingdom& mother = kingdoms[old_kingdom_id];
+    Kingdom& rebel_kingdom = kingdoms[new_id];
 
-    // 军队损失、稳定度回升
-    k.military.infantry = std::max(0.0, k.military.infantry - 10.0);
-    k.politics.stability = std::min(MAX_STABILITY, k.politics.stability + 15.0);
-    k.politics.cohesion = std::max(kBalanceDefinitions.at(BalanceKey::COHESION_MIN), k.politics.cohesion - kBalanceDefinitions.at(BalanceKey::COHESION_REBELLION_PENALTY));
+    // 转移叛军城：人口保留 80%，稳定度设为 50
+    int transferred_pop = std::max(Balance::MIN_SETTLEMENT_POP, rebel_pop * 80 / 100);
+    rebel_kingdom.territory.settlements[0].population = transferred_pop;
+    rebel_kingdom.territory.settlements[0].init_age_groups(transferred_pop, ctx);
+    rebel_kingdom.politics.stability = 50.0;
+
+    // 从母国移除叛军城定居点及中心格
+    int center_idx = linear_index(rebel_pos.x, rebel_pos.y, WORLD_WIDTH);
+    mother.territory.tiles.erase(center_idx);
+    mother.territory.settlements.erase(mother.territory.settlements.begin() + idx);
+
+    // 母国军队损失、稳定度回升
+    mother.military.infantry = std::max(0.0, mother.military.infantry - 10.0);
+    mother.politics.stability = std::min(MAX_STABILITY, mother.politics.stability + 15.0);
+    mother.politics.cohesion = std::max(kBalanceDefinitions.at(BalanceKey::COHESION_MIN),
+                                        mother.politics.cohesion - kBalanceDefinitions.at(BalanceKey::COHESION_REBELLION_PENALTY));
 
     // 记录事件
     std::ostringstream oss;
-    oss << k.name << " 的居住区 " << rebel_sett.name << " 发生叛乱，宣布独立！";
+    oss << mother.name << " 的 " << rebel_name << " 宣布独立，军阀建立了 " << rebel_kingdom.name << "！";
     EventRecord event(turn, format_time(turn),
-                      EventType::POLITICAL, k.id, oss.str(), false,
-                      rebel_sett.pos.x, rebel_sett.pos.y);
+                      EventType::POLITICAL, mother.id, oss.str(), false,
+                      rebel_pos.x, rebel_pos.y);
     ctx.globalEventLog.push_back(event);
     std::cout << "[" << turn << "] " << oss.str() << std::endl;
 }

@@ -208,6 +208,15 @@ static const char* dominant_troop_name(double inf, double cav, double arc) {
     if (cav >= arc) return "骑兵";
     return "弓兵";
 }
+static const char* religion_display_name(ReligionType t) {
+    switch (t) {
+        case ReligionType::POLYTHEIST: return "多神教";
+        case ReligionType::MONOTHEIST: return "一神教";
+        case ReligionType::HUMANIST: return "人文主义";
+        default: return "泛灵论";
+    }
+}
+
 void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldData& world, int turn) {
     size_t n = kingdoms.size();
     if (n < 2) return;
@@ -413,6 +422,54 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                             wev.x = tx;
                             wev.y = ty;
                             ctx.globalEventLog.push_back(wev);
+                        }
+                        // ---------- 难民潮：失城者 30% 人口逃亡 ----------
+                        int fallen_pop = defender.territory.settlements[settlement_idx].population;
+                        int refugee_loss = fallen_pop * 30 / 100;
+                        if (refugee_loss > 0) {
+                            Kingdom* refuge_target = nullptr;
+                            for (auto& nk : kingdoms) {
+                                if (!nk.alive) continue;
+                                if (nk.id == defender.id || nk.id == attacker.id) continue;
+                                if (nk.politics.religion_type != defender.politics.religion_type) continue;
+                                if (SystemCalc::at_war(ctx, defender, nk)) continue;
+                                if (!SystemCalc::kingdoms_share_border(ctx, defender, nk)) continue;
+                                refuge_target = &nk;
+                                break;
+                            }
+                            int refugees = refugee_loss / 2;
+                            if (refuge_target != nullptr && refugees > 0 &&
+                                    !refuge_target->territory.settlements.empty()) {
+                                std::uniform_int_distribution<size_t> city_dist(0, refuge_target->territory.settlements.size() - 1);
+                                Settlement& dest = refuge_target->territory.settlements[city_dist(ctx.global_rng)];
+                                if (dest.age_groups.empty()) {
+                                    dest.population = std::max(Balance::MIN_SETTLEMENT_POP, dest.population + refugees);
+                                } else {
+                                    dest.age_groups[0] += refugees;
+                                    dest.population = dest.get_total_pop();
+                                }
+                                refuge_target->politics.stability = std::max(MIN_STABILITY, refuge_target->politics.stability - 2.0);
+                                std::ostringstream ross;
+                                ross << defender.name << " 陷落引发难民潮，大量难民涌入 " << refuge_target->name << "。";
+                                EventRecord rev(turn, format_time(turn), EventType::POLITICAL, refuge_target->id, ross.str(), true);
+                                rev.involved_kingdom_ids = {defender.id, refuge_target->id};
+                                rev.x = tx;
+                                rev.y = ty;
+                                ctx.globalEventLog.push_back(rev);
+                            }
+                        }
+
+                        // ---------- 信仰清洗：异端占领强制转化 ----------
+                        if (attacker.politics.religion_type != defender.politics.religion_type) {
+                            attacker.politics.stability = std::max(MIN_STABILITY, attacker.politics.stability - 5.0);
+                            std::ostringstream poss;
+                            poss << attacker.name << " 在 " << captured_settlement << " 强行推行 "
+                                 << religion_display_name(attacker.politics.religion_type) << "，引发流血冲突。";
+                            EventRecord pev(turn, format_time(turn), EventType::POLITICAL, attacker.id, poss.str(), true);
+                            pev.involved_kingdom_ids = {attacker.id, defender.id};
+                            pev.x = tx;
+                            pev.y = ty;
+                            ctx.globalEventLog.push_back(pev);
                         }
                         // 移除该定居点
                         defender.territory.settlements.erase(defender.territory.settlements.begin() + settlement_idx);

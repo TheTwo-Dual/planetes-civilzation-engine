@@ -69,6 +69,7 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
     init_global_events(ctx);
 
     std::vector<Kingdom> kingdoms;
+    kingdoms.reserve(MAX_KINGDOM_COUNT);
     initialize_first_kingdom(ctx, world, kingdoms);
     generate_ruins(ctx, world, 20);
 
@@ -146,7 +147,7 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
             update_stability(ctx, k, world, turn);
             update_cohesion(ctx, k, kingdoms);
             if (turn > 20) {
-                handle_rebellion(ctx, k, turn);
+                handle_rebellion(ctx, k, kingdoms, world, turn);
                 check_king_death(ctx, k, turn);
                 check_revolution(ctx, k, turn);
             }
@@ -250,7 +251,7 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
                     // 不稳定 -> 叛乱/内战（冬季更易）
                     if (k.politics.stability < 30.0 && roll < 0.4) {
                         if (season == 0) roll *= 1.3;
-                        handle_rebellion(ctx, k, turn);  // 该函数内会记录事件
+                        handle_rebellion(ctx, k, kingdoms, world, turn);  // 该函数内会记录事件
                     }
                     // 军力强+好战 -> 扩张/战争（夏季更易）
                     else if (k.military.army() > 200 && k.personality.aggression > 0.7 && roll < 0.6) {
@@ -352,7 +353,7 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
                 case InternalEventType::REBELLION:
                     for (auto& k : kingdoms) {
                         if (k.id == ev.kingdom_id && k.alive) {
-                            handle_rebellion(ctx, k, turn);
+                            handle_rebellion(ctx, k, kingdoms, world, turn);
                             break;
                         }
                     }
