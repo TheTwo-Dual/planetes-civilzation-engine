@@ -126,3 +126,14 @@ Entries discovered by the Agent during task execution should follow this format:
   - M1 奇观：`industrial>0.5`（勤劳）才开工；`0.75` 在 500 回合内不可达（国王继任 `old*0.7+new*0.3` 把勤劳拉回 ~0.5，末态最大 0.62），会导致奇观永不建造、baseline 不变。诊断时临时把阈值放宽到 0.0 可确认该阈值是唯一阻塞。默认 seed 下 `大城翠翠湾王国`（id=1）在 turn 238 建成「长城」（type=44，flag `fortified`），4 个奇观只建成 1 个是正常现象（其余 flag 无人同时满足 gold+勤劳）。
   - 源码行尾并非统一 CRLF：`Enums.h` 纯 CRLF、`DataRegistry.cpp` 纯 LF；`Kingdom.h`/`BuildingData.h`/`OutputSystem.cpp`/`PopulationSystem.cpp`/`Simulation.cpp`/`WarSystem.cpp` 为「同一文件内混合 CRLF+LF」。用 Python 脚本整文件重写会把这些文件归一成纯 CRLF，产生巨量行尾噪音 diff。正确做法：用 `difflib.SequenceMatcher` 对比 HEAD 与 work 内容，按「不变行保留 HEAD 原始行尾、新增行沿用相邻行行尾」重建，再用 `git diff --stat` 与 `git diff --ignore-space-at-eol --stat` 核对两者一致。
   - 当前 golden：25 文件，指纹 `turns=500 sim_seed=12345 map_seed=12345 files=25 hash=614fc5a9c6c57550`（提交 `a7b5af8`）；`make test` 为 `checks=1317 failures=0`（M1 新增 4 奇观用例）。
+
+[Project Knowledge Summary]
+- Date: 2026-11-27
+- Context: Discovered by Agent while implementing N2 (refugee waves / religious purges / rebel kingdoms) and refreshing golden
+- Category: Build Methods
+- Instructions:
+  - N2 阶段：叛军独立改走 `create_kingdom`（新国稳定度 50、叛军城人口保留 80%）；陷城触发难民潮（失城 30% 人口，同教、非交战、接壤且存活的邻国接收其中 50%，`stability-=2`）与信仰清洗（异教占领 `attacker.stability -=5`，clamp `MIN_STABILITY`）。
+  - `handle_rebellion` 签名新增 `std::vector<Kingdom>& kingdoms` 与 `const WorldData& world`；`Simulation.cpp` 共 3 处调用点需同步（主循环、`year_has_events` 块、`eventQueue` RIOT 分支各一处）。
+  - 行尾噪音陷阱的简化解法：GBK 下 CR(0x0D)/LF(0x0A) 均为单字节且 1:1 往返，`data.decode('gbk')` → 字符串替换 → `.encode('gbk')` 即可无损保留「同一文件内混合 CRLF+LF」，比 M1 记录的 difflib 重建更简单；但仅限纯 GBK 文件（`Types.cpp` 是 UTF-8，需按各自编码处理）。4 个源文件的 `git diff` 均为干净最小 hunk，证明行尾未归一化。
+  - 回合内循环里 `create_kingdom` 扩容 `kingdoms` 会让调用方 `Kingdom& k` 引用失效 → 段错误。解法两步：`Simulation.cpp` 一次 `kingdoms.reserve(MAX_KINGDOM_COUNT)` + `handle_rebellion` 内 `if (static_cast<int>(kingdoms.size()) >= MAX_KINGDOM_COUNT) return;` 守卫，杜绝 reallocation。
+  - 当前 golden：38 文件，指纹 `turns=500 sim_seed=12345 map_seed=12345 files=38 hash=dde7631810452fc5`（提交 `9e7f611`）；`make test` 仍 `checks=1317 failures=0`（N2 未新增单测）。
