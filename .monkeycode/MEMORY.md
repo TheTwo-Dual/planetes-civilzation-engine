@@ -138,3 +138,14 @@ Entries discovered by the Agent during task execution should follow this format:
   - 回合内循环里 `create_kingdom` 扩容 `kingdoms` 会让调用方 `Kingdom& k` 引用失效 → 段错误。解法两步：`Simulation.cpp` 一次 `kingdoms.reserve(MAX_KINGDOM_COUNT)` + `handle_rebellion` 内 `if (static_cast<int>(kingdoms.size()) >= MAX_KINGDOM_COUNT) return;` 守卫，杜绝 reallocation。
   - 当前 golden：38 文件，指纹 `turns=500 sim_seed=12345 map_seed=12345 files=38 hash=dde7631810452fc5`（提交 `9e7f611`）；`make test` 仍 `checks=1317 failures=0`（N2 未新增单测）。
   - 难民潮/信仰清洗在默认 500 回合 baseline 中**不会触发**属正常现象：`fallen_kingdoms.bin` 为「暂无灭亡王国」，整份 golden（`chronicle.txt`/`history.bin`/`international.bin`，GBK）搜不到「攻陷/占领/陷落/难民/清洗」；`history.bin` 里的「征服」「推行」只是国王名（如「凯瑟琳·征服者」）和既有「推行改革」事件。这两条 N2 逻辑只在 `settlement_idx != -1` 的陷城分支触发，而本 seed 无攻城陷城，故 dormant。验证陷城类事件务必用 Python 按 GBK 解码后再搜，`grep -a` 直接对 GBK 文件搜 UTF-8 中文恒为 0。
+
+[Project Knowledge Summary]
+- Date: 2026-11-28
+- Context: Discovered by Agent while implementing N3 (auto output dir / religion split / refugee relaxation / no-surrender) and running the 1500-turn diagnostic
+- Category: Build Methods
+- Instructions:
+  - N3 阶段：`Simulation.cpp::main` 用 POSIX `stat`/`mkdir`（`<sys/stat.h>`/`<sys/types.h>`，C++14 无 `std::filesystem`）自动创建 `output/`；`update_religion` 按政体门控人文主义（DEMOCRACY/REPUBLICAN→HUMANIST，ABSOLUTISM/FEUDAL 拥科技也强制 MONOTHEIST，TRIBAL 保持旧教）；难民潮三级放宽（同教非交战邻国 → 文化相似度>0.5 接壤邻国且 `stability-3` → 30% 国内难民）；`check_surrender` 新增 `capital_has_wonder` + `personality.caution<0.4` 死战不退（必须 `new_control<=0` 强攻）。
+  - 宗教分裂不影响 500 回合 golden（人文主义是后期科技，500 回合内未达成）：`tools/baseline.sh check` 金标准全 SAME，指纹不变 `turns=500 sim_seed=12345 map_seed=12345 files=38 hash=dde7631810452fc5`（无需 update）。
+  - 1500 回合诊断（`cd <run_dir> && build/civsim 12345 1500 --no-log`）实测：难民潮 7、信仰清洗 1、陷城 9、投降 240；末态 26 存活王国宗教分裂为 HUMANIST 12 / MONOTHEIST 11 / POLYTHEIST 3（政体 REPUBLICAN 10 + DEMOCRACY 2 全 HUMANIST，FEUDAL 4 全 MONOTHEIST，TRIBAL 10 为 MONO/POLY），达到「正统派 vs 人文主义」两大阵营目标。
+  - 统计难民/清洗事件必须读 `output/international.bin`（GBK 文本，含 POLITICAL 事件）；`chronicle.txt` 只收录 WAR/EXTINCTION/DISASTER/CULTURAL 四类 major 事件，POLITICAL 类型的难民潮（"陷落引发难民潮"）与信仰清洗（"强行推行…流血冲突"）被过滤掉，grep chronicle 恒为 0。
+  - `make test` 现为 `checks=1321 failures=0`（N3 新增 `test_humanism_gated_by_government` 4 项断言）。
