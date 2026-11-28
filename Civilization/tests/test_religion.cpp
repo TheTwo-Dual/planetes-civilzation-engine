@@ -24,6 +24,7 @@ TEST_CASE(test_religion_advances_by_tech) {
     update_religion(ctx, k, 1);
     CHECK(k.politics.religion_type == ReligionType::MONOTHEIST);
 
+    k.politics.gov_type = GovernmentType::REPUBLICAN;
     k.tech.owned.push_back(TechID::RENAISSANCE_HUMANISM);
     update_religion(ctx, k, 1);
     CHECK(k.politics.religion_type == ReligionType::HUMANIST);
@@ -33,6 +34,7 @@ TEST_CASE(test_religion_advances_by_tech) {
 TEST_CASE(test_religion_picks_highest_available) {
     GameContext ctx;
     Kingdom k;
+    k.politics.gov_type = GovernmentType::DEMOCRACY;
     k.tech.owned.push_back(TechID::RENAISSANCE_HUMANISM);
     k.tech.owned.push_back(TechID::POLYTHEISM);
     update_religion(ctx, k, 1);
@@ -44,6 +46,7 @@ TEST_CASE(test_humanism_clears_heresy) {
     Kingdom k;
     k.politics.religion_type = ReligionType::MONOTHEIST;
     k.politics.has_heresy = true;
+    k.politics.gov_type = GovernmentType::REPUBLICAN;
     k.tech.owned.push_back(TechID::RENAISSANCE_HUMANISM);
     update_religion(ctx, k, 1);
     CHECK(k.politics.religion_type == ReligionType::HUMANIST);
@@ -140,4 +143,29 @@ TEST_CASE(test_heresy_hurts_orthodox_diplomacy) {
     double expected = Balance::DEFAULT_DIPLOMACY + Balance::DIPLOMACY_NEUTRAL_CHANGE + 0.5 - 2.0;
     CHECK(std::abs(ctx.diplomacyMatrix[0][1] - expected) < 1e-12);
     CHECK(std::abs(ctx.diplomacyMatrix[1][0] - expected) < 1e-12);
+}
+
+TEST_CASE(test_humanism_gated_by_government) {
+    GameContext ctx;
+    Kingdom feudal;
+    feudal.politics.gov_type = GovernmentType::FEUDAL;
+    feudal.politics.has_heresy = true;
+    feudal.tech.owned.push_back(TechID::RENAISSANCE_HUMANISM);
+    update_religion(ctx, feudal, 1);
+    CHECK(feudal.politics.religion_type == ReligionType::MONOTHEIST);
+
+    Kingdom absolutism;
+    absolutism.politics.gov_type = GovernmentType::ABSOLUTISM;
+    absolutism.tech.owned.push_back(TechID::MONOTHEISM);
+    absolutism.tech.owned.push_back(TechID::RENAISSANCE_HUMANISM);
+    update_religion(ctx, absolutism, 1);
+    CHECK(absolutism.politics.religion_type == ReligionType::MONOTHEIST);
+
+    Kingdom republic;
+    republic.politics.gov_type = GovernmentType::REPUBLICAN;
+    republic.tech.owned.push_back(TechID::MONOTHEISM);
+    republic.tech.owned.push_back(TechID::RENAISSANCE_HUMANISM);
+    update_religion(ctx, republic, 1);
+    CHECK(republic.politics.religion_type == ReligionType::HUMANIST);
+    CHECK(!republic.politics.has_heresy);
 }

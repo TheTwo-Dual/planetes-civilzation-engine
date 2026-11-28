@@ -19,6 +19,8 @@
 #include <iomanip>
 #include <ctime>
 #include <map>
+#include <sys/stat.h>
+#include <sys/types.h>
 
 #include "Constants.h"
 #include "Enums.h"
@@ -452,6 +454,10 @@ int main(int argc, char** argv) {
     init_console_log(console_log);
 
     std::string output_dir = "output";
+    struct stat st;
+    if (stat(output_dir.c_str(), &st) == -1) {
+        mkdir(output_dir.c_str(), 0777);
+    }
     // 调试模式：将控制台 stdout 内容另存为 output/console.txt
     if (FeatureToggle::DEBUG_MODE == 2) {
         init_console_capture(output_dir + "/console.txt");

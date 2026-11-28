@@ -62,6 +62,18 @@ std::vector<int> get_enemy_border_tiles(GameContext& ctx, const Kingdom& attacke
     }
     return enemy_tiles;
 }
+static bool capital_has_wonder(const Kingdom& k) {
+    for (const auto& s : k.territory.settlements) {
+        if (!s.is_capital) continue;
+        for (BuildingType bt : s.buildings) {
+            for (const auto& bd : globalBuildingData) {
+                if (bd.type == bt && bd.is_wonder) return true;
+            }
+        }
+    }
+    return false;
+}
+
 void check_surrender(GameContext& ctx, Kingdom& a, Kingdom& b, int turn) {
     WorldQueryAdapter world(ctx);
     WarQueryAdapter war(ctx);
@@ -74,6 +86,10 @@ void check_surrender(GameContext& ctx, Kingdom& a, Kingdom& b, int turn) {
     if (cap_a.x != -1 && world.owner_at(cap_a.x, cap_a.y) == b.id) a_surrender = true;
     // 条件3：厌战值超过 90
     if (war.war_state(a.id, b.id).exhaustion > 90.0) a_surrender = true;
+    // 死战不退：有血性的国王或首都拥有奇观，拒绝投降
+    if (a.personality.caution < 0.4 || capital_has_wonder(a)) {
+        a_surrender = false;
+    }
 
     if (a_surrender) {
         // ---- 执行投降 ----
@@ -129,6 +145,10 @@ void check_surrender(GameContext& ctx, Kingdom& a, Kingdom& b, int turn) {
     Position cap_b = b.get_capital_position();
     if (cap_b.x != -1 && world.owner_at(cap_b.x, cap_b.y) == a.id) b_surrender = true;
     if (war.war_state(b.id, a.id).exhaustion > 90.0) b_surrender = true;
+    // 死战不退：有血性的国王或首都拥有奇观，拒绝投降
+    if (b.personality.caution < 0.4 || capital_has_wonder(b)) {
+        b_surrender = false;
+    }
 
     if (b_surrender) {
         ctx.warMatrix[a.id][b.id] = 0;
@@ -423,11 +443,14 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                             wev.y = ty;
                             ctx.globalEventLog.push_back(wev);
                         }
-                        // ---------- 难民潮：失城者 30% 人口逃亡 ----------
+                                                // ---------- 难民潮：失城者 30% 人口逃亡 ----------
                         int fallen_pop = defender.territory.settlements[settlement_idx].population;
                         int refugee_loss = fallen_pop * 30 / 100;
                         if (refugee_loss > 0) {
+                            int refugees = refugee_loss / 2;
                             Kingdom* refuge_target = nullptr;
+                            bool cultural_asylum = false;
+                            // 优先：同教且非交战的邻国
                             for (auto& nk : kingdoms) {
                                 if (!nk.alive) continue;
                                 if (nk.id == defender.id || nk.id == attacker.id) continue;
@@ -437,7 +460,18 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                                 refuge_target = &nk;
                                 break;
                             }
-                            int refugees = refugee_loss / 2;
+                            // 次选：文化相似度 > 0.5 的接壤邻国（不计交战）
+                            if (refuge_target == nullptr) {
+                                for (auto& nk : kingdoms) {
+                                    if (!nk.alive) continue;
+                                    if (nk.id == defender.id || nk.id == attacker.id) continue;
+                                    if (!SystemCalc::kingdoms_share_border(ctx, defender, nk)) continue;
+                                    if (cosine_similarity(defender.culture.values, nk.culture.values) <= 0.5) continue;
+                                    refuge_target = &nk;
+                                    cultural_asylum = true;
+                                    break;
+                                }
+                            }
                             if (refuge_target != nullptr && refugees > 0 &&
                                     !refuge_target->territory.settlements.empty()) {
                                 std::uniform_int_distribution<size_t> city_dist(0, refuge_target->territory.settlements.size() - 1);
@@ -448,18 +482,53 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                                     dest.age_groups[0] += refugees;
                                     dest.population = dest.get_total_pop();
                                 }
-                                refuge_target->politics.stability = std::max(MIN_STABILITY, refuge_target->politics.stability - 2.0);
+                                double stability_loss = cultural_asylum ? -3.0 : -2.0;
+                                refuge_target->politics.stability = std::max(MIN_STABILITY, refuge_target->politics.stability + stability_loss);
                                 std::ostringstream ross;
-                                ross << defender.name << " 陷落引发难民潮，大量难民涌入 " << refuge_target->name << "。";
+                                ross << defender.name << " 陷落引发难民潮，";
+                                if (cultural_asylum) {
+                                    ross << "难民不顾战火涌入 " << refuge_target->name << "。";
+                                } else {
+                                    ross << "大量难民涌入 " << refuge_target->name << "。";
+                                }
                                 EventRecord rev(turn, format_time(turn), EventType::POLITICAL, refuge_target->id, ross.str(), true);
                                 rev.involved_kingdom_ids = {defender.id, refuge_target->id};
                                 rev.x = tx;
                                 rev.y = ty;
                                 ctx.globalEventLog.push_back(rev);
+                            } else if (refuge_target == nullptr) {
+                                // 兜底：30% 人口滞留该国其他尚未沦陷的城市（国内难民）
+                                std::vector<Settlement*> domestic;
+                                for (size_t si = 0; si < defender.territory.settlements.size(); ++si) {
+                                    if (si == static_cast<size_t>(settlement_idx)) continue;
+                                    domestic.push_back(&defender.territory.settlements[si]);
+                                }
+                                if (!domestic.empty()) {
+                                    int domestic_refugees = refugee_loss;
+                                    int per_city = domestic_refugees / static_cast<int>(domestic.size());
+                                    int remainder = domestic_refugees % static_cast<int>(domestic.size());
+                                    for (size_t di = 0; di < domestic.size(); ++di) {
+                                        Settlement& dst = *domestic[di];
+                                        int add = per_city + (di < static_cast<size_t>(remainder) ? 1 : 0);
+                                        if (dst.age_groups.empty()) {
+                                            dst.population = std::max(Balance::MIN_SETTLEMENT_POP, dst.population + add);
+                                        } else {
+                                            dst.age_groups[0] += add;
+                                            dst.population = dst.get_total_pop();
+                                        }
+                                    }
+                                    std::ostringstream doss;
+                                    doss << defender.name << " 陷落引发难民潮，难民滞留国内其他城市。";
+                                    EventRecord dev(turn, format_time(turn), EventType::POLITICAL, defender.id, doss.str(), true);
+                                    dev.involved_kingdom_ids = {defender.id};
+                                    dev.x = tx;
+                                    dev.y = ty;
+                                    ctx.globalEventLog.push_back(dev);
+                                }
                             }
                         }
 
-                        // ---------- 信仰清洗：异端占领强制转化 ----------
+// ---------- 信仰清洗：异端占领强制转化 ----------
                         if (attacker.politics.religion_type != defender.politics.religion_type) {
                             attacker.politics.stability = std::max(MIN_STABILITY, attacker.politics.stability - 5.0);
                             std::ostringstream poss;

@@ -87,7 +87,15 @@ void update_religion(GameContext& ctx, Kingdom& k, int turn) {
     ReligionType next = ReligionType::PAGAN;
     if (has_poly) next = ReligionType::POLYTHEIST;
     if (has_mono) next = ReligionType::MONOTHEIST;
-    if (has_humanist) next = ReligionType::HUMANIST;
+    if (has_humanist) {
+        if (k.politics.gov_type == GovernmentType::DEMOCRACY ||
+            k.politics.gov_type == GovernmentType::REPUBLICAN) {
+            next = ReligionType::HUMANIST;
+        } else if (k.politics.gov_type == GovernmentType::ABSOLUTISM ||
+                   k.politics.gov_type == GovernmentType::FEUDAL) {
+            next = ReligionType::MONOTHEIST;
+        }
+    }
     k.politics.religion_type = next;
     if (next == ReligionType::HUMANIST) {
         k.politics.has_heresy = false;
