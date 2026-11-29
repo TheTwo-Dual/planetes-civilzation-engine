@@ -149,3 +149,14 @@ Entries discovered by the Agent during task execution should follow this format:
   - 1500 回合诊断（`cd <run_dir> && build/civsim 12345 1500 --no-log`）实测：难民潮 7、信仰清洗 1、陷城 9、投降 240；末态 26 存活王国宗教分裂为 HUMANIST 12 / MONOTHEIST 11 / POLYTHEIST 3（政体 REPUBLICAN 10 + DEMOCRACY 2 全 HUMANIST，FEUDAL 4 全 MONOTHEIST，TRIBAL 10 为 MONO/POLY），达到「正统派 vs 人文主义」两大阵营目标。
   - 统计难民/清洗事件必须读 `output/international.bin`（GBK 文本，含 POLITICAL 事件）；`chronicle.txt` 只收录 WAR/EXTINCTION/DISASTER/CULTURAL 四类 major 事件，POLITICAL 类型的难民潮（"陷落引发难民潮"）与信仰清洗（"强行推行…流血冲突"）被过滤掉，grep chronicle 恒为 0。
   - `make test` 现为 `checks=1321 failures=0`（N3 新增 `test_humanism_gated_by_government` 4 项断言）。
+
+[Project Knowledge Summary]
+- Date: 2026-11-29
+- Context: Discovered by Agent while implementing L1 (chronicle filtering fix + long-term climate change) and refreshing golden
+- Category: Build Methods
+- Instructions:
+  - L1 阶段：`OutputSystem::write_chronicle_file` 的 major 判定从 WAR/EXTINCTION/DISASTER/CULTURAL 扩为额外按关键词收 POLITICAL（宣布独立/政体/革命/异端/清洗/阶级/建国/衰退）、TECHNOLOGICAL（描述含“发现”）、RELIGIOUS（描述含“异端”）。
+  - 气候系统：`Enums.h` 新增 `enum class ClimateEpoch { NORMAL, LITTLE_ICE_AGE, GLOBAL_WARMING }`；`GameContext` 加 `climate_epoch` 字段（不改 Kingdom.h）；`run_simulation` 每 100 回合用 `global_rng` 随机切换；小冰期在 `EconomySystem::collect_resources` 对 NPP 乘 0.8，温室效应对灾害概率翻倍（`EventSystem::apply_disasters`）并按纬度调粮食；`international.bin` 的“世界稳定度评估”追加 `当前气候: ...`。
+  - 气候难民：`Simulation.cpp` 静态 `process_climate_refugees` 在 `climate_epoch != NORMAL` 且 `food==0` 时把首城 15% 人口迁往接壤邻国；用 run_simulation 局部 `std::unordered_map<int,int> climate_refugee_cooldown`（20 回合冷却/国）防止刷屏（无冷却首次实测 2564 条 → 加冷却后约 159/500 回合、707/1500 回合）。
+  - 当前 golden：38 文件，指纹 `turns=500 sim_seed=12345 map_seed=12345 files=38 hash=037def4639f8ab6f`（提交 `77a6e19`，从 N3 `dde7631810452fc5` 更新，DIFF 源于气候纪元改变 500 回合内历史走向）；`make test` 仍 `checks=1321 failures=0`。
+  - 本阶段 `tools/baseline.sh check` 的 DIFF 是预期结果（气候随机切换改变 RNG 轨迹），验收即执行 `tools/baseline.sh update`；统计气候事件/难民需用 Python 按 GBK 解码搜 `international.bin`（`因气候饥荒爆发难民潮`、`气候回暖`、`全球变暖，`、`小冰期`）。
