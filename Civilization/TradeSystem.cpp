@@ -15,6 +15,11 @@
 // Static helper: check if two positions are connected via roads.
 static bool settlements_connected_via_roads(const Position& a, const Position& b, const std::vector<std::vector<int>>& roadMap) {
     if (a.x == b.x && a.y == b.y) return true;
+    // Safely check roadMap boundaries before any access.
+    if (roadMap.empty() || roadMap.size() < static_cast<size_t>(WORLD_HEIGHT)) return false;
+    for (size_t i = 0; i < roadMap.size(); ++i) {
+        if (roadMap[i].empty() || roadMap[i].size() < static_cast<size_t>(WORLD_WIDTH)) return false;
+    }
     static std::vector<int> visited(WORLD_WIDTH * WORLD_HEIGHT, 0);
     static unsigned int visit_gen = 0;
     ++visit_gen;
