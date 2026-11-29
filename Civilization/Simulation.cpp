@@ -62,13 +62,13 @@ std::vector<int> shuffle_kingdoms(GameContext& ctx, const std::vector<Kingdom>& 
 static void process_climate_refugees(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn,
                                      std::unordered_map<int, int>& last_refugee_turn) {
     if (ctx.climate_epoch == ClimateEpoch::NORMAL) return;
-    constexpr int CLIMATE_REFUGEE_COOLDOWN = 20;
     for (auto& src : kingdoms) {
         if (!src.alive) continue;
         if (src.population.food > 0.0) continue;
         if (src.territory.settlements.empty()) continue;
+        if (src.territory.settlements[0].population <= Balance::CLIMATE_REFUGEE_MIN_CITY_POP) continue;
         auto it_cd = last_refugee_turn.find(src.id);
-        if (it_cd != last_refugee_turn.end() && turn - it_cd->second < CLIMATE_REFUGEE_COOLDOWN) continue;
+        if (it_cd != last_refugee_turn.end() && turn - it_cd->second < Balance::CLIMATE_REFUGEE_COOLDOWN) continue;
 
         Kingdom* dst_k = nullptr;
         for (auto& nk : kingdoms) {
@@ -80,7 +80,7 @@ static void process_climate_refugees(GameContext& ctx, std::vector<Kingdom>& kin
         last_refugee_turn[src.id] = turn;
 
         Settlement& scity = src.territory.settlements[0];
-        int refugees = static_cast<int>(scity.population * 0.15);
+        int refugees = static_cast<int>(scity.population * Balance::CLIMATE_REFUGEE_RATIO);
         if (refugees <= 0) continue;
         refugees = std::min(refugees, scity.population - Balance::MIN_SETTLEMENT_POP);
         if (refugees <= 0) continue;
@@ -148,7 +148,7 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
     // ---------- 3. 主循环：按回合推进 ----------
     for (int turn = 0; turn < max_turns; ++turn) {
         // ---------- 气候纪元：每 100 回合随机切换 ----------
-        if (turn > 0 && turn % 100 == 0) {
+        if (turn > 0 && turn % Balance::CLIMATE_EPOCH_TURNS == 0) {
             int roll = std::uniform_int_distribution<int>(0, 2)(ctx.global_rng);
             ctx.climate_epoch = static_cast<ClimateEpoch>(roll);
             std::ostringstream coss;

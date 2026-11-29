@@ -393,6 +393,26 @@ namespace Balance {
 	constexpr double AI_PEACE_EXHAUSTION_NORM   = 100.0;  // 厌战归一化
 	constexpr double AI_PEACE_DIPLO_W           = 0.20;   // 和平意愿：外交性格权重
 	constexpr double AI_PEACE_AGGRESSION_W      = 0.10;   // 和平意愿：侵略性格权重
+	// ---------- O1: residual magic numbers migrated to Balance ----------
+	constexpr double GOLD_DEBT_FLOOR                 = -5000.0;  // minimum treasury (debt floor)
+	constexpr double DESERTION_RATE                  = 0.97;     // military desertion rate per turn in debt
+	constexpr double FESTIVAL_GOLD_TRIGGER           = 5000.0;   // gold needed to trigger a festival
+	constexpr double FESTIVAL_GOLD_COST              = 2000.0;   // gold consumed by a festival
+	constexpr double WAR_AGGRESSION_MULTIPLIER       = 1.5;      // personality aggression weight in war utility
+	constexpr double WAR_AGGRESSION_CAUTION_OFFSET   = 0.5;      // caution denominator offset in war utility
+	constexpr double ICE_AGE_NPP_PENALTY             = 0.8;      // NPP multiplier during little ice age
+	constexpr int    CLIMATE_EPOCH_TURNS             = 100;      // turns between climate epoch shifts
+	constexpr int    CLIMATE_REFUGEE_COOLDOWN        = 10;       // min turns between refugee waves per kingdom
+	constexpr int    CLIMATE_REFUGEE_MIN_CITY_POP    = 200;      // source city population threshold
+	constexpr double CLIMATE_REFUGEE_RATIO           = 0.15;     // fraction of city moved as refugees
+	constexpr double WONDER_PYRAMID_COST             = 12000.0;
+	constexpr double WONDER_PYRAMID_STABILITY_BONUS  = 20.0;
+	constexpr double WONDER_LIBRARY_COST             = 10000.0;
+	constexpr double WONDER_LIBRARY_RESEARCH_MOD     = 0.5;
+	constexpr double WONDER_COLOSSUS_COST            = 9000.0;
+	constexpr double WONDER_COLOSSUS_GOLD            = 10.0;
+	constexpr double WONDER_WALL_COST                = 11000.0;
+	constexpr double WONDER_WALL_DEFENSE_BONUS       = 1.0;
 }
 
 

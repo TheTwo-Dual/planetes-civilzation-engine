@@ -179,14 +179,14 @@ static std::vector<BuildingData> create_building_data() {
                           std::vector<std::string> {}, required_flags);
         data.back().is_wonder = true;
     };
-    add_wonder(BuildingType::GREAT_PYRAMID, "大金字塔", 12000.0,
-    { Effect(EffectStat::STABILITY, 20.0) }, {"geometry"});
-    add_wonder(BuildingType::GRAND_LIBRARY, "大图书馆", 10000.0,
-    { Effect(EffectStat::RESEARCH_RATE_MOD, 0.5) }, {"literate"});
-    add_wonder(BuildingType::COLOSSUS, "巨像", 9000.0,
-    { Effect(EffectStat::GOLD, 10.0) }, {"lateen_sail"});
-    add_wonder(BuildingType::GREAT_WALL, "长城", 11000.0,
-    { Effect(EffectStat::DEFENSE_BONUS, 1.0) }, {"fortified"});
+    add_wonder(BuildingType::GREAT_PYRAMID, "大金字塔", Balance::WONDER_PYRAMID_COST,
+    { Effect(EffectStat::STABILITY, Balance::WONDER_PYRAMID_STABILITY_BONUS) }, {"geometry"});
+    add_wonder(BuildingType::GRAND_LIBRARY, "大图书馆", Balance::WONDER_LIBRARY_COST,
+    { Effect(EffectStat::RESEARCH_RATE_MOD, Balance::WONDER_LIBRARY_RESEARCH_MOD) }, {"literate"});
+    add_wonder(BuildingType::COLOSSUS, "巨像", Balance::WONDER_COLOSSUS_COST,
+    { Effect(EffectStat::GOLD, Balance::WONDER_COLOSSUS_GOLD) }, {"lateen_sail"});
+    add_wonder(BuildingType::GREAT_WALL, "长城", Balance::WONDER_WALL_COST,
+    { Effect(EffectStat::DEFENSE_BONUS, Balance::WONDER_WALL_DEFENSE_BONUS) }, {"fortified"});
 
     return data;
 }

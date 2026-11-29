@@ -56,7 +56,7 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
         // 气候纪元对粮食产出的修正：小冰期全球减产，温室效应低纬度增产、高纬度减产
         double climate_mod = 1.0;
         if (ctx.climate_epoch == ClimateEpoch::LITTLE_ICE_AGE) {
-            climate_mod *= 0.8;
+            climate_mod *= kBalanceDefinitions.at(BalanceKey::ICE_AGE_NPP_PENALTY);
         } else if (ctx.climate_epoch == ClimateEpoch::GLOBAL_WARMING) {
             double lat = std::abs(static_cast<double>(y) - WORLD_HEIGHT / 2.0) / (WORLD_HEIGHT / 2.0);
             climate_mod *= 1.15 - 0.35 * lat;
@@ -168,7 +168,7 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
     k.economy.gold -= army_gold_cost;
     double admin_cost = static_cast<double>(k.territory.tiles.size()) * kBalanceDefinitions.at(BalanceKey::ADMIN_COST_PER_TILE);
     k.economy.gold -= admin_cost;
-    if (k.economy.gold < -5000.0) k.economy.gold = -5000.0;
+    if (k.economy.gold < Balance::GOLD_DEBT_FLOOR) k.economy.gold = Balance::GOLD_DEBT_FLOOR;
 
     // ===== 远征消耗（基于最近的补给站或首都） =====
     // 计算平均领土到最近补给站/首都的距离
@@ -256,7 +256,7 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
     if (k.population.food > MAX_FOOD) k.population.food = MAX_FOOD;
     if (k.population.food < 0.0) k.population.food = 0.0;
     if (k.economy.gold > MAX_GOLD) k.economy.gold = MAX_GOLD;
-    if (k.economy.gold < -5000.0) k.economy.gold = -5000.0;
+    if (k.economy.gold < Balance::GOLD_DEBT_FLOOR) k.economy.gold = Balance::GOLD_DEBT_FLOOR;
 
     // ---------- 资源溢出损耗（保留原有的溢出衰减） ----------
     constexpr double SURPLUS_THRESHOLD = 90000.0;
@@ -274,12 +274,12 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
     if (k.population.food > MAX_FOOD) k.population.food = MAX_FOOD;
     if (k.population.food < 0.0) k.population.food = 0.0;
     if (k.economy.gold > MAX_GOLD) k.economy.gold = MAX_GOLD;
-    if (k.economy.gold < -5000.0) k.economy.gold = -5000.0;
+    if (k.economy.gold < Balance::GOLD_DEBT_FLOOR) k.economy.gold = Balance::GOLD_DEBT_FLOOR;
 
     if (k.economy.gold < 0.0) {
-        k.military.infantry *= 0.97;
-        k.military.cavalry *= 0.97;
-        k.military.archers *= 0.97;
+        k.military.infantry *= Balance::DESERTION_RATE;
+        k.military.cavalry *= Balance::DESERTION_RATE;
+        k.military.archers *= Balance::DESERTION_RATE;
         k.politics.stability = std::max(MIN_STABILITY, k.politics.stability - 2.0);
         std::ostringstream oss;
         oss << k.name << " 因拖欠军饷，前线士兵大量逃亡，国内暗流涌动！";
@@ -299,8 +299,8 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
         ctx.eventQueue.push(ev);
     }
 
-    if (k.economy.gold > 5000.0 && k.politics.stability < 70.0) {
-        k.economy.gold -= 2000.0;
+    if (k.economy.gold > Balance::FESTIVAL_GOLD_TRIGGER && k.politics.stability < 70.0) {
+        k.economy.gold -= Balance::FESTIVAL_GOLD_COST;
         k.politics.stability = std::min(MAX_STABILITY, k.politics.stability + 15.0);
         std::ostringstream oss;
         oss << k.name << " 国王下令举办盛大庆典，普天同庆，民心大悦。";

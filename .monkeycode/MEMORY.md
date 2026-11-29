@@ -160,3 +160,14 @@ Entries discovered by the Agent during task execution should follow this format:
   - 气候难民：`Simulation.cpp` 静态 `process_climate_refugees` 在 `climate_epoch != NORMAL` 且 `food==0` 时把首城 15% 人口迁往接壤邻国；用 run_simulation 局部 `std::unordered_map<int,int> climate_refugee_cooldown`（20 回合冷却/国）防止刷屏（无冷却首次实测 2564 条 → 加冷却后约 159/500 回合、707/1500 回合）。
   - 当前 golden：38 文件，指纹 `turns=500 sim_seed=12345 map_seed=12345 files=38 hash=037def4639f8ab6f`（提交 `77a6e19`，从 N3 `dde7631810452fc5` 更新，DIFF 源于气候纪元改变 500 回合内历史走向）；`make test` 仍 `checks=1321 failures=0`。
   - 本阶段 `tools/baseline.sh check` 的 DIFF 是预期结果（气候随机切换改变 RNG 轨迹），验收即执行 `tools/baseline.sh update`；统计气候事件/难民需用 Python 按 GBK 解码搜 `international.bin`（`因气候饥荒爆发难民潮`、`气候回暖`、`全球变暖，`、`小冰期`）。
+
+[Project Knowledge Summary]
+- Date: 2026-11-29
+- Context: Discovered by Agent while implementing O1 (residual magic-number migration + climate refugee rebalancing) and refreshing golden
+- Category: Build Methods
+- Instructions:
+  - O1 阶段：把 N1/P1/L1/M1 遗留魔法数字统一迁到 `Constants.h` 的 `Balance::` 命名空间；其中高频主线（per-tile NPP 热循环）的 `ICE_AGE_NPP_PENALTY` 同步进 `contracts/BalanceTable.h` 的 `BalanceKey` 编译期定义表，`EconomySystem::collect_resources` 改用 `kBalanceDefinitions.at(BalanceKey::ICE_AGE_NPP_PENALTY)` 查表。
+  - 新增常量：`GOLD_DEBT_FLOOR=-5000.0`、`DESERTION_RATE=0.97`、`FESTIVAL_GOLD_TRIGGER=5000.0`、`FESTIVAL_GOLD_COST=2000.0`、`WAR_AGGRESSION_MULTIPLIER=1.5`、`WAR_AGGRESSION_CAUTION_OFFSET=0.5`、`ICE_AGE_NPP_PENALTY=0.8`、`CLIMATE_EPOCH_TURNS=100`、`CLIMATE_REFUGEE_COOLDOWN=10`、`CLIMATE_REFUGEE_MIN_CITY_POP=200`、`CLIMATE_REFUGEE_RATIO=0.15`，以及 8 个 `WONDER_*` 奇观造价/特效常量（`DataRegistry.cpp` 的 add_wonder 引用）。
+  - 气候难民再平衡：冷却 20→10（`CLIMATE_REFUGEE_COOLDOWN`），并在 `process_climate_refugees` 新增源首都人口 `>200` 门槛（`settlements[0].population <= CLIMATE_REFUGEE_MIN_CITY_POP` 跳过）；迁移比例抽为 `CLIMATE_REFUGEE_RATIO=0.15`。
+  - 当前 golden：36 文件，指纹 `turns=500 sim_seed=12345 map_seed=12345 files=36 hash=841c65d4b8522e7f`（从 L1 `037def4639f8ab6f`/38 文件更新；难民再平衡改变历史走向，2 个王国 id=5/9 在 500 回合内消亡，需把 `kingdom_5.bin`/`kingdom_9.bin` 从 golden 移除后再 `check` 才全 SAME）。`make test` 现为 `checks=1322 failures=0`（新增 `ICE_AGE_NPP_PENALTY` 关键词条使 completeness test 多 1 项断言）。
+  - 提交消息：`Refactor(O1): extract magic numbers, balance climate refugees, and sync docs`。

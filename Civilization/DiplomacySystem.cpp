@@ -69,7 +69,7 @@ void update_diplomacy(GameContext& ctx, std::vector<Kingdom>& kingdoms, const Wo
 				double ua = AIDecision::war_utility(ai[i], a, b);
 				double ub = AIDecision::war_utility(ai[j], b, a);
 				const Kingdom& eager = (ua >= ub) ? a : b;
-				double personality_factor = (eager.personality.aggression * 1.5) / (eager.personality.caution + 0.5);
+				double personality_factor = (eager.personality.aggression * Balance::WAR_AGGRESSION_MULTIPLIER) / (eager.personality.caution + Balance::WAR_AGGRESSION_CAUTION_OFFSET);
 				if (eager.personality.aggression > 0.75) {
 					personality_factor = std::max(personality_factor, 1.0);
 				}
