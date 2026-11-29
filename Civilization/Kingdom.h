@@ -1,6 +1,6 @@
 // ============================================================
-// Kingdom.h - Íõ¹úÊµÌå
-// ²ğ·Ö×ÔÎÄÃ÷Ä£ÄâÆ÷ 2.0.0£¨C++14£©£¬ÁãÂß¼­±ä¸ü
+// Kingdom.h - ï¿½ï¿½ï¿½ï¿½Êµï¿½ï¿½
+// ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä£ï¿½ï¿½ï¿½ï¿½ 2.0.0ï¿½ï¿½C++14ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ß¼ï¿½ï¿½ï¿½ï¿½
 // ============================================================
 #ifndef CIVILIZATION_KINGDOM_H
 #define CIVILIZATION_KINGDOM_H
@@ -40,9 +40,9 @@ struct CachedModifiers {
     double mortality_mod = 1.0;
     double diplomacy_mod = 0.0;
     double soil_degrade_mod = 0.0;
-    // ½¨Öş/¿Æ¼¼¶ÀÓĞ¡¢ÎŞ·¨¹éÈë¼ÈÓĞ mod µÄ³ÖĞøĞÍĞ§¹û£¨ÓÉ update_cached_effects »ã×ÜÏû·Ñ£©
-    double research_points_flat = 0.0;   // Ö±½ÓÑĞ¾¿µã¼Ó³É£¨Ã¿»ØºÏÀÛ¼Ó£©
-    double culture_change_mod = 0.0;     // ÎÄ»¯±äÇ¨ËÙÂÊĞŞÕı
+    // ï¿½ï¿½ï¿½ï¿½/ï¿½Æ¼ï¿½ï¿½ï¿½ï¿½Ğ¡ï¿½ï¿½Ş·ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ mod ï¿½Ä³ï¿½ï¿½ï¿½ï¿½ï¿½Ğ§ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ update_cached_effects ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ñ£ï¿½
+    double research_points_flat = 0.0;   // Ö±ï¿½ï¿½ï¿½Ğ¾ï¿½ï¿½ï¿½Ó³É£ï¿½Ã¿ï¿½Øºï¿½ï¿½Û¼Ó£ï¿½
+    double culture_change_mod = 0.0;     // ï¿½Ä»ï¿½ï¿½ï¿½Ç¨ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 };
 
 struct Personality {
@@ -80,6 +80,7 @@ struct PopulationState {
     int max_population = 0;
     double sanitation = 100.0; // 0~100
     int plague_timer = 0;      // >0 = plague active
+    double literacy = 0.05;    // åŸºç¡€è¯†å­—ç‡ 5%
 };
 
 struct CultureState {
@@ -165,19 +166,19 @@ struct Kingdom {
 
     RulerState ruler;
     DiplomacyState diplomacy;
-    std::unordered_set<std::string> unlocked_flags;   // ½âËø±êÇ©¼¯ºÏ£¨Èç¿Æ¼¼/ÊÂ¼ş½âËøµÄÌØÊâ±êÇ©£©
+    std::unordered_set<std::string> unlocked_flags;   // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ç©ï¿½ï¿½ï¿½Ï£ï¿½ï¿½ï¿½Æ¼ï¿½/ï¿½Â¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ç©ï¿½ï¿½
 
-    // ´æ´¢Ã¿¸öÁìÓòµÄÑĞ¾¿Æ«ºÃ£¨ÓÃÓÚAI¾ö²ß£©
+    // ï¿½æ´¢Ã¿ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ğ¾ï¿½Æ«ï¿½Ã£ï¿½ï¿½ï¿½ï¿½ï¿½AIï¿½ï¿½ï¿½ß£ï¿½
     std::unordered_map<std::string, double> domain_urgency;
-    std::unordered_map<std::string, double> domain_progress; // ±¾»ØºÏ¸ÃÁìÓòÑĞ¾¿ÁË¶àÉÙ
+    std::unordered_map<std::string, double> domain_progress; // ï¿½ï¿½ï¿½ØºÏ¸ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ğ¾ï¿½ï¿½Ë¶ï¿½ï¿½ï¿½
 
-    // »º´æ
+    // ï¿½ï¿½ï¿½ï¿½
     CachedModifiers mods;
 
     std::unordered_set<int> road_tiles;
-    std::unordered_set<int> supply_stations;   // ²¹¸øÕ¾ËùÔÚ¸ñµÄÏßĞÔË÷Òı
+    std::unordered_set<int> supply_stations;   // ï¿½ï¿½ï¿½ï¿½Õ¾ï¿½ï¿½ï¿½Ú¸ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 
-    // ÔÖº¦»Ö¸´×´Ì¬£º¼ÇÂ¼Ã¿¸ö¶¨¾ÓµãÒòÔÖº¦µ¼ÖÂµÄNPP/ÍÁÈÀËğÊ§£¬ÓÃÓÚÖğ²½»Ö¸´
+    // ï¿½Öºï¿½ï¿½Ö¸ï¿½×´Ì¬ï¿½ï¿½ï¿½ï¿½Â¼Ã¿ï¿½ï¿½ï¿½ï¿½ï¿½Óµï¿½ï¿½ï¿½ï¿½Öºï¿½ï¿½ï¿½ï¿½Âµï¿½NPP/ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ê§ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ğ²½»Ö¸ï¿½
     DisasterState disaster;
     
     Position get_capital_position() const {
@@ -194,14 +195,14 @@ struct Kingdom {
     }
 
     bool has_coastal_settlement() const;
-    double get_mortality_rate() const; // µ±Ç°Æ½¾ùËÀÍöÂÊ£¨ÊÜÒ½ÁÆ¿Æ¼¼Ó°Ïì£©
-    bool has_flag(const std::string& flag) const; // ÊÇ·ñÒÑ½âËøÄ³¹Ø¼ü±êÇ©
+    double get_mortality_rate() const; // ï¿½ï¿½Ç°Æ½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ê£ï¿½ï¿½ï¿½Ò½ï¿½Æ¿Æ¼ï¿½Ó°ï¿½ì£©
+    bool has_flag(const std::string& flag) const; // ï¿½Ç·ï¿½ï¿½Ñ½ï¿½ï¿½ï¿½Ä³ï¿½Ø¼ï¿½ï¿½ï¿½Ç©
 
     double effective_tech() const {
         return tech.level * (1.0 + civilization.level * Balance::CIV_LEVEL_TECH_MOD);
     }
 
-    // ÓĞĞ§Íâ½»ÄÜÁ¦£ºĞÔ¸ñ»ù´¡Öµµş¼Ó½¨Öş/¿Æ¼¼Ìá¹©µÄ DIPLOMACY ĞŞÕı£¬²¢²Ã¼ôµ½ [0,1]
+    // ï¿½ï¿½Ğ§ï¿½â½»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ô¸ï¿½ï¿½ï¿½ï¿½Öµï¿½ï¿½ï¿½Ó½ï¿½ï¿½ï¿½/ï¿½Æ¼ï¿½ï¿½á¹©ï¿½ï¿½ DIPLOMACY ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ã¼ï¿½ï¿½ï¿½ [0,1]
     double effective_diplomacy() const {
         return std::max(0.0, std::min(1.0, personality.diplomacy + mods.diplomacy_mod));
     }

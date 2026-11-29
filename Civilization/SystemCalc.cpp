@@ -43,6 +43,18 @@ bool kingdoms_share_border(const GameContext& ctx, const Kingdom& a, const Kingd
 double tech_research_points(const Kingdom& k) {
     double research_points = Balance::RESEARCH_BASE_POINTS * k.personality.industriousness;
     research_points *= k.mods.research_mod;
+
+    // S1: 识字率反哺科技
+    double literacy_bonus = 1.0;
+    if (k.population.literacy > 0.5) {
+        // 线性插值：0.5->0.2, 0.9->0.5
+        double t = (k.population.literacy - 0.5) / 0.4;
+        if (t < 0.0) t = 0.0;
+        if (t > 1.0) t = 1.0;
+        literacy_bonus = 1.0 + 0.2 + t * 0.3;
+    }
+    research_points *= literacy_bonus;
+
     if (k.war.timer > 0) research_points *= Balance::TECH_WAR_RESEARCH_PENALTY;
 
     // 科技瓶颈衰减

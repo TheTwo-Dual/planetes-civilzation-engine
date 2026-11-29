@@ -184,6 +184,22 @@ Entries discovered by the Agent during task execution should follow this format:
   - War distance decay: atk_power *= (1.0 - min(0.5, (dist-50)/200.0)) for dist>50.
   - New golden baseline: 29 files, hash=4393b3d5394ef600, turns=500, sim_seed=12345, map_seed=12345.
   - make test: checks=1322 failures=0.
+
+[Project Knowledge Summary]
+- Date: 2026-11-29
+- Context: Discovered by Agent while implementing S1 (social foundation - literacy and urbanization tiers)
+- Category: Build Methods
+- Instructions:
+  - S1 阶段：识字率与城市阶层系统。
+  - 识字率更新：自然演化向 10% 靠拢，受教育建筑（学院/图书馆/大学）、政体（民主/共和提升，绝对压制）、宗教（人文提升，一神压制）影响。
+  - 城市阶层：根据人口分为村落 (1)、城镇 (2)、都市 (3)、巨型都市 (4)。
+  - 识字率反哺：>0.5 时，科技研究点 +20% ~ +50%（线性插值）。
+  - 经济反哺：>0.5 时，税收效率 +0% ~ +30%。
+  - 城市化惩罚：高等级聚落卫生度惩罚更大，食物消耗增加（每等级 +10%，上限 +30%）。
+  - 城市化奖励：高平均等级聚落提升税收产出，每等级 +5%，上限 +20%。
+  - 建筑限制：根据聚落等级设定上限，村落 5，城镇 10，都市 15，巨型都市 20。
+  - 当前 golden：38 文件，指纹 `turns=500 sim_seed=12345 map_seed=12345 files=38 hash=6a69c00b6ed778fa`；`make test` 仍 `checks=1322 failures=0`。
+
 [Project Knowledge Summary]
 - Date: 2026-11-29
 - Context: Discovered by Agent while implementing O2 (cross-regional ideological alliances, war intervention, diplomatic friction, geopolitical warning)

@@ -206,8 +206,15 @@ void write_kingdom_file(GameContext& ctx, const Kingdom& k, const std::string& d
     out << "----------------------------------------\n";
     out << "�������: " << k.territory.tiles.size() << " �� ("
         << k.territory.tiles.size() * AREA_PER_TILE_KM2 << " km2)\n";
-    out << "�˿�����: " << k.total_population() << "\n";
-    out << "��ǰ��ս: ";
+    out << "人口总数: " << k.total_population() << "\n";
+    // S1: 社会形态 - 识字率与城市等级
+    int tier2 = 0, tier3 = 0;
+    for (const auto& s : k.territory.settlements) {
+        if (s.tier >= 2) tier2++;
+        if (s.tier >= 3) tier3++;
+    }
+    out << "社会形态: 识字率 " << std::fixed << std::setprecision(1) << (k.population.literacy * 100) << "% | 城镇数量 " << tier2 << " 个 | 都市数量 " << tier3 << " 个\n";
+    out << "当前战事: ";
     bool first = true;
     for (size_t i = 0; i < static_cast<size_t>(war.kingdom_count()); ++i) {
         if (i == static_cast<size_t>(k.id)) continue;

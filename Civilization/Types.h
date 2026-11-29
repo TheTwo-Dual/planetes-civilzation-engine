@@ -1,6 +1,6 @@
 // ============================================================
-// Types.h - »ù´¡Êı¾İÀàĞÍ
-// ²ğ·Ö×ÔÎÄÃ÷Ä£ÄâÆ÷ 2.0.0£¨C++14£©£¬ÁãÂß¼­±ä¸ü
+// Types.h - ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+// ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä£ï¿½ï¿½ï¿½ï¿½ 2.0.0ï¿½ï¿½C++14ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ß¼ï¿½ï¿½ï¿½ï¿½
 // ============================================================
 #ifndef CIVILIZATION_TYPES_H
 #define CIVILIZATION_TYPES_H
@@ -38,7 +38,7 @@ struct Effect {
     int duration = 0;
     std::string target = "self";
     double chance = 1.0;
-    std::string tag;   // ÓÃÓÚ UNLOCK_FLAG »ò TRIGGER_EVENT Ê±µÄ¸½¼ÓĞÅÏ¢
+    std::string tag;   // ï¿½ï¿½ï¿½ï¿½ UNLOCK_FLAG ï¿½ï¿½ TRIGGER_EVENT Ê±ï¿½Ä¸ï¿½ï¿½ï¿½ï¿½ï¿½Ï¢
     Effect() = default;
     Effect(EffectStat s, double v, int d = 0, std::string t = "self", double c = 1.0, std::string tg = "")
         : stat(s), value(v), duration(d), target(t), chance(c), tag(tg) {}
@@ -81,6 +81,7 @@ struct Settlement {
     int id = -1;
     Position pos;
     int population;
+    int tier = 1;  // èšè½ç­‰çº§ï¼š1=æ‘è½, 2=åŸé•‡, 3=éƒ½å¸‚, 4=å·¨å‹éƒ½å¸‚
     bool is_capital;
     std::string name;
     double political_weight;
@@ -92,7 +93,7 @@ struct Settlement {
     Settlement() = default;
     Settlement(int x, int y, int pop, bool capital, const std::string& nm,
                double pol_w, double mil_w)
-        : pos(x, y), population(pop), is_capital(capital), name(nm),
+        : pos(x, y), population(pop), tier(1), is_capital(capital), name(nm),
           political_weight(pol_w), military_weight(mil_w) {}
     std::vector<int> age_groups;
     void init_age_groups(int total_pop, GameContext& ctx);

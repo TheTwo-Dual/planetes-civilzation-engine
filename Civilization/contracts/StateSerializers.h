@@ -92,6 +92,7 @@ inline void write_settlement(SnapshotWriter& out, const Settlement& s) {
     out.write_i64(s.id);
     write_position(out, s.pos);
     out.write_i64(s.population);
+    out.write_i64(s.tier);  // 新增聚落等级
     out.write_u32(s.is_capital ? 1u : 0u);
     out.write_string(s.name);
     out.write_double(s.political_weight);
@@ -124,6 +125,7 @@ inline Settlement read_settlement(SnapshotReader& in) {
     s.id = static_cast<int>(in.read_i64());
     s.pos = read_position(in);
     s.population = static_cast<int>(in.read_i64());
+    s.tier = static_cast<int>(in.read_i64());  // 新增聚落等级
     s.is_capital = in.read_u32() != 0;
     s.name = in.read_string();
     s.political_weight = in.read_double();
@@ -175,6 +177,7 @@ public:
         out.write_i64(state_.max_population);
         out.write_double(state_.sanitation);
         out.write_i64(state_.plague_timer);
+        out.write_double(state_.literacy);  // 新增识字率
     }
 
     void deserialize_from(SnapshotReader& in) override {
@@ -182,6 +185,7 @@ public:
         state_.max_population = static_cast<int>(in.read_i64());
         state_.sanitation = in.read_double();
         state_.plague_timer = static_cast<int>(in.read_i64());
+        state_.literacy = in.read_double();  // 新增识字率
     }
 
 private:

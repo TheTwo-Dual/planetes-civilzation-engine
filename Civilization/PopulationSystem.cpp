@@ -50,19 +50,82 @@ void update_sanitation(Kingdom& k) {
         if (tid == TechID::PUBLIC_SANITATION) score += 15.0;
         if (tid == TechID::EPIDEMIOLOGY)      score += 15.0;
     }
+    // S1: åŸå¸‚åŒ–æƒ©ç½š - é«˜ç­‰çº§èšè½å¢åŠ å«ç”ŸæŒ‘æˆ˜
+    int max_tier = 1;
+    for (const auto& s : k.territory.settlements) {
+        max_tier = std::max(max_tier, s.tier);
+    }
+    if (max_tier > 1) {
+        // æ¯é«˜ä¸€ä¸ªç­‰çº§ï¼Œå«ç”Ÿè¯„åˆ†é¢å¤– -5
+        score -= (max_tier - 1) * 5.0;
+    }
     k.population.sanitation = std::max(0.0, std::min(100.0, score));
+}
+
+void update_literacy(Kingdom& k) {
+    // è®¡ç®—å¹³å‡è¯†å­—ç‡ï¼šåŸºäºæ‰€æœ‰å®šå±…ç‚¹çš„åŠ æƒå¹³å‡ï¼ˆäººå£åŠ æƒï¼‰
+    double total_lit = 0.0;
+    int total_pop = 0;
+    for (const auto& s : k.territory.settlements) {
+        // åŸºç¡€è¯†å­—ç‡éšå®šå±…ç‚¹å‡çº§ç•¥æœ‰æå‡
+        double base_lit = 0.05 + (s.tier - 1) * 0.02; // tier 1: 5%, tier 2: 7%, tier 3: 9%, tier 4: 11%
+        // æ•™è‚²å»ºç­‘åŠ æˆ
+        double edu_bonus = 0.0;
+        for (BuildingType bt : s.buildings) {
+            if (bt == BuildingType::ACADEMY)        edu_bonus += 0.05;
+            if (bt == BuildingType::LIBRARY)        edu_bonus += 0.08;
+            if (bt == BuildingType::UNIVERSITY)     edu_bonus += 0.12;
+        }
+        // ç§‘æŠ€åŠ æˆ
+        for (TechID tid : k.tech.owned) {
+            if (tid == TechID::WRITING)             edu_bonus += 0.03;
+            if (tid == TechID::PHILOSOPHY)          edu_bonus += 0.02;
+            if (tid == TechID::LOGIC)               edu_bonus += 0.01;
+            if (tid == TechID::EDUCATION)           edu_bonus += 0.03;
+        }
+        // æ”¿ä½“åŠ æˆ/å‹åˆ¶
+        if (k.politics.gov_type == GovernmentType::DEMOCRACY)     edu_bonus += 0.10;
+        if (k.politics.gov_type == GovernmentType::REPUBLICAN)    edu_bonus += 0.08;
+        if (k.politics.gov_type == GovernmentType::ABSOLUTISM)    edu_bonus -= 0.03;
+
+        // å®—æ•™åŠ æˆ/å‹åˆ¶
+        if (k.politics.religion_type == ReligionType::HUMANIST)   edu_bonus += 0.15;
+        if (k.politics.religion_type == ReligionType::MONOTHEIST) edu_bonus -= 0.05;
+
+        double settlement_lit = base_lit + edu_bonus;
+        settlement_lit = std::max(0.01, std::min(1.0, settlement_lit)); // clamp [1%, 100%]
+        total_lit += settlement_lit * s.population;
+        total_pop += s.population;
+    }
+    if (total_pop > 0) {
+        total_lit /= total_pop;
+        // è‡ªç„¶æ¼”åŒ–ï¼šæ¯å›åˆå‘ 0.1 ç¼“æ…¢é æ‹¢
+        double delta = (0.1 - total_lit) * 0.05;
+        total_lit += delta;
+    }
+    total_lit = std::max(0.01, std::min(0.95, total_lit));
+    k.population.literacy = total_lit;
+}
+
+void update_settlement_tiers(Kingdom& k) {
+    for (auto& s : k.territory.settlements) {
+        if (s.population > 1500)      s.tier = 4;  // å·¨å‹éƒ½å¸‚
+        else if (s.population > 800)  s.tier = 3;  // éƒ½å¸‚
+        else if (s.population > 300)  s.tier = 2;  // åŸé•‡
+        else                          s.tier = 1;  // æ‘è½
+    }
 }
 
 void distribute_garrison(Kingdom& k) {
     if (k.territory.settlements.empty()) return;
-    // ÕÒµ½Ê×¶¼
+    // ï¿½Òµï¿½ï¿½×¶ï¿½
     Position capital_pos(-1, -1);
     for (const auto& s : k.territory.settlements) {
         if (s.is_capital) { capital_pos = s.pos; break; }
     }
-    if (capital_pos.x == -1) return; // Ã»ÓĞÊ×¶¼£¨Òì³££©
+    if (capital_pos.x == -1) return; // Ã»ï¿½ï¿½ï¿½×¶ï¿½ï¿½ï¿½ï¿½ì³£ï¿½ï¿½
 
-    // ¼ÆËãÃ¿¸ö¶¨¾ÓµãµÄ¾àÀëºÍÈ¨ÖØ
+    // ï¿½ï¿½ï¿½ï¿½Ã¿ï¿½ï¿½ï¿½ï¿½ï¿½Óµï¿½Ä¾ï¿½ï¿½ï¿½ï¿½È¨ï¿½ï¿½
     std::vector<double> distances;
     std::vector<double> weights;
     double total_weight = 0.0;
@@ -70,31 +133,31 @@ void distribute_garrison(Kingdom& k) {
         double dist = std::sqrt((s.pos.x - capital_pos.x)*(s.pos.x - capital_pos.x) +
                                 (s.pos.y - capital_pos.y)*(s.pos.y - capital_pos.y));
         distances.push_back(dist);
-        // È¨ÖØ£º¾àÀëÔ½½üÈ¨ÖØÔ½¸ß£¬ÇÒÊ×¶¼¶îÍâ¼Ó³É
+        // È¨ï¿½Ø£ï¿½ï¿½ï¿½ï¿½ï¿½Ô½ï¿½ï¿½È¨ï¿½ï¿½Ô½ï¿½ß£ï¿½ï¿½ï¿½ï¿½×¶ï¿½ï¿½ï¿½ï¿½ï¿½Ó³ï¿½
         double weight = 1.0 - dist * kBalanceDefinitions.at(BalanceKey::GARRISON_DISTANCE_DECAY_RATE);
         if (s.is_capital) weight *= kBalanceDefinitions.at(BalanceKey::GARRISON_CAPITAL_BONUS);
-        weight = std::max(0.1, weight); // ×îµÍÈ¨ÖØ
+        weight = std::max(0.1, weight); // ï¿½ï¿½ï¿½È¨ï¿½ï¿½
         weights.push_back(weight);
         total_weight += weight;
     }
 
-    // ·ÖÅä¾ü¶Ó
+    // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
     double total_army = k.military.army();
     double remaining_army = total_army;
-    // ÏÈ¼ÆËãÃ¿¸ö¶¨¾ÓµãµÄ³õ²½·ÖÅä£¨°´È¨ÖØ£©£¬È»ºóµ÷Õû
+    // ï¿½È¼ï¿½ï¿½ï¿½Ã¿ï¿½ï¿½ï¿½ï¿½ï¿½Óµï¿½Ä³ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ä£¨ï¿½ï¿½È¨ï¿½Ø£ï¿½ï¿½ï¿½È»ï¿½ï¿½ï¿½ï¿½ï¿½
     std::vector<double> assigned(k.territory.settlements.size(), 0.0);
     for (size_t i = 0; i < k.territory.settlements.size(); ++i) {
         double max_garrison = k.territory.settlements[i].population * kBalanceDefinitions.at(BalanceKey::GARRISON_MAX_RATIO);
         double min_garrison = k.territory.settlements[i].population * kBalanceDefinitions.at(BalanceKey::GARRISON_MIN_RATIO);
         double raw = (weights[i] / total_weight) * total_army;
-        // ³õ²½ÏŞÖÆ
+        // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
         assigned[i] = std::max(min_garrison, std::min(max_garrison, raw));
         remaining_army -= assigned[i];
     }
 
-    // Èç¹û»¹ÓĞÊ£Óà¾ü¶Ó£¬°´±ÈÀı·ÖÅä¸ø¸÷¶¨¾Óµã£¨µ«²»³¬¹ı×î´óÏŞÖÆ£©
+    // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ê£ï¿½ï¿½ï¿½ï¿½Ó£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Óµã£¨ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Æ£ï¿½
     if (remaining_army > 0.001) {
-        // ¼ÆËãÃ¿¸ö¶¨¾Óµã»¹ÄÜÈİÄÉ¶àÉÙ£¨×î´ó-µ±Ç°£©
+        // ï¿½ï¿½ï¿½ï¿½Ã¿ï¿½ï¿½ï¿½ï¿½ï¿½Óµã»¹ï¿½ï¿½ï¿½ï¿½ï¿½É¶ï¿½ï¿½Ù£ï¿½ï¿½ï¿½ï¿½-ï¿½ï¿½Ç°ï¿½ï¿½
         double total_remaining_capacity = 0.0;
         std::vector<double> remaining_capacity(k.territory.settlements.size(), 0.0);
         for (size_t i = 0; i < k.territory.settlements.size(); ++i) {
@@ -115,7 +178,7 @@ void distribute_garrison(Kingdom& k) {
         }
     }
 
-    // Èç¹û»¹ÓĞÊ£Óà¾ü¶Ó£¨ÈİÁ¿ÒÑÂú£©£¬È«²¿¹éÊ×¶¼
+    // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ê£ï¿½ï¿½ï¿½ï¿½Ó£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½È«ï¿½ï¿½ï¿½ï¿½ï¿½×¶ï¿½
     if (remaining_army > 0.001) {
         for (auto& s : k.territory.settlements) {
             if (s.is_capital) {
@@ -126,22 +189,22 @@ void distribute_garrison(Kingdom& k) {
         }
     }
 
-    // ¸üĞÂÃ¿¸ö¶¨¾ÓµãµÄ×¤¾ü
+    // ï¿½ï¿½ï¿½ï¿½Ã¿ï¿½ï¿½ï¿½ï¿½ï¿½Óµï¿½ï¿½×¤ï¿½ï¿½
     for (size_t i = 0; i < k.territory.settlements.size(); ++i) {
         k.territory.settlements[i].garrison = assigned[i];
     }
 }
 void grow_population(GameContext& ctx, Kingdom& k, int turn) {
-    // ---------- 1. ¼ÆËã»ù´¡Ôö³¤ÂÊ ----------
+    // ---------- 1. ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ----------
     double base_rate = kBalanceDefinitions.at(BalanceKey::BASE_POP_GROWTH_RATE);
     double effective_growth_mod = std::max(0.6, k.mods.growth_mod);
     double total_rate_factor = k.personality.industriousness * effective_growth_mod;
 
-    // ---------- 2. ¼ÆËãÈË¿Ú³ĞÔØÁ¦ ----------
-    // ³ĞÔØÁ¦ = ÁìÍÁ¸ñÊı * Ã¿¸ñ³ĞÔØÁ¦ + ¿Æ¼¼µÈ¼¶ * Ã¿¼¶¿Æ¼¼³ĞÔØÁ¦
+    // ---------- 2. ï¿½ï¿½ï¿½ï¿½ï¿½Ë¿Ú³ï¿½ï¿½ï¿½ï¿½ï¿½ ----------
+    // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ = ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ * Ã¿ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ + ï¿½Æ¼ï¿½ï¿½È¼ï¿½ * Ã¿ï¿½ï¿½ï¿½Æ¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
     double carrying_capacity = static_cast<double>(k.territory.tiles.size()) * kBalanceDefinitions.at(BalanceKey::CARRYING_CAPACITY_PER_TILE)
                                + k.tech.level * kBalanceDefinitions.at(BalanceKey::CARRYING_CAPACITY_PER_TECH);
-    // È·±£³ĞÔØÁ¦ÖÁÉÙÎª 10£¨±ÜÃâ³õÊ¼Ê±¹ıĞ¡£©
+    // È·ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Îª 10ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ê¼Ê±ï¿½ï¿½Ğ¡ï¿½ï¿½
     carrying_capacity = std::max(10.0, carrying_capacity);
 
     int total_pop = k.total_population();
@@ -169,19 +232,19 @@ void grow_population(GameContext& ctx, Kingdom& k, int turn) {
     total_pop = k.total_population();
     double load_factor = static_cast<double>(total_pop) / carrying_capacity;
 
-    // ---------- 3. ¼ÆËã³ĞÔØÁ¦Ë¥¼õÒò×Ó ----------
-    // load_factor = 0.5 Ê±Ë¥¼õµ½ 0.67£»=1.0 Ê±Ë¥¼õµ½ 0.33£»>1.5 Ê±±äÎª¸ºÊı£¨ÈË¿Ú¼õÉÙ£©
+    // ---------- 3. ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ë¥ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ----------
+    // load_factor = 0.5 Ê±Ë¥ï¿½ï¿½ï¿½ï¿½ 0.67ï¿½ï¿½=1.0 Ê±Ë¥ï¿½ï¿½ï¿½ï¿½ 0.33ï¿½ï¿½>1.5 Ê±ï¿½ï¿½Îªï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ë¿Ú¼ï¿½ï¿½Ù£ï¿½
     double carrying_factor = 1.0 / (1.0 + load_factor * kBalanceDefinitions.at(BalanceKey::CARRYING_FACTOR_SCALE));
-    // ÏŞÖÆ·¶Î§£¬±ÜÃâ¼«¶Ë¸ºÔö³¤£¨µ«Èô³¬ÔØÑÏÖØ£¬factor ¿ÉµÍÖÁ 0.1 ÒÔÏÂ£©
+    // ï¿½ï¿½ï¿½Æ·ï¿½Î§ï¿½ï¿½ï¿½ï¿½ï¿½â¼«ï¿½Ë¸ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ø£ï¿½factor ï¿½Éµï¿½ï¿½ï¿½ 0.1 ï¿½ï¿½ï¿½Â£ï¿½
     carrying_factor = std::max(0.1, std::min(1.0, carrying_factor));
 
-    // ---------- 4. ×îÖÕÔö³¤ÂÊ£¨ÖÁÉÙ±£Ö¤ 0.1% µÄÎ¢Ôö³¤£¬±ÜÃâ¾ø¶ÔÍ£ÖÍ£© ----------
+    // ---------- 4. ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ê£ï¿½ï¿½ï¿½ï¿½Ù±ï¿½Ö¤ 0.1% ï¿½ï¿½Î¢ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Í£ï¿½Í£ï¿½ ----------
     double load = static_cast<double>(total_pop) / carrying_capacity;
     double logistic_factor = std::max(0.01, 1.0 - load);
     double growth_rate = base_rate * total_rate_factor * logistic_factor;
     growth_rate = std::max(kBalanceDefinitions.at(BalanceKey::MIN_GROWTH_RATE), growth_rate);
 
-    // ---------- 5. ¼ÆËãÃ¿¸ö¶¨¾ÓµãµÄÇ±ÔÚÔö³¤ ----------
+    // ---------- 5. ï¿½ï¿½ï¿½ï¿½Ã¿ï¿½ï¿½ï¿½ï¿½ï¿½Óµï¿½ï¿½Ç±ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ----------
     std::vector<int> potential_growth(k.territory.settlements.size(), 0);
     int total_potential_growth = 0;
     for (size_t i = 0; i < k.territory.settlements.size(); ++i) {
@@ -192,7 +255,7 @@ void grow_population(GameContext& ctx, Kingdom& k, int turn) {
         total_potential_growth += int_growth;
     }
 
-    // ---------- 6. Ê³ÎïÏûºÄÓëÔö³¤ ----------
+    // ---------- 6. Ê³ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ----------
     double food_required = static_cast<double>(total_potential_growth);
     k.population.food -= food_required;
 
@@ -229,7 +292,7 @@ void grow_population(GameContext& ctx, Kingdom& k, int turn) {
         if (plague_roll(ctx.global_rng) < plague_prob) {
             k.population.plague_timer = 5;
             EventRecord ev(turn, format_time(turn), EventType::DISASTER, k.id,
-                           k.name + "±¬·¢ÑÏÖØÎÁÒß£¬ÎÀÉúÏµÍ³±ÀÀ££¡", false);
+                           k.name + "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ß£ï¿½ï¿½ï¿½ï¿½ï¿½ÏµÍ³ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½", false);
             ev.involved_kingdom_ids.push_back(k.id);
             ctx.globalEventLog.push_back(ev);
         }
@@ -255,16 +318,16 @@ void grow_population(GameContext& ctx, Kingdom& k, int turn) {
         k.population.plague_timer--;
         if (k.population.plague_timer == 0) {
             EventRecord ev(turn, format_time(turn), EventType::DISASTER, k.id,
-                           k.name + "µÄÎÁÒßÖÕÓÚÆ½Ï¢£¬ÈË¿ÚÈñ¼õ¡£", false);
+                           k.name + "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Æ½Ï¢ï¿½ï¿½ï¿½Ë¿ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½", false);
             ev.involved_kingdom_ids.push_back(k.id);
             ctx.globalEventLog.push_back(ev);
         }
     }
 
-    // ---------- 7. ÒÆ³ı·ÏÆú¶¨¾Óµã£¨ÈË¿ÚµÍÓÚãĞÖµ£© ----------
+    // ---------- 7. ï¿½Æ³ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Óµã£¨ï¿½Ë¿Úµï¿½ï¿½ï¿½ï¿½ï¿½Öµï¿½ï¿½ ----------
     remove_deserted_settlements(ctx, k);
 
-    // ---------- 8. ¸üĞÂ·åÖµ¼ÇÂ¼ ----------
+    // ---------- 8. ï¿½ï¿½ï¿½Â·ï¿½Öµï¿½ï¿½Â¼ ----------
     int current_pop = k.total_population();
     if (current_pop > k.population.max_population) k.population.max_population = current_pop;
     if (static_cast<int>(k.territory.tiles.size()) > k.territory.max_territory_size)
@@ -288,7 +351,7 @@ void remove_deserted_settlements(GameContext& ctx, Kingdom& k) {
     for (auto& s : k.territory.settlements) s.update_total_workers();
 }
 void manage_settlements(GameContext& ctx, Kingdom& k, const std::vector<Kingdom>& kingdoms, const WorldData& world, int turn) {
-    // ---------- 1. Ç°ÖÃ¼ÆËã ----------
+    // ---------- 1. Ç°ï¿½Ã¼ï¿½ï¿½ï¿½ ----------
     double food_ratio = (k.total_population() > 0) ? (k.population.food / k.total_population()) : 1.5;
     bool gold_shortage = (k.economy.gold < 50.0);
     bool food_shortage = (food_ratio < 1.0);
@@ -307,7 +370,7 @@ for (const auto& s : k.territory.settlements) {
     }
 }
 
-    // ---------- 2. Éú³ÉºòÑ¡½¨ÖşÁĞ±í ----------
+    // ---------- 2. ï¿½ï¿½ï¿½Éºï¿½Ñ¡ï¿½ï¿½ï¿½ï¿½ï¿½Ğ±ï¿½ ----------
     struct BuildCandidate {
         double score;
         int settlement_index;
@@ -318,8 +381,10 @@ for (const auto& s : k.territory.settlements) {
     for (size_t si = 0; si < k.territory.settlements.size(); ++si) {
         Settlement& s = k.territory.settlements[si];
 
-        // µ¥³Ç½¨ÖşÉÏÏŞ¼ì²é£¨Ô­ÓĞ£©
-        int max_buildings = 5 + s.population / 10;
+        // å»ºç­‘æ•°é‡é™åˆ¶ - æ ¹æ®èšè½ç­‰çº§
+        int max_buildings = 5;
+        // åŸºç¡€é™åˆ¶ + ç­‰çº§åŠ æˆ
+        max_buildings += (s.tier - 1) * 5;
         max_buildings = std::min(20, max_buildings);
         if (static_cast<int>(s.buildings.size()) >= max_buildings) {
             continue;
@@ -387,7 +452,7 @@ for (const auto& s : k.territory.settlements) {
                 if (eff.stat == EffectStat::GOLD && gold_shortage) desire += 0.5;
                 if (eff.stat == EffectStat::MILITARY_POWER_MOD && army_shortage) desire += 0.5;
             }
-			// È·¶¨ĞÔ±ß¼ÊĞŞÕı£ºÍ¬Àà½¨ÖşÖØ¸´½¨ÔìÊÕÒæµİ¼õ
+			// È·ï¿½ï¿½ï¿½Ô±ß¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Í¬ï¿½à½¨ï¿½ï¿½ï¿½Ø¸ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½İ¼ï¿½
 			desire -= kBalanceDefinitions.at(BalanceKey::AI_BUILD_DUPLICATE_PENALTY) * existing_count;
             if (bd.type == BuildingType::FARM && ctx.trade.price_food > TradeBalance::kFoodPriceFarmBoost) desire *= 1.5;
             if (desire > 0.0) {
@@ -403,18 +468,18 @@ for (const auto& s : k.territory.settlements) {
                   return a.score > b.score;
               });
 
-    // ---------- 3. ÅúÁ¿ÈË¿Ú¼ì²é£¨ĞÂÔö£© ----------
-    // Í³¼ÆÃ¿¸ö¶¨¾Óµã±¾»ØºÏ¼Æ»®½¨ÔìµÄ½¨ÖşÊıÁ¿¼°ÈË¿ÚÏûºÄ
+    // ---------- 3. ï¿½ï¿½ï¿½ï¿½ï¿½Ë¿Ú¼ï¿½é£¨ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ----------
+    // Í³ï¿½ï¿½Ã¿ï¿½ï¿½ï¿½ï¿½ï¿½Óµã±¾ï¿½ØºÏ¼Æ»ï¿½ï¿½ï¿½ï¿½ï¿½Ä½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ë¿ï¿½ï¿½ï¿½ï¿½ï¿½
     std::unordered_map<int, int> pop_cost_per_settlement;
-    // ÓÉÓÚÎÒÃÇ×î¶à½¨Ôì MAX_BUILDINGS_PER_TURN£¨Í¨³£Îª2£©¸ö£¬ËùÒÔ²»»á¹ı¶à£¬µ«ÎªÍ¨ÓÃĞÔ±£Áô·Ö×é
-    // ÏÈÍ³¼ÆÇ° MAX_BUILDINGS_PER_TURN ¸öºòÑ¡£¨ÒòÎª×îÖÕ×î¶à½¨ÕâÃ´¶à£©
+    // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½à½¨ï¿½ï¿½ MAX_BUILDINGS_PER_TURNï¿½ï¿½Í¨ï¿½ï¿½Îª2ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ô²ï¿½ï¿½ï¿½ï¿½ï¿½à£¬ï¿½ï¿½ÎªÍ¨ï¿½ï¿½ï¿½Ô±ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+    // ï¿½ï¿½Í³ï¿½ï¿½Ç° MAX_BUILDINGS_PER_TURN ï¿½ï¿½ï¿½ï¿½Ñ¡ï¿½ï¿½ï¿½ï¿½Îªï¿½ï¿½ï¿½ï¿½ï¿½ï¿½à½¨ï¿½ï¿½Ã´ï¿½à£©
     int max_to_consider = std::min(MAX_BUILDINGS_PER_TURN, static_cast<int>(candidates.size()));
     for (int i = 0; i < max_to_consider; ++i) {
         int idx = candidates[i].settlement_index;
-        pop_cost_per_settlement[idx] += 1;  // Ã¿½¨ÖşÏûºÄ2ÈË¿Ú
+        pop_cost_per_settlement[idx] += 1;  // Ã¿ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½2ï¿½Ë¿ï¿½
     }
 
-    // ---------- 4. Ö´ĞĞ½¨Ôì£¨´øÈË¿Ú¼ì²é£© ----------
+    // ---------- 4. Ö´ï¿½Ğ½ï¿½ï¿½ì£¨ï¿½ï¿½ï¿½Ë¿Ú¼ï¿½é£© ----------
     int buildings_built = 0;
     for (const BuildCandidate& cand : candidates) {
         if (buildings_built >= MAX_BUILDINGS_PER_TURN) break;
@@ -422,11 +487,11 @@ for (const auto& s : k.territory.settlements) {
         int si = cand.settlement_index;
         Settlement& s = k.territory.settlements[si];
 
-        // ¼ì²é¸Ã¶¨¾Óµã±¾»ØºÏËùÓĞ¼Æ»®½¨ÔìµÄ×ÜÈË¿ÚÏûºÄÊÇ·ñ³¬³öµ±Ç°ÈË¿Ú
+        // ï¿½ï¿½ï¿½Ã¶ï¿½ï¿½Óµã±¾ï¿½Øºï¿½ï¿½ï¿½ï¿½Ğ¼Æ»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ë¿ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ç·ñ³¬³ï¿½ï¿½ï¿½Ç°ï¿½Ë¿ï¿½
         int total_pop_cost = pop_cost_per_settlement[si];
         if (s.population - total_pop_cost < kBalanceCounts.at(BalanceCountKey::MIN_SETTLEMENT_POP)) {
-            // ÈË¿Ú²»×ã£¬Ìø¹ı¸Ã¶¨¾ÓµãµÄËùÓĞ½¨Ôì£¨±¾»ØºÏ²»ÔÙÎªÆä½¨Ôì£©
-            // µ«ÎªÁË¼ò»¯£¬ÎÒÃÇÖ±½ÓÌø¹ıµ±Ç°Õâ¸ö£¬²¢ÇÒ½«¸Ã¶¨¾ÓµãµÄÊ£Óà¼Æ»®½¨Ôì¼ÆÊıÖÃÁã£¬±ÜÃâÖØ¸´¼ì²é
+            // ï¿½Ë¿Ú²ï¿½ï¿½ã£¬ï¿½ï¿½ï¿½ï¿½ï¿½Ã¶ï¿½ï¿½Óµï¿½ï¿½ï¿½ï¿½ï¿½Ğ½ï¿½ï¿½ì£¨ï¿½ï¿½ï¿½ØºÏ²ï¿½ï¿½ï¿½Îªï¿½ä½¨ï¿½ì£©
+            // ï¿½ï¿½Îªï¿½Ë¼ò»¯£ï¿½ï¿½ï¿½ï¿½ï¿½Ö±ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ç°ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ò½ï¿½ï¿½Ã¶ï¿½ï¿½Óµï¿½ï¿½Ê£ï¿½ï¿½Æ»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ã£¬ï¿½ï¿½ï¿½ï¿½ï¿½Ø¸ï¿½ï¿½ï¿½ï¿½
             pop_cost_per_settlement[si] = 0;
             continue;
         }
@@ -441,22 +506,22 @@ for (const auto& s : k.territory.settlements) {
         if (!bd_ptr) continue;
 
         double gold_cost = bd_ptr->cost * k.mods.building_cost_mod;
-        double food_cost = gold_cost * 0.8;          // Ê³ÎïÏûºÄÎª½ğ±Ò³É±¾µÄ80%
+        double food_cost = gold_cost * 0.8;          // Ê³ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Îªï¿½ï¿½Ò³É±ï¿½ï¿½ï¿½80%
         if (k.economy.gold < gold_cost || k.population.food < food_cost) continue;
 
-        // ¿Û³ı×ÊÔ´
+        // ï¿½Û³ï¿½ï¿½ï¿½Ô´
         k.economy.gold -= gold_cost;
         k.population.food -= food_cost;
-        s.population -= 1;      // ¿Û³ıÈË¿Ú£¨ÒÑÍ¨¹ıÅúÁ¿¼ì²éÈ·±£°²È«£©
+        s.population -= 1;      // ï¿½Û³ï¿½ï¿½Ë¿Ú£ï¿½ï¿½ï¿½Í¨ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½È·ï¿½ï¿½ï¿½ï¿½È«ï¿½ï¿½
         s.construction_queue.push_back(cand.type);
         s.construction_progress.push_back(0);
-        // ×¢Òâ£ºÔ­À´µÄ s.assign_worker_to_building »áÔÚ½¨ÔìÍê³ÉÊ±ÓÉ advance_construction µ÷ÓÃ£¬ËùÒÔÕâÀï²»ÖØ¸´·ÖÅä
+        // ×¢ï¿½â£ºÔ­ï¿½ï¿½ï¿½ï¿½ s.assign_worker_to_building ï¿½ï¿½ï¿½Ú½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ê±ï¿½ï¿½ advance_construction ï¿½ï¿½ï¿½Ã£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï²»ï¿½Ø¸ï¿½ï¿½ï¿½ï¿½ï¿½
         buildings_built++;
-        // ¼õÉÙ¸Ã¶¨¾ÓµãÊ£Óà¼Æ»®½¨Ôì¼ÆÊı
+        // ï¿½ï¿½ï¿½Ù¸Ã¶ï¿½ï¿½Óµï¿½Ê£ï¿½ï¿½Æ»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
         pop_cost_per_settlement[si] -= 1;
     }
 
-    // ---------- 5. Ææ¹Û½¨Ôì£¨È«·şÎ¨Ò»£© ----------
+    // ---------- 5. ï¿½ï¿½Û½ï¿½ï¿½ì£¨È«ï¿½ï¿½Î¨Ò»ï¿½ï¿½ ----------
     for (const BuildingData& bd : globalBuildingData) {
         if (!bd.is_wonder) continue;
         bool taken = false;
@@ -495,11 +560,29 @@ for (const auto& s : k.territory.settlements) {
         s.construction_progress.push_back(0);
         k.territory.wonders_built.push_back(bd.type);
         EventRecord event(turn, format_time(turn), EventType::CULTURAL, k.id,
-                          k.name + " Çã¾¡¹úÁ¦£¬ÖÕÓÚ½¨³ÉÁËºêÎ°µÄ " + building_name(bd.type) + "£¡", false);
+                          k.name + " ï¿½ã¾¡ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ú½ï¿½ï¿½ï¿½ï¿½Ëºï¿½Î°ï¿½ï¿½ " + building_name(bd.type) + "ï¿½ï¿½", false);
         event.involved_kingdom_ids.push_back(k.id);
         ctx.globalEventLog.push_back(event);
     }
 
-    // ×îÖÕ¸üĞÂ»º´æ
+    // ï¿½ï¿½ï¿½Õ¸ï¿½ï¿½Â»ï¿½ï¿½ï¿½
     k.update_cached_effects(ctx);
+
+    // S1: æ›´æ–°è¯†å­—ç‡å’Œèšè½ç­‰çº§
+    update_literacy(k);
+    update_settlement_tiers(k);
+
+    // S1: åŸå¸‚åŒ–å¢åŠ é£Ÿç‰©æ¶ˆè€—
+    double avg_tier = 0.0;
+    int settlement_count = 0;
+    for (const auto& s : k.territory.settlements) {
+        avg_tier += s.tier;
+        settlement_count++;
+    }
+    if (settlement_count > 0) {
+        avg_tier /= settlement_count;
+        // å¹³å‡ç­‰çº§æ¯é«˜ 1 çº§ï¼Œé£Ÿç‰©æ¶ˆè€— +10%ï¼Œä¸Šé™ 30%
+        double tier_food_penalty = std::min(0.3, (avg_tier - 1) * 0.1);
+        k.population.food -= k.total_population() * 0.15 * tier_food_penalty;
+    }
 }

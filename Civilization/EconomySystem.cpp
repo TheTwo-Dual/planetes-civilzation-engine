@@ -125,6 +125,12 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
     double stability_tax_factor = 0.5 + (k.politics.stability / 200.0);
     double tax_income = k.total_population() * k.politics.tax_rate * k.mods.tax_mod 
                         * corruption_factor * stability_tax_factor;
+
+    // S1: 识字率反哺经济 - 提高商人阶级的税收管理效率
+    if (k.population.literacy > 0.5) {
+        double literacy_tax_bonus = std::min(0.3, (k.population.literacy - 0.5) * 0.4);
+        tax_income *= (1.0 + literacy_tax_bonus);
+    }
     if (k.politics.merchant_power > 60.0) {
         tax_income *= (1.0 - 0.2);
         std::ostringstream oss;
@@ -147,6 +153,20 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
     double industriousness_factor = 0.8 + k.personality.industriousness * 0.4;
     double total_food = base_food * k.mods.food_mod * industriousness_factor + building_food;
     double total_gold = base_gold * k.mods.gold_mod * industriousness_factor + building_gold + tax_income;
+
+    // S1: 城市化奖励 - 高等级聚落提升商业税收效率
+    double avg_tier = 0.0;
+    int settlement_count = 0;
+    for (const auto& s : k.territory.settlements) {
+        avg_tier += s.tier;
+        settlement_count++;
+    }
+    if (settlement_count > 0) {
+        avg_tier /= settlement_count;
+        // 等级加成：平均等级每高1级，税收+5%，上限20%
+        double tier_tax_bonus = std::min(0.2, (avg_tier - 1) * 0.05);
+        total_gold *= (1.0 + tier_tax_bonus);
+    }
 
     // ---------- ά���� ----------
     double building_maintenance = 0.0;
