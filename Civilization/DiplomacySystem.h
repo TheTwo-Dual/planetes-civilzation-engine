@@ -1,6 +1,6 @@
 // ============================================================
 // DiplomacySystem.h - DiplomacySystem
-// ²ð·Ö×ÔÎÄÃ÷Ä£ÄâÆ÷ 2.0.0£¨C++14£©£¬ÁãÂß¼­±ä¸ü
+// ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä£ï¿½ï¿½ï¿½ï¿½ 2.0.0ï¿½ï¿½C++14ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ß¼ï¿½ï¿½ï¿½ï¿½
 // ============================================================
 #ifndef CIVILIZATION_DIPLOMACYSYSTEM_H
 #define CIVILIZATION_DIPLOMACYSYSTEM_H
@@ -21,7 +21,7 @@ struct EventWeight {
 std::vector<EventWeight> build_event_pool(const Kingdom& a, const Kingdom& b, bool at_war);
 void process_international_events(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn);
 void process_strong_aid(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldData& world, int turn);
-void update_diplomacy_values(GameContext& ctx, const std::vector<Kingdom>& kingdoms);
+void update_diplomacy_values(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn);
 void adjust_tax_rate(GameContext& ctx, Kingdom& k);
 
 #endif // CIVILIZATION_DIPLOMACYSYSTEM_H

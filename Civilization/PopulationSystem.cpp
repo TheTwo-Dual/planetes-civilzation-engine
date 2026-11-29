@@ -296,6 +296,17 @@ void manage_settlements(GameContext& ctx, Kingdom& k, const std::vector<Kingdom>
     bool stability_low = (k.politics.stability < 50.0);
     bool tech_low = (k.tech.level < 5.0);
 
+// Q1: compute total wood/metal production
+double total_wood = 0.0;
+double total_metal = 0.0;
+for (const auto& s : k.territory.settlements) {
+    auto it = ctx.trade.records.find(s.id);
+    if (it != ctx.trade.records.end()) {
+        total_wood += it->second.production.wood;
+        total_metal += it->second.production.metal;
+    }
+}
+
     // ---------- 2. 生成候选建筑列表 ----------
     struct BuildCandidate {
         double score;
@@ -340,7 +351,14 @@ void manage_settlements(GameContext& ctx, Kingdom& k, const std::vector<Kingdom>
             if (bd.max_per_settlement > 0 && existing_count >= bd.max_per_settlement) continue;
             double cost = bd.cost * k.mods.building_cost_mod;
             if (k.economy.gold < cost) continue;
-            bool has_all_flags = true;
+    // Q1: wood/metal building cost checks
+    if (bd.category == "tech" || bd.category == "culture") {
+        if (total_wood < Balance::WOOD_BUILDING_COST) continue;
+    }
+    if (bd.category == "military") {
+        if (total_metal < Balance::METAL_BUILDING_COST) continue;
+    }
+                bool has_all_flags = true;
             for (const auto& flag : bd.required_flags) {
                 if (!k.has_flag(flag)) {
                     has_all_flags = false;

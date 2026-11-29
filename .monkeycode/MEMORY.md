@@ -171,3 +171,23 @@ Entries discovered by the Agent during task execution should follow this format:
   - 气候难民再平衡：冷却 20→10（`CLIMATE_REFUGEE_COOLDOWN`），并在 `process_climate_refugees` 新增源首都人口 `>200` 门槛（`settlements[0].population <= CLIMATE_REFUGEE_MIN_CITY_POP` 跳过）；迁移比例抽为 `CLIMATE_REFUGEE_RATIO=0.15`。
   - 当前 golden：36 文件，指纹 `turns=500 sim_seed=12345 map_seed=12345 files=36 hash=841c65d4b8522e7f`（从 L1 `037def4639f8ab6f`/38 文件更新；难民再平衡改变历史走向，2 个王国 id=5/9 在 500 回合内消亡，需把 `kingdom_5.bin`/`kingdom_9.bin` 从 golden 移除后再 `check` 才全 SAME）。`make test` 现为 `checks=1322 failures=0`（新增 `ICE_AGE_NPP_PENALTY` 关键词条使 completeness test 多 1 项断言）。
   - 提交消息：`Refactor(O1): extract magic numbers, balance climate refugees, and sync docs`。
+
+[Project Knowledge Summary]
+- Date: 2026-11-29
+- Context: Discovered by Agent while implementing Q1 (AI strategic eval, resource constraints, distance decay)
+- Category: Build Methods
+- Instructions:
+  - Q1: AI war utility: +0.3 wonder temptation, +0.2 overwhelming force, -0.5 underdog penalty, +0.2 prey on trouble threshold.
+  - Construction gating: tech/culture buildings require 10 wood, military 5 metal (based on settlement production).
+  - Merchant strike: merchant_power>60 && tax_rate>0.35 -> tax halved, log event "商业资本因高税率而外流。"
+  - Noble inefficiency: noble_power>60 && at war -> army maintenance +20%, log event "行政效率下降，军队维护成本上升。"
+  - War distance decay: atk_power *= (1.0 - min(0.5, (dist-50)/200.0)) for dist>50.
+  - New golden baseline: 29 files, hash=4393b3d5394ef600, turns=500, sim_seed=12345, map_seed=12345.
+  - make test: checks=1322 failures=0.
+[Project Knowledge Summary]
+- Date: 2026-11-29
+- Context: Discovered by Agent while implementing O2 (cross-regional ideological alliances, war intervention, diplomatic friction, geopolitical warning)
+- Category: Build Methods
+- Instructions:
+  - O2 阶段：实现 O2（跨意识形态联盟、地缘制裁战争、世界警报）。
+  - 当前 golden：29 文件，指纹 `turns=500 sim_seed=12345 map_seed=12345 files=29 hash=e21b4c6c87b02fe3`；`make test` 仍 `checks=1322 failures=0`。

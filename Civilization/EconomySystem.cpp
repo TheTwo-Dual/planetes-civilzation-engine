@@ -44,7 +44,7 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
     double base_food = 0.0;
     double base_gold = 0.0;
 
-    // ÁìÍÁ¸ñ»ù´¡²ú³ö
+    // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
     for (int idx : k.territory.tiles) {
         int x = idx % WORLD_WIDTH;
         int y = idx / WORLD_WIDTH;
@@ -53,7 +53,7 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
         if (control <= 0.0) continue;
 
         double npp = world.get(LAYER_NPP, x, y);
-        // Æøºò¼ÍÔª¶ÔÁ¸Ê³²ú³öµÄÐÞÕý£ºÐ¡±ùÆÚÈ«Çò¼õ²ú£¬ÎÂÊÒÐ§Ó¦µÍÎ³¶ÈÔö²ú¡¢¸ßÎ³¶È¼õ²ú
+        // ï¿½ï¿½ï¿½ï¿½ï¿½Ôªï¿½ï¿½ï¿½ï¿½Ê³ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ð¡ï¿½ï¿½ï¿½ï¿½È«ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ð§Ó¦ï¿½ï¿½Î³ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Î³ï¿½È¼ï¿½ï¿½ï¿½
         double climate_mod = 1.0;
         if (ctx.climate_epoch == ClimateEpoch::LITTLE_ICE_AGE) {
             climate_mod *= kBalanceDefinitions.at(BalanceKey::ICE_AGE_NPP_PENALTY);
@@ -61,7 +61,7 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
             double lat = std::abs(static_cast<double>(y) - WORLD_HEIGHT / 2.0) / (WORLD_HEIGHT / 2.0);
             climate_mod *= 1.15 - 0.35 * lat;
         }
-        // Ó¦ÓÃÔÖº¦³Í·£
+        // Ó¦ï¿½ï¿½ï¿½Öºï¿½ï¿½Í·ï¿½
         double penalty = 0.0;
         auto it_npp = k.disaster.npp_penalty.find(idx);
         if (it_npp != k.disaster.npp_penalty.end()) {
@@ -69,8 +69,8 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
         }
         auto it_soil = k.disaster.soil_penalty.find(idx);
         if (it_soil != k.disaster.soil_penalty.end()) {
-            // ÍÁÈÀ·ÊÁ¦½µµÍÒ²»áÓ°ÏìNPP²ú³ö£¬ÕâÀï¼òµ¥½«ÍÁÈÀ³Í·£ÕÛ°ë¼Óµ½npp³Í·£ÉÏ
-            penalty += it_soil->second * 0.1; // 0.1Îª×ª»»ÏµÊý
+            // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ò²ï¿½ï¿½Ó°ï¿½ï¿½NPPï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½òµ¥½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Í·ï¿½ï¿½Û°ï¿½Óµï¿½nppï¿½Í·ï¿½ï¿½ï¿½
+            penalty += it_soil->second * 0.1; // 0.1Îª×ªï¿½ï¿½Ïµï¿½ï¿½
         }
         penalty = std::min(1.0, penalty);
         double effective_npp = npp * (1.0 - penalty) * climate_mod;
@@ -100,7 +100,7 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
         base_gold += wildlife * kBalanceDefinitions.at(BalanceKey::HUNTING_GOLD_FACTOR) * control;
     }
 
-    // ½¨ÖþÖ±½Ó²ú³ö£¨ÊÜ¹¤ÈË·ÖÅäÓ°Ïì£©
+    // ï¿½ï¿½ï¿½ï¿½Ö±ï¿½Ó²ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ü¹ï¿½ï¿½Ë·ï¿½ï¿½ï¿½Ó°ï¿½ì£©
     double building_food = 0.0;
     double building_gold = 0.0;
     for (const auto& s : k.territory.settlements) {
@@ -120,7 +120,7 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
         }
     }
 
-    // Ë°ÊÕ£¨°üº¬¸¯°ÜÒò×ÓºÍÎÈ¶¨¶ÈÒò×Ó£©
+    // Ë°ï¿½Õ£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Óºï¿½ï¿½È¶ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ó£ï¿½
     double corruption_factor = 1.0 / (1.0 + static_cast<double>(k.territory.tiles.size()) / 1000.0);
     double stability_tax_factor = 0.5 + (k.politics.stability / 200.0);
     double tax_income = k.total_population() * k.politics.tax_rate * k.mods.tax_mod 
@@ -128,18 +128,27 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
     if (k.politics.merchant_power > 60.0) {
         tax_income *= (1.0 - 0.2);
         std::ostringstream oss;
-        oss << k.name << " ÉÌÈË½×¼¶Òé»á¾Ü¾ø½ÉÄÉÖØË°£¬¹ú¿âÊÕÈëÈñ¼õ¡£";
+        oss << k.name << " ï¿½ï¿½ï¿½Ë½×¼ï¿½ï¿½ï¿½ï¿½Ü¾ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ë°ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½";
+        EventRecord event(turn, format_time(turn), EventType::ECONOMIC, k.id, oss.str(), false);
+        ctx.globalEventLog.push_back(event);
+        std::cout << "[" << turn << "] " << oss.str() << std::endl;
+    }
+    // Q1: merchant strike
+    if (k.politics.merchant_power > 60.0 && k.politics.tax_rate > 0.35) {
+        tax_income *= 0.5;
+        std::ostringstream oss;
+        oss << k.name << " å•†ä¸šèµ„æœ¬å› é«˜ç¨ŽçŽ‡è€Œå¤–æµã€‚";
         EventRecord event(turn, format_time(turn), EventType::ECONOMIC, k.id, oss.str(), false);
         ctx.globalEventLog.push_back(event);
         std::cout << "[" << turn << "] " << oss.str() << std::endl;
     }
 
-    // ¾»×ÊÔ´£¨Ó¦ÓÃÐÞÕý£©
+    // ï¿½ï¿½ï¿½ï¿½Ô´ï¿½ï¿½Ó¦ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
     double industriousness_factor = 0.8 + k.personality.industriousness * 0.4;
     double total_food = base_food * k.mods.food_mod * industriousness_factor + building_food;
     double total_gold = base_gold * k.mods.gold_mod * industriousness_factor + building_gold + tax_income;
 
-    // ---------- Î¬»¤·Ñ ----------
+    // ---------- Î¬ï¿½ï¿½ï¿½ï¿½ ----------
     double building_maintenance = 0.0;
     for (const auto& s : k.territory.settlements) {
         for (BuildingType bt : s.buildings) {
@@ -163,6 +172,16 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
     if (k.war.timer > 0) {
         army_food_cost *= kBalanceDefinitions.at(BalanceKey::WAR_ARMY_COST_MULTIPLIER);
         army_gold_cost *= kBalanceDefinitions.at(BalanceKey::WAR_ARMY_COST_MULTIPLIER);
+        // Q1: noble inefficiency
+        if (k.politics.noble_power > 60.0) {
+            army_food_cost *= 1.2;
+            army_gold_cost *= 1.2;
+            std::ostringstream oss;
+            oss << k.name << " è¡Œæ”¿æ•ˆçŽ‡ä¸‹é™ï¼Œå†›é˜Ÿç»´æŠ¤æˆæœ¬ä¸Šå‡ã€‚";
+            EventRecord event(turn, format_time(turn), EventType::ECONOMIC, k.id, oss.str(), false);
+            ctx.globalEventLog.push_back(event);
+            std::cout << "[" << turn << "] " << oss.str() << std::endl;
+        }
     }
     k.population.food -= army_food_cost;
     k.economy.gold -= army_gold_cost;
@@ -170,21 +189,21 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
     k.economy.gold -= admin_cost;
     if (k.economy.gold < Balance::GOLD_DEBT_FLOOR) k.economy.gold = Balance::GOLD_DEBT_FLOOR;
 
-    // ===== Ô¶Õ÷ÏûºÄ£¨»ùÓÚ×î½üµÄ²¹¸øÕ¾»òÊ×¶¼£© =====
-    // ¼ÆËãÆ½¾ùÁìÍÁµ½×î½ü²¹¸øÕ¾/Ê×¶¼µÄ¾àÀë
+    // ===== Ô¶ï¿½ï¿½ï¿½ï¿½ï¿½Ä£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä²ï¿½ï¿½ï¿½Õ¾ï¿½ï¿½ï¿½×¶ï¿½ï¿½ï¿½ =====
+    // ï¿½ï¿½ï¿½ï¿½Æ½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Õ¾/ï¿½×¶ï¿½ï¿½Ä¾ï¿½ï¿½ï¿½
     double avg_dist = 0.0;
     double total_dist = 0.0;
     int tile_count = 0;
     for (int idx : k.territory.tiles) {
         int x = idx % WORLD_WIDTH;
         int y = idx / WORLD_WIDTH;
-        // »ñÈ¡µ½×î½ü²¹¸øÕ¾µÄ¾àÀë£¬ÈôÎÞ²¹¸øÕ¾Ôò·µ»Ø -1
+        // ï¿½ï¿½È¡ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Õ¾ï¿½Ä¾ï¿½ï¿½ë£¬ï¿½ï¿½ï¿½Þ²ï¿½ï¿½ï¿½Õ¾ï¿½ò·µ»ï¿½ -1
         double dist_to_supply = get_nearest_supply_station_distance(k, x, y);
         double dist;
         if (dist_to_supply >= 0) {
-            dist = dist_to_supply;  // Ê¹ÓÃ²¹¸øÕ¾¾àÀë
+            dist = dist_to_supply;  // Ê¹ï¿½Ã²ï¿½ï¿½ï¿½Õ¾ï¿½ï¿½ï¿½ï¿½
         } else {
-            // ÍË»Øµ½Ê×¶¼¾àÀë
+            // ï¿½Ë»Øµï¿½ï¿½×¶ï¿½ï¿½ï¿½ï¿½ï¿½
             Position capital_pos = k.get_capital_position();
             if (capital_pos.x == -1) continue;
             dist = std::sqrt((x - capital_pos.x)*(x - capital_pos.x) + (y - capital_pos.y)*(y - capital_pos.y));
@@ -196,7 +215,7 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
         avg_dist = total_dist / tile_count;
     }
 
-    // ¼ÆËã¾ü¶ÓÎ¬»¤·ÑºÍÔ¶Õ÷ÏûºÄ
+    // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Î¬ï¿½ï¿½ï¿½Ñºï¿½Ô¶ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
     double extra_food_cost = 0.0;
     double extra_gold_cost = 0.0;
     if (avg_dist > 0) {
@@ -204,25 +223,25 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
         extra_gold_cost = k.military.army() * kBalanceDefinitions.at(BalanceKey::ARMY_EXTRA_GOLD_COST_PER_DIST) * avg_dist;
     }
 
-    // ===== [ÐÂÔö] ÈË¿Ú»ù´¡Ê³ÎïÏûºÄ =====
-    // Ã¿¸ö¾ÓÃñÃ¿»ØºÏÏûºÄ 0.3 Ê³Îï£¨Î¬³Ö»ù±¾Éú´æ£©
+    // ===== [ï¿½ï¿½ï¿½ï¿½] ï¿½Ë¿Ú»ï¿½ï¿½ï¿½Ê³ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ =====
+    // Ã¿ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ã¿ï¿½Øºï¿½ï¿½ï¿½ï¿½ï¿½ 0.3 Ê³ï¿½ï£¨Î¬ï¿½Ö»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½æ£©
     int total_pop = k.total_population();
     double population_food_consumption = total_pop * 0.15;
 
-    // ===== [ÐÂÔö] ¹úÍõ»Ó»ô£¨»ùÓÚÌ°À·¶È£© =====
-    // Ì°À·¶ÈÔ½¸ß£¬ÏûºÄ½ð±ÒÔ½¶à
+    // ===== [ï¿½ï¿½ï¿½ï¿½] ï¿½ï¿½ï¿½ï¿½ï¿½Ó»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ì°ï¿½ï¿½ï¿½È£ï¿½ =====
+    // Ì°ï¿½ï¿½ï¿½ï¿½Ô½ï¿½ß£ï¿½ï¿½ï¿½ï¿½Ä½ï¿½ï¿½Ô½ï¿½ï¿½
     double king_squander = k.personality.greed * 0.1 * total_pop;
-    // µ«ÊÇ²»ÄÜ³¬¹ý×Ü½ð±ÒµÄ 10%
+    // ï¿½ï¿½ï¿½Ç²ï¿½ï¿½Ü³ï¿½ï¿½ï¿½ï¿½Ü½ï¿½Òµï¿½ 10%
     king_squander = std::min(king_squander, k.economy.gold * 0.1);
 
-    // ===== [ÐÂÔö] ¹ÙÁÅ¸¯°Ü£¨»ùÓÚÁìÍÁ´óÐ¡£© =====
-    // ÁìÍÁÔ½´ó£¬¹ÙÁÅÌåÏµÔ½Ó·Ö×£¬¸¯°ÜÔ½ÑÏÖØ
+    // ===== [ï¿½ï¿½ï¿½ï¿½] ï¿½ï¿½ï¿½Å¸ï¿½ï¿½Ü£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ð¡ï¿½ï¿½ =====
+    // ï¿½ï¿½ï¿½ï¿½Ô½ï¿½ó£¬¹ï¿½ï¿½ï¿½ï¿½ï¿½ÏµÔ½Ó·ï¿½×£ï¿½ï¿½ï¿½ï¿½ï¿½Ô½ï¿½ï¿½ï¿½ï¿½
     double corruption_cost = static_cast<double>(k.territory.tiles.size()) * 0.05;
-    // µ«²»ÄÜ³¬¹ý×Ü½ð±ÒµÄ 15%
+    // ï¿½ï¿½ï¿½ï¿½ï¿½Ü³ï¿½ï¿½ï¿½ï¿½Ü½ï¿½Òµï¿½ 15%
     corruption_cost = std::min(corruption_cost, k.economy.gold * 0.15);
 
-    // ===== [ÐÂÔö] Ê³Îï¸¯°ÜËðºÄ =====
-    // Ê³Îï³¬¹ý 5000 ºó£¬³¬³ö²¿·ÖÃ¿»ØºÏË¥¼õ 5%
+    // ===== [ï¿½ï¿½ï¿½ï¿½] Ê³ï¿½ï¸¯ï¿½ï¿½ï¿½ï¿½ï¿½ =====
+    // Ê³ï¿½ï³¬ï¿½ï¿½ 5000 ï¿½ó£¬³ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ã¿ï¿½Øºï¿½Ë¥ï¿½ï¿½ 5%
     constexpr double FOOD_SPOILAGE_THRESHOLD = 5000.0;
     constexpr double FOOD_SPOILAGE_RATE = 0.05;
     double food_spoilage = 0.0;
@@ -231,8 +250,8 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
         food_spoilage = excess * FOOD_SPOILAGE_RATE;
     }
 
-    // ===== [ÐÂÔö] ¼õË°ÊÂ¼þ£¨Èç¹ûÎÈ¶¨¶È¹ýµÍ»ò·¢ÉúÅÑÂÒ£© =====
-    // µ±ÎÈ¶¨¶È < 30 ÇÒË°ÂÊ > 0.15 Ê±£¬×Ô¶¯¼õË°£¨Ä£ÄâÅ©Ãñ·´¿¹£©
+    // ===== [ï¿½ï¿½ï¿½ï¿½] ï¿½ï¿½Ë°ï¿½Â¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½È¶ï¿½ï¿½È¹ï¿½ï¿½Í»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ò£ï¿½ =====
+    // ï¿½ï¿½ï¿½È¶ï¿½ï¿½ï¿½ < 30 ï¿½ï¿½Ë°ï¿½ï¿½ > 0.15 Ê±ï¿½ï¿½ï¿½Ô¶ï¿½ï¿½ï¿½Ë°ï¿½ï¿½Ä£ï¿½ï¿½Å©ï¿½ñ·´¿ï¿½ï¿½ï¿½
     if (k.politics.stability < 30.0 && k.politics.tax_rate > 0.15) {
         double tax_reduction = std::min(0.02, (30.0 - k.politics.stability) / 100.0 * 0.05);
         k.politics.tax_rate = std::max(0.05, k.politics.tax_rate - tax_reduction);
@@ -240,25 +259,25 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
         k.population.food += 80.0;
         if (tax_reduction > 0.005) {
             std::ostringstream oss;
-            oss << k.name << " ÒòÎÈ¶¨¶È¹ýµÍ×Ô¶¯¼õË°ÖÁ " << std::fixed << std::setprecision(2) << k.politics.tax_rate
-                << "£¬²¢·¢·ÅêâÔÖÁ¸¡£";
+            oss << k.name << " ï¿½ï¿½ï¿½È¶ï¿½ï¿½È¹ï¿½ï¿½ï¿½ï¿½Ô¶ï¿½ï¿½ï¿½Ë°ï¿½ï¿½ " << std::fixed << std::setprecision(2) << k.politics.tax_rate
+                << "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½";
             EventRecord event(turn, format_time(turn), EventType::ECONOMIC, k.id, oss.str(), false);
             ctx.globalEventLog.push_back(event);
             std::cout << "[" << turn << "] " << oss.str() << std::endl;
         }
     }
 
-    // ---------- Ó¦ÓÃËùÓÐÊÕÈëºÍÏûºÄ ----------
+    // ---------- Ó¦ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ----------
     k.population.food += total_food - extra_food_cost - population_food_consumption - food_spoilage;
     k.economy.gold += total_gold - extra_gold_cost - building_maintenance - road_maintenance - king_squander - corruption_cost;
 
-    // ---------- ×ÊÔ´ÉÏÏÞ½Ø¶Ï ----------
+    // ---------- ï¿½ï¿½Ô´ï¿½ï¿½ï¿½Þ½Ø¶ï¿½ ----------
     if (k.population.food > MAX_FOOD) k.population.food = MAX_FOOD;
     if (k.population.food < 0.0) k.population.food = 0.0;
     if (k.economy.gold > MAX_GOLD) k.economy.gold = MAX_GOLD;
     if (k.economy.gold < Balance::GOLD_DEBT_FLOOR) k.economy.gold = Balance::GOLD_DEBT_FLOOR;
 
-    // ---------- ×ÊÔ´Òç³öËðºÄ£¨±£ÁôÔ­ÓÐµÄÒç³öË¥¼õ£© ----------
+    // ---------- ï¿½ï¿½Ô´ï¿½ï¿½ï¿½ï¿½ï¿½Ä£ï¿½ï¿½ï¿½ï¿½ï¿½Ô­ï¿½Ðµï¿½ï¿½ï¿½ï¿½Ë¥ï¿½ï¿½ï¿½ï¿½ ----------
     constexpr double SURPLUS_THRESHOLD = 90000.0;
     constexpr double DECAY_RATE = 0.05;
     if (k.population.food > SURPLUS_THRESHOLD) {
@@ -270,7 +289,7 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
         k.economy.gold -= excess * DECAY_RATE;
     }
 
-    // ÔÙ´Î½Ø¶Ï
+    // ï¿½Ù´Î½Ø¶ï¿½
     if (k.population.food > MAX_FOOD) k.population.food = MAX_FOOD;
     if (k.population.food < 0.0) k.population.food = 0.0;
     if (k.economy.gold > MAX_GOLD) k.economy.gold = MAX_GOLD;
@@ -282,7 +301,7 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
         k.military.archers *= Balance::DESERTION_RATE;
         k.politics.stability = std::max(MIN_STABILITY, k.politics.stability - 2.0);
         std::ostringstream oss;
-        oss << k.name << " ÒòÍÏÇ·¾üâÃ£¬Ç°ÏßÊ¿±ø´óÁ¿ÌÓÍö£¬¹úÄÚ°µÁ÷Ó¿¶¯£¡";
+        oss << k.name << " ï¿½ï¿½ï¿½ï¿½Ç·ï¿½ï¿½ï¿½Ã£ï¿½Ç°ï¿½ï¿½Ê¿ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ú°ï¿½ï¿½ï¿½Ó¿ï¿½ï¿½ï¿½ï¿½";
         EventRecord event(turn, format_time(turn), EventType::ECONOMIC, k.id, oss.str(), false);
         ctx.globalEventLog.push_back(event);
         std::cout << "[" << turn << "] " << oss.str() << std::endl;
@@ -303,12 +322,12 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
         k.economy.gold -= Balance::FESTIVAL_GOLD_COST;
         k.politics.stability = std::min(MAX_STABILITY, k.politics.stability + 15.0);
         std::ostringstream oss;
-        oss << k.name << " ¹úÍõÏÂÁî¾Ù°ìÊ¢´óÇìµä£¬ÆÕÌìÍ¬Çì£¬ÃñÐÄ´óÔÃ¡£";
+        oss << k.name << " ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ù°ï¿½Ê¢ï¿½ï¿½ï¿½ï¿½ä£¬ï¿½ï¿½ï¿½ï¿½Í¬ï¿½ì£¬ï¿½ï¿½ï¿½Ä´ï¿½ï¿½Ã¡ï¿½";
         EventRecord event(turn, format_time(turn), EventType::SOCIAL, k.id, oss.str(), false);
         ctx.globalEventLog.push_back(event);
         std::cout << "[" << turn << "] " << oss.str() << std::endl;
     }
-    // ×ÊÔ´ÍË»¯
+    // ï¿½ï¿½Ô´ï¿½Ë»ï¿½
     if (FeatureToggle::RESOURCE_DEGRADATION) {
         apply_resource_degradation(ctx, k, world, turn);
     }
@@ -332,7 +351,7 @@ void apply_resource_degradation(GameContext& ctx, Kingdom& k, WorldData& world, 
             if (bt == BuildingType::FORTRESS) has_fortress = true;
         }
 
-        // ÍÁÈÀÍË»¯/»Ö¸´
+        // ï¿½ï¿½ï¿½ï¿½ï¿½Ë»ï¿½/ï¿½Ö¸ï¿½
         if (farm_count > 3 && world.get(LAYER_SOIL_FERT, x, y) > 0.0) {
             double degrade_prob = kBalanceDefinitions.at(BalanceKey::SOIL_DEGRADE_PROB) + k.mods.soil_degrade_mod;
             degrade_prob = std::max(0.0, std::min(1.0, degrade_prob));
@@ -349,14 +368,14 @@ void apply_resource_degradation(GameContext& ctx, Kingdom& k, WorldData& world, 
             }
         }
 
-        // ¿ó²ú¿Ý½ß
+        // ï¿½ï¿½ï¿½ï¿½Ý½ï¿½
         if (has_mine && world.get(LAYER_MINERAL, x, y) > 0.0) {
             if (prob(ctx.global_rng) < kBalanceDefinitions.at(BalanceKey::MINERAL_DEPLETE_PROB)) {
                 world.set(LAYER_MINERAL, x, y, 0.0);
             }
         }
 
-        // É­ÁÖ¿³·¥
+        // É­ï¿½Ö¿ï¿½ï¿½ï¿½
         if (has_shipyard || has_fortress) {
             const int dx[4] = {1, -1, 0, 0};
             const int dy[4] = {0, 0, 1, -1};
@@ -466,5 +485,5 @@ void recruit_army(GameContext& ctx, Kingdom& k, int turn) {
 
 void update_cooldowns(Kingdom& k) {
     if (k.war.peace_timer > 0) k.war.peace_timer--;
-    // Õ½Õù³ÖÐøÓÉÕ½ÕùÏµÍ³Ôö¼Ó£¬´Ë´¦²»ÖØ¸´
+    // Õ½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Õ½ï¿½ï¿½ÏµÍ³ï¿½ï¿½ï¿½Ó£ï¿½ï¿½Ë´ï¿½ï¿½ï¿½ï¿½Ø¸ï¿½
 }

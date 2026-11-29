@@ -72,7 +72,24 @@ static bool capital_has_wonder(const Kingdom& k) {
         }
     }
     return false;
+}
+static bool kingdom_has_wonder(const Kingdom& k) {
+    for (const auto& s : k.territory.settlements) {
+        for (BuildingType bt : s.buildings) {
+            for (const auto& bd : globalBuildingData) {
+                if (bd.type == bt && bd.is_wonder) return true;
+            }
+        }
+        for (BuildingType bt : s.construction_queue) {
+            for (const auto& bd : globalBuildingData) {
+                if (bd.type == bt && bd.is_wonder) return true;
+            }
+        }
+    }
+    return false;
 }
+
+
 
 void check_surrender(GameContext& ctx, Kingdom& a, Kingdom& b, int turn) {
     WorldQueryAdapter world(ctx);
@@ -676,27 +693,57 @@ void ally_join_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn) 
         int attacker_id = wp.first;
         int defender_id = wp.second;
         // 防守方盟友
-        for (int ally_id : kingdoms[defender_id].diplomacy.allies) {
+                for (int ally_id : kingdoms[defender_id].diplomacy.allies) {
             if (ally_id == attacker_id || ally_id == defender_id) continue;
             if (!kingdoms[ally_id].alive) continue;
             if (!war.is_at_war(ally_id, attacker_id)) {
                 std::uniform_real_distribution<double> prob(0.0, 1.0);
-                if (prob(ctx.global_rng) < kBalanceDefinitions.at(BalanceKey::ALLY_JOIN_WAR_PROB)) {
-                    ctx.warMatrix[ally_id][attacker_id] = 1;
-                    ctx.warMatrix[attacker_id][ally_id] = 1;
-                    kingdoms[ally_id].war.timer = 0;
-                    kingdoms[attacker_id].war.timer = 0;
-                    std::ostringstream oss;
-                    oss << kingdoms[ally_id].name << " 作为盟友加入战争，向 "
-                        << kingdoms[attacker_id].name << " 宣战！";
-                    EventRecord event(turn, format_time(turn),
-                                      EventType::WAR, ally_id, oss.str(), true);
-                    event.involved_kingdom_ids = {ally_id, attacker_id, defender_id};
-                    ctx.globalEventLog.push_back(event);
-                    std::cout << "[" << turn << "] " << oss.str() << std::endl;
+                // 意识形态判定：进攻方与防守方意识形态不同，且盟友与防守方同意识形态
+                bool attacker_diff_ideology = (kingdoms[attacker_id].politics.religion_type != kingdoms[defender_id].politics.religion_type);
+                bool ally_same_ideology = (kingdoms[ally_id].politics.religion_type == kingdoms[defender_id].politics.religion_type) &&
+                                          (kingdoms[ally_id].politics.religion_type == ReligionType::MONOTHEIST ||
+                                           kingdoms[ally_id].politics.religion_type == ReligionType::HUMANIST);
+                if (attacker_diff_ideology && ally_same_ideology) {
+                    double bonus_prob = kingdom_has_wonder(kingdoms[defender_id]) ? 1.0 : Balance::IDEOLOGY_ALLY_WAR_BONUS_PROB;
+                    if (prob(ctx.global_rng) < bonus_prob) {
+                        ctx.warMatrix[ally_id][attacker_id] = 1;
+                        ctx.warMatrix[attacker_id][ally_id] = 1;
+                        kingdoms[ally_id].war.timer = 0;
+                        kingdoms[attacker_id].war.timer = 0;
+                        std::ostringstream oss;
+                        oss << kingdoms[ally_id].name << " 因意识形态冲突援救 "
+                            << kingdoms[defender_id].name << " 对抗 " << kingdoms[attacker_id].name << " 。";
+                        EventRecord event(turn, format_time(turn),
+                                          EventType::WAR, ally_id, oss.str(), true);
+                        event.involved_kingdom_ids.clear();
+                        event.involved_kingdom_ids.push_back(ally_id);
+                        event.involved_kingdom_ids.push_back(attacker_id);
+                        event.involved_kingdom_ids.push_back(defender_id);
+                        ctx.globalEventLog.push_back(event);
+                        std::cout << "[" << turn << "] " << oss.str() << std::endl;
+                    }
+                } else {
+                    if (prob(ctx.global_rng) < kBalanceDefinitions.at(BalanceKey::ALLY_JOIN_WAR_PROB)) {
+                        ctx.warMatrix[ally_id][attacker_id] = 1;
+                        ctx.warMatrix[attacker_id][ally_id] = 1;
+                        kingdoms[ally_id].war.timer = 0;
+                        kingdoms[attacker_id].war.timer = 0;
+                        std::ostringstream oss;
+                        oss << kingdoms[ally_id].name << " 作为盟友加入战争，支持 "
+                            << kingdoms[defender_id].name << " 对抗 " << kingdoms[attacker_id].name << " 。";
+                        EventRecord event(turn, format_time(turn),
+                                          EventType::WAR, ally_id, oss.str(), true);
+                        event.involved_kingdom_ids.clear();
+                        event.involved_kingdom_ids.push_back(ally_id);
+                        event.involved_kingdom_ids.push_back(attacker_id);
+                        event.involved_kingdom_ids.push_back(defender_id);
+                        ctx.globalEventLog.push_back(event);
+                        std::cout << "[" << turn << "] " << oss.str() << std::endl;
+                    }
                 }
             }
         }
+
         // 攻击方盟友
         for (int ally_id : kingdoms[attacker_id].diplomacy.allies) {
             if (ally_id == attacker_id || ally_id == defender_id) continue;

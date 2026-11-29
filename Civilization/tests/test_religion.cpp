@@ -107,7 +107,7 @@ TEST_CASE(test_same_religion_improves_diplomacy) {
     std::vector<Kingdom> kingdoms;
     kingdoms.push_back(a);
     kingdoms.push_back(b);
-    update_diplomacy_values(ctx, kingdoms);
+    update_diplomacy_values(ctx, kingdoms, 0);
 
     double expected = Balance::DEFAULT_DIPLOMACY + Balance::DIPLOMACY_NEUTRAL_CHANGE + 0.5;
     CHECK(std::abs(ctx.diplomacyMatrix[0][1] - expected) < 1e-12);
@@ -138,7 +138,7 @@ TEST_CASE(test_heresy_hurts_orthodox_diplomacy) {
     std::vector<Kingdom> kingdoms;
     kingdoms.push_back(a);
     kingdoms.push_back(b);
-    update_diplomacy_values(ctx, kingdoms);
+    update_diplomacy_values(ctx, kingdoms, 0);
 
     double expected = Balance::DEFAULT_DIPLOMACY + Balance::DIPLOMACY_NEUTRAL_CHANGE + 0.5 - 2.0;
     CHECK(std::abs(ctx.diplomacyMatrix[0][1] - expected) < 1e-12);

@@ -110,6 +110,23 @@ double war_utility(const Assessment& attacker_ai, const Kingdom& attacker,
          clamp01((ratio - 1.0) / Balance::AI_WAR_ADVANTAGE_SPAN);
     u -= Balance::AI_WAR_CIV_W * (attacker.civilization.level + defender.civilization.level);
     u -= Balance::AI_WAR_EXPOSURE_W * attacker_ai.threat;
+    // Q1: wonder temptation
+    if (!defender.territory.wonders_built.empty()) {
+        u += Balance::AI_WONDER_TEMPTATION;
+    }
+    // Q1: overwhelming force
+    double attacker_army = attacker.military.army();
+    double def_army = defender.military.army();
+    if (attacker_army > def_army * Balance::AI_WAR_OVERWHELM_RATIO) {
+        u += Balance::AI_WAR_OVERWHELM_BONUS;
+    }
+    else if (attacker_army < def_army * Balance::AI_WAR_UNDERDOG_RATIO) {
+        u -= Balance::AI_WAR_UNDERDOG_PENALTY;
+    }
+    // Q1: prey on troubles
+    if (defender.population.plague_timer > 0 || defender.economy.gold < 0.0) {
+        u += Balance::AI_WAR_PREY_BONUS;
+    }
     return clamp01(u);
 }
 

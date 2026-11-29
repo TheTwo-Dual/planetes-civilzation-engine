@@ -35,10 +35,10 @@
 
 namespace {
 
-// ÒÀ¾Ý FeatureToggle::DEBUG_MODE ¾ö¶¨Êä³öÎÄ¼þµÄÀ©Õ¹Ãû×éºÏ£º
-//   0 = ÔËÐÐÄ£Ê½   -> ½ö .bin
-//   1 = µ÷ÊÔÔËÐÐ   -> .bin Óë .txt
-//   2 = µ÷ÊÔÄ£Ê½   -> ½ö .txt£¨¿ØÖÆÌ¨ÈÕÖ¾Áí´æ¼û Logger£©
+// ï¿½ï¿½ï¿½ï¿½ FeatureToggle::DEBUG_MODE ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä¼ï¿½ï¿½ï¿½ï¿½ï¿½Õ¹ï¿½ï¿½ï¿½ï¿½Ï£ï¿½
+//   0 = ï¿½ï¿½ï¿½ï¿½Ä£Ê½   -> ï¿½ï¿½ .bin
+//   1 = ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½   -> .bin ï¿½ï¿½ .txt
+//   2 = ï¿½ï¿½ï¿½ï¿½Ä£Ê½   -> ï¿½ï¿½ .txtï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ì¨ï¿½ï¿½Ö¾ï¿½ï¿½ï¿½ï¿½ï¿½ Loggerï¿½ï¿½
 std::vector<std::string> output_paths(const std::string& dir, const std::string& base) {
     std::vector<std::string> paths;
     const int mode = FeatureToggle::DEBUG_MODE;
@@ -47,7 +47,7 @@ std::vector<std::string> output_paths(const std::string& dir, const std::string&
     return paths;
 }
 
-// ½«Í¬Ò»·ÝÎÄ±¾ÄÚÈÝÍ¬Ê±Ð´Èëµ±Ç°µ÷ÊÔÄ£Ê½ÒªÇóµÄ¶à¸öÄ¿±êÎÄ¼þ
+// ï¿½ï¿½Í¬Ò»ï¿½ï¿½ï¿½Ä±ï¿½ï¿½ï¿½ï¿½ï¿½Í¬Ê±Ð´ï¿½ëµ±Ç°ï¿½ï¿½ï¿½ï¿½Ä£Ê½Òªï¿½ï¿½Ä¶ï¿½ï¿½Ä¿ï¿½ï¿½ï¿½Ä¼ï¿½
 class MultiFileBuffer : public std::streambuf {
 public:
     MultiFileBuffer(const std::string& dir, const std::string& base, bool append) {
@@ -120,94 +120,94 @@ void write_kingdom_file(GameContext& ctx, const Kingdom& k, const std::string& d
     std::string filename = dir + "/kingdom_" + std::to_string(k.id) + ".txt";
     MultiFileStream out(dir, "kingdom_" + std::to_string(k.id));
     if (!out.ok()) {
-        std::cerr << "ÎÞ·¨´´½¨ÎÄ¼þ: " << filename << std::endl;
+        std::cerr << "ï¿½Þ·ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä¼ï¿½: " << filename << std::endl;
         return;
     }
     WarQueryAdapter war(ctx);
 
     out << "========================================\n";
-    out << "Íõ¹ú ID: " << k.id << "\n";
-    out << "Íõ¹úÃû³Æ: " << k.name << "\n";
+    out << "ï¿½ï¿½ï¿½ï¿½ ID: " << k.id << "\n";
+    out << "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½: " << k.name << "\n";
     {
-        const char* tendency = "²½±øÎªÖ÷";
+        const char* tendency = "ï¿½ï¿½ï¿½ï¿½Îªï¿½ï¿½";
         if (k.military.cavalry > k.military.infantry && k.military.cavalry >= k.military.archers) {
-            tendency = "Æï±ø´ó¹ú";
+            tendency = "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½";
         } else if (k.military.archers > k.military.infantry && k.military.archers > k.military.cavalry) {
-            tendency = "¹­±ø¼û³¤";
+            tendency = "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½";
         }
-        out << "¾üÊÂÇãÏò: " << tendency << "\n";
+        out << "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½: " << tendency << "\n";
     }
     {
-        const char* gov_name = "²¿Âä";
+        const char* gov_name = "ï¿½ï¿½ï¿½ï¿½";
         switch (k.politics.gov_type) {
-        case GovernmentType::FEUDAL: gov_name = "·â½¨ÖÆ"; break;
-        case GovernmentType::ABSOLUTISM: gov_name = "×¨ÖÆÖ÷Òå"; break;
-        case GovernmentType::REPUBLICAN: gov_name = "¹²ºÍÖÆ"; break;
-        case GovernmentType::DEMOCRACY: gov_name = "ÃñÖ÷ÖÆ"; break;
+        case GovernmentType::FEUDAL: gov_name = "ï¿½â½¨ï¿½ï¿½"; break;
+        case GovernmentType::ABSOLUTISM: gov_name = "×¨ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½"; break;
+        case GovernmentType::REPUBLICAN: gov_name = "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½"; break;
+        case GovernmentType::DEMOCRACY: gov_name = "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½"; break;
         default: break;
         }
-        out << "ÕþÌå: " << gov_name << "\n";
+        out << "ï¿½ï¿½ï¿½ï¿½: " << gov_name << "\n";
     }
     {
-        const char* rel_name = "·ºÁéÂÛ";
+        const char* rel_name = "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½";
         switch (k.politics.religion_type) {
-        case ReligionType::POLYTHEIST: rel_name = "¶àÉñ½Ì"; break;
-        case ReligionType::MONOTHEIST: rel_name = "Ò»Éñ½Ì"; break;
-        case ReligionType::HUMANIST: rel_name = "ÈËÎÄÖ÷Òå"; break;
+        case ReligionType::POLYTHEIST: rel_name = "ï¿½ï¿½ï¿½ï¿½ï¿½"; break;
+        case ReligionType::MONOTHEIST: rel_name = "Ò»ï¿½ï¿½ï¿½"; break;
+        case ReligionType::HUMANIST: rel_name = "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½"; break;
         default: break;
         }
-        out << "¹ú½Ì: " << rel_name;
-        if (k.politics.has_heresy) out << "£¨ÄÚ²¿±¬·¢Òì¶Ë£©";
+        out << "ï¿½ï¿½ï¿½ï¿½: " << rel_name;
+        if (k.politics.has_heresy) out << "ï¿½ï¿½ï¿½Ú²ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ë£ï¿½";
         out << "\n";
     }
-    out << "½×¼¶: ¹ó×å " << static_cast<int>(k.politics.noble_power + 0.5)
-        << "% | ÉÌÈË " << static_cast<int>(k.politics.merchant_power + 0.5)
-        << "% | ½ÌÊ¿ " << static_cast<int>(k.politics.clergy_power + 0.5)
+    out << "ï¿½×¼ï¿½: ï¿½ï¿½ï¿½ï¿½ " << static_cast<int>(k.politics.noble_power + 0.5)
+        << "% | ï¿½ï¿½ï¿½ï¿½ " << static_cast<int>(k.politics.merchant_power + 0.5)
+        << "% | ï¿½ï¿½Ê¿ " << static_cast<int>(k.politics.clergy_power + 0.5)
         << "\n";
-    out << "Çé±¨ÍøÂç: µãÊý " << static_cast<int>(k.diplomacy.espionage_points + 0.5)
-        << " | ·´¼äµýÄÜÁ¦ " << static_cast<int>(k.politics.counter_intel + 0.5)
+    out << "ï¿½é±¨ï¿½ï¿½ï¿½ï¿½: ï¿½ï¿½ï¿½ï¿½ " << static_cast<int>(k.diplomacy.espionage_points + 0.5)
+        << " | ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ " << static_cast<int>(k.politics.counter_intel + 0.5)
         << "\n";
-    out << "¹úÍõ: " << k.ruler.name << " (ÄêÁä " << k.ruler.age << ")\n";
-    out << "½¨Á¢»ØºÏ: " << k.establish_turn << " (" << format_time(k.establish_turn) << ")\n";
-    if (!k.alive) out << "ÃðÍö»ØºÏ: " << k.death_turn << " (" << format_time(k.death_turn) << ")\n";
+    out << "ï¿½ï¿½ï¿½ï¿½: " << k.ruler.name << " (ï¿½ï¿½ï¿½ï¿½ " << k.ruler.age << ")\n";
+    out << "ï¿½ï¿½ï¿½ï¿½ï¿½Øºï¿½: " << k.establish_turn << " (" << format_time(k.establish_turn) << ")\n";
+    if (!k.alive) out << "ï¿½ï¿½ï¿½ï¿½ï¿½Øºï¿½: " << k.death_turn << " (" << format_time(k.death_turn) << ")\n";
     out << "----------------------------------------\n";
-    out << "¹úÍõÐÔ¸ñ: ÇÖÂÔÐÔ=" << k.personality.aggression << ", Ì°À·=" << k.personality.greed
-        << ", ½÷É÷=" << k.personality.caution << ", ÇÚÀÍ=" << k.personality.industriousness
-        << ", Íâ½»=" << k.personality.diplomacy << "\n";
+    out << "ï¿½ï¿½ï¿½ï¿½ï¿½Ô¸ï¿½: ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½=" << k.personality.aggression << ", Ì°ï¿½ï¿½=" << k.personality.greed
+        << ", ï¿½ï¿½ï¿½ï¿½=" << k.personality.caution << ", ï¿½ï¿½ï¿½ï¿½=" << k.personality.industriousness
+        << ", ï¿½â½»=" << k.personality.diplomacy << "\n";
     double best_tendency = k.personality.aggression;
-    const char* tendency_label = "¼«¶ÈºÃÕ½";
-    if (k.personality.greed > best_tendency) { best_tendency = k.personality.greed; tendency_label = "Ì°À·ÎÞ¶È"; }
-    if (k.personality.caution > best_tendency) { best_tendency = k.personality.caution; tendency_label = "½÷É÷¶àÒÉ"; }
-    if (k.personality.industriousness > best_tendency) { best_tendency = k.personality.industriousness; tendency_label = "Àø¾«Í¼ÖÎ"; }
-    if (k.personality.diplomacy > best_tendency) { best_tendency = k.personality.diplomacy; tendency_label = "Íâ½»´óÊ¦"; }
-    out << "¾ýÖ÷ÇãÏò: " << tendency_label << "\n";
-    out << "ÎÄ»¯ÏòÁ¿: [";
+    const char* tendency_label = "ï¿½ï¿½ï¿½Èºï¿½Õ½";
+    if (k.personality.greed > best_tendency) { best_tendency = k.personality.greed; tendency_label = "Ì°ï¿½ï¿½ï¿½Þ¶ï¿½"; }
+    if (k.personality.caution > best_tendency) { best_tendency = k.personality.caution; tendency_label = "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½"; }
+    if (k.personality.industriousness > best_tendency) { best_tendency = k.personality.industriousness; tendency_label = "ï¿½ï¿½ï¿½ï¿½Í¼ï¿½ï¿½"; }
+    if (k.personality.diplomacy > best_tendency) { best_tendency = k.personality.diplomacy; tendency_label = "ï¿½â½»ï¿½ï¿½Ê¦"; }
+    out << "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½: " << tendency_label << "\n";
+    out << "ï¿½Ä»ï¿½ï¿½ï¿½ï¿½ï¿½: [";
     for (int c = 0; c < CULTURE_DIM; ++c) {
         if (c) out << ", ";
         out << k.culture.values[c];
     }
     out << "]\n";
-    out << "¿Æ¼¼ÆÀ¶¨: " << std::fixed << std::setprecision(2) << tech_rating(k) << "\n";
-    out << "¾­¼ÃÆÀ¶¨: " << economy_rating(k) << "\n";
-    out << "ÕþÖÎÆÀ¶¨: " << political_rating(k) << "\n";
-    out << "¾üÊÂÆÀ¶¨: " << military_rating(k) << "\n";
-    out << "ÎÄÃ÷µÈ¼¶: " << k.civilization.level << "\n";
-    out << "×ÊÔ´: ½ð±Ò=" << k.economy.gold << ", Ê³Îï=" << k.population.food << ", ¾ü¶Ó=" << k.military.army() << " (²½:" << (int)k.military.infantry << ", Æï:" << (int)k.military.cavalry << ", ¹­:" << (int)k.military.archers << ")"
-        << ", ÎÈ¶¨¶È=" << k.politics.stability << ", Ë°ÂÊ=" << k.politics.tax_rate
-        << ", ¿Æ¼¼µÈ¼¶=" << k.tech.level << "\n";
+    out << "ï¿½Æ¼ï¿½ï¿½ï¿½ï¿½ï¿½: " << std::fixed << std::setprecision(2) << tech_rating(k) << "\n";
+    out << "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½: " << economy_rating(k) << "\n";
+    out << "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½: " << political_rating(k) << "\n";
+    out << "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½: " << military_rating(k) << "\n";
+    out << "ï¿½ï¿½ï¿½ï¿½ï¿½È¼ï¿½: " << k.civilization.level << "\n";
+    out << "ï¿½ï¿½Ô´: ï¿½ï¿½ï¿½=" << k.economy.gold << ", Ê³ï¿½ï¿½=" << k.population.food << ", ï¿½ï¿½ï¿½ï¿½=" << k.military.army() << " (ï¿½ï¿½:" << (int)k.military.infantry << ", ï¿½ï¿½:" << (int)k.military.cavalry << ", ï¿½ï¿½:" << (int)k.military.archers << ")"
+        << ", ï¿½È¶ï¿½ï¿½ï¿½=" << k.politics.stability << ", Ë°ï¿½ï¿½=" << k.politics.tax_rate
+        << ", ï¿½Æ¼ï¿½ï¿½È¼ï¿½=" << k.tech.level << "\n";
     if (k.economy.gold < 0) {
-        out << "²ÆÕþ×´¿ö: ¸ºÕ® " << static_cast<int>(-k.economy.gold + 0.5) << " ½ð±Ò£¨²ÆÕþ³à×Ö£¡£©\n";
+        out << "ï¿½ï¿½ï¿½ï¿½×´ï¿½ï¿½: ï¿½ï¿½Õ® " << static_cast<int>(-k.economy.gold + 0.5) << " ï¿½ï¿½Ò£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ö£ï¿½ï¿½ï¿½\n";
     }
-    out << "ÎÀÉú×´¿ö: ÎÀÉú¶È " << static_cast<int>(k.population.sanitation + 0.5)
+    out << "ï¿½ï¿½ï¿½ï¿½×´ï¿½ï¿½: ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ " << static_cast<int>(k.population.sanitation + 0.5)
         << " (×´Ì¬: "
-        << (k.population.plague_timer > 0 ? "ÎÁÒßËÁÅ°" : "½¡¿µ")
+        << (k.population.plague_timer > 0 ? "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Å°" : "ï¿½ï¿½ï¿½ï¿½")
         << ")\n";
-    out << "Éç»áÄý¾ÛÁ¦: " << k.politics.cohesion << "\n";
+    out << "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½: " << k.politics.cohesion << "\n";
     out << "----------------------------------------\n";
-    out << "ÁìÍÁÃæ»ý: " << k.territory.tiles.size() << " ¸ñ ("
+    out << "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½: " << k.territory.tiles.size() << " ï¿½ï¿½ ("
         << k.territory.tiles.size() * AREA_PER_TILE_KM2 << " km2)\n";
-    out << "ÈË¿Ú×ÜÊý: " << k.total_population() << "\n";
-    out << "µ±Ç°½»Õ½: ";
+    out << "ï¿½Ë¿ï¿½ï¿½ï¿½ï¿½ï¿½: " << k.total_population() << "\n";
+    out << "ï¿½ï¿½Ç°ï¿½ï¿½Õ½: ";
     bool first = true;
     for (size_t i = 0; i < static_cast<size_t>(war.kingdom_count()); ++i) {
         if (i == static_cast<size_t>(k.id)) continue;
@@ -217,45 +217,45 @@ void write_kingdom_file(GameContext& ctx, const Kingdom& k, const std::string& d
             first = false;
         }
     }
-    if (first) out << "ÎÞ";
-    out << "\nÃËÓÑ: ";
+    if (first) out << "ï¿½ï¿½";
+    out << "\nï¿½ï¿½ï¿½ï¿½: ";
     first = true;
     for (int ally : k.diplomacy.allies) {
         if (!first) out << ", ";
         out << ally;
         first = false;
     }
-    if (first) out << "ÎÞ";
-    out << "\nÀúÊ·Õ½Õù×ÜÊý: " << k.war.total_wars << "\n";
+    if (first) out << "ï¿½ï¿½";
+    out << "\nï¿½ï¿½Ê·Õ½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½: " << k.war.total_wars << "\n";
     out << "----------------------------------------\n";
-    out << "¾Ó×¡ÇøÊýÁ¿: " << k.territory.settlements.size() << "\n";
+    out << "ï¿½ï¿½×¡ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½: " << k.territory.settlements.size() << "\n";
     for (const auto& s : k.territory.settlements) {
         out << "  " << s.name << " (" << s.pos.x << ", " << s.pos.y << ")";
-        if (s.is_capital) out << " [Ê×¶¼]";
-        out << "\n    ÈË¿Ú: " << s.population << ", ÐÒ¸£¶È: " << s.happiness << ", ÕþÖÎÈ¨ÖØ: " << s.political_weight << ", ¾üÊÂÈ¨ÖØ: " << s.military_weight << "\n";
+        if (s.is_capital) out << " [ï¿½×¶ï¿½]";
+        out << "\n    ï¿½Ë¿ï¿½: " << s.population << ", ï¿½Ò¸ï¿½ï¿½ï¿½: " << s.happiness << ", ï¿½ï¿½ï¿½ï¿½È¨ï¿½ï¿½: " << s.political_weight << ", ï¿½ï¿½ï¿½ï¿½È¨ï¿½ï¿½: " << s.military_weight << "\n";
         std::map<BuildingType, int> bcount;
         for (BuildingType bt : s.buildings) bcount[bt]++;
         if (!bcount.empty()) {
-            out << "    ½¨Öþ: ";
+            out << "    ï¿½ï¿½ï¿½ï¿½: ";
             first = true;
             for (const auto& e : bcount) {
                 if (!first) out << ", ";
-                out << building_name(e.first) << "¡Á" << e.second;
+                out << building_name(e.first) << "ï¿½ï¿½" << e.second;
                 first = false;
             }
             out << "\n";
-        } else out << "    ½¨Öþ: ÎÞ\n";
+        } else out << "    ï¿½ï¿½ï¿½ï¿½: ï¿½ï¿½\n";
     }
     out << "----------------------------------------\n";
-    out << "¹úÍõÀúÊ·:\n";
+    out << "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ê·:\n";
     for (const auto& r : k.ruler.history) {
-        out << "  " << r.name << " (¼´Î»: " << r.reign_start_turn;
-        if (r.reign_end_turn != -1) out << ", ÍËÎ»: " << r.reign_end_turn;
-        else out << ", ÔÚÎ»ÖÐ";
+        out << "  " << r.name << " (ï¿½ï¿½Î»: " << r.reign_start_turn;
+        if (r.reign_end_turn != -1) out << ", ï¿½ï¿½Î»: " << r.reign_end_turn;
+        else out << ", ï¿½ï¿½Î»ï¿½ï¿½";
         out << ")\n";
     }
     if (!k.territory.wonders_built.empty()) {
-        out << "ºêÎ°Ææ¹Û: ";
+        out << "ï¿½ï¿½Î°ï¿½ï¿½ï¿½: ";
         bool first_w = true;
         for (BuildingType wt : k.territory.wonders_built) {
             if (!first_w) out << ", ";
@@ -271,38 +271,38 @@ void write_fallen_kingdoms_file(const std::vector<Kingdom>& all_kingdoms, const 
     std::string filename = dir + "/fallen_kingdoms.txt";
     MultiFileStream out(dir, "fallen_kingdoms");
     if (!out.ok()) {
-        std::cerr << "ÎÞ·¨´´½¨ÎÄ¼þ: " << filename << std::endl;
+        std::cerr << "ï¿½Þ·ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä¼ï¿½: " << filename << std::endl;
         return;
     }
 
-    out << "========================================\n[ÃðÍö¹ú¼Ò»ã×Ü]\n========================================\n";
+    out << "========================================\n[ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½]\n========================================\n";
     int count = 0;
     for (const auto& k : all_kingdoms) {
         if (k.alive) continue;
         count++;
-        out << count << ". Íõ¹úÃû³Æ: " << k.name << "\n";
-        out << "   ½¨Á¢»ØºÏ: " << k.establish_turn << " (" << format_time(k.establish_turn) << ")\n";
-        out << "   ÃðÍö»ØºÏ: " << k.death_turn << " (" << format_time(k.death_turn) << ")\n";
-        out << "   ÃðÍöÔ­Òò: " << k.death_reason << "\n";
-        out << "   ÁìÍÁ·åÖµ: " << k.territory.max_territory_size << " ¸ñ ("
+        out << count << ". ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½: " << k.name << "\n";
+        out << "   ï¿½ï¿½ï¿½ï¿½ï¿½Øºï¿½: " << k.establish_turn << " (" << format_time(k.establish_turn) << ")\n";
+        out << "   ï¿½ï¿½ï¿½ï¿½ï¿½Øºï¿½: " << k.death_turn << " (" << format_time(k.death_turn) << ")\n";
+        out << "   ï¿½ï¿½ï¿½ï¿½Ô­ï¿½ï¿½: " << k.death_reason << "\n";
+        out << "   ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Öµ: " << k.territory.max_territory_size << " ï¿½ï¿½ ("
             << k.territory.max_territory_size * AREA_PER_TILE_KM2 << " km2)\n";
-        out << "   ÈË¿Ú·åÖµ: " << k.population.max_population << "\n";
-        out << "   ¹úÍõÐòÁÐ:\n";
+        out << "   ï¿½Ë¿Ú·ï¿½Öµ: " << k.population.max_population << "\n";
+        out << "   ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½:\n";
         for (const auto& r : k.ruler.history) {
             out << "       " << r.name << " (" << r.reign_start_turn;
             if (r.reign_end_turn != -1) out << "-" << r.reign_end_turn;
-            else out << "-ÃðÍö";
+            else out << "-ï¿½ï¿½ï¿½ï¿½";
             out << ")\n";
         }
-        out << "   ±¸×¢: ";
+        out << "   ï¿½ï¿½×¢: ";
         if (!k.diplomacy.allies.empty()) {
-            out << "ÔøÓëÍõ¹ú ";
+            out << "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ";
             for (int a : k.diplomacy.allies) out << a << " ";
-            out << "½áÃË¡£";
-        } else out << "ÎÞÁªÃË¼ÇÂ¼¡£";
+            out << "ï¿½ï¿½ï¿½Ë¡ï¿½";
+        } else out << "ï¿½ï¿½ï¿½ï¿½ï¿½Ë¼ï¿½Â¼ï¿½ï¿½";
         out << "\n----------------------------------------\n";
     }
-    if (count == 0) out << "ÔÝÎÞÃðÍöÍõ¹ú¡£\n";
+    if (count == 0) out << "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½\n";
     out << "========================================\n";
     out.close();
 }
@@ -310,32 +310,32 @@ void write_international_events_file(const std::vector<EventRecord>& events, con
     std::string filename = dir + "/international.txt";
     MultiFileStream out(dir, "international");
     if (!out.ok()) {
-        std::cerr << "ÎÞ·¨´´½¨ÎÄ¼þ: " << filename << std::endl;
+        std::cerr << "ï¿½Þ·ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä¼ï¿½: " << filename << std::endl;
         return;
     }
-    out << "========================================\n[¹ú¼ÊÊÂ¼þ¼ÇÂ¼]\n========================================\n";
+    out << "========================================\n[ï¿½ï¿½ï¿½ï¿½ï¿½Â¼ï¿½ï¿½ï¿½Â¼]\n========================================\n";
     for (const auto& ev : events) {
         if (!ev.is_international) continue;
-        out << "[" << ev.turn << "] " << ev.timestamp << " ÀàÐÍ: ";
+        out << "[" << ev.turn << "] " << ev.timestamp << " ï¿½ï¿½ï¿½ï¿½: ";
         switch (ev.type) {
         case EventType::WAR:
-            out << "Õ½Õù";
+            out << "Õ½ï¿½ï¿½";
             break;
         case EventType::INTERNATIONAL:
-            out << "Íâ½»";
+            out << "ï¿½â½»";
             break;
         default:
-            out << "ÆäËû";
+            out << "ï¿½ï¿½ï¿½ï¿½";
         }
-        out << "\n  ²ÎÓëÍõ¹ú: ";
+        out << "\n  ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½: ";
         for (size_t i = 0; i < ev.involved_kingdom_ids.size(); ++i) {
             if (i) out << ", ";
             out << ev.involved_kingdom_ids[i];
         }
-        out << "\n  ÃèÊö: " << ev.description << "\n----------------------------------------\n";
+        out << "\n  ï¿½ï¿½ï¿½ï¿½: " << ev.description << "\n----------------------------------------\n";
     }
-    out << "\n[ÊÀ½çÎÈ¶¨¶ÈÆÀ¹À]\n";
-    out << "£¨Ïê¼ûÎÄ¼þÄ©Î²£©\n";
+    out << "\n[ï¿½ï¿½ï¿½ï¿½ï¿½È¶ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½]\n";
+    out << "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä¼ï¿½Ä©Î²ï¿½ï¿½\n";
     out << "========================================\n";
     out.close();
 }
@@ -343,10 +343,10 @@ void write_roads_file(GameContext& ctx, const std::vector<Kingdom>& kingdoms, co
     std::string filename = dir + "/roads.txt";
     MultiFileStream out(dir, "roads");
     if (!out.ok()) {
-        std::cerr << "ÎÞ·¨´´½¨ÎÄ¼þ: " << filename << std::endl;
+        std::cerr << "ï¿½Þ·ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä¼ï¿½: " << filename << std::endl;
         return;
     }
-    out << "========================================\n[µÀÂ·ÏµÍ³]\n========================================\n";
+    out << "========================================\n[ï¿½ï¿½Â·ÏµÍ³]\n========================================\n";
     WorldQueryAdapter world(ctx);
     int total = 0;
     std::vector<int> cnt(kingdoms.size(), 0);
@@ -354,10 +354,10 @@ void write_roads_file(GameContext& ctx, const std::vector<Kingdom>& kingdoms, co
         for (int x = 0; x < WORLD_WIDTH; ++x) {
             if (world.road_at(x, y) != 0) {
                 total++;
-                out << "µÀÂ·¸ñ: (" << x << ", " << y << ") ¹éÊô: ";
-                if (world.road_at(x, y) == -1) out << "¿ç¹ú¹²ÓÐ\n";
+                out << "ï¿½ï¿½Â·ï¿½ï¿½: (" << x << ", " << y << ") ï¿½ï¿½ï¿½ï¿½: ";
+                if (world.road_at(x, y) == -1) out << "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½\n";
                 else {
-                    out << "Íõ¹ú " << world.road_at(x, y);
+                    out << "ï¿½ï¿½ï¿½ï¿½ " << world.road_at(x, y);
                     if (world.road_at(x, y) >= 0 && world.road_at(x, y) < static_cast<int>(kingdoms.size()))
                         cnt[world.road_at(x, y)]++;
                     out << "\n";
@@ -365,11 +365,11 @@ void write_roads_file(GameContext& ctx, const std::vector<Kingdom>& kingdoms, co
             }
         }
     }
-    out << "×ÜµÀÂ·Àï³Ì: " << total << " ¸ñ\n";
+    out << "ï¿½Üµï¿½Â·ï¿½ï¿½ï¿½: " << total << " ï¿½ï¿½\n";
     for (size_t i = 0; i < kingdoms.size(); ++i) {
         if (kingdoms[i].alive)
-            out << "  Íõ¹ú " << i << " (" << kingdoms[i].name << "): "
-                << cnt[i] << " ¸ñ£¬Î¬»¤·Ñ " << cnt[i] * ROAD_MAINTENANCE_PER_TILE << " ½ð±Ò/»ØºÏ\n";
+            out << "  ï¿½ï¿½ï¿½ï¿½ " << i << " (" << kingdoms[i].name << "): "
+                << cnt[i] << " ï¿½ï¿½Î¬ï¿½ï¿½ï¿½ï¿½ " << cnt[i] * ROAD_MAINTENANCE_PER_TILE << " ï¿½ï¿½ï¿½/ï¿½Øºï¿½\n";
     }
     out << "========================================\n";
     out.close();
@@ -378,14 +378,14 @@ void write_territory_file(const std::vector<Kingdom>& kingdoms, const std::strin
     std::string filename = dir + "/territory.txt";
     MultiFileStream out(dir, "territory");
     if (!out.ok()) {
-        std::cerr << "ÎÞ·¨´´½¨ÎÄ¼þ: " << filename << std::endl;
+        std::cerr << "ï¿½Þ·ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä¼ï¿½: " << filename << std::endl;
         return;
     }
-    out << "========================================\n[ÁìÍÁ·Ö²¼]\n========================================\n";
+    out << "========================================\n[ï¿½ï¿½ï¿½ï¿½ï¿½Ö²ï¿½]\n========================================\n";
     for (const auto& k : kingdoms) {
         if (!k.alive) continue;
-        out << "Íõ¹ú " << k.id << " (" << k.name << "):\n";
-        out << "  ÁìÍÁ¸ñÊý: " << k.territory.tiles.size() << "\n  ÁìÍÁ×ø±ê: ";
+        out << "ï¿½ï¿½ï¿½ï¿½ " << k.id << " (" << k.name << "):\n";
+        out << "  ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½: " << k.territory.tiles.size() << "\n  ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½: ";
         bool first = true;
         for (int idx : k.territory.tiles) {
             int x = idx % WORLD_WIDTH, y = idx / WORLD_WIDTH;
@@ -393,15 +393,15 @@ void write_territory_file(const std::vector<Kingdom>& kingdoms, const std::strin
             out << "(" << x << "," << y << ")";
             first = false;
         }
-        out << "\n  ¾Ó×¡Çø:\n";
+        out << "\n  ï¿½ï¿½×¡ï¿½ï¿½:\n";
         for (const auto& s : k.territory.settlements) {
             out << "    " << s.name << " (" << s.pos.x << ", " << s.pos.y << ")";
-            if (s.is_capital) out << " [Ê×¶¼]";
+            if (s.is_capital) out << " [ï¿½×¶ï¿½]";
             out << "\n";
         }
         out << "----------------------------------------\n";
     }
-    out << "\n[ÃüÃûµØÀíÇøÓò]\n£¨Ðè¶îÍâËã·¨Ê¶±ð£¬´Ë°æ±¾Ê¡ÂÔ£©\n";
+    out << "\n[ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½]\nï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ã·¨Ê¶ï¿½ð£¬´Ë°æ±¾Ê¡ï¿½Ô£ï¿½\n";
     out << "========================================\n";
     out.close();
 }
@@ -409,65 +409,65 @@ void write_history_file(const std::vector<EventRecord>& events, const std::strin
     std::string filename = dir + "/history.txt";
     MultiFileStream out(dir, "history");
     if (!out.ok()) {
-        std::cerr << "ÎÞ·¨´´½¨ÎÄ¼þ: " << filename << std::endl;
+        std::cerr << "ï¿½Þ·ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä¼ï¿½: " << filename << std::endl;
         return;
     }
-    out << "========================================\n[ÍêÕûÀúÊ·ÊÂ¼þÈÕÖ¾]\n========================================\n";
+    out << "========================================\n[ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ê·ï¿½Â¼ï¿½ï¿½ï¿½Ö¾]\n========================================\n";
     for (const auto& ev : events) {
-        out << "[" << ev.turn << "] " << ev.timestamp << " ÀàÐÍ: ";
+        out << "[" << ev.turn << "] " << ev.timestamp << " ï¿½ï¿½ï¿½ï¿½: ";
         switch (ev.type) {
         case EventType::POLITICAL:
-            out << "ÕþÖÎ";
+            out << "ï¿½ï¿½ï¿½ï¿½";
             break;
         case EventType::ECONOMIC:
-            out << "¾­¼Ã";
+            out << "ï¿½ï¿½ï¿½ï¿½";
             break;
         case EventType::SOCIAL:
-            out << "Éç»á";
+            out << "ï¿½ï¿½ï¿½";
             break;
         case EventType::DISASTER:
-            out << "ÔÖº¦";
+            out << "ï¿½Öºï¿½";
             break;
         case EventType::INTERNATIONAL:
-            out << "¹ú¼Ê";
+            out << "ï¿½ï¿½ï¿½ï¿½";
             break;
         case EventType::WAR:
-            out << "Õ½Õù";
+            out << "Õ½ï¿½ï¿½";
             break;
         case EventType::FOUNDATION:
-            out << "½¨¹ú";
+            out << "ï¿½ï¿½ï¿½ï¿½";
             break;
         case EventType::EXTINCTION:
-            out << "ÃðÍö";
+            out << "ï¿½ï¿½ï¿½ï¿½";
             break;
         case EventType::ROAD:
-            out << "µÀÂ·";
+            out << "ï¿½ï¿½Â·";
             break;
         case EventType::CULTURAL:
-            out << "ÎÄ»¯";
+            out << "ï¿½Ä»ï¿½";
             break;
         case EventType::TECHNOLOGICAL:
-            out << "¿Æ¼¼";
+            out << "ï¿½Æ¼ï¿½";
             break;
         case EventType::RELIGIOUS:
-            out << "×Ú½Ì";
+            out << "ï¿½Ú½ï¿½";
             break;
         case EventType::MIGRATION:
-            out << "ÒÆÃñ";
+            out << "ï¿½ï¿½ï¿½ï¿½";
             break;
         default:
-            out << "ÆäËû";
+            out << "ï¿½ï¿½ï¿½ï¿½";
         }
-        out << "\n  Ö÷ÒªÍõ¹ú: " << ev.primary_kingdom_id << "\n";
+        out << "\n  ï¿½ï¿½Òªï¿½ï¿½ï¿½ï¿½: " << ev.primary_kingdom_id << "\n";
         if (!ev.involved_kingdom_ids.empty()) {
-            out << "  Éæ¼°Íõ¹ú: ";
+            out << "  ï¿½æ¼°ï¿½ï¿½ï¿½ï¿½: ";
             for (size_t i = 0; i < ev.involved_kingdom_ids.size(); ++i) {
                 if (i) out << ", ";
                 out << ev.involved_kingdom_ids[i];
             }
             out << "\n";
         }
-        out << "  ÃèÊö: " << ev.description << "\n----------------------------------------\n";
+        out << "  ï¿½ï¿½ï¿½ï¿½: " << ev.description << "\n----------------------------------------\n";
     }
     out << "========================================\n";
     out.close();
@@ -477,7 +477,7 @@ void append_world_stability_assessment(GameContext& ctx, const std::vector<Kingd
     std::string filename = dir + "/international.txt";
     MultiFileStream out(dir, "international", true);
     if (!out.ok()) {
-        std::cerr << "ÎÞ·¨´ò¿ªÎÄ¼þ: " << filename << std::endl;
+        std::cerr << "ï¿½Þ·ï¿½ï¿½ï¿½ï¿½Ä¼ï¿½: " << filename << std::endl;
         return;
     }
 
@@ -508,27 +508,63 @@ void append_world_stability_assessment(GameContext& ctx, const std::vector<Kingd
         }
         var /= alive;
     }
-    out << "\n[ÊÀ½çÎÈ¶¨¶ÈÆÀ¹À]\n";
-    out << "´æ»îÍõ¹úÊý: " << alive << "\n";
-    out << "Æ½¾ùÎÈ¶¨¶È: " << std::fixed << std::setprecision(2) << avg_stab << "\n";
-    out << "Õ½ÕùÃÜ¶È: " << war_density << "\n";
-    out << "ÎÄÃ÷µÈ¼¶·½²î: " << var << "\n";
-    if (avg_stab >= 70.0 && war_density < 0.2) out << "ÕûÌåÆÀ¼Û: ºÍÆ½·±ÈÙ\n";
-    else if (avg_stab < 40.0 || war_density > 0.8) out << "ÕûÌåÆÀ¼Û: ¶¯µ´²»°²\n";
-    else out << "ÕûÌåÆÀ¼Û: Ïà¶ÔÆ½ºâ\n";
+    out << "\n[ï¿½ï¿½ï¿½ï¿½ï¿½È¶ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½]\n";
+    out << "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½: " << alive << "\n";
+    out << "Æ½ï¿½ï¿½ï¿½È¶ï¿½ï¿½ï¿½: " << std::fixed << std::setprecision(2) << avg_stab << "\n";
+    out << "Õ½ï¿½ï¿½ï¿½Ü¶ï¿½: " << war_density << "\n";
+    out << "ï¿½ï¿½ï¿½ï¿½ï¿½È¼ï¿½ï¿½ï¿½ï¿½ï¿½: " << var << "\n";
+    if (avg_stab >= 70.0 && war_density < 0.2) out << "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½: ï¿½ï¿½Æ½ï¿½ï¿½ï¿½ï¿½\n";
+    else if (avg_stab < 40.0 || war_density > 0.8) out << "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½: ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½\n";
+    else out << "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½: ï¿½ï¿½ï¿½Æ½ï¿½ï¿½\n";
     int high_intel = 0;
     for (const auto& k : kingdoms) {
         if (k.alive && k.diplomacy.espionage_points >= 30.0) high_intel++;
     }
-    if (high_intel >= 2) out << "°µÁ÷Ó¿¶¯\n";
-    if (ctx.trade.price_food > TradeBalance::kFoodPriceWarn) out << "¹ú¼ÊÁ¸¼Û¸ßÆó£¬ÃñÉú¼èÄÑ\n";
+    if (high_intel >= 2) out << "ï¿½ï¿½ï¿½ï¿½Ó¿ï¿½ï¿½\n";
+    if (ctx.trade.price_food > TradeBalance::kFoodPriceWarn) out << "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Û¸ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½\n";
     {
-        const char* climate_name = "Õý³£";
-        if (ctx.climate_epoch == ClimateEpoch::LITTLE_ICE_AGE) climate_name = "Ð¡±ùÆÚ (Á¸Ê³²ú³öÈñ¼õ)";
-        else if (ctx.climate_epoch == ClimateEpoch::GLOBAL_WARMING) climate_name = "È«Çò±äÅ¯ (¼«¶ËÌìÆøÆµ·¢)";
-        out << "µ±Ç°Æøºò: " << climate_name << "\n";
+        const char* climate_name = "ï¿½ï¿½ï¿½ï¿½";
+        if (ctx.climate_epoch == ClimateEpoch::LITTLE_ICE_AGE) climate_name = "Ð¡ï¿½ï¿½ï¿½ï¿½ (ï¿½ï¿½Ê³ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½)";
+        else if (ctx.climate_epoch == ClimateEpoch::GLOBAL_WARMING) climate_name = "È«ï¿½ï¿½ï¿½Å¯ (ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Æµï¿½ï¿½)";
+        out << "ï¿½ï¿½Ç°ï¿½ï¿½ï¿½ï¿½: " << climate_name << "\n";
     }
-    if (ctx.trade.price_wood > TradeBalance::kWoodPriceWarn) out << "Ä¾²Ä¶ÌÈ±£¬Ôì´¬ÒµÊÜ×è\n";
+    if (ctx.trade.price_wood > TradeBalance::kWoodPriceWarn) out << "Ä¾ï¿½Ä¶ï¿½È±ï¿½ï¿½ï¿½ì´¬Òµï¿½ï¿½ï¿½ï¿½\n";
+
+    // æ£€æµ‹è·¨åœ°åŸŸçš„æ„è¯†å½¢æ€é˜µè¥å†²çª
+    bool ideological_war = false;
+    std::string warning_msg;
+    // ä½¿ç”¨å‡½æ•°ä¸­å·²æœ‰çš„WarQueryAdapter war
+    for (size_t i = 0; i < kingdoms.size(); ++i) {
+        if (!kingdoms[i].alive) continue;
+        ReligionType defender_rel = kingdoms[i].politics.religion_type;
+        std::unordered_map<ReligionType, int> attacker_counts;
+        for (size_t j = 0; j < kingdoms.size(); ++j) {
+            if (i == j || !kingdoms[j].alive) continue;
+            if (!war.is_at_war(static_cast<int>(i), static_cast<int>(j))) continue;
+            attacker_counts[kingdoms[j].politics.religion_type]++;
+        }
+        for (const auto& p : attacker_counts) {
+            if (p.first != defender_rel && p.second >= 2) {
+                ideological_war = true;
+                const char* rel_name;
+                switch (p.first) {
+                    case ReligionType::MONOTHEIST: rel_name = "ä¸€ç¥žæ•™"; break;
+                    case ReligionType::HUMANIST: rel_name = "äººæ–‡ä¸»ä¹‰"; break;
+                    case ReligionType::POLYTHEIST: rel_name = "å¤šç¥žæ•™"; break;
+                    default: rel_name = "å…¶ä»–";
+                }
+                std::ostringstream oss;
+                oss << "ä¸–ç•Œè­¦æŠ¥ï¼šåœ°ç¼˜é˜µè¥å†²çªçˆ†å‘ï¼Œ" << kingdoms[i].name << " æ­£é¢ä¸´æ•´ä¸ª " << rel_name << " é˜µè¥çš„è”åˆæ‰“å‡»ï¼";
+                warning_msg = oss.str();
+                break;
+            }
+        }
+        if (ideological_war) break;
+    }
+    if (ideological_war) {
+        out << warning_msg << "\n";
+    }
+
     out << "========================================\n";
     out.close();
 }
@@ -548,17 +584,17 @@ void write_chronicle_file(const std::vector<EventRecord>& events, const std::str
         bool major = (ev.type == EventType::WAR || ev.type == EventType::EXTINCTION ||
                       ev.type == EventType::DISASTER || ev.type == EventType::CULTURAL);
         if (!major && ev.type == EventType::POLITICAL) {
-            const char* political_keys[] = {"Ðû²¼¶ÀÁ¢", "ÕþÌå", "¸ïÃü", "Òì¶Ë", "ÇåÏ´", "½×¼¶", "½¨¹ú", "Ë¥ÍË"};
+            const char* political_keys[] = {"ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½", "ï¿½ï¿½ï¿½ï¿½", "ï¿½ï¿½ï¿½ï¿½", "ï¿½ï¿½ï¿½", "ï¿½ï¿½Ï´", "ï¿½×¼ï¿½", "ï¿½ï¿½ï¿½ï¿½", "Ë¥ï¿½ï¿½"};
             for (const char* kw : political_keys) {
                 if (ev.description.find(kw) != std::string::npos) { major = true; break; }
             }
         }
         if (!major && ev.type == EventType::TECHNOLOGICAL &&
-            ev.description.find("·¢ÏÖ") != std::string::npos) {
+            ev.description.find("ï¿½ï¿½ï¿½ï¿½") != std::string::npos) {
             major = true;
         }
         if (!major && ev.type == EventType::RELIGIOUS &&
-            ev.description.find("Òì¶Ë") != std::string::npos) {
+            ev.description.find("ï¿½ï¿½ï¿½") != std::string::npos) {
             major = true;
         }
         if (!major) continue;

@@ -253,33 +253,56 @@ void update_alliances(GameContext& ctx, std::vector<Kingdom>& kingdoms, const Wo
                     std::cout << "[" << turn << "] " << oss.str() << std::endl;
                 }
             } else {
-                // 结盟判定
-                if (!SystemCalc::kingdoms_share_border(ctx, a, b)) continue;
-                double sim = cosine_similarity(a.culture.values, b.culture.values);
-                double culture_score = sim * 0.6;
-                double enemy_score = has_common_enemy(ctx, a, b) ? 0.3 : 0.0;
-                double total_score = culture_score + enemy_score;
-
-                if (a.politics.has_heresy || b.politics.has_heresy) {
-                    total_score *= 0.5;
-                }
-                if (total_score > Balance::ALLIANCE_SCORE_THRESH) {
-                    double alliance_prob = std::min(1.0, total_score);
-                    if (prob(ctx.global_rng) < alliance_prob) {
+                    // 检查意识形态和地缘关系
+                    bool same_ideology = (a.politics.religion_type == b.politics.religion_type &&
+                                          (a.politics.religion_type == ReligionType::MONOTHEIST ||
+                                           a.politics.religion_type == ReligionType::HUMANIST));
+                    // 不接壤且不同意识形态，跳过
+                    if (!SystemCalc::kingdoms_share_border(ctx, a, b) && !same_ideology) {
+                        continue;
+                    }
+                    // 意识形态一致且外交值达标，直接结盟
+                    if (same_ideology && ctx.diplomacyMatrix[i][j] > Balance::IDEOLOGICAL_ALLIANCE_DIPLO_THRESHOLD) {
                         ctx.allianceMatrix[i][j] = true;
                         ctx.allianceMatrix[j][i] = true;
                         a.diplomacy.allies.push_back(static_cast<int>(j));
                         b.diplomacy.allies.push_back(static_cast<int>(i));
                         std::ostringstream oss;
-                        oss << a.name << " 与 " << b.name << " 缔结同盟。";
+                        oss << a.name << " 与 " << b.name << " 缔结意识形态同盟。";
                         EventRecord event(turn, format_time(turn),
                                           EventType::INTERNATIONAL, a.id, oss.str(), true);
                         event.involved_kingdom_ids = {a.id, b.id};
                         ctx.globalEventLog.push_back(event);
                         std::cout << "[" << turn << "] " << oss.str() << std::endl;
+                        continue;
+                    }
+                    // 普通结盟逻辑（接壤或意识形态但外交值不足）
+                    double sim = cosine_similarity(a.culture.values, b.culture.values);
+                    double culture_score = sim * 0.6;
+                    double enemy_score = has_common_enemy(ctx, a, b) ? 0.3 : 0.0;
+                    double total_score = culture_score + enemy_score;
+
+                    if (a.politics.has_heresy || b.politics.has_heresy) {
+                        total_score *= 0.5;
+                    }
+                    if (total_score > Balance::ALLIANCE_SCORE_THRESH) {
+                        double alliance_prob = std::min(1.0, total_score);
+                        if (prob(ctx.global_rng) < alliance_prob) {
+                            ctx.allianceMatrix[i][j] = true;
+                            ctx.allianceMatrix[j][i] = true;
+                            a.diplomacy.allies.push_back(static_cast<int>(j));
+                            b.diplomacy.allies.push_back(static_cast<int>(i));
+                            std::ostringstream oss;
+                            oss << a.name << " 与 " << b.name << " 缔结同盟。";
+                            EventRecord event(turn, format_time(turn),
+                                              EventType::INTERNATIONAL, a.id, oss.str(), true);
+                            event.involved_kingdom_ids = {a.id, b.id};
+                            ctx.globalEventLog.push_back(event);
+                            std::cout << "[" << turn << "] " << oss.str() << std::endl;
+                        }
                     }
                 }
-            }
+
         }
     }
 }
@@ -657,7 +680,7 @@ void process_strong_aid(GameContext& ctx, std::vector<Kingdom>& kingdoms, const 
     }
 }
 
-void update_diplomacy_values(GameContext& ctx, const std::vector<Kingdom>& kingdoms) {
+void update_diplomacy_values(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn) {
     size_t n = kingdoms.size();
     for (size_t i = 0; i < n; ++i) {
         if (!kingdoms[i].alive) continue;
@@ -675,7 +698,10 @@ void update_diplomacy_values(GameContext& ctx, const std::vector<Kingdom>& kingd
             ReligionType rb = kingdoms[j].politics.religion_type;
             if (ra == rb) delta += 0.5;
             bool a_mono = (ra == ReligionType::MONOTHEIST);
-            bool b_mono = (rb == ReligionType::MONOTHEIST);
+            bool b_mono = (rb == ReligionType::MONOTHEIST);                    bool a_human = (ra == ReligionType::HUMANIST);
+                    bool b_human = (rb == ReligionType::HUMANIST);
+                    if ((a_mono && b_human) || (b_mono && a_human)) delta -= 1.0;
+
             bool a_pagan_poly = (ra == ReligionType::PAGAN || ra == ReligionType::POLYTHEIST);
             bool b_pagan_poly = (rb == ReligionType::PAGAN || rb == ReligionType::POLYTHEIST);
             if ((a_mono && b_pagan_poly) || (b_mono && a_pagan_poly)) delta -= 0.5;
@@ -688,7 +714,25 @@ void update_diplomacy_values(GameContext& ctx, const std::vector<Kingdom>& kingd
             double new_val = ctx.diplomacyMatrix[i][j] + delta;
             new_val = std::max(Balance::DIPLOMACY_MIN, std::min(Balance::DIPLOMACY_MAX, new_val));
             ctx.diplomacyMatrix[i][j] = new_val;
-            ctx.diplomacyMatrix[j][i] = new_val;
+            ctx.diplomacyMatrix[j][i] = new_val;                    // 意识形态冲突处理
+                    bool mono_humanist = (ra == ReligionType::MONOTHEIST && rb == ReligionType::HUMANIST) ||
+                                         (ra == ReligionType::HUMANIST && rb == ReligionType::MONOTHEIST);
+                    if (mono_humanist && new_val < Balance::IDEOLOGY_WAR_DECL_THRESHOLD && !ctx.warMatrix[i][j]) {
+                        ctx.warMatrix[i][j] = 1;
+                        ctx.warMatrix[j][i] = 1;
+                        kingdoms[i].war.timer = 0;
+                        kingdoms[j].war.timer = 0;
+                        std::ostringstream oss;
+                        oss << kingdoms[i].name << " 以捍卫传统秩序为由，对 " << kingdoms[j].name << " 发起了地缘制裁。";
+                        EventRecord event(turn, format_time(turn),
+                                          EventType::WAR, i, oss.str(), true);
+                        event.involved_kingdom_ids.clear();
+                        event.involved_kingdom_ids.push_back(i);
+                        event.involved_kingdom_ids.push_back(j);
+                        ctx.globalEventLog.push_back(event);
+                        std::cout << "[" << turn << "] " << oss.str() << std::endl;
+                    }
+
         }
     }
 }

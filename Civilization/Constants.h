@@ -1,6 +1,6 @@
 // ============================================================
-// Constants.h - È«¾Ö³£Á¿ÓëÆ½ºâ²ÎÊý
-// ²ð·Ö×ÔÎÄÃ÷Ä£ÄâÆ÷ 2.0.0£¨C++14£©£¬ÁãÂß¼­±ä¸ü
+// Constants.h - È«ï¿½Ö³ï¿½ï¿½ï¿½ï¿½ï¿½Æ½ï¿½ï¿½ï¿½ï¿½ï¿½
+// ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä£ï¿½ï¿½ï¿½ï¿½ 2.0.0ï¿½ï¿½C++14ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ß¼ï¿½ï¿½ï¿½ï¿½
 // ============================================================
 #ifndef CIVILIZATION_CONSTANTS_H
 #define CIVILIZATION_CONSTANTS_H
@@ -76,11 +76,11 @@ namespace Balance {
 	constexpr int    MIN_SETTLEMENT_POP    = 1;
 	constexpr int    DESERTED_POP_THRESHOLD= 5;
 	
-	constexpr double CARRYING_CAPACITY_PER_TILE = 0.5;    // Ã¿¸ñÁìÍÁÖ§³ÖÈË¿ÚÊý
-    constexpr double CARRYING_CAPACITY_PER_TECH = 100.0;  // Ã¿¼¶¿Æ¼¼Ôö¼Ó³ÐÔØÁ¦
-    constexpr double CARRYING_FACTOR_SCALE       = 2.0;   // ³ÐÔØÁ¦Ë¥¼õËÙ¶È£¨Ô½´óË¥¼õÔ½¿ì£©
-    constexpr double MIN_GROWTH_RATE             = 0.001; // ×îµÍÔö³¤ÂÊ£¨0.1%£©
-    constexpr double MAX_FAMINE_RATIO            = 0.3;   // ×î´ó¼¢»ÄËÀÍöÂÊ
+	constexpr double CARRYING_CAPACITY_PER_TILE = 0.5;    // Ã¿ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ö§ï¿½ï¿½ï¿½Ë¿ï¿½ï¿½ï¿½
+    constexpr double CARRYING_CAPACITY_PER_TECH = 100.0;  // Ã¿ï¿½ï¿½ï¿½Æ¼ï¿½ï¿½ï¿½ï¿½Ó³ï¿½ï¿½ï¿½ï¿½ï¿½
+    constexpr double CARRYING_FACTOR_SCALE       = 2.0;   // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ë¥ï¿½ï¿½ï¿½Ù¶È£ï¿½Ô½ï¿½ï¿½Ë¥ï¿½ï¿½Ô½ï¿½ì£©
+    constexpr double MIN_GROWTH_RATE             = 0.001; // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ê£ï¿½0.1%ï¿½ï¿½
+    constexpr double MAX_FAMINE_RATIO            = 0.3;   // ï¿½ï¿½ó¼¢»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 
 	constexpr double NPP_TO_FOOD_FACTOR    = 0.005;
 	constexpr double MINERAL_GOLD_BASE     = 5.0;
@@ -98,12 +98,12 @@ namespace Balance {
 	constexpr double ARMY_LOSS_MIN_ATTACKER= 3.0;
 	constexpr double ARMY_LOSS_MAX_ATTACKER= 10.0;
 	
-	constexpr bool   WAR_LOSS_PERCENTAGE_ENABLED = true;   // ÊÇ·ñÆôÓÃ°Ù·Ö±ÈËðºÄ
-    constexpr double WAR_LOSS_PCT_MIN = 0.01;               // ×îÐ¡ËðÊ§°Ù·Ö±È£¨1%£©
-    constexpr double WAR_LOSS_PCT_MAX = 0.10;               // ×î´óËðÊ§°Ù·Ö±È£¨10%£©
-    constexpr double WAR_LOSS_PCT_BASE_ATK_ADVANTAGE = 0.04; // »ù´¡µ÷½ÚÒò×Ó
+	constexpr bool   WAR_LOSS_PERCENTAGE_ENABLED = true;   // ï¿½Ç·ï¿½ï¿½ï¿½ï¿½Ã°Ù·Ö±ï¿½ï¿½ï¿½ï¿½
+    constexpr double WAR_LOSS_PCT_MIN = 0.01;               // ï¿½ï¿½Ð¡ï¿½ï¿½Ê§ï¿½Ù·Ö±È£ï¿½1%ï¿½ï¿½
+    constexpr double WAR_LOSS_PCT_MAX = 0.10;               // ï¿½ï¿½ï¿½ï¿½ï¿½Ê§ï¿½Ù·Ö±È£ï¿½10%ï¿½ï¿½
+    constexpr double WAR_LOSS_PCT_BASE_ATK_ADVANTAGE = 0.04; // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
     constexpr double WAR_LOSS_PCT_BASE_DEF_ADVANTAGE = 0.07;
-    constexpr double WAR_LOSS_ABSOLUTE_SCALE = 0.3;         // ¾ø¶ÔÖµËðÊ§Ëõ·ÅÒò×Ó£¨½µµÍ¾ø¶ÔÖµËðÊ§£©
+    constexpr double WAR_LOSS_ABSOLUTE_SCALE = 0.3;         // ï¿½ï¿½ï¿½ï¿½Öµï¿½ï¿½Ê§ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ó£ï¿½ï¿½ï¿½ï¿½Í¾ï¿½ï¿½ï¿½Öµï¿½ï¿½Ê§ï¿½ï¿½
 
 	constexpr double STABILITY_BASE        = 70.0;
 	constexpr double STABILITY_FOOD_GOOD   = 1.5;
@@ -125,11 +125,11 @@ namespace Balance {
 	constexpr double FOREST_DEGRADE_PROB   = 0.01;
 	constexpr int    SOIL_RECOVER_INTERVAL = 50;
 	
-	constexpr double CIV_LEVEL_UPGRADE_THRESHOLD_OFFSET = 1.0;    // Éý¼¶ËùÐè¶îÍâ³¬³öÁ¿£¨Ô­0.5£©
-    constexpr double CIV_LEVEL_DOWNGRADE_THRESHOLD_OFFSET = 1.0;   // ½µ¼¶ËùÐèµÍÓÚÁ¿£¨Ô­0.5£©
-    constexpr int    CIV_LEVEL_STABILIZE_TURNS = 10;               // ÎÈ¹Ì»ØºÏÊý
-    constexpr double CIV_LEVEL_BASE_UPGRADE_COST = 3.0;            // Ã¿¼¶»ù´¡ÐèÇó£¨Ô­3.0£©
-    constexpr double CIV_LEVEL_PER_LEVEL_INCREMENT = 1.5;          // Ã¿¼¶µÝÔö£¨Ô­1.5£©
+	constexpr double CIV_LEVEL_UPGRADE_THRESHOLD_OFFSET = 1.0;    // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½â³¬ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ô­0.5ï¿½ï¿½
+    constexpr double CIV_LEVEL_DOWNGRADE_THRESHOLD_OFFSET = 1.0;   // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ô­0.5ï¿½ï¿½
+    constexpr int    CIV_LEVEL_STABILIZE_TURNS = 10;               // ï¿½È¹Ì»Øºï¿½ï¿½ï¿½
+    constexpr double CIV_LEVEL_BASE_UPGRADE_COST = 3.0;            // Ã¿ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ô­3.0ï¿½ï¿½
+    constexpr double CIV_LEVEL_PER_LEVEL_INCREMENT = 1.5;          // Ã¿ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ô­1.5ï¿½ï¿½
 
 	constexpr double ALLIANCE_SCORE_THRESH = 0.75;
 	constexpr double ALLIANCE_BREAK_PROB   = 0.015;
@@ -150,9 +150,9 @@ namespace Balance {
 	constexpr double EXPAND_CONTROL_INIT   = 0.5;
 	
 	constexpr double EXPANSION_EFFICIENCY_DECAY_RATE = 500.0;
-	constexpr double EXPANSION_COST_EXPONENT_BASE = 100.0;    // »ù×¼ÁìÍÁ¹æÄ££¨¸ñ£©
-    constexpr double EXPANSION_COST_EXPONENT      = 1.8;      // Ö¸ÊýÃÝ´Î£¨1.8±íÊ¾±ÈÆ½·½ÂÔ»º£¬µ«±ÈÏßÐÔÔö³¤¿ì£©
-    constexpr double EXPANSION_COST_MIN_MULTIPLIER = 1.0;     // ×îÐ¡±¶ÂÊ£¨²»µÍÓÚ1£©
+	constexpr double EXPANSION_COST_EXPONENT_BASE = 100.0;    // ï¿½ï¿½×¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä£ï¿½ï¿½ï¿½ï¿½
+    constexpr double EXPANSION_COST_EXPONENT      = 1.8;      // Ö¸ï¿½ï¿½ï¿½Ý´Î£ï¿½1.8ï¿½ï¿½Ê¾ï¿½ï¿½Æ½ï¿½ï¿½ï¿½Ô»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ì£©
+    constexpr double EXPANSION_COST_MIN_MULTIPLIER = 1.0;     // ï¿½ï¿½Ð¡ï¿½ï¿½ï¿½Ê£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½1ï¿½ï¿½
 
 	constexpr double NEW_SETTLEMENT_COST   = 60.0;
 	constexpr int    NEW_SETTLEMENT_POP    = 50;
@@ -160,9 +160,9 @@ namespace Balance {
 
 	constexpr double AUTO_SETTLE_TERRITORY_PER_SETTLEMENT_THRESHOLD = 50.0;   // Ô­ 30.0
     constexpr double AUTO_SETTLE_POP_PER_SETTLEMENT_THRESHOLD      = 250.0;   // Ô­ 150.0
-    constexpr int    AUTO_SETTLE_COOLDOWN_TURNS                    = 10;      // ÀäÈ´»ØºÏÊý
-    constexpr double AUTO_SETTLE_EXTRA_COST_GOLD                   = 30.0;    // ¶îÍâÏûºÄ½ð±Ò
-    constexpr double AUTO_SETTLE_EXTRA_COST_FOOD                   = 20.0;    // ¶îÍâÏûºÄÊ³Îï
+    constexpr int    AUTO_SETTLE_COOLDOWN_TURNS                    = 10;      // ï¿½ï¿½È´ï¿½Øºï¿½ï¿½ï¿½
+    constexpr double AUTO_SETTLE_EXTRA_COST_GOLD                   = 30.0;    // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä½ï¿½ï¿½
+    constexpr double AUTO_SETTLE_EXTRA_COST_FOOD                   = 20.0;    // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ê³ï¿½ï¿½
 
 	constexpr double REBELLION_PROB        = 0.08;
 	constexpr double REBELLION_STABILITY_THRESHOLD = 30.0;
@@ -172,47 +172,47 @@ namespace Balance {
 	constexpr double KING_DEATH_AGE_BASE   = 50.0;
 	constexpr double KING_DEATH_AGE_PER_YEAR = 0.025;
 	constexpr double KING_DEATH_WAR_BONUS  = 0.05;	
-	constexpr int    KING_NAME_HISTORY_SIZE = 5;   // ¼ÇÂ¼×î½ü¼¸ÈÎ¹úÍõÃû×ÖÓÃÓÚÈ¥ÖØ
-    constexpr double KING_NAME_USE_PROBABILITY = 0.3; // Ê¹ÓÃ³ÆºÅ/ÐÕÊÏµÄ¸ÅÂÊ£¨Ê£ÓàÎªÆÕÍ¨Ãû£©
+	constexpr int    KING_NAME_HISTORY_SIZE = 5;   // ï¿½ï¿½Â¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Î¹ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½È¥ï¿½ï¿½
+    constexpr double KING_NAME_USE_PROBABILITY = 0.3; // Ê¹ï¿½Ã³Æºï¿½/ï¿½ï¿½ï¿½ÏµÄ¸ï¿½ï¿½Ê£ï¿½Ê£ï¿½ï¿½Îªï¿½ï¿½Í¨ï¿½ï¿½ï¿½ï¿½
     
-    constexpr double GARRISON_DISTANCE_DECAY_RATE = 0.02;  // Ã¿¸ñ¾àÀëË¥¼õÏµÊý
-    constexpr double GARRISON_MIN_RATIO = 0.1;             // ×îµÍ×¤¾ü±ÈÀý£¨Ïà¶ÔÓÚÈË¿Ú£©
-    constexpr double GARRISON_MAX_RATIO = 0.3;             // ×î¸ß×¤¾ü±ÈÀý£¨Ïà¶ÔÓÚÈË¿Ú£©
-    constexpr double GARRISON_CAPITAL_BONUS = 1.5;         // Ê×¶¼×¤¾ü¼Ó³É
+    constexpr double GARRISON_DISTANCE_DECAY_RATE = 0.02;  // Ã¿ï¿½ï¿½ï¿½ï¿½ï¿½Ë¥ï¿½ï¿½Ïµï¿½ï¿½
+    constexpr double GARRISON_MIN_RATIO = 0.1;             // ï¿½ï¿½ï¿½×¤ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ë¿Ú£ï¿½
+    constexpr double GARRISON_MAX_RATIO = 0.3;             // ï¿½ï¿½ï¿½×¤ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ë¿Ú£ï¿½
+    constexpr double GARRISON_CAPITAL_BONUS = 1.5;         // ï¿½×¶ï¿½×¤ï¿½ï¿½ï¿½Ó³ï¿½
     
-    constexpr double DISTANCE_PENALTY_FACTOR       = 50.0;   // ¾àÀëÃ¿50¸ñ£¬¹¥»÷Á¦¼õ°ë
-    constexpr double NON_SETTLEMENT_DEFENSE_RATIO  = 0.1;    // ·Ç¶¨¾Óµã·ÀÊØÁ¦Á¿ÎªÈ«¹ú¾ü¶ÓµÄ10%
-    constexpr double ATTACK_DEPLOYMENT_RATIO       = 0.2;    // ¹¥»÷·½¿Éµ÷¶¯µÄ¾ü¶Ó±ÈÀý
-    constexpr double GARRISON_DEFENSE_BONUS        = 0.5;    // ¶¨¾Óµã×¤¾ü¶îÍâ·ÀÓù¼Ó³É£¨Ã¿¸ñ×¤¾ü¼Ó³É£©
+    constexpr double DISTANCE_PENALTY_FACTOR       = 50.0;   // ï¿½ï¿½ï¿½ï¿½Ã¿50ï¿½ñ£¬¹ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+    constexpr double NON_SETTLEMENT_DEFENSE_RATIO  = 0.1;    // ï¿½Ç¶ï¿½ï¿½Óµï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ÎªÈ«ï¿½ï¿½ï¿½ï¿½ï¿½Óµï¿½10%
+    constexpr double ATTACK_DEPLOYMENT_RATIO       = 0.2;    // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Éµï¿½ï¿½ï¿½ï¿½Ä¾ï¿½ï¿½Ó±ï¿½ï¿½ï¿½
+    constexpr double GARRISON_DEFENSE_BONUS        = 0.5;    // ï¿½ï¿½ï¿½Óµï¿½×¤ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ó³É£ï¿½Ã¿ï¿½ï¿½×¤ï¿½ï¿½ï¿½Ó³É£ï¿½
     
-    // ===== ÔÖº¦»Ö¸´³£Á¿ =====
-    constexpr int DISASTER_RECOVERY_TURNS = 20;      // ÔÖº¦ºó»·¾³»Ö¸´ËùÐè»ØºÏÊý
-    constexpr double NPP_DISASTER_REDUCTION = 0.3;    // ÔÖº¦ºóNPP½µµÍ±ÈÀý£¨×î¸ß30%£©
-    constexpr double SOIL_DISASTER_REDUCTION = 1.0;   // ÔÖº¦ºóÍÁÈÀ·ÊÁ¦½µµÍÖµ
-    constexpr double DISASTER_RECOVERY_RATE = 0.02;   // Ã¿»ØºÏ»Ö¸´ËÙ¶È£¨2%£©
+    // ===== ï¿½Öºï¿½ï¿½Ö¸ï¿½ï¿½ï¿½ï¿½ï¿½ =====
+    constexpr int DISASTER_RECOVERY_TURNS = 20;      // ï¿½Öºï¿½ï¿½ó»·¾ï¿½ï¿½Ö¸ï¿½ï¿½ï¿½ï¿½ï¿½Øºï¿½ï¿½ï¿½
+    constexpr double NPP_DISASTER_REDUCTION = 0.3;    // ï¿½Öºï¿½ï¿½ï¿½NPPï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½30%ï¿½ï¿½
+    constexpr double SOIL_DISASTER_REDUCTION = 1.0;   // ï¿½Öºï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Öµ
+    constexpr double DISASTER_RECOVERY_RATE = 0.02;   // Ã¿ï¿½ØºÏ»Ö¸ï¿½ï¿½Ù¶È£ï¿½2%ï¿½ï¿½
 
-    // ===== ¾ü¶ÓÎ¬»¤ÓëÔ¶Õ÷ÏûºÄ³£Á¿ =====
-    constexpr double ARMY_GOLD_MAINTENANCE = 0.2;     // Ã¿µ¥Î»¾ü¶ÓÃ¿»ØºÏ½ð±ÒÎ¬»¤·Ñ
-    constexpr double ARMY_EXTRA_FOOD_COST_PER_DIST = 0.0005;  // Ô¶Õ÷Ã¿¾àÀëµ¥Î»Ê³Îï¶îÍâÏûºÄ
-    constexpr double ARMY_EXTRA_GOLD_COST_PER_DIST = 0.0005;  // Ô¶Õ÷Ã¿¾àÀëµ¥Î»½ð±Ò¶îÍâÏûºÄ
+    // ===== ï¿½ï¿½ï¿½ï¿½Î¬ï¿½ï¿½ï¿½ï¿½Ô¶ï¿½ï¿½ï¿½ï¿½ï¿½Ä³ï¿½ï¿½ï¿½ =====
+    constexpr double ARMY_GOLD_MAINTENANCE = 0.2;     // Ã¿ï¿½ï¿½Î»ï¿½ï¿½ï¿½ï¿½Ã¿ï¿½ØºÏ½ï¿½ï¿½Î¬ï¿½ï¿½ï¿½ï¿½
+    constexpr double ARMY_EXTRA_FOOD_COST_PER_DIST = 0.0005;  // Ô¶ï¿½ï¿½Ã¿ï¿½ï¿½ï¿½ëµ¥Î»Ê³ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+    constexpr double ARMY_EXTRA_GOLD_COST_PER_DIST = 0.0005;  // Ô¶ï¿½ï¿½Ã¿ï¿½ï¿½ï¿½ëµ¥Î»ï¿½ï¿½Ò¶ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 
-    // ===== ²¹¸øÕ¾Ïà¹Ø³£Á¿ =====
-    constexpr double SUPPLY_STATION_BUILD_COST = 300.0;      // ½¨ÔìÒ»¸ö²¹¸øÕ¾µÄ½ð±Ò³É±¾
-    constexpr double SUPPLY_STATION_MAINTENANCE = 2.0;       // Ã¿¸ö²¹¸øÕ¾Ã¿»ØºÏÎ¬»¤·Ñ
-    constexpr double SUPPLY_STATION_BUILD_COST_INCREASE = 50.0; // Ã¿¶à½¨Ò»¸ö²¹¸øÕ¾£¬³É±¾Ôö¼Ó
-    constexpr int    SUPPLY_STATION_MAX_PER_KINGDOM = 20;    // ×î´ó²¹¸øÕ¾ÊýÁ¿
-    constexpr double SUPPLY_STATION_AI_BUILD_THRESHOLD_GOLD = 1000.0;  // AI ½¨ÔìËùÐè½ð±ÒãÐÖµ
-    constexpr double SUPPLY_STATION_AI_BUILD_THRESHOLD_ARMY = 200.0;   // AI ½¨ÔìËùÐè¾ü¶ÓãÐÖµ
-    constexpr double SUPPLY_STATION_AI_BUILD_PROB = 0.02;    // Ã¿»ØºÏ½¨Ôì¸ÅÂÊ
+    // ===== ï¿½ï¿½ï¿½ï¿½Õ¾ï¿½ï¿½Ø³ï¿½ï¿½ï¿½ =====
+    constexpr double SUPPLY_STATION_BUILD_COST = 300.0;      // ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Õ¾ï¿½Ä½ï¿½Ò³É±ï¿½
+    constexpr double SUPPLY_STATION_MAINTENANCE = 2.0;       // Ã¿ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Õ¾Ã¿ï¿½Øºï¿½Î¬ï¿½ï¿½ï¿½ï¿½
+    constexpr double SUPPLY_STATION_BUILD_COST_INCREASE = 50.0; // Ã¿ï¿½à½¨Ò»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Õ¾ï¿½ï¿½ï¿½É±ï¿½ï¿½ï¿½ï¿½ï¿½
+    constexpr int    SUPPLY_STATION_MAX_PER_KINGDOM = 20;    // ï¿½ï¿½ó²¹¸ï¿½Õ¾ï¿½ï¿½ï¿½ï¿½
+    constexpr double SUPPLY_STATION_AI_BUILD_THRESHOLD_GOLD = 1000.0;  // AI ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Öµ
+    constexpr double SUPPLY_STATION_AI_BUILD_THRESHOLD_ARMY = 200.0;   // AI ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Öµ
+    constexpr double SUPPLY_STATION_AI_BUILD_PROB = 0.02;    // Ã¿ï¿½ØºÏ½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
     
-        // ===== ×¤¾üÖ§Ô®Ïà¹Ø³£Á¿ =====
-    constexpr double GARRISON_SUPPORT_THRESHOLD = 30.0;      // µÍÓÚ´Ë×¤¾üÖµ´¥·¢Ö§Ô®ÇëÇó
-    constexpr double GARRISON_SOURCE_MIN = 20.0;             // Ô´¶¨¾ÓµãÖÁÉÙ±£ÁôµÄ×¤¾ü
-    constexpr double SUPPORT_TRAVEL_SPEED = 10.0;            // Ã¿»ØºÏÒÆ¶¯¸ñÊý£¨Âü¹þ¶Ù¾àÀë£©
-    constexpr double SUPPORT_TRANSFER_RATIO = 0.5;           // ×ªÒÆ±ÈÀý£¨Ô´×¤¾üµÄ50%£©
-    constexpr int    SUPPORT_MAX_SEARCH_RADIUS = 100;        // ×î´óËÑË÷¾àÀë£¨¸ñ£©
+        // ===== ×¤ï¿½ï¿½Ö§Ô®ï¿½ï¿½Ø³ï¿½ï¿½ï¿½ =====
+    constexpr double GARRISON_SUPPORT_THRESHOLD = 30.0;      // ï¿½ï¿½ï¿½Ú´ï¿½×¤ï¿½ï¿½Öµï¿½ï¿½ï¿½ï¿½Ö§Ô®ï¿½ï¿½ï¿½ï¿½
+    constexpr double GARRISON_SOURCE_MIN = 20.0;             // Ô´ï¿½ï¿½ï¿½Óµï¿½ï¿½ï¿½ï¿½Ù±ï¿½ï¿½ï¿½ï¿½ï¿½×¤ï¿½ï¿½
+    constexpr double SUPPORT_TRAVEL_SPEED = 10.0;            // Ã¿ï¿½Øºï¿½ï¿½Æ¶ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ù¾ï¿½ï¿½ë£©
+    constexpr double SUPPORT_TRANSFER_RATIO = 0.5;           // ×ªï¿½Æ±ï¿½ï¿½ï¿½ï¿½ï¿½Ô´×¤ï¿½ï¿½ï¿½ï¿½50%ï¿½ï¿½
+    constexpr int    SUPPORT_MAX_SEARCH_RADIUS = 100;        // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ë£¨ï¿½ï¿½
 
-    // ===== ÈË¿ÚÔö³¤ÓëËÀÍöÂÊ =====
+    // ===== ï¿½Ë¿ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ =====
     constexpr int AGE_GROUP_COUNT = 9;
     constexpr int MAX_AGE = 80;
     constexpr double BASE_MORTALITY[AGE_GROUP_COUNT] = {0.002,0.001,0.001,0.002,0.003,0.005,0.01,0.02,0.05};
@@ -250,7 +250,7 @@ namespace Balance {
     constexpr double DIPLOMACY_MAX = 100.0;
     constexpr double WORKER_RATIO = 0.6;
     constexpr int WORKERS_PER_BUILDING = 1;
-    // ½¨ÔìºÄÊ±
+    // ï¿½ï¿½ï¿½ï¿½ï¿½Ê±
     constexpr int BASE_BUILD_TURNS = 2;
     constexpr int BUILD_TURNS_PER_POP_FACTOR = 50;
     constexpr int MAX_BUILD_TURNS = 10;
@@ -258,7 +258,7 @@ namespace Balance {
     constexpr int BASE_DEMOLISH_TURNS = 1;
     constexpr int DEMOLISH_TURNS_PER_BUILDING_LEVEL = 1;
 
-    // ÐÒ¸£¶È
+    // ï¿½Ò¸ï¿½ï¿½ï¿½
     constexpr double INITIAL_HAPPINESS = 50.0;
     constexpr double HAPPINESS_MIN = 0.0;
     constexpr double HAPPINESS_MAX = 100.0;
@@ -266,7 +266,7 @@ namespace Balance {
     constexpr double HAPPINESS_FOOD_BAD_THRESHOLD = 0.5;
     constexpr double HAPPINESS_FOOD_GOOD_BONUS = 10.0;
     constexpr double HAPPINESS_FOOD_BAD_PENALTY = -15.0;
-    constexpr double HAPPINESS_FOOD_MIDDLE_RANGE = 5.0; // Î´Ê¹ÓÃ£¬¿ÉºöÂÔ
+    constexpr double HAPPINESS_FOOD_MIDDLE_RANGE = 5.0; // Î´Ê¹ï¿½Ã£ï¿½ï¿½Éºï¿½ï¿½ï¿½
     constexpr double HAPPINESS_GARRISON_OPTIMAL = 0.2;
     constexpr double HAPPINESS_GARRISON_PENALTY_RATE = 0.5;
     constexpr double HAPPINESS_GARRISON_EXCESS_BONUS = 5.0;
@@ -279,7 +279,7 @@ namespace Balance {
     constexpr double HAPPINESS_POP_DENSITY_PENALTY_RATE = 0.02;
     constexpr double HAPPINESS_REBELLION_TRIGGER = 20.0;
     constexpr double HAPPINESS_REBELLION_PROB_MULTIPLIER = 2.0;
-    // Éç»áÄý¾ÛÁ¦
+    // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
     constexpr double INITIAL_COHESION = 60.0;
     constexpr double COHESION_MIN = 0.0;
     constexpr double COHESION_MAX = 100.0;
@@ -295,104 +295,104 @@ namespace Balance {
     constexpr double COHESION_REBELLION_PROB_MOD = 0.002;
     constexpr double COHESION_STABILITY_RECOVERY_MOD = 0.005;
 
-	// ===== ¿Æ¼¼ÏµÍ³Æ½ºâ³£Á¿ =====
-	constexpr double TECH_WAR_RESEARCH_PENALTY   = 0.5;    // Õ½Ê±ÑÐ¾¿ËÙ¶È³Í·£ÏµÊý
-	constexpr double TECH_BOTTLENECK_START_LEVEL = 5.0;    // ¿Æ¼¼Æ¿¾±ÆðÊ¼µÈ¼¶
-	constexpr double TECH_BOTTLENECK_PER_LEVEL   = 0.15;   // Ã¿³¬³ö 1 ¼¶µÄ¶îÍâ³Í·£
-	constexpr double TECH_BOTTLENECK_MIN_PENALTY = 0.2;    // Æ¿¾±³Í·£ÏÂÏÞ
+	// ===== ï¿½Æ¼ï¿½ÏµÍ³Æ½ï¿½â³£ï¿½ï¿½ =====
+	constexpr double TECH_WAR_RESEARCH_PENALTY   = 0.5;    // Õ½Ê±ï¿½Ð¾ï¿½ï¿½Ù¶È³Í·ï¿½Ïµï¿½ï¿½
+	constexpr double TECH_BOTTLENECK_START_LEVEL = 5.0;    // ï¿½Æ¼ï¿½Æ¿ï¿½ï¿½ï¿½ï¿½Ê¼ï¿½È¼ï¿½
+	constexpr double TECH_BOTTLENECK_PER_LEVEL   = 0.15;   // Ã¿ï¿½ï¿½ï¿½ï¿½ 1 ï¿½ï¿½ï¿½Ä¶ï¿½ï¿½ï¿½Í·ï¿½
+	constexpr double TECH_BOTTLENECK_MIN_PENALTY = 0.2;    // Æ¿ï¿½ï¿½ï¿½Í·ï¿½ï¿½ï¿½ï¿½ï¿½
 
-	constexpr double DEFAULT_FOOD_PER_POP        = 1.5;    // È±Ê¡ÈË¾ùÁ¸Ê³(ÓÃÓÚÆÀ¹À)
-	constexpr double DEFAULT_GOLD_PER_POP        = 5.0;    // È±Ê¡ÈË¾ù½ð±Ò(ÓÃÓÚÆÀ¹À)
-	constexpr int    EXPANSION_URGENCY_WINDOW    = 15;     // ¾àÉÏ´ÎÀ©ÕÅ¶àÉÙ»ØºÏÄÚÊÓÎªÀ©ÕÅÆÚ
+	constexpr double DEFAULT_FOOD_PER_POP        = 1.5;    // È±Ê¡ï¿½Ë¾ï¿½ï¿½ï¿½Ê³(ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½)
+	constexpr double DEFAULT_GOLD_PER_POP        = 5.0;    // È±Ê¡ï¿½Ë¾ï¿½ï¿½ï¿½ï¿½(ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½)
+	constexpr int    EXPANSION_URGENCY_WINDOW    = 15;     // ï¿½ï¿½ï¿½Ï´ï¿½ï¿½ï¿½ï¿½Å¶ï¿½ï¿½Ù»Øºï¿½ï¿½ï¿½ï¿½ï¿½Îªï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 
-	constexpr double THREAT_PER_WAR              = 0.6;    // Ã¿¸ö½»Õ½¹ú¹±Ï×µÄÍþÐ²
-	constexpr double DIPLOMACY_NEUTRAL_BASE      = 50.0;   // Íâ½»ÖÐÁ¢»ù×¼Öµ
-	constexpr double HOSTILITY_MAX               = 0.8;    // µÐÒâ¹±Ï×ÉÏÏÞ
-	constexpr double HOSTILITY_SCALE             = 0.3;    // µÐÒâÍþÐ²»»ËãÏµÊý
-	constexpr double THREAT_MAX                  = 1.5;    // ×ÛºÏÍþÐ²ÉÏÏÞ
+	constexpr double THREAT_PER_WAR              = 0.6;    // Ã¿ï¿½ï¿½ï¿½ï¿½Õ½ï¿½ï¿½ï¿½ï¿½ï¿½×µï¿½ï¿½ï¿½Ð²
+	constexpr double DIPLOMACY_NEUTRAL_BASE      = 50.0;   // ï¿½â½»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½×¼Öµ
+	constexpr double HOSTILITY_MAX               = 0.8;    // ï¿½ï¿½ï¿½â¹±ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	constexpr double HOSTILITY_SCALE             = 0.3;    // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ð²ï¿½ï¿½ï¿½ï¿½Ïµï¿½ï¿½
+	constexpr double THREAT_MAX                  = 1.5;    // ï¿½Ûºï¿½ï¿½ï¿½Ð²ï¿½ï¿½ï¿½ï¿½
 
-	constexpr double URGENCY_BASE                = 10.0;   // ¸÷ÁìÓò»ù´¡½ôÆÈ¶È
-	constexpr double URGENCY_MIN                 = 1.0;    // ½ôÆÈ¶ÈÏÂÏÞ
-	constexpr double URGENCY_WEIGHT              = 0.01;   // ½ôÆÈ¶È¶ÔÆÀ·ÖµÄÈ¨ÖØ
-	constexpr double URGENCY_LOW_TECH_LEVEL      = 3.0;    // ÔçÆÚ¿Æ¼¼²¹×ããÐÖµ
+	constexpr double URGENCY_BASE                = 10.0;   // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½È¶ï¿½
+	constexpr double URGENCY_MIN                 = 1.0;    // ï¿½ï¿½ï¿½È¶ï¿½ï¿½ï¿½ï¿½ï¿½
+	constexpr double URGENCY_WEIGHT              = 0.01;   // ï¿½ï¿½ï¿½È¶È¶ï¿½ï¿½ï¿½ï¿½Öµï¿½È¨ï¿½ï¿½
+	constexpr double URGENCY_LOW_TECH_LEVEL      = 3.0;    // ï¿½ï¿½ï¿½Ú¿Æ¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Öµ
 	constexpr double URGENCY_LOW_TECH_SCALE      = 15.0;
-	constexpr double URGENCY_FOOD_TARGET         = 1.5;    // ÈË¾ùÁ¸Ê³Ä¿±ê
+	constexpr double URGENCY_FOOD_TARGET         = 1.5;    // ï¿½Ë¾ï¿½ï¿½ï¿½Ê³Ä¿ï¿½ï¿½
 	constexpr double URGENCY_FOOD_SCALE          = 60.0;
-	constexpr double URGENCY_INDUSTRY_BASE       = 12.0;   // ¹¤Òµ»ù´¡½ôÆÈ¶ÈÂÔ¸ß
-	constexpr double URGENCY_GOLD_RICH_THRESHOLD = 300.0;  // ÊÓÎª×Ê½ð³äÔ£µÄÃÅ¼÷
+	constexpr double URGENCY_INDUSTRY_BASE       = 12.0;   // ï¿½ï¿½Òµï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½È¶ï¿½ï¿½Ô¸ï¿½
+	constexpr double URGENCY_GOLD_RICH_THRESHOLD = 300.0;  // ï¿½ï¿½Îªï¿½Ê½ï¿½ï¿½Ô£ï¿½ï¿½ï¿½Å¼ï¿½
 	constexpr double URGENCY_GOLD_RICH_BONUS     = 18.0;
 	constexpr double URGENCY_EXPANDING_BONUS     = 15.0;
 	constexpr double URGENCY_THREAT_SCALE        = 45.0;
 	constexpr double URGENCY_WAR_BONUS           = 20.0;
-	constexpr double URGENCY_NAVAL_BASE          = 12.0;   // ÑØº£¹ú¼Òº£¾ü»ù´¡½ôÆÈ¶È
+	constexpr double URGENCY_NAVAL_BASE          = 12.0;   // ï¿½Øºï¿½ï¿½ï¿½ï¿½Òºï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½È¶ï¿½
 	constexpr double URGENCY_NAVAL_GOLD_TARGET   = 5.0;
 	constexpr double URGENCY_NAVAL_SCALE         = 4.0;
-	constexpr double URGENCY_NAVAL_LAND          = 2.0;    // ÄÚÂ½¹ú¼Òº£¾ü½ôÆÈ¶È
+	constexpr double URGENCY_NAVAL_LAND          = 2.0;    // ï¿½ï¿½Â½ï¿½ï¿½ï¿½Òºï¿½ï¿½ï¿½ï¿½ï¿½ï¿½È¶ï¿½
 	constexpr double URGENCY_ECONOMY_GOLD_TARGET = 5.0;
 	constexpr double URGENCY_ECONOMY_SCALE       = 15.0;
-	constexpr double URGENCY_CULTURE_TARGET      = 50.0;   // Äý¾ÛÁ¦Ä¿±ê
+	constexpr double URGENCY_CULTURE_TARGET      = 50.0;   // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä¿ï¿½ï¿½
 	constexpr double URGENCY_CULTURE_SCALE       = 1.2;
-	constexpr double URGENCY_POLITICS_TARGET     = 50.0;   // ÎÈ¶¨¶ÈÄ¿±ê
+	constexpr double URGENCY_POLITICS_TARGET     = 50.0;   // ï¿½È¶ï¿½ï¿½ï¿½Ä¿ï¿½ï¿½
 	constexpr double URGENCY_POLITICS_SCALE      = 1.5;
 	constexpr double URGENCY_POLITICS_THREAT     = 10.0;
-	constexpr double URGENCY_MEDICINE_TARGET     = 0.010;  // ËÀÍöÂÊÄ¿±ê
+	constexpr double URGENCY_MEDICINE_TARGET     = 0.010;  // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä¿ï¿½ï¿½
 	constexpr double URGENCY_MEDICINE_SCALE      = 2000.0;
-	constexpr double URGENCY_WAR_AGRI_MULT       = 0.9;    // Õ½Ê±Å©Òµ½ôÆÈ¶È±¶ÂÊ
+	constexpr double URGENCY_WAR_AGRI_MULT       = 0.9;    // Õ½Ê±Å©Òµï¿½ï¿½ï¿½È¶È±ï¿½ï¿½ï¿½
 	constexpr double URGENCY_WAR_CULTURE_MULT    = 0.6;
 	constexpr double URGENCY_WAR_NAVAL_MULT      = 0.8;
 
-	constexpr double ERA_LEVEL_CLASSICAL         = 1.5;    // ½øÈë¹ÅµäÊ±´úµÄ¿Æ¼¼µÈ¼¶
-	constexpr double ERA_LEVEL_MEDIEVAL          = 3.5;    // ½øÈëÖÐÊÀ¼ÍµÄ¿Æ¼¼µÈ¼¶
-	constexpr double ERA_LEVEL_RENAISSANCE       = 6.0;    // ½øÈëÎÄÒÕ¸´ÐËµÄ¿Æ¼¼µÈ¼¶
-	constexpr double ERA_TARGET_ANCIENT          = 0.0;    // ¸÷Ê±´úÄ¿±ê²ã¼¶
+	constexpr double ERA_LEVEL_CLASSICAL         = 1.5;    // ï¿½ï¿½ï¿½ï¿½Åµï¿½Ê±ï¿½ï¿½ï¿½Ä¿Æ¼ï¿½ï¿½È¼ï¿½
+	constexpr double ERA_LEVEL_MEDIEVAL          = 3.5;    // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ÍµÄ¿Æ¼ï¿½ï¿½È¼ï¿½
+	constexpr double ERA_LEVEL_RENAISSANCE       = 6.0;    // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Õ¸ï¿½ï¿½ËµÄ¿Æ¼ï¿½ï¿½È¼ï¿½
+	constexpr double ERA_TARGET_ANCIENT          = 0.0;    // ï¿½ï¿½Ê±ï¿½ï¿½Ä¿ï¿½ï¿½ã¼¶
 	constexpr double ERA_TARGET_CLASSICAL        = 1.0;
 	constexpr double ERA_TARGET_MEDIEVAL         = 2.0;
 	constexpr double ERA_TARGET_RENAISSANCE      = 3.0;
-	constexpr double ERA_AHEAD_TOLERANCE         = 0.5;    // ³¬Ç°ÅÐ¶¨ÈÝ²î
-	constexpr double ERA_AHEAD_FACTOR            = 0.6;    // ³¬Ç°Ê±´úÆÀ·Ö³Í·£
-	constexpr double ERA_NORMAL_FACTOR           = 1.15;   // Õý³£Ê±´úÆÀ·Ö¼Ó³É
+	constexpr double ERA_AHEAD_TOLERANCE         = 0.5;    // ï¿½ï¿½Ç°ï¿½Ð¶ï¿½ï¿½Ý²ï¿½
+	constexpr double ERA_AHEAD_FACTOR            = 0.6;    // ï¿½ï¿½Ç°Ê±ï¿½ï¿½ï¿½ï¿½ï¿½Ö³Í·ï¿½
+	constexpr double ERA_NORMAL_FACTOR           = 1.15;   // ï¿½ï¿½ï¿½ï¿½Ê±ï¿½ï¿½ï¿½ï¿½ï¿½Ö¼Ó³ï¿½
 
-	constexpr int    TECH_TOP_CANDIDATES         = 3;      // Ã¿¸öÁìÓòËæ»ú³éÈ¡µÄºòÑ¡Êý
-	constexpr double TECH_GLOBAL_DISCOVERY_MULT  = 0.5;    // ÒÑ±»È«Çò·¢ÏÖºóµÄ¸ÅÂÊ±¶ÂÊ
-	constexpr double TECH_DISCOVERY_MAX_PROB     = 0.8;    // µ¥´Î·¢ÏÖ¸ÅÂÊÉÏÏÞ
-	constexpr int    TECH_TRANSFER_MAX_PER_CALL  = 3;      // µ¥´Î¿Æ¼¼´«²¥ÉÏÏÞ
-	constexpr double TECH_SPREAD_DIPLO_BASE      = 0.5;    // ´«²¥¸ÅÂÊÍâ½»»ù×¼
-	constexpr double TECH_SPREAD_DIPLO_SCALE     = 0.5;    // ´«²¥¸ÅÂÊÍâ½»È¨ÖØ
-	constexpr double TECH_SPREAD_CIV_LEVEL_SCALE = 0.1;    // ´«²¥¸ÅÂÊÎÄÃ÷µÈ¼¶È¨ÖØ
-	constexpr double TECH_SPREAD_MAX_PROB        = 0.5;    // ´«²¥¸ÅÂÊÉÏÏÞ
+	constexpr int    TECH_TOP_CANDIDATES         = 3;      // Ã¿ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½È¡ï¿½Äºï¿½Ñ¡ï¿½ï¿½
+	constexpr double TECH_GLOBAL_DISCOVERY_MULT  = 0.5;    // ï¿½Ñ±ï¿½È«ï¿½ï¿½ï¿½Öºï¿½Ä¸ï¿½ï¿½Ê±ï¿½ï¿½ï¿½
+	constexpr double TECH_DISCOVERY_MAX_PROB     = 0.8;    // ï¿½ï¿½ï¿½Î·ï¿½ï¿½Ö¸ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	constexpr int    TECH_TRANSFER_MAX_PER_CALL  = 3;      // ï¿½ï¿½ï¿½Î¿Æ¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	constexpr double TECH_SPREAD_DIPLO_BASE      = 0.5;    // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½â½»ï¿½ï¿½×¼
+	constexpr double TECH_SPREAD_DIPLO_SCALE     = 0.5;    // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½â½»È¨ï¿½ï¿½
+	constexpr double TECH_SPREAD_CIV_LEVEL_SCALE = 0.1;    // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½È¼ï¿½È¨ï¿½ï¿½
+	constexpr double TECH_SPREAD_MAX_PROB        = 0.5;    // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 
-	// ---------- AI Ð§ÓÃ¾ö²ßÄ£ÐÍ ----------
-	constexpr double AI_WAR_THREAT              = 0.5;    // Ã¿³¡Õ½ÕùÕÛËãµÄÍþÐ²
-	constexpr double AI_HOSTILITY_THREAT        = 0.5;    // ±ß¾³µÐÒâÕÛËãµÄÍþÐ²
-	constexpr double AI_HOSTILITY_NORMALIZER    = 1.0;    // µÐÒâ¹éÒ»»¯»ù×¼
-	constexpr double AI_ARMY_PER_POP_TARGET     = 0.12;   // Ä¿±ê±øÁ¦/ÈË¿Ú±È
-	constexpr double AI_ARMY_GAP_WEIGHT         = 0.6;    // ±øÁ¦È±¿Ú¶Ô°²È«ÐèÇóµÄÈ¨ÖØ
-	constexpr double AI_FOOD_TARGET             = 2.0;    // ÈË¾ùÁ¸Ê³Ä¿±ê
-	constexpr double AI_GOLD_TARGET             = 5.0;    // ÈË¾ù½ð±ÒÄ¿±ê
-	constexpr double AI_EXPANSION_GOLD_TARGET   = 8.0;    // ´¥·¢À©ÕÅµÄÈË¾ù½ð±Ò
-	constexpr double AI_MOBILIZE_FLOOR          = 0.15;   // ×îµÍ¶¯Ô±ÒâÔ¸
-	constexpr double AI_WARTIME_MOBILIZE_FLOOR  = 0.60;   // Õ½Ê±¶¯Ô±ÒâÔ¸ÏÂÏÞ
-	constexpr double AI_WILL_BASE               = 0.50;   // ÒâÔ¸=»ù´¡+ÇÚÃãÈ¨ÖØ*ÇÚÃã
+	// ---------- AI Ð§ï¿½Ã¾ï¿½ï¿½ï¿½Ä£ï¿½ï¿½ ----------
+	constexpr double AI_WAR_THREAT              = 0.5;    // Ã¿ï¿½ï¿½Õ½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ð²
+	constexpr double AI_HOSTILITY_THREAT        = 0.5;    // ï¿½ß¾ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ð²
+	constexpr double AI_HOSTILITY_NORMALIZER    = 1.0;    // ï¿½ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½×¼
+	constexpr double AI_ARMY_PER_POP_TARGET     = 0.12;   // Ä¿ï¿½ï¿½ï¿½ï¿½ï¿½/ï¿½Ë¿Ú±ï¿½
+	constexpr double AI_ARMY_GAP_WEIGHT         = 0.6;    // ï¿½ï¿½ï¿½ï¿½È±ï¿½Ú¶Ô°ï¿½È«ï¿½ï¿½ï¿½ï¿½ï¿½È¨ï¿½ï¿½
+	constexpr double AI_FOOD_TARGET             = 2.0;    // ï¿½Ë¾ï¿½ï¿½ï¿½Ê³Ä¿ï¿½ï¿½
+	constexpr double AI_GOLD_TARGET             = 5.0;    // ï¿½Ë¾ï¿½ï¿½ï¿½ï¿½Ä¿ï¿½ï¿½
+	constexpr double AI_EXPANSION_GOLD_TARGET   = 8.0;    // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Åµï¿½ï¿½Ë¾ï¿½ï¿½ï¿½ï¿½
+	constexpr double AI_MOBILIZE_FLOOR          = 0.15;   // ï¿½ï¿½Í¶ï¿½Ô±ï¿½ï¿½Ô¸
+	constexpr double AI_WARTIME_MOBILIZE_FLOOR  = 0.60;   // Õ½Ê±ï¿½ï¿½Ô±ï¿½ï¿½Ô¸ï¿½ï¿½ï¿½ï¿½
+	constexpr double AI_WILL_BASE               = 0.50;   // ï¿½ï¿½Ô¸=ï¿½ï¿½ï¿½ï¿½+ï¿½ï¿½ï¿½ï¿½È¨ï¿½ï¿½*ï¿½ï¿½ï¿½ï¿½
 	constexpr double AI_WILL_INDUSTRY_W         = 0.50;
-	constexpr double AI_SUPPLY_SECURITY_W       = 0.45;   // ²¹¸øÕ¾¼ÛÖµ£º°²È«È¨ÖØ
-	constexpr double AI_SUPPLY_EXPANSION_W      = 0.25;   // ²¹¸øÕ¾¼ÛÖµ£ºÀ©ÕÅÈ¨ÖØ
-	constexpr double AI_SUPPLY_ARMY_W           = 0.30;   // ²¹¸øÕ¾¼ÛÖµ£º±øÁ¦È¨ÖØ
-	constexpr double AI_SUPPLY_VALUE_THRESHOLD  = 0.35;   // µÍÓÚ¸Ã¼ÛÖµ²»ÐÞ½¨
-	constexpr double AI_BUILD_DUPLICATE_PENALTY = 0.40;   // ÖØ¸´Í¬Àà½¨ÖþµÄ±ß¼Ê³Í·£
-	constexpr double AI_WAR_BASE                = 0.10;   // ÐûÕ½Ð§ÓÃ»ù×¼
-	constexpr double AI_WAR_AGGRESSION_W        = 0.30;   // ÇÖÂÔÐÔÈ¨ÖØ
-	constexpr double AI_WAR_CULTURE_W           = 0.20;   // ÎÄ»¯²îÒìÈ¨ÖØ
-	constexpr double AI_WAR_ADVANTAGE_W         = 0.30;   // ¾üÁ¦ÓÅÊÆÈ¨ÖØ
-	constexpr double AI_WAR_ADVANTAGE_SPAN      = 1.00;   // ¾üÁ¦±È¹éÒ»»¯¿ç¶È
-	constexpr double AI_WAR_CIV_W               = 0.03;   // ÎÄÃ÷µÈ¼¶µÄ¿ËÖÆÈ¨ÖØ
-	constexpr double AI_WAR_EXPOSURE_W          = 0.25;   // ×ÔÉíÊÜÍþÐ²µÄ¿ËÖÆÈ¨ÖØ
-	constexpr double AI_WAR_HAZARD_SCALE        = 0.80;   // Ð§ÓÃ->Ã¿»ØºÏÐûÕ½¸ÅÂÊ
-	constexpr double AI_PEACE_ARMY_W            = 0.30;   // ºÍÆ½ÒâÔ¸£º¾üÁ¦ÁÓÊÆÈ¨ÖØ
-	constexpr double AI_PEACE_STABILITY_W       = 0.25;   // ºÍÆ½ÒâÔ¸£ºÎÈ¶¨¶ÈÈ¨ÖØ
-	constexpr double AI_PEACE_EXHAUSTION_W      = 0.35;   // ºÍÆ½ÒâÔ¸£ºÑáÕ½È¨ÖØ
-	constexpr double AI_PEACE_EXHAUSTION_NORM   = 100.0;  // ÑáÕ½¹éÒ»»¯
-	constexpr double AI_PEACE_DIPLO_W           = 0.20;   // ºÍÆ½ÒâÔ¸£ºÍâ½»ÐÔ¸ñÈ¨ÖØ
-	constexpr double AI_PEACE_AGGRESSION_W      = 0.10;   // ºÍÆ½ÒâÔ¸£ºÇÖÂÔÐÔ¸ñÈ¨ÖØ
+	constexpr double AI_SUPPLY_SECURITY_W       = 0.45;   // ï¿½ï¿½ï¿½ï¿½Õ¾ï¿½ï¿½Öµï¿½ï¿½ï¿½ï¿½È«È¨ï¿½ï¿½
+	constexpr double AI_SUPPLY_EXPANSION_W      = 0.25;   // ï¿½ï¿½ï¿½ï¿½Õ¾ï¿½ï¿½Öµï¿½ï¿½ï¿½ï¿½ï¿½ï¿½È¨ï¿½ï¿½
+	constexpr double AI_SUPPLY_ARMY_W           = 0.30;   // ï¿½ï¿½ï¿½ï¿½Õ¾ï¿½ï¿½Öµï¿½ï¿½ï¿½ï¿½ï¿½ï¿½È¨ï¿½ï¿½
+	constexpr double AI_SUPPLY_VALUE_THRESHOLD  = 0.35;   // ï¿½ï¿½ï¿½Ú¸Ã¼ï¿½Öµï¿½ï¿½ï¿½Þ½ï¿½
+	constexpr double AI_BUILD_DUPLICATE_PENALTY = 0.40;   // ï¿½Ø¸ï¿½Í¬ï¿½à½¨ï¿½ï¿½ï¿½Ä±ß¼Ê³Í·ï¿½
+	constexpr double AI_WAR_BASE                = 0.10;   // ï¿½ï¿½Õ½Ð§ï¿½Ã»ï¿½×¼
+	constexpr double AI_WAR_AGGRESSION_W        = 0.30;   // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½È¨ï¿½ï¿½
+	constexpr double AI_WAR_CULTURE_W           = 0.20;   // ï¿½Ä»ï¿½ï¿½ï¿½ï¿½ï¿½È¨ï¿½ï¿½
+	constexpr double AI_WAR_ADVANTAGE_W         = 0.30;   // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½È¨ï¿½ï¿½
+	constexpr double AI_WAR_ADVANTAGE_SPAN      = 1.00;   // ï¿½ï¿½ï¿½ï¿½ï¿½È¹ï¿½Ò»ï¿½ï¿½ï¿½ï¿½ï¿½
+	constexpr double AI_WAR_CIV_W               = 0.03;   // ï¿½ï¿½ï¿½ï¿½ï¿½È¼ï¿½ï¿½Ä¿ï¿½ï¿½ï¿½È¨ï¿½ï¿½
+	constexpr double AI_WAR_EXPOSURE_W          = 0.25;   // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ð²ï¿½Ä¿ï¿½ï¿½ï¿½È¨ï¿½ï¿½
+	constexpr double AI_WAR_HAZARD_SCALE        = 0.80;   // Ð§ï¿½ï¿½->Ã¿ï¿½Øºï¿½ï¿½ï¿½Õ½ï¿½ï¿½ï¿½ï¿½
+	constexpr double AI_PEACE_ARMY_W            = 0.30;   // ï¿½ï¿½Æ½ï¿½ï¿½Ô¸ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½È¨ï¿½ï¿½
+	constexpr double AI_PEACE_STABILITY_W       = 0.25;   // ï¿½ï¿½Æ½ï¿½ï¿½Ô¸ï¿½ï¿½ï¿½È¶ï¿½ï¿½ï¿½È¨ï¿½ï¿½
+	constexpr double AI_PEACE_EXHAUSTION_W      = 0.35;   // ï¿½ï¿½Æ½ï¿½ï¿½Ô¸ï¿½ï¿½ï¿½ï¿½Õ½È¨ï¿½ï¿½
+	constexpr double AI_PEACE_EXHAUSTION_NORM   = 100.0;  // ï¿½ï¿½Õ½ï¿½ï¿½Ò»ï¿½ï¿½
+	constexpr double AI_PEACE_DIPLO_W           = 0.20;   // ï¿½ï¿½Æ½ï¿½ï¿½Ô¸ï¿½ï¿½ï¿½â½»ï¿½Ô¸ï¿½È¨ï¿½ï¿½
+	constexpr double AI_PEACE_AGGRESSION_W      = 0.10;   // ï¿½ï¿½Æ½ï¿½ï¿½Ô¸ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ô¸ï¿½È¨ï¿½ï¿½
 	// ---------- O1: residual magic numbers migrated to Balance ----------
 	constexpr double GOLD_DEBT_FLOOR                 = -5000.0;  // minimum treasury (debt floor)
 	constexpr double DESERTION_RATE                  = 0.97;     // military desertion rate per turn in debt
@@ -413,6 +413,22 @@ namespace Balance {
 	constexpr double WONDER_COLOSSUS_GOLD            = 10.0;
 	constexpr double WONDER_WALL_COST                = 11000.0;
 	constexpr double WONDER_WALL_DEFENSE_BONUS       = 1.0;
+	// Q1: Resource constraints and AI enhancements
+    constexpr double AI_WONDER_TEMPTATION   = 0.3;
+    constexpr double AI_WAR_OVERWHELM_BONUS = 0.2;
+    constexpr double AI_WAR_OVERWHELM_RATIO = 1.5;
+    constexpr double AI_WAR_UNDERDOG_PENALTY= 0.5;
+    constexpr double AI_WAR_UNDERDOG_RATIO  = 0.5;
+    constexpr double AI_WAR_PREY_BONUS      = 0.2;
+    constexpr double WOOD_BUILDING_COST     = 10.0;
+    constexpr double METAL_BUILDING_COST    = 5.0;
+
+    // Q2: Ideological alliances and geopolitical conflicts
+    constexpr double IDEOLOGICAL_ALLIANCE_DIPLO_THRESHOLD   = 60.0;
+    constexpr double IDEOLOGY_ALLY_WAR_BONUS_PROB           = 0.95;
+    constexpr double IDEOLOGY_WAR_DECL_PROB                 = 0.9;
+    constexpr int    IDEOLOGY_WAR_DECL_THRESHOLD            = 15;
+    constexpr double IDEOLOGY_CONFLICT_DIPLO_PENALTY        = -1.0;
 }
 
 
@@ -426,10 +442,10 @@ namespace FeatureToggle {
 	constexpr bool RESOURCE_DEGRADATION = true;
 	constexpr bool ENABLE_CONSOLE_LOG   = true;
 
-	// µ÷ÊÔ±äÁ¿£º¿ØÖÆÄ£ÄâÊä³öÎÄ¼þµÄ¸ñÊ½
-	//   0 = ÔËÐÐÄ£Ê½£¬Êä³öÎÄ¼þ½ö .bin
-	//   1 = µ÷ÊÔÔËÐÐÄ£Ê½£¬Êä³ö .bin Óë .txt Á½ÖÖ¸ñÊ½
-	//   2 = µ÷ÊÔÄ£Ê½£¬Êä³öÎÄ¼þ½ö .txt£¬²¢½«¿ØÖÆÌ¨ stdout ÄÚÈÝÁí´æÎª output/console.txt
+	// ï¿½ï¿½ï¿½Ô±ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä¼ï¿½ï¿½Ä¸ï¿½Ê½
+	//   0 = ï¿½ï¿½ï¿½ï¿½Ä£Ê½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä¼ï¿½ï¿½ï¿½ .bin
+	//   1 = ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä£Ê½ï¿½ï¿½ï¿½ï¿½ï¿½ .bin ï¿½ï¿½ .txt ï¿½ï¿½ï¿½Ö¸ï¿½Ê½
+	//   2 = ï¿½ï¿½ï¿½ï¿½Ä£Ê½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä¼ï¿½ï¿½ï¿½ .txtï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ì¨ stdout ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Îª output/console.txt
 	constexpr int  DEBUG_MODE           = 0;
 }
 

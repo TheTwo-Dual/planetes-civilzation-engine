@@ -58,7 +58,7 @@ std::vector<int> shuffle_kingdoms(GameContext& ctx, const std::vector<Kingdom>& 
     return indices;
 }
 
-// Æøºò¼¢»ÄÄÑÃñ³±£ºÆøºòÒì³£Äê´ú£¬Á¸Ê³¿Ý½ßµÄÍõ¹ú½«²¿·Ö³ÇÊÐÈË¿ÚÇ¨Íù½ÓÈÀÁÚ¹ú¡£
+// ï¿½ï¿½ï¿½ò¼¢»ï¿½ï¿½ï¿½ï¿½ñ³±£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ì³£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ê³ï¿½Ý½ßµï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ö³ï¿½ï¿½ï¿½ï¿½Ë¿ï¿½Ç¨ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ú¹ï¿½ï¿½ï¿½
 static void process_climate_refugees(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn,
                                      std::unordered_map<int, int>& last_refugee_turn) {
     if (ctx.climate_epoch == ClimateEpoch::NORMAL) return;
@@ -103,7 +103,7 @@ static void process_climate_refugees(GameContext& ctx, std::vector<Kingdom>& kin
         dst_k->politics.stability = std::max(MIN_STABILITY, dst_k->politics.stability - 2.0);
 
         std::ostringstream ross;
-        ross << src.name << " ÒòÆøºò¼¢»Ä±¬·¢ÄÑÃñ³±£¬ÔÖÃñÓ¿Èë " << dst_k->name << "¡£";
+        ross << src.name << " ï¿½ï¿½ï¿½ï¿½ï¿½ò¼¢»Ä±ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ñ³±£ï¿½ï¿½ï¿½ï¿½ï¿½Ó¿ï¿½ï¿½ " << dst_k->name << "ï¿½ï¿½";
         EventRecord rev(turn, format_time(turn), EventType::MIGRATION, dst_k->id, ross.str(), true);
         rev.involved_kingdom_ids = {src.id, dst_k->id};
         ctx.globalEventLog.push_back(rev);
@@ -113,10 +113,10 @@ static void process_climate_refugees(GameContext& ctx, std::vector<Kingdom>& kin
 void run_simulation(GameContext& ctx, const std::string& world_file, const std::string& output_dir, int max_turns) {
     std::vector<std::string> csv_lines;
     csv_lines.push_back("turn,kingdom_id,name,pop,gold,army,stability,tech_level");
-    // ---------- 1. ³õÊ¼»¯ÊÀ½çÓëÈ«¾ÖÊý¾Ý ----------
+    // ---------- 1. ï¿½ï¿½Ê¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½È«ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ----------
     WorldData world;
     if (!load_world(world_file, world)) {
-        std::cerr << "ÊÀ½ç¼ÓÔØÊ§°Ü£¬Ä£ÄâÖÕÖ¹¡£" << std::endl;
+        std::cerr << "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ê§ï¿½Ü£ï¿½Ä£ï¿½ï¿½ï¿½ï¿½Ö¹ï¿½ï¿½" << std::endl;
         return;
     }
     ctx.init_maps(WORLD_WIDTH, WORLD_HEIGHT);
@@ -128,34 +128,34 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
     initialize_first_kingdom(ctx, world, kingdoms);
     generate_ruins(ctx, world, 20);
 
-    // ---------- 2. Ê±¼äÓëÊÂ¼þ¿ØÖÆ±äÁ¿ ----------
+    // ---------- 2. Ê±ï¿½ï¿½ï¿½ï¿½ï¿½Â¼ï¿½ï¿½ï¿½ï¿½Æ±ï¿½ï¿½ï¿½ ----------
     std::uniform_real_distribution<double> prob(0.0, 1.0);
 
-    // ÊÂ¼þ¼ä¸ô£¨ÒÔÔÂÎªµ¥Î»£©£¬Ã¿´Î´¥·¢ºóÖØÐÂËæ»úÉú³É
+    // ï¿½Â¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Îªï¿½ï¿½Î»ï¿½ï¿½ï¿½ï¿½Ã¿ï¿½Î´ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
     int months_until_next_event = 0;
     bool event_this_cycle = false;
     std::unordered_map<int, int> climate_refugee_cooldown;
-    int global_events_this_year = 0;   // µ±ÄêÒÑ´¥·¢ÊÂ¼þÊý£¨ÓÃÓÚ¡°Æ½°²ÎÞÊÂ¡±ÅÐ¶¨£©
+    int global_events_this_year = 0;   // ï¿½ï¿½ï¿½ï¿½ï¿½Ñ´ï¿½ï¿½ï¿½ï¿½Â¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ú¡ï¿½Æ½ï¿½ï¿½ï¿½ï¿½ï¿½Â¡ï¿½ï¿½Ð¶ï¿½ï¿½ï¿½
 
-    // ¼¾½ÚÅÐ¶¨£¨0=¶¬,1=´º,2=ÏÄ,3=Çï£©
+    // ï¿½ï¿½ï¿½ï¿½ï¿½Ð¶ï¿½ï¿½ï¿½0=ï¿½ï¿½,1=ï¿½ï¿½,2=ï¿½ï¿½,3=ï¿½ï£©
     auto get_season = [&](int month) -> int {
-        if (month >= 11 || month <= 1) return 0; // ¶¬¼¾£¨12,1,2£©
-        if (month >= 2 && month <= 4) return 1;  // ´º¼¾£¨3,4,5£©
-        if (month >= 5 && month <= 7) return 2;  // ÏÄ¼¾£¨6,7,8£©
-        return 3; // Çï¼¾£¨9,10,11£©
+        if (month >= 11 || month <= 1) return 0; // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½12,1,2ï¿½ï¿½
+        if (month >= 2 && month <= 4) return 1;  // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½3,4,5ï¿½ï¿½
+        if (month >= 5 && month <= 7) return 2;  // ï¿½Ä¼ï¿½ï¿½ï¿½6,7,8ï¿½ï¿½
+        return 3; // ï¿½ï¼¾ï¿½ï¿½9,10,11ï¿½ï¿½
     };
 
-    // ---------- 3. Ö÷Ñ­»·£º°´»ØºÏÍÆ½ø ----------
+    // ---------- 3. ï¿½ï¿½Ñ­ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Øºï¿½ï¿½Æ½ï¿½ ----------
     for (int turn = 0; turn < max_turns; ++turn) {
-        // ---------- Æøºò¼ÍÔª£ºÃ¿ 100 »ØºÏËæ»úÇÐ»» ----------
+        // ---------- ï¿½ï¿½ï¿½ï¿½ï¿½Ôªï¿½ï¿½Ã¿ 100 ï¿½Øºï¿½ï¿½ï¿½ï¿½ï¿½Ð»ï¿½ ----------
         if (turn > 0 && turn % Balance::CLIMATE_EPOCH_TURNS == 0) {
             int roll = std::uniform_int_distribution<int>(0, 2)(ctx.global_rng);
             ctx.climate_epoch = static_cast<ClimateEpoch>(roll);
             std::ostringstream coss;
             switch (ctx.climate_epoch) {
-                case ClimateEpoch::LITTLE_ICE_AGE: coss << "Æøºò¶ñ»¯£¬Ð¡±ùÆÚ½µÁÙ£¬È«ÇòÁ¸Ê³¼õ²ú£¡"; break;
-                case ClimateEpoch::GLOBAL_WARMING: coss << "È«Çò±äÅ¯£¬¼«¶ËÌìÆøÓëÔÖº¦Æµ·¢£¡"; break;
-                default: coss << "Æøºò»ØÅ¯£¬ËÄº£ÉýÆ½£¬È«ÇòÅ©ÊÂ¸´ËÕ¡£"; break;
+                case ClimateEpoch::LITTLE_ICE_AGE: coss << "ï¿½ï¿½ï¿½ï¿½ñ»¯£ï¿½Ð¡ï¿½ï¿½ï¿½Ú½ï¿½ï¿½Ù£ï¿½È«ï¿½ï¿½ï¿½ï¿½Ê³ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½"; break;
+                case ClimateEpoch::GLOBAL_WARMING: coss << "È«ï¿½ï¿½ï¿½Å¯ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Öºï¿½Æµï¿½ï¿½ï¿½ï¿½"; break;
+                default: coss << "ï¿½ï¿½ï¿½ï¿½ï¿½Å¯ï¿½ï¿½ï¿½Äºï¿½ï¿½ï¿½Æ½ï¿½ï¿½È«ï¿½ï¿½Å©ï¿½Â¸ï¿½ï¿½Õ¡ï¿½"; break;
             }
             EventRecord cev(turn, format_time(turn), EventType::DISASTER, -1, coss.str(), true);
             ctx.globalEventLog.push_back(cev);
@@ -166,10 +166,10 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
             if (k.alive) { any_alive = true; break; }
         }
         if (!any_alive) {
-            std::cout << "ËùÓÐÍõ¹úÒÑÃðÍö£¬Ä£ÄâÌáÇ°ÖÕÖ¹ÓÚ»ØºÏ " << turn << std::endl;
+            std::cout << "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä£ï¿½ï¿½ï¿½ï¿½Ç°ï¿½ï¿½Ö¹ï¿½Ú»Øºï¿½ " << turn << std::endl;
             break;
         }
-        // ¼ÆËãµ±Ç°ÔÂ·Ý£¨0~11£©
+        // ï¿½ï¿½ï¿½ãµ±Ç°ï¿½Â·Ý£ï¿½0~11ï¿½ï¿½
         if (turn % 10 == 0) {
             for (const auto& k : kingdoms) {
                 if (!k.alive) continue;
@@ -184,14 +184,14 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
         int total_months = turn * 3;
         int current_month = total_months % 12;
 
-        // ---------- 3.1 Íõ¹úÐÐ¶¯£¨Ã¿»ØºÏ±ØÖ´ÐÐ£© ----------
-        // ÀäÈ´¸üÐÂ
+        // ---------- 3.1 ï¿½ï¿½ï¿½ï¿½ï¿½Ð¶ï¿½ï¿½ï¿½Ã¿ï¿½ØºÏ±ï¿½Ö´ï¿½Ð£ï¿½ ----------
+        // ï¿½ï¿½È´ï¿½ï¿½ï¿½ï¿½
         for (auto& k : kingdoms) if (k.alive) update_cooldowns(k);
 
-        // ´òÂÒÐÐ¶¯Ë³Ðò
+        // ï¿½ï¿½ï¿½ï¿½ï¿½Ð¶ï¿½Ë³ï¿½ï¿½
         std::vector<int> order = shuffle_kingdoms(ctx, kingdoms);
 
-        // Ã¿¸öÍõ¹úÐÐ¶¯£¨Ê¹ÓÃ turn ×÷Îªµ±Ç°»ØºÏ£©
+        // Ã¿ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ð¶ï¿½ï¿½ï¿½Ê¹ï¿½ï¿½ turn ï¿½ï¿½Îªï¿½ï¿½Ç°ï¿½ØºÏ£ï¿½
         for (int kid : order) {
             Kingdom& k = kingdoms[kid];
             if (!k.alive) continue;
@@ -203,10 +203,10 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
             update_classes(ctx, k, turn);
             k.update_cached_effects(ctx);
             adjust_tax_rate(ctx, k);
-            distribute_garrison(k);   // ÐÂÔö
+            distribute_garrison(k);   // ï¿½ï¿½ï¿½ï¿½
             process_support_arrivals(ctx, k, turn);
             collect_resources(ctx, k, world, turn);
-            recover_disaster_environment(k, world, turn);   // ÐÂÔö
+            recover_disaster_environment(k, world, turn);   // ï¿½ï¿½ï¿½ï¿½
             update_sanitation(k);
             grow_population(ctx, k, turn);
             manage_settlements(ctx, k, kingdoms, world, turn);
@@ -233,129 +233,129 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
             check_extinction(ctx, k, turn);
         }
 
-        // ---------- 3.2 È«¾Ö´¦Àí£¨Ã¿»ØºÏ±ØÖ´ÐÐ£© ----------
+        // ---------- 3.2 È«ï¿½Ö´ï¿½ï¿½ï¿½ï¿½ï¿½Ã¿ï¿½ØºÏ±ï¿½Ö´ï¿½Ð£ï¿½ ----------
         if (turn % CULTURE_SPREAD_INTERVAL == 0) {
             spread_culture(ctx, kingdoms, world, turn);
         }
         recover_control(ctx, kingdoms, turn);
         update_alliances(ctx, kingdoms, world, turn);
         process_international_events(ctx, kingdoms, turn);
-        // ===== [ÐÂÔö] Ç¿¹úÔ®Öú´¦Àí =====
+        // ===== [ï¿½ï¿½ï¿½ï¿½] Ç¿ï¿½ï¿½Ô®ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ =====
         process_strong_aid(ctx, kingdoms, world, turn);
         propagate_tech_globally(ctx, kingdoms, turn);
         ally_join_wars(ctx, kingdoms, turn);
         process_wars(ctx, kingdoms, world, turn);
         update_diplomacy(ctx, kingdoms, world, turn);
         update_espionage(ctx, kingdoms, turn);
-        update_diplomacy_values(ctx, kingdoms);
+        update_diplomacy_values(ctx, kingdoms, turn);
         check_world_war(ctx, kingdoms, turn);
         check_for_new_kingdoms(ctx, turn, world, kingdoms);
         update_trade(ctx, kingdoms, world, turn);
         process_climate_refugees(ctx, kingdoms, turn, climate_refugee_cooldown);
 
-        // ---------- 3.3 Äê¶ÈÒþÐÔµ÷Õû£¨Ã¿Äê1ÔÂ£¬¼´ current_month == 0£© ----------
+        // ---------- 3.3 ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ôµï¿½ï¿½ï¿½ï¿½ï¿½Ã¿ï¿½ï¿½1ï¿½Â£ï¿½ï¿½ï¿½ current_month == 0ï¿½ï¿½ ----------
         if (current_month == 0) {
             for (auto& k : kingdoms) {
                 if (!k.alive) continue;
-                // ÎÄ»¯»ºÂý×ÔÈ»ÑÝ»¯£¨ÊÜ½¨Öþ/¿Æ¼¼µÄÎÄ»¯±äÇ¨ÐÞÕýÓ°Ïì£©
+                // ï¿½Ä»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½È»ï¿½Ý»ï¿½ï¿½ï¿½ï¿½Ü½ï¿½ï¿½ï¿½/ï¿½Æ¼ï¿½ï¿½ï¿½ï¿½Ä»ï¿½ï¿½ï¿½Ç¨ï¿½ï¿½ï¿½ï¿½Ó°ï¿½ì£©
                 double culture_change_mod = 1.0 + k.mods.culture_change_mod;
                 for (int c = 0; c < CULTURE_DIM; ++c) {
                     k.culture.values[c] += (0.5 - k.culture.values[c]) * 0.01 * culture_change_mod;
                 }
-                // ÈË¿Ú×ÔÈ»Î¢µ÷
+                // ï¿½Ë¿ï¿½ï¿½ï¿½È»Î¢ï¿½ï¿½
                 double pop_adjust = 0.005 * (k.politics.stability / 100.0 - 0.5);
                 for (auto& s : k.territory.settlements) {
                     s.population += static_cast<int>(s.population * pop_adjust);
                     s.population = std::max(Balance::MIN_SETTLEMENT_POP, s.population);
                 }
-                // ÎÈ¶¨¶È»ºÂýÏò60¿¿Â£
+                // ï¿½È¶ï¿½ï¿½È»ï¿½ï¿½ï¿½ï¿½ï¿½60ï¿½ï¿½Â£
                 k.politics.stability += (60.0 - k.politics.stability) * 0.005;
             }
-            // ÖØÖÃÄê¶ÈÊÂ¼þ¼ÆÊýÆ÷£¨½öÔÚ1ÔÂÖØÖÃ£¬±ÜÃâ¿çÄêÀÛ»ý£©
+            // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Â¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½1ï¿½ï¿½ï¿½ï¿½ï¿½Ã£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Û»ï¿½ï¿½ï¿½
             global_events_this_year = 0;
-            // ===== [ÐÂÔö] ¼ì²éÈ«ÇòÊÂ¼þ£¨Ìõ¼þ´¥·¢£© =====
+            // ===== [ï¿½ï¿½ï¿½ï¿½] ï¿½ï¿½ï¿½È«ï¿½ï¿½ï¿½Â¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ =====
     		check_global_events(ctx, kingdoms, world, turn);
         }
 
-        // ---------- 3.4 ÊÂ¼þ´¥·¢£¨¶ÀÁ¢ÓÚÍõ¹úÐÐ¶¯£¬»ùÓÚËæ»ú¼ä¸ô£© ----------
-        // Ã¿»ØºÏµÝ¼õÊÂ¼þ¼ä¸ô£¨Ã¿»ØºÏ=3¸öÔÂ£©
+        // ---------- 3.4 ï¿½Â¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ð¶ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ----------
+        // Ã¿ï¿½ØºÏµÝ¼ï¿½ï¿½Â¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ã¿ï¿½Øºï¿½=3ï¿½ï¿½ï¿½Â£ï¿½
         if (months_until_next_event <= 0) {
-            // Éú³ÉÐÂµÄ¼ä¸ô£¨1~12¸öÔÂ£©
+            // ï¿½ï¿½ï¿½ï¿½ï¿½ÂµÄ¼ï¿½ï¿½ï¿½ï¿½1~12ï¿½ï¿½ï¿½Â£ï¿½
             months_until_next_event = std::uniform_int_distribution<int>(1, 12)(ctx.global_rng);
             event_this_cycle = false;
         }
-        months_until_next_event -= 3;  // Ã¿»ØºÏ¼õÉÙ3¸öÔÂ
+        months_until_next_event -= 3;  // Ã¿ï¿½ØºÏ¼ï¿½ï¿½ï¿½3ï¿½ï¿½ï¿½ï¿½
 
-        // µ±¼ä¸ô¹éÁãÇÒ±¾ÖÜÆÚÉÐÎ´´¥·¢ÊÂ¼þÊ±£¬´¥·¢ÊÂ¼þ
+        // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ò±ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Î´ï¿½ï¿½ï¿½ï¿½ï¿½Â¼ï¿½Ê±ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Â¼ï¿½
         if (months_until_next_event <= 0 && !event_this_cycle) {
             event_this_cycle = true;
             global_events_this_year++;
 
-            // È«ÄêÎÞÊÂ¼þÅÐ¶¨£¨15%¸ÅÂÊ£¬ÇÒ±¾Äê¶ÈÊÂ¼þÊý²»³¬¹ý2£©
+            // È«ï¿½ï¿½ï¿½ï¿½ï¿½Â¼ï¿½ï¿½Ð¶ï¿½ï¿½ï¿½15%ï¿½ï¿½ï¿½Ê£ï¿½ï¿½Ò±ï¿½ï¿½ï¿½ï¿½ï¿½Â¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½2ï¿½ï¿½
             bool year_has_events = true;
             if (global_events_this_year <= 2 && prob(ctx.global_rng) < 0.15) {
                 year_has_events = false;
-                std::cout << "[" << format_time(turn) << "] ÕâÒ»ÄêÆ½°²ÎÞÊÂ£¬·çµ÷ÓêË³¡£" << std::endl;
+                std::cout << "[" << format_time(turn) << "] ï¿½ï¿½Ò»ï¿½ï¿½Æ½ï¿½ï¿½ï¿½ï¿½ï¿½Â£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ë³ï¿½ï¿½" << std::endl;
             }
 
             if (year_has_events) {
-                // Éú³ÉËæ»úÔÂÈÕ£¨ÓÃÓÚ¾«È·ÈÕÆÚµÄÊÂ¼þ£©
+                // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Õ£ï¿½ï¿½ï¿½ï¿½Ú¾ï¿½È·ï¿½ï¿½ï¿½Úµï¿½ï¿½Â¼ï¿½ï¿½ï¿½
                 std::string event_date = format_time(turn);
 
-                // ¼¾½ÚÐÞÕý£¨ÓÃÓÚÊÂ¼þ¸ÅÂÊµ÷Õû£©
+                // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Â¼ï¿½ï¿½ï¿½ï¿½Êµï¿½ï¿½ï¿½ï¿½ï¿½
                 int season = get_season(current_month);
                 double season_mod = 1.0;
                 switch (season) {
-                    case 0: season_mod = 1.2; break;  // ¶¬
-                    case 1: season_mod = 1.5; break;  // ´º
-                    case 2: season_mod = 1.3; break;  // ÏÄ
-                    case 3: season_mod = 1.1; break;  // Çï
+                    case 0: season_mod = 1.2; break;  // ï¿½ï¿½
+                    case 1: season_mod = 1.5; break;  // ï¿½ï¿½
+                    case 2: season_mod = 1.3; break;  // ï¿½ï¿½
+                    case 3: season_mod = 1.1; break;  // ï¿½ï¿½
                 }
 
-                // ---------- ±éÀúËùÓÐÍõ¹úÉú³É¡°¶îÍâÊÂ¼þ¡±£¨Ô­ run_simulation ÖÐµÄÊÂ¼þ£© ----------
+                // ---------- ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½É¡ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Â¼ï¿½ï¿½ï¿½ï¿½ï¿½Ô­ run_simulation ï¿½Ðµï¿½ï¿½Â¼ï¿½ï¿½ï¿½ ----------
                 for (auto& k : kingdoms) {
                     if (!k.alive) continue;
-                    if (prob(ctx.global_rng) > 0.3) continue;   // Ã¿Íõ¹úÔ¼30%¸ÅÂÊ´¥·¢
+                    if (prob(ctx.global_rng) > 0.3) continue;   // Ã¿ï¿½ï¿½ï¿½ï¿½Ô¼30%ï¿½ï¿½ï¿½Ê´ï¿½ï¿½ï¿½
 
                     double roll = prob(ctx.global_rng) * season_mod;
 
-                    // ²»ÎÈ¶¨ -> ÅÑÂÒ/ÄÚÕ½£¨¶¬¼¾¸üÒ×£©
+                    // ï¿½ï¿½ï¿½È¶ï¿½ -> ï¿½ï¿½ï¿½ï¿½/ï¿½ï¿½Õ½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½×£ï¿½
                     if (k.politics.stability < 30.0 && roll < 0.4) {
                         if (season == 0) roll *= 1.3;
-                        handle_rebellion(ctx, k, kingdoms, world, turn);  // ¸Ãº¯ÊýÄÚ»á¼ÇÂ¼ÊÂ¼þ
+                        handle_rebellion(ctx, k, kingdoms, world, turn);  // ï¿½Ãºï¿½ï¿½ï¿½ï¿½Ú»ï¿½ï¿½Â¼ï¿½Â¼ï¿½
                     }
-                    // ¾üÁ¦Ç¿+ºÃÕ½ -> À©ÕÅ/Õ½Õù£¨ÏÄ¼¾¸üÒ×£©
+                    // ï¿½ï¿½ï¿½ï¿½Ç¿+ï¿½ï¿½Õ½ -> ï¿½ï¿½ï¿½ï¿½/Õ½ï¿½ï¿½ï¿½ï¿½ï¿½Ä¼ï¿½ï¿½ï¿½ï¿½×£ï¿½
                     else if (k.military.army() > 200 && k.personality.aggression > 0.7 && roll < 0.6) {
                         if (season == 2) roll *= 1.2;
-                        // Õ½ÕùÓÉÍâ½»ÏµÍ³×Ô¶¯´¦Àí£¬ÕâÀï½ö¼ÇÂ¼ÌáÊ¾£¨¿ÉÑ¡£©
-                        // std::cout << "[" << event_date << "] " << k.name << " »ý¼«±¸Õ½¡£" << std::endl;
+                        // Õ½ï¿½ï¿½ï¿½ï¿½ï¿½â½»ÏµÍ³ï¿½Ô¶ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Â¼ï¿½ï¿½Ê¾ï¿½ï¿½ï¿½ï¿½Ñ¡ï¿½ï¿½
+                        // std::cout << "[" << event_date << "] " << k.name << " ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Õ½ï¿½ï¿½" << std::endl;
                     }
-                    // ¸»Ô£ -> ¾­¼Ã·±ÈÙ£¨´º¼¾¸üÒ×£©
+                    // ï¿½ï¿½Ô£ -> ï¿½ï¿½ï¿½Ã·ï¿½ï¿½Ù£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½×£ï¿½
                     else if (k.economy.gold > 1000 && roll < 0.5) {
                         if (season == 1) roll *= 1.3;
                         k.economy.gold += 50 * (1.0 + 0.2 * (season == 1 ? 1 : 0));
-                        std::cout << "[" << event_date << "] " << k.name << " Ã³Ò×·±ÈÙ£¬¹ú¿âÔö¼Ó¡£" << std::endl;
+                        std::cout << "[" << event_date << "] " << k.name << " Ã³ï¿½×·ï¿½ï¿½Ù£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ó¡ï¿½" << std::endl;
                     }
-                    // ÆäËûÊÂ¼þ£¨Çï¼¾·áÊÕµÈ£©
+                    // ï¿½ï¿½ï¿½ï¿½ï¿½Â¼ï¿½ï¿½ï¿½ï¿½ï¼¾ï¿½ï¿½ï¿½ÕµÈ£ï¿½
                     else if (roll < 0.3) {
                         if (season == 3) {
                             k.population.food += 100;
-                            std::cout << "[" << event_date << "] " << k.name << " ÇïÊÕ´ó·áÊÕ£¬Á¸²Ö³äÊµ£¡" << std::endl;
+                            std::cout << "[" << event_date << "] " << k.name << " ï¿½ï¿½ï¿½Õ´ï¿½ï¿½ï¿½Õ£ï¿½ï¿½ï¿½ï¿½Ö³ï¿½Êµï¿½ï¿½" << std::endl;
                         } else {
                             for (int c = 0; c < CULTURE_DIM; ++c) {
                                 k.culture.values[c] += (0.5 - k.culture.values[c]) * 0.05;
                             }
-                            std::cout << "[" << event_date << "] " << k.name << " ÎÄ»¯·±ÈÙ£¬ÒÕÊõÐËÊ¢¡£" << std::endl;
+                            std::cout << "[" << event_date << "] " << k.name << " ï¿½Ä»ï¿½ï¿½ï¿½ï¿½Ù£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ê¢ï¿½ï¿½" << std::endl;
                         }
                     }
                 }
 
-                /*// ---------- È«ÇòÐÔÊÂ¼þ£¨Ã¿Äê5%¸ÅÂÊ£© ----------
+                /*// ---------- È«ï¿½ï¿½ï¿½ï¿½ï¿½Â¼ï¿½ï¿½ï¿½Ã¿ï¿½ï¿½5%ï¿½ï¿½ï¿½Ê£ï¿½ ----------
                 if (prob(ctx.global_rng) < 0.05) {
                     std::ostringstream oss;
-                    oss << "[" << event_date << "] È«ÇòÐÔÊÂ¼þ±¬·¢£¡";
+                    oss << "[" << event_date << "] È«ï¿½ï¿½ï¿½ï¿½ï¿½Â¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½";
                     if (prob(ctx.global_rng) < 0.3) {
-                        // È«ÇòÎÁÒß
+                        // È«ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
                         for (auto& k : kingdoms) {
                             if (!k.alive) continue;
                             for (auto& s : k.territory.settlements) {
@@ -369,15 +369,15 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
                             k.military.infantry -= k.military.infantry * 0.05;
                             if (k.military.infantry < 0) k.military.infantry = 0;
                         }
-                        oss << "È«ÇòÎÁÒßËÁÅ°£¬ÈË¿ÚÈñ¼õ£¡";
+                        oss << "È«ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Å°ï¿½ï¿½ï¿½Ë¿ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½";
                     } else if (prob(ctx.global_rng) < 0.6) {
                         for (auto& k : kingdoms) {
                             if (!k.alive) continue;
                             k.economy.gold *= 1.1;
                         }
-                        oss << "È«ÇòÃ³Ò×Â·Ïß´òÍ¨£¬¸÷¹ú²Æ¸»Ôö³¤£¡";
+                        oss << "È«ï¿½ï¿½Ã³ï¿½ï¿½Â·ï¿½ß´ï¿½Í¨ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Æ¸ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½";
                     } else {
-                        oss << "ÊÀ½ç¾ÖÊÆ½ôÕÅ£¬´óÕ½Ò»´¥¼´·¢£¡";
+                        oss << "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Æ½ï¿½ï¿½Å£ï¿½ï¿½ï¿½Õ½Ò»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½";
                         for (auto& k : kingdoms) {
                             if (!k.alive) continue;
                             k.personality.aggression = std::min(1.0, k.personality.aggression + 0.1);
@@ -388,7 +388,7 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
                     std::cout << "[" << event_date << "] " << oss.str() << std::endl;
                 }*/
 
-                // ---------- ÁÚ¹ú²¨¼°ÊÂ¼þ£¨Ã¿Äê20%¸ÅÂÊ£© ----------
+                // ---------- ï¿½Ú¹ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Â¼ï¿½ï¿½ï¿½Ã¿ï¿½ï¿½20%ï¿½ï¿½ï¿½Ê£ï¿½ ----------
                 if (prob(ctx.global_rng) < 0.2 && kingdoms.size() > 1) {
                     std::uniform_int_distribution<size_t> kdist(0, kingdoms.size() - 1);
                     size_t src_idx = kdist(ctx.global_rng);
@@ -402,12 +402,12 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
                                         dst.culture.values[c] += (src.culture.values[c] - dst.culture.values[c]) * 0.05;
                                     }
                                     std::cout << "[" << event_date << "] " << src.name
-                                              << " µÄÎÄ»¯Ó°ÏìÁËÁÚ¹ú " << dst.name << std::endl;
+                                              << " ï¿½ï¿½ï¿½Ä»ï¿½Ó°ï¿½ï¿½ï¿½ï¿½ï¿½Ú¹ï¿½ " << dst.name << std::endl;
                                 } else {
                                     dst.military.infantry = std::max(0.0, dst.military.infantry - 5.0);
                                     src.military.infantry = std::max(0.0, src.military.infantry - 5.0);
                                     std::cout << "[" << event_date << "] " << src.name
-                                              << " Óë " << dst.name << " ·¢Éú±ß¾³Ä¦²Á¡£" << std::endl;
+                                              << " ï¿½ï¿½ " << dst.name << " ï¿½ï¿½ï¿½ï¿½ï¿½ß¾ï¿½Ä¦ï¿½ï¿½ï¿½ï¿½" << std::endl;
                                 }
                                 break;
                             }
@@ -466,38 +466,38 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
             }
         }
 
-        // ---------- 3.5 Ã¿20»ØºÏÊä³ö¿ìÕÕ ----------
+        // ---------- 3.5 Ã¿20ï¿½Øºï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ----------
         if (turn % OUTPUT_CHECKPOINT_INTERVAL == 0) {
             int alive = 0;
             for (const auto& k : kingdoms) if (k.alive) alive++;
-            std::cout << "===== »ØºÏ " << turn << " (" << format_time(turn) << ") | ´æ»îÍõ¹ú: "
+            std::cout << "===== ï¿½Øºï¿½ " << turn << " (" << format_time(turn) << ") | ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½: "
                       << alive << "/" << kingdoms.size() << " =====" << std::endl;
         }
         if (turn % 5 == 0) {
-            std::cout << "\n--- »ØºÏ " << turn << " Íõ¹ú×´Ì¬ÕªÒª ---\n";
+            std::cout << "\n--- ï¿½Øºï¿½ " << turn << " ï¿½ï¿½ï¿½ï¿½×´Ì¬ÕªÒª ---\n";
             for (const auto& k : kingdoms) {
                 if (!k.alive) continue;
-                std::cout << k.name << " | ÈË¿Ú:" << k.total_population() 
-                          << " ÁìÍÁ:" << k.territory.tiles.size()
-                          << " ½ð±Ò:" << (int)k.economy.gold
-                          << " Ê³Îï:" << (int)k.population.food
-                          << " ¾ü¶Ó:" << (int)k.military.army()
-                          << " ÎÈ¶¨:" << (int)k.politics.stability
+                std::cout << k.name << " | ï¿½Ë¿ï¿½:" << k.total_population() 
+                          << " ï¿½ï¿½ï¿½ï¿½:" << k.territory.tiles.size()
+                          << " ï¿½ï¿½ï¿½:" << (int)k.economy.gold
+                          << " Ê³ï¿½ï¿½:" << (int)k.population.food
+                          << " ï¿½ï¿½ï¿½ï¿½:" << (int)k.military.army()
+                          << " ï¿½È¶ï¿½:" << (int)k.politics.stability
                           << " Ë°:" << std::fixed << std::setprecision(2) << k.politics.tax_rate << "\n";
             }
             {
-                const char* cl = "Õý³£";
-                if (ctx.climate_epoch == ClimateEpoch::LITTLE_ICE_AGE) cl = "Ð¡±ùÆÚ (Á¸Ê³²ú³öÈñ¼õ)";
-                else if (ctx.climate_epoch == ClimateEpoch::GLOBAL_WARMING) cl = "È«Çò±äÅ¯ (¼«¶ËÌìÆøÆµ·¢)";
-                std::cout << "  µ±Ç°Æøºò: " << cl << "\n";
+                const char* cl = "ï¿½ï¿½ï¿½ï¿½";
+                if (ctx.climate_epoch == ClimateEpoch::LITTLE_ICE_AGE) cl = "Ð¡ï¿½ï¿½ï¿½ï¿½ (ï¿½ï¿½Ê³ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½)";
+                else if (ctx.climate_epoch == ClimateEpoch::GLOBAL_WARMING) cl = "È«ï¿½ï¿½ï¿½Å¯ (ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Æµï¿½ï¿½)";
+                std::cout << "  ï¿½ï¿½Ç°ï¿½ï¿½ï¿½ï¿½: " << cl << "\n";
             }
             std::cout << "---\n";
         }
 
     } // end for turn
 
-    // ---------- 4. Ä£Äâ½áÊø£¬Êä³öÎÄ¼þ ----------
-    std::cout << "\nÄ£Äâ½áÊø£¬¿ªÊ¼Êä³öÎÄ¼þ...\n";
+    // ---------- 4. Ä£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä¼ï¿½ ----------
+    std::cout << "\nÄ£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ê¼ï¿½ï¿½ï¿½ï¿½Ä¼ï¿½...\n";
     for (const auto& k : kingdoms) if (k.alive) write_kingdom_file(ctx, k, output_dir);
     write_fallen_kingdoms_file(kingdoms, output_dir);
     write_international_events_file(ctx.globalEventLog, output_dir);
@@ -511,7 +511,7 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
         std::ofstream csv_out(output_dir + "/timeline.csv");
         for (const auto& line : csv_lines) csv_out << line << "\n";
     }
-    std::cout << "ËùÓÐÊä³öÎÄ¼þÒÑÉú³É¡£" << std::endl;
+    std::cout << "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½É¡ï¿½" << std::endl;
 }
 int main(int argc, char** argv) {
     bool console_log = FeatureToggle::ENABLE_CONSOLE_LOG;
@@ -533,7 +533,7 @@ int main(int argc, char** argv) {
     if (stat(output_dir.c_str(), &st) == -1) {
         mkdir(output_dir.c_str(), 0777);
     }
-    // µ÷ÊÔÄ£Ê½£º½«¿ØÖÆÌ¨ stdout ÄÚÈÝÁí´æÎª output/console.txt
+    // ï¿½ï¿½ï¿½ï¿½Ä£Ê½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ì¨ stdout ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Îª output/console.txt
     if (FeatureToggle::DEBUG_MODE == 2) {
         init_console_capture(output_dir + "/console.txt");
     }
@@ -542,7 +542,7 @@ int main(int argc, char** argv) {
     unsigned int sim_seed = SIMULATION_RANDOM_SEED;
     if (positional.size() > 0) sim_seed = static_cast<unsigned int>(std::stoul(positional[0]));
     ctx.global_rng.seed(sim_seed);
-    // ÐÂ°æ Weather-Terrain Ä¬ÈÏÊä³öÎª¶þ½øÖÆ worldmap.bin£¬Ä¬ÈÏÊ¹ÓÃ¸ÃÎÄ¼þÃû
+    // ï¿½Â°ï¿½ Weather-Terrain Ä¬ï¿½ï¿½ï¿½ï¿½ï¿½Îªï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ worldmap.binï¿½ï¿½Ä¬ï¿½ï¿½Ê¹ï¿½Ã¸ï¿½ï¿½Ä¼ï¿½ï¿½ï¿½
     std::string world_file = "worldmap.bin";
     int max_turns = MAX_TURNS;
     if (positional.size() > 1) max_turns = std::max(1, std::stoi(positional[1]));
