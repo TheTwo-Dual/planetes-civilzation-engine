@@ -53,6 +53,14 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
         if (control <= 0.0) continue;
 
         double npp = world.get(LAYER_NPP, x, y);
+        // 气候纪元对粮食产出的修正：小冰期全球减产，温室效应低纬度增产、高纬度减产
+        double climate_mod = 1.0;
+        if (ctx.climate_epoch == ClimateEpoch::LITTLE_ICE_AGE) {
+            climate_mod *= 0.8;
+        } else if (ctx.climate_epoch == ClimateEpoch::GLOBAL_WARMING) {
+            double lat = std::abs(static_cast<double>(y) - WORLD_HEIGHT / 2.0) / (WORLD_HEIGHT / 2.0);
+            climate_mod *= 1.15 - 0.35 * lat;
+        }
         // 应用灾害惩罚
         double penalty = 0.0;
         auto it_npp = k.disaster.npp_penalty.find(idx);
@@ -65,7 +73,7 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
             penalty += it_soil->second * 0.1; // 0.1为转换系数
         }
         penalty = std::min(1.0, penalty);
-        double effective_npp = npp * (1.0 - penalty);
+        double effective_npp = npp * (1.0 - penalty) * climate_mod;
         base_food += effective_npp * kBalanceDefinitions.at(BalanceKey::NPP_TO_FOOD_FACTOR) * control;
 
         int mineral = static_cast<int>(world.get(LAYER_MINERAL, x, y));

@@ -37,6 +37,7 @@ struct GameContext {
     };
     std::queue<InternalEvent> eventQueue;
     std::mt19937 global_rng;
+    ClimateEpoch climate_epoch = ClimateEpoch::NORMAL;
     TradeState trade;
 
     GameContext();

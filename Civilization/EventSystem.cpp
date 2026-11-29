@@ -369,6 +369,10 @@ void apply_disasters(GameContext& ctx, Kingdom& k, const WorldData& world, int t
         avg_intensity /= affected.size();
         trigger_prob *= (0.8 + 0.4 * avg_intensity); // 强度高则更易触发
         trigger_prob = std::min(1.0, trigger_prob);
+        // 全球变暖：灾害触发概率翻倍
+        if (ctx.climate_epoch == ClimateEpoch::GLOBAL_WARMING) {
+            trigger_prob = std::min(1.0, trigger_prob * 2.0);
+        }
 
         if (prob(ctx.global_rng) >= trigger_prob) continue;
 

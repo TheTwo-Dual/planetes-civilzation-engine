@@ -57,6 +57,59 @@ std::vector<int> shuffle_kingdoms(GameContext& ctx, const std::vector<Kingdom>& 
     std::shuffle(indices.begin(), indices.end(), ctx.global_rng);
     return indices;
 }
+
+// 气候饥荒难民潮：气候异常年代，粮食枯竭的王国将部分城市人口迁往接壤邻国。
+static void process_climate_refugees(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn,
+                                     std::unordered_map<int, int>& last_refugee_turn) {
+    if (ctx.climate_epoch == ClimateEpoch::NORMAL) return;
+    constexpr int CLIMATE_REFUGEE_COOLDOWN = 20;
+    for (auto& src : kingdoms) {
+        if (!src.alive) continue;
+        if (src.population.food > 0.0) continue;
+        if (src.territory.settlements.empty()) continue;
+        auto it_cd = last_refugee_turn.find(src.id);
+        if (it_cd != last_refugee_turn.end() && turn - it_cd->second < CLIMATE_REFUGEE_COOLDOWN) continue;
+
+        Kingdom* dst_k = nullptr;
+        for (auto& nk : kingdoms) {
+            if (!nk.alive || nk.id == src.id) continue;
+            if (nk.territory.settlements.empty()) continue;
+            if (SystemCalc::kingdoms_share_border(ctx, src, nk)) { dst_k = &nk; break; }
+        }
+        if (dst_k == nullptr) continue;
+        last_refugee_turn[src.id] = turn;
+
+        Settlement& scity = src.territory.settlements[0];
+        int refugees = static_cast<int>(scity.population * 0.15);
+        if (refugees <= 0) continue;
+        refugees = std::min(refugees, scity.population - Balance::MIN_SETTLEMENT_POP);
+        if (refugees <= 0) continue;
+
+        if (scity.age_groups.empty()) {
+            scity.population -= refugees;
+        } else {
+            scity.age_groups[0] = std::max(0, scity.age_groups[0] - refugees);
+            scity.population = scity.get_total_pop();
+        }
+
+        std::uniform_int_distribution<size_t> city_dist(0, dst_k->territory.settlements.size() - 1);
+        Settlement& dest = dst_k->territory.settlements[city_dist(ctx.global_rng)];
+        if (dest.age_groups.empty()) {
+            dest.population += refugees;
+        } else {
+            dest.age_groups[0] += refugees;
+            dest.population = dest.get_total_pop();
+        }
+        dst_k->politics.stability = std::max(MIN_STABILITY, dst_k->politics.stability - 2.0);
+
+        std::ostringstream ross;
+        ross << src.name << " 因气候饥荒爆发难民潮，灾民涌入 " << dst_k->name << "。";
+        EventRecord rev(turn, format_time(turn), EventType::MIGRATION, dst_k->id, ross.str(), true);
+        rev.involved_kingdom_ids = {src.id, dst_k->id};
+        ctx.globalEventLog.push_back(rev);
+        std::cout << "[" << format_time(turn) << "] " << ross.str() << std::endl;
+    }
+}
 void run_simulation(GameContext& ctx, const std::string& world_file, const std::string& output_dir, int max_turns) {
     std::vector<std::string> csv_lines;
     csv_lines.push_back("turn,kingdom_id,name,pop,gold,army,stability,tech_level");
@@ -81,6 +134,7 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
     // 事件间隔（以月为单位），每次触发后重新随机生成
     int months_until_next_event = 0;
     bool event_this_cycle = false;
+    std::unordered_map<int, int> climate_refugee_cooldown;
     int global_events_this_year = 0;   // 当年已触发事件数（用于“平安无事”判定）
 
     // 季节判定（0=冬,1=春,2=夏,3=秋）
@@ -93,6 +147,20 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
 
     // ---------- 3. 主循环：按回合推进 ----------
     for (int turn = 0; turn < max_turns; ++turn) {
+        // ---------- 气候纪元：每 100 回合随机切换 ----------
+        if (turn > 0 && turn % 100 == 0) {
+            int roll = std::uniform_int_distribution<int>(0, 2)(ctx.global_rng);
+            ctx.climate_epoch = static_cast<ClimateEpoch>(roll);
+            std::ostringstream coss;
+            switch (ctx.climate_epoch) {
+                case ClimateEpoch::LITTLE_ICE_AGE: coss << "气候恶化，小冰期降临，全球粮食减产！"; break;
+                case ClimateEpoch::GLOBAL_WARMING: coss << "全球变暖，极端天气与灾害频发！"; break;
+                default: coss << "气候回暖，四海升平，全球农事复苏。"; break;
+            }
+            EventRecord cev(turn, format_time(turn), EventType::DISASTER, -1, coss.str(), true);
+            ctx.globalEventLog.push_back(cev);
+            std::cout << "[" << format_time(turn) << "] " << coss.str() << std::endl;
+        }
         bool any_alive = false;
         for (const auto& k : kingdoms) {
             if (k.alive) { any_alive = true; break; }
@@ -183,6 +251,7 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
         check_world_war(ctx, kingdoms, turn);
         check_for_new_kingdoms(ctx, turn, world, kingdoms);
         update_trade(ctx, kingdoms, world, turn);
+        process_climate_refugees(ctx, kingdoms, turn, climate_refugee_cooldown);
 
         // ---------- 3.3 年度隐性调整（每年1月，即 current_month == 0） ----------
         if (current_month == 0) {
@@ -415,6 +484,12 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
                           << " 军队:" << (int)k.military.army()
                           << " 稳定:" << (int)k.politics.stability
                           << " 税:" << std::fixed << std::setprecision(2) << k.politics.tax_rate << "\n";
+            }
+            {
+                const char* cl = "正常";
+                if (ctx.climate_epoch == ClimateEpoch::LITTLE_ICE_AGE) cl = "小冰期 (粮食产出锐减)";
+                else if (ctx.climate_epoch == ClimateEpoch::GLOBAL_WARMING) cl = "全球变暖 (极端天气频发)";
+                std::cout << "  当前气候: " << cl << "\n";
             }
             std::cout << "---\n";
         }

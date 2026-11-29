@@ -235,6 +235,12 @@ enum class ReligionType : int {
     HUMANIST
 };
 
+enum class ClimateEpoch : int {
+    NORMAL = 0,
+    LITTLE_ICE_AGE,
+    GLOBAL_WARMING
+};
+
 enum class SocialClass : int {
     NOBLES = 0,
     MERCHANTS = 1,

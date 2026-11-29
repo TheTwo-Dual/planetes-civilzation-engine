@@ -522,6 +522,12 @@ void append_world_stability_assessment(GameContext& ctx, const std::vector<Kingd
     }
     if (high_intel >= 2) out << "暗流涌动\n";
     if (ctx.trade.price_food > TradeBalance::kFoodPriceWarn) out << "国际粮价高企，民生艰难\n";
+    {
+        const char* climate_name = "正常";
+        if (ctx.climate_epoch == ClimateEpoch::LITTLE_ICE_AGE) climate_name = "小冰期 (粮食产出锐减)";
+        else if (ctx.climate_epoch == ClimateEpoch::GLOBAL_WARMING) climate_name = "全球变暖 (极端天气频发)";
+        out << "当前气候: " << climate_name << "\n";
+    }
     if (ctx.trade.price_wood > TradeBalance::kWoodPriceWarn) out << "木材短缺，造船业受阻\n";
     out << "========================================\n";
     out.close();
@@ -541,6 +547,20 @@ void write_chronicle_file(const std::vector<EventRecord>& events, const std::str
     for (const auto& ev : events) {
         bool major = (ev.type == EventType::WAR || ev.type == EventType::EXTINCTION ||
                       ev.type == EventType::DISASTER || ev.type == EventType::CULTURAL);
+        if (!major && ev.type == EventType::POLITICAL) {
+            const char* political_keys[] = {"宣布独立", "政体", "革命", "异端", "清洗", "阶级", "建国", "衰退"};
+            for (const char* kw : political_keys) {
+                if (ev.description.find(kw) != std::string::npos) { major = true; break; }
+            }
+        }
+        if (!major && ev.type == EventType::TECHNOLOGICAL &&
+            ev.description.find("发现") != std::string::npos) {
+            major = true;
+        }
+        if (!major && ev.type == EventType::RELIGIOUS &&
+            ev.description.find("异端") != std::string::npos) {
+            major = true;
+        }
         if (!major) continue;
         int epoch = ev.turn / epoch_turns;
         if (epoch != current_epoch) {
