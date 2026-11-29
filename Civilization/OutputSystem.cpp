@@ -207,6 +207,13 @@ void write_kingdom_file(GameContext& ctx, const Kingdom& k, const std::string& d
     out << "�������: " << k.territory.tiles.size() << " �� ("
         << k.territory.tiles.size() * AREA_PER_TILE_KM2 << " km2)\n";
     out << "人口总数: " << k.total_population() << "\n";
+    // S2: 道路基础设施
+    {
+        int road_miles = k.road_tiles.size();
+        double road_maint = road_miles * ROAD_MAINTENANCE_PER_TILE;
+        out << "道路里程: " << road_miles << "\n";
+        out << "道路维护费: " << std::fixed << std::setprecision(2) << road_maint << "\n";
+    }
     // S1: 社会形态 - 识字率与城市等级
     int tier2 = 0, tier3 = 0;
     for (const auto& s : k.territory.settlements) {
@@ -536,6 +543,15 @@ void append_world_stability_assessment(GameContext& ctx, const std::vector<Kingd
         out << "��ǰ����: " << climate_name << "\n";
     }
     if (ctx.trade.price_wood > TradeBalance::kWoodPriceWarn) out << "ľ�Ķ�ȱ���촬ҵ����\n";
+    // S2: 道路基础设施称赞
+    int total_road_miles = 0;
+    for (const auto& k : kingdoms) {
+        if (k.alive) total_road_miles += k.road_tiles.size();
+    }
+    if (total_road_miles > 500) {
+        out << "道路基础设施发达，贸易物流效率显著提升\n";
+    }
+
 
     // 检测跨地域的意识形态阵营冲突
     bool ideological_war = false;

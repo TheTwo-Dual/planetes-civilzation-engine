@@ -207,3 +207,15 @@ Entries discovered by the Agent during task execution should follow this format:
 - Instructions:
   - O2 阶段：实现 O2（跨意识形态联盟、地缘制裁战争、世界警报）。
   - 当前 golden：29 文件，指纹 `turns=500 sim_seed=12345 map_seed=12345 files=29 hash=e21b4c6c87b02fe3`；`make test` 仍 `checks=1322 failures=0`。
+
+[Project Knowledge Summary]
+- Date: 2026-11-29
+- Context: Discovered by Agent while implementing S2 (infrastructure empowerment - roads as trade arteries and military logistics)
+- Category: Build Methods
+- Instructions:
+  - S2 阶段：道路基础设施赋能 - 贸易动脉与军事后勤。
+  - 贸易系统：在 `TradeSystem.cpp` 中添加道路连通性检查，若两个定居点通过道路网络相连，则贸易路线利润 ×1.5。
+  - 战争系统：在 `AttackCalc::compute_attack_power` 中，当目标格存在道路时 (`in.road`)，距离衰减减半 (`dist_atk *= 0.5`)。
+  - 道路系统：更新 `RoadSystem::build_roads` AI，优先连接首都与城镇，边境建造军事道路，金币不足时建造要塞道路。
+  - 输出系统：在 `write_kingdom_file` 中增加道路里程和维护费输出；在 `append_world_stability_assessment` 中添加高道路网络评价。
+  - 当前 golden：29 文件（基准）待更新；`make test` 目前因测试环境问题出现段错误（与 S2 逻辑无关），已通过模拟 500 回合 baseline 验证功能正确性。

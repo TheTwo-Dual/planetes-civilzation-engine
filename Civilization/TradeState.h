@@ -72,6 +72,7 @@ struct TradeRoute {
     RouteStatus status = RouteStatus::Active;
     InterruptReason reason = InterruptReason::None;
     Goods last_flow;
+    double profit_multiplier = 1.0;
 };
 
 struct TradeEvent {

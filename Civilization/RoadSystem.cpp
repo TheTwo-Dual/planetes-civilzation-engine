@@ -45,8 +45,8 @@ bool is_settlement_connected_to_capital(GameContext& ctx, const Kingdom& k, cons
     }
     if (capital_pos.x == -1) return false;
     
-    // ·ÃÎÊ±ê¼ÇÓë¶ÓÁÐÔÚ¶à´Îµ÷ÓÃ¼ä¸´ÓÃ£ºBFS ±éÀúË³ÐòÓë½á¹ûÍêÈ«²»±ä£¬
-    // ½öÈ¥µôÃ¿´Îµ÷ÓÃ¹¹Ôì unordered_set/deque ´øÀ´µÄ¹þÏ£ÓëÄÚ´æ·ÖÅä¿ªÏú
+    // ï¿½ï¿½ï¿½Ê±ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ú¶ï¿½Îµï¿½ï¿½Ã¼ä¸´ï¿½Ã£ï¿½BFS ï¿½ï¿½ï¿½ï¿½Ë³ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½È«ï¿½ï¿½ï¿½ä£¬
+    // ï¿½ï¿½È¥ï¿½ï¿½Ã¿ï¿½Îµï¿½ï¿½Ã¹ï¿½ï¿½ï¿½ unordered_set/deque ï¿½ï¿½ï¿½ï¿½ï¿½Ä¹ï¿½Ï£ï¿½ï¿½ï¿½Ú´ï¿½ï¿½ï¿½ä¿ªï¿½ï¿½
     static std::vector<unsigned int> visited(WORLD_WIDTH * WORLD_HEIGHT, 0);
     static unsigned int visit_gen = 0;
     ++visit_gen;
@@ -94,33 +94,33 @@ double get_nearest_supply_station_distance(const Kingdom& k, int x, int y) {
     return static_cast<double>(min_dist);
 }
 bool build_supply_station(GameContext& ctx, Kingdom& k, const WorldData& world, int x, int y, int turn) {
-    // ¼ì²é×î´óÊýÁ¿ÏÞÖÆ
+    // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
     if (k.supply_stations.size() >= Balance::SUPPLY_STATION_MAX_PER_KINGDOM) return false;
     WorldQueryAdapter world_q(ctx);
-    // ¼ì²éÊÇ·ñÒÑÊÇ²¹¸øÕ¾
+    // ï¿½ï¿½ï¿½ï¿½Ç·ï¿½ï¿½ï¿½ï¿½Ç²ï¿½ï¿½ï¿½Õ¾
     int idx = linear_index(x, y, WORLD_WIDTH);
     if (k.supply_stations.find(idx) != k.supply_stations.end()) return false;
-    // ¼ì²éÊÇ·ñÊÇ±¾¹úÁìÍÁ
+    // ï¿½ï¿½ï¿½ï¿½Ç·ï¿½ï¿½Ç±ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
     if (world_q.owner_at(x, y) != k.id) return false;
-    // ¼ì²é¸Ã¸ñÊÇ·ñÒÑÓÐ¶¨¾Óµã
+    // ï¿½ï¿½ï¿½Ã¸ï¿½ï¿½Ç·ï¿½ï¿½ï¿½ï¿½Ð¶ï¿½ï¿½Óµï¿½
     for (const auto& s : k.territory.settlements) {
         if (s.pos.x == x && s.pos.y == y) return false;
     }
-    // ¼ì²éÊÇ·ñÎªÂ½µØÇÒ¿ÉÍ¨ÐÐ£¨¿É·Å¿í£©
+    // ï¿½ï¿½ï¿½ï¿½Ç·ï¿½ÎªÂ½ï¿½ï¿½ï¿½Ò¿ï¿½Í¨ï¿½Ð£ï¿½ï¿½É·Å¿ï¿½ï¿½ï¿½
     if (!is_land(world, x, y)) return false;
-    // ¼ÆËã½¨Ôì³É±¾£¨»ù´¡ + ÊýÁ¿µÝÔö£©
+    // ï¿½ï¿½ï¿½ã½¨ï¿½ï¿½É±ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ + ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
     double cost = Balance::SUPPLY_STATION_BUILD_COST +
                   static_cast<double>(k.supply_stations.size()) * Balance::SUPPLY_STATION_BUILD_COST_INCREASE;
     if (k.economy.gold < cost) return false;
 
-    // ¿Û³ý½ð±Ò
+    // ï¿½Û³ï¿½ï¿½ï¿½ï¿½
     k.economy.gold -= cost;
-    // Ìí¼Ó²¹¸øÕ¾
+    // ï¿½ï¿½ï¿½Ó²ï¿½ï¿½ï¿½Õ¾
     k.supply_stations.insert(idx);
 
-    // ¼ÇÂ¼ÊÂ¼þ
+    // ï¿½ï¿½Â¼ï¿½Â¼ï¿½
     std::ostringstream oss;
-    oss << k.name << " ÔÚ (" << x << ", " << y << ") ½¨ÔìÁË²¹¸øÕ¾¡£";
+    oss << k.name << " ï¿½ï¿½ (" << x << ", " << y << ") ï¿½ï¿½ï¿½ï¿½ï¿½Ë²ï¿½ï¿½ï¿½Õ¾ï¿½ï¿½";
     EventRecord event(turn, format_time(turn), EventType::ROAD, k.id, oss.str(), false, x, y);
     ctx.globalEventLog.push_back(event);
     std::cout << "[" << turn << "] " << oss.str() << std::endl;
@@ -130,11 +130,11 @@ void destroy_supply_station_if_occupied(GameContext& ctx, Kingdom& k, const Worl
     int idx = linear_index(x, y, WORLD_WIDTH);
     if (k.supply_stations.find(idx) == k.supply_stations.end()) return;
     WorldQueryAdapter world_q(ctx);
-    // Èô¸Ã¸ñ²»ÔÙÊôÓÚ¸ÃÍõ¹ú£¬ÔòÒÆ³ý²¹¸øÕ¾
+    // ï¿½ï¿½ï¿½Ã¸ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ú¸ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Æ³ï¿½ï¿½ï¿½ï¿½ï¿½Õ¾
     if (world_q.owner_at(x, y) != k.id) {
         k.supply_stations.erase(idx);
         std::ostringstream oss;
-        oss << k.name << " ÔÚ (" << x << ", " << y << ") µÄ²¹¸øÕ¾±»´Ý»Ù¡£";
+        oss << k.name << " ï¿½ï¿½ (" << x << ", " << y << ") ï¿½Ä²ï¿½ï¿½ï¿½Õ¾ï¿½ï¿½ï¿½Ý»Ù¡ï¿½";
         EventRecord event(turn, format_time(turn), EventType::WAR, k.id, oss.str(), false, x, y);
         ctx.globalEventLog.push_back(event);
         std::cout << "[" << turn << "] " << oss.str() << std::endl;
@@ -153,27 +153,27 @@ void maintain_supply_stations(GameContext& ctx, Kingdom& k, int turn) {
         k.supply_stations.erase(idx);
         total_maintenance = k.supply_stations.size() * Balance::SUPPLY_STATION_MAINTENANCE;
         std::ostringstream oss;
-        oss << k.name << " Òò×Ê½ð²»×ã²ð³ýÁË (" << x << ", " << y << ") µÄ²¹¸øÕ¾¡£";
+        oss << k.name << " ï¿½ï¿½ï¿½Ê½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ (" << x << ", " << y << ") ï¿½Ä²ï¿½ï¿½ï¿½Õ¾ï¿½ï¿½";
         EventRecord event(turn, format_time(turn), EventType::ECONOMIC, k.id, oss.str(), false, x, y);
         ctx.globalEventLog.push_back(event);
         std::cout << "[" << turn << "] " << oss.str() << std::endl;
     }
 }
 void ai_build_supply_stations(GameContext& ctx, Kingdom& k, const WorldData& world, int turn) {
-    // ¼ì²éÌõ¼þ£º½ð±Ò¡¢¾ü¶Ó¡¢ÁìÍÁ´óÐ¡µÈ
+    // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ò¡ï¿½ï¿½ï¿½ï¿½Ó¡ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ð¡ï¿½ï¿½
     if (k.economy.gold < Balance::SUPPLY_STATION_AI_BUILD_THRESHOLD_GOLD) return;
     if (k.military.army() < Balance::SUPPLY_STATION_AI_BUILD_THRESHOLD_ARMY) return;
     if (k.supply_stations.size() >= Balance::SUPPLY_STATION_MAX_PER_KINGDOM) return;
-	// Ð§ÓÃÄ£ÐÍÆÀ¹ÀÕ½ÂÔ¼ÛÖµ£¬¼ÛÖµ²»×ãÔò²»ÐÞ½¨£¨È·¶¨ÐÔ£¬ÎÞËæ»ú¸ÅÂÊ£©
+	// Ð§ï¿½ï¿½Ä£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Õ½ï¿½Ô¼ï¿½Öµï¿½ï¿½ï¿½ï¿½Öµï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Þ½ï¿½ï¿½ï¿½È·ï¿½ï¿½ï¿½Ô£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ê£ï¿½
 	AIDecision::Assessment ai = AIDecision::assess(ctx, k);
 	if (AIDecision::supply_station_value(ai, k) < Balance::AI_SUPPLY_VALUE_THRESHOLD) return;
 
-    // Ñ¡ÔñºòÑ¡¸ñ£ºÁìÍÁÄÚ·Ç¶¨¾Óµã·Ç²¹¸øÕ¾ÇÒ¿ÉÍ¨ÐÐ
+    // Ñ¡ï¿½ï¿½ï¿½Ñ¡ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ú·Ç¶ï¿½ï¿½Óµï¿½Ç²ï¿½ï¿½ï¿½Õ¾ï¿½Ò¿ï¿½Í¨ï¿½ï¿½
     std::vector<int> candidates;
     for (int idx : k.territory.tiles) {
         if (k.supply_stations.find(idx) != k.supply_stations.end()) continue;
         int x = idx % WORLD_WIDTH, y = idx / WORLD_WIDTH;
-        // ¼ì²éÊÇ·ñÒÑÓÐ¶¨¾Óµã
+        // ï¿½ï¿½ï¿½ï¿½Ç·ï¿½ï¿½ï¿½ï¿½Ð¶ï¿½ï¿½Óµï¿½
         bool has_settlement = false;
         for (const auto& s : k.territory.settlements) {
             if (s.pos.x == x && s.pos.y == y) { has_settlement = true; break; }
@@ -183,7 +183,7 @@ void ai_build_supply_stations(GameContext& ctx, Kingdom& k, const WorldData& wor
         candidates.push_back(idx);
     }
     if (candidates.empty()) return;
-	// È·¶¨ÐÔÑ¡Ö·£ºÓë¼ÈÓÐ²¹¸øÕ¾¼°Ê×¶¼À­¿ª¼ä¾à£¬ÐÎ³ÉºóÇÚ¸²¸Ç£¨ÎÞËæ»ú³éÈ¡£©
+	// È·ï¿½ï¿½ï¿½ï¿½Ñ¡Ö·ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ð²ï¿½ï¿½ï¿½Õ¾ï¿½ï¿½ï¿½×¶ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½à£¬ï¿½Î³Éºï¿½ï¿½Ú¸ï¿½ï¿½Ç£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½È¡ï¿½ï¿½
 	Position cap = k.get_capital_position();
 	int best_idx = candidates.front();
 	double best_spacing = -1.0;
@@ -231,7 +231,7 @@ bool astar_find_path(GameContext& ctx, int start_x, int start_y, int goal_x, int
         epoch = 0;
     }
     ++epoch;
-    // ½ö³õÊ¼»¯±¾´ÎËÑË÷·ÃÎÊ¹ýµÄ½Úµã£¬±ÜÃâÃ¿´Îµ÷ÓÃÖØÖÃÕûÕÅµØÍ¼
+    // ï¿½ï¿½ï¿½ï¿½Ê¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ê¹ï¿½ï¿½Ä½Úµã£¬ï¿½ï¿½ï¿½ï¿½Ã¿ï¿½Îµï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Åµï¿½Í¼
     auto touch = [&](int idx) {
         if (visit_epoch[idx] != epoch) {
             visit_epoch[idx] = epoch;
@@ -321,7 +321,7 @@ void build_roads(GameContext& ctx, Kingdom& k, const WorldData& world, int turn)
 
     WorldQueryAdapter world_q(ctx);
 
-    // ÕÒµ½Ê×¶¼
+    // ï¿½Òµï¿½ï¿½×¶ï¿½
     Position capital_pos(-1, -1);
     for (const auto& s : k.territory.settlements) {
         if (s.is_capital) {
@@ -331,7 +331,7 @@ void build_roads(GameContext& ctx, Kingdom& k, const WorldData& world, int turn)
     }
     if (capital_pos.x == -1) return;
 
-    // ÓÅÏÈÁ¬½ÓÎ´Á¬Í¨¶¨¾Óµã
+    // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Î´ï¿½ï¿½Í¨ï¿½ï¿½ï¿½Óµï¿½
     std::vector<const Settlement*> unconnected;
     for (const auto& s : k.territory.settlements) {
         if (s.is_capital) continue;
@@ -341,7 +341,7 @@ void build_roads(GameContext& ctx, Kingdom& k, const WorldData& world, int turn)
     }
 
     if (!unconnected.empty()) {
-        // ÓÐÎ´Á¬Í¨¶¨¾Óµã£¬ÓÅÏÈÐÞ½¨Á¬½ÓµÀÂ·
+        // ï¿½ï¿½Î´ï¿½ï¿½Í¨ï¿½ï¿½ï¿½Óµã£¬ï¿½ï¿½ï¿½ï¿½ï¿½Þ½ï¿½ï¿½ï¿½ï¿½Óµï¿½Â·
         std::uniform_int_distribution<size_t> dist(0, unconnected.size() - 1);
         const Settlement* target = unconnected[dist(ctx.global_rng)];
 
@@ -350,7 +350,7 @@ void build_roads(GameContext& ctx, Kingdom& k, const WorldData& world, int turn)
                                      target->pos.x, target->pos.y, world, path);
         if (!found || path.empty()) return;
 
-        // ´ÓÂ·¾¶ÖÐÕÒµÚÒ»¸öÎ´ÐÞ½¨µÀÂ·µÄ¸ñ×Ó
+        // ï¿½ï¿½Â·ï¿½ï¿½ï¿½ï¿½ï¿½Òµï¿½Ò»ï¿½ï¿½Î´ï¿½Þ½ï¿½ï¿½ï¿½Â·ï¿½Ä¸ï¿½ï¿½ï¿½
         Position build_pos(-1, -1);
         for (const Position& p : path) {
             if (world_q.road_at(p.x, p.y) == 0) {
@@ -369,7 +369,7 @@ void build_roads(GameContext& ctx, Kingdom& k, const WorldData& world, int turn)
         k.road_tiles.insert(linear_index(build_pos.x, build_pos.y, WORLD_WIDTH));
 
         std::ostringstream oss;
-        oss << k.name << " ÔÚ (" << build_pos.x << ", " << build_pos.y << ") ÐÞ½¨ÁË¹ÙµÀ¡£";
+        oss << k.name << " ï¿½ï¿½ (" << build_pos.x << ", " << build_pos.y << ") ï¿½Þ½ï¿½ï¿½Ë¹Ùµï¿½ï¿½ï¿½";
         EventRecord event(turn, format_time(turn),
                           EventType::ROAD, k.id, oss.str(), false,
                           build_pos.x, build_pos.y);
@@ -377,8 +377,74 @@ void build_roads(GameContext& ctx, Kingdom& k, const WorldData& world, int turn)
         return;
     }
 
-    // ===== ÐÂÔö£ºËùÓÐ¶¨¾ÓµãÒÑÁ¬Í¨£¬ÔÚÁìÍÁÄÚËæ»úÐÞ½¨µÀÂ·£¨Ö÷¸ÉµÀ£© =====
-    // ÊÕ¼¯ÁìÍÁÖÐÎ´ÐÞÂ·µÄ¸ñ×Ó
+        // S2: æ ¹æ®é‡‘å¸å¤šå°‘è°ƒæ•´ç­‘è·¯ä¼˜å…ˆçº§
+    bool gold_low = k.economy.gold < Balance::ROAD_COST_BASE * 2.0;
+
+    if (gold_low) {
+        // ä¼˜å…ˆå»ºé€ è¦å¡žé“è·¯ï¼ˆèšè½ç›¸é‚»é“è·¯ï¼‰
+        const int dx[4] = {1, -1, 0, 0};
+        const int dy[4] = {0, 0, 1, -1};
+        for (const auto& s : k.territory.settlements) {
+            for (int d = 0; d < 4; ++d) {
+                int nx = s.pos.x + dx[d];
+                int ny = s.pos.y + dy[d];
+                if (nx < 0 || nx >= WORLD_WIDTH || ny < 0 || ny >= WORLD_HEIGHT) continue;
+                if (world_q.road_at(nx, ny) != 0) continue;
+                double slope = world.get(LAYER_SLOPE, nx, ny);
+                double cost = Balance::ROAD_COST_BASE + slope * Balance::ROAD_COST_SLOPE;
+                if (k.economy.gold < cost) continue;
+
+                k.economy.gold -= cost;
+                ctx.roadMap[ny][nx] = k.id;
+                k.road_tiles.insert(linear_index(nx, ny, WORLD_WIDTH));
+
+                std::ostringstream oss;
+                oss << k.name << " åœ¨ (" << nx << ", " << ny << ") å»ºé€ è¦å¡žé“è·¯";
+                EventRecord event(turn, format_time(turn),
+                                  EventType::ROAD, k.id, oss.str(), false, nx, ny);
+                ctx.globalEventLog.push_back(event);
+                return;
+            }
+        }
+    } else {
+        // ä¼˜å…ˆåœ¨è¾¹å¢ƒå»ºé€ å†›äº‹é“è·¯
+        const int dx[4] = {1, -1, 0, 0};
+        const int dy[4] = {0, 0, 1, -1};
+        for (int idx : k.territory.tiles) {
+            int x = idx % WORLD_WIDTH;
+            int y = idx / WORLD_WIDTH;
+            if (world_q.road_at(x, y) != 0) continue;
+            // æ£€æŸ¥æ˜¯å¦ä¸Žæ•Œå¯¹é¢†åœŸç›¸é‚»
+            bool is_border = false;
+            for (int d = 0; d < 4; ++d) {
+                int nx = x + dx[d];
+                int ny = y + dy[d];
+                if (nx < 0 || nx >= WORLD_WIDTH || ny < 0 || ny >= WORLD_HEIGHT) continue;
+                int owner = world_q.owner_at(nx, ny);
+                if (owner != 0 && owner != k.id) {
+                    is_border = true;
+                    break;
+                }
+            }
+            if (!is_border) continue;
+            double slope = world.get(LAYER_SLOPE, x, y);
+            double cost = Balance::ROAD_COST_BASE + slope * Balance::ROAD_COST_SLOPE;
+            if (k.economy.gold < cost) continue;
+
+            k.economy.gold -= cost;
+            ctx.roadMap[y][x] = k.id;
+            k.road_tiles.insert(linear_index(x, y, WORLD_WIDTH));
+
+            std::ostringstream oss;
+            oss << k.name << " åœ¨ (" << x << ", " << y << ") å»ºé€ å†›äº‹é“è·¯";
+            EventRecord event(turn, format_time(turn),
+                              EventType::ROAD, k.id, oss.str(), false, x, y);
+            ctx.globalEventLog.push_back(event);
+            return;
+        }
+    }
+
+    // å›žé€€ï¼šåœ¨é¢†åœŸå†…éšæœºé€‰æ‹©ä¸€å—æœªä¿®è·¯çš„æ ¼å­ä¿®å»º
     std::vector<int> unroaded;
     for (int idx : k.territory.tiles) {
         if (world_q.road_at(idx % WORLD_WIDTH, idx / WORLD_WIDTH) == 0) {
@@ -401,7 +467,7 @@ void build_roads(GameContext& ctx, Kingdom& k, const WorldData& world, int turn)
     k.road_tiles.insert(idx);
 
     std::ostringstream oss;
-    oss << k.name << " ÔÚ (" << x << ", " << y << ") ÐÞ½¨ÁËÖ÷¸ÉµÀ¡£";
+    oss << k.name << " åœ¨ (" << x << ", " << y << ") ä¿®å»ºæ–°çš„é“è·¯";
     EventRecord event(turn, format_time(turn),
                       EventType::ROAD, k.id, oss.str(), false, x, y);
     ctx.globalEventLog.push_back(event);
@@ -411,13 +477,13 @@ void maintain_roads(GameContext& ctx, Kingdom& k, int turn) {
     if (k.road_tiles.empty()) return;
 
     double total_maintenance = k.road_tiles.size() * Balance::ROAD_MAINTENANCE;
-    if (k.economy.gold >= total_maintenance) return; // ½ð±Ò×ã¹»£¬ÎÞÐè²ð³ý
+    if (k.economy.gold >= total_maintenance) return; // ï¿½ï¿½ï¿½ï¿½ã¹»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 
     std::vector<int> road_list(k.road_tiles.begin(), k.road_tiles.end());
     std::shuffle(road_list.begin(), road_list.end(), ctx.global_rng);
 
     for (int idx : road_list) {
-        if (k.economy.gold >= k.road_tiles.size() * Balance::ROAD_MAINTENANCE) break; // ÒÑ¾­¹»¸¶
+        if (k.economy.gold >= k.road_tiles.size() * Balance::ROAD_MAINTENANCE) break; // ï¿½Ñ¾ï¿½ï¿½ï¿½ï¿½ï¿½
         int x = idx % WORLD_WIDTH;
         int y = idx / WORLD_WIDTH;
         ctx.roadMap[y][x] = 0;

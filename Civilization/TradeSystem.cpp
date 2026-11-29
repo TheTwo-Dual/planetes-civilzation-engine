@@ -12,6 +12,40 @@
 #include "Enums.h"
 #include "contracts/ContractAdapters.h"
 
+// Static helper: check if two positions are connected via roads.
+static bool settlements_connected_via_roads(const Position& a, const Position& b, const std::vector<std::vector<int>>& roadMap) {
+    if (a.x == b.x && a.y == b.y) return true;
+    static std::vector<int> visited(WORLD_WIDTH * WORLD_HEIGHT, 0);
+    static unsigned int visit_gen = 0;
+    ++visit_gen;
+    if (visit_gen == 0) {
+        std::fill(visited.begin(), visited.end(), 0);
+        visit_gen = 1;
+    }
+    static std::vector<Position> q;
+    q.clear();
+    q.push_back(a);
+    visited[a.y * WORLD_WIDTH + a.x] = visit_gen;
+    const int dx[4] = {1, -1, 0, 0};
+    const int dy[4] = {0, 0, 1, -1};
+
+    for (size_t head = 0; head < q.size(); ++head) {
+        Position cur = q[head];
+        if (cur.x == b.x && cur.y == b.y) return true;
+        for (int d = 0; d < 4; ++d) {
+            int nx = cur.x + dx[d];
+            int ny = cur.y + dy[d];
+            if (nx < 0 || nx >= WORLD_WIDTH || ny < 0 || ny >= WORLD_HEIGHT) continue;
+            if (roadMap[ny][nx] == 0) continue;
+            int idx = ny * WORLD_WIDTH + nx;
+            if (visited[idx] == visit_gen) continue;
+            visited[idx] = visit_gen;
+            q.push_back({nx, ny});
+        }
+    }
+    return false;
+}
+
 int allocate_settlement_id(GameContext& ctx) {
     return ctx.trade.next_settlement_id++;
 }
@@ -140,6 +174,9 @@ CommandResult establish_trade_route(GameContext& ctx, int from_id, int to_id, in
         }
     }
 
+    // S2: Road connectivity check for trade route
+    bool road_connected = settlements_connected_via_roads(from.pos, to.pos, ctx.roadMap);
+
     TradeRoute route;
     route.id = ctx.trade.next_route_id++;
     route.from_id = from_id;
@@ -151,6 +188,7 @@ CommandResult establish_trade_route(GameContext& ctx, int from_id, int to_id, in
     route.interrupted_turn = -1;
     route.status = RouteStatus::Active;
     route.reason = InterruptReason::None;
+    route.profit_multiplier = road_connected ? 1.5 : 1.0;
     ctx.trade.routes.push_back(route);
     record_trade_event(ctx.trade, route.id, turn, TradeEventType::Established, InterruptReason::None);
     return CommandResult::ok();
@@ -345,7 +383,8 @@ static void settle_active_routes(GameContext& ctx, std::vector<Kingdom>& kingdom
         route.last_flow = flow;
         route.last_active_turn = turn;
 
-        const double profit = route_profit(flow, ctx.trade);
+        const double raw_profit = route_profit(flow, ctx.trade);
+        double profit = raw_profit * route.profit_multiplier;
         payout[from.kingdom_id] += profit;
         if (to.kingdom_id != from.kingdom_id) payout[to.kingdom_id] += profit;
     }
@@ -395,6 +434,7 @@ void write_trade_snapshot(std::ostream& out, const TradeState& trade) {
             << " " << route.last_flow.food
             << " " << route.last_flow.metal
             << " " << route.last_flow.wood
+            << " " << route.profit_multiplier
             << "\n";
     }
     for (const auto& ev : trade.events) {

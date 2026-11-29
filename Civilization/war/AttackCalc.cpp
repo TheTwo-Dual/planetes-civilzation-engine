@@ -24,6 +24,10 @@ double compute_attack_power(const CombatInputs& in) {
     // 距离衰减：距离首都越远，攻击力越低
     double dist_atk = std::sqrt((in.tile_x - in.attacker_capital_x) * (in.tile_x - in.attacker_capital_x) +
                                 (in.tile_y - in.attacker_capital_y) * (in.tile_y - in.attacker_capital_y));
+    // S2: Roads reduce distance penalty by halving effective distance
+    if (in.road) {
+        dist_atk *= 0.5;
+    }
     double dist_penalty = 1.0 / (1.0 + dist_atk / kBalanceDefinitions.at(BalanceKey::DISTANCE_PENALTY_FACTOR));
     atk_power *= dist_penalty;
 
