@@ -205,6 +205,23 @@ void Kingdom::update_cached_effects(GameContext& ctx) {
     // ÅÑÂÒ·çÏÕ£ºÎÄÃ÷Ô½µÍ£¬·çÏÕÔ½¸ß£¨ÏµÊı´óÓÚ1£©
     mods.rebellion_risk_mod *= 1.0 + (1.0 - civilization.effect_mod) * 0.5;  // µ±civ_effect_mod=0.5Ê±£¬·çÏÕ=1.25£»=1.0Ê±£¬·çÏÕ=1.0£»=1.5Ê±£¬·çÏÕ=0.75
     mods.maintenance_mod *= civilization.effect_mod;    // Î¬»¤·ÑÊÜÎÄÃ÷Ó°Ïì
+    // æ”¿ç­–ï¼šé‡å•†ä¸»ä¹‰ã€æˆ˜äº‰é¢†ä¸»ã€å¯è’™
+    auto it = ctx.kingdom_policies.find(id);
+    if (it != ctx.kingdom_policies.end()) {
+        switch (it->second) {
+            case Policy::MERCHANT:
+                mods.food_mod *= 0.9;  // -10% ç²®é£Ÿäº§å‡º
+                mods.gold_mod *= 1.3;  // +30% è´¸æ˜“ç¨æ”¶
+                break;
+            case Policy::WAR_LORD:
+                mods.maintenance_mod *= 0.8; // -20% å†›é˜Ÿç»´æŠ¤è´¹
+                mods.population_cap_mod *= 1.2; // +20% äººå£ä¸Šé™
+                break;
+            case Policy::ENLIGHTENED:
+                mods.research_mod *= 1.3; // +30% ç§‘ç ”ç‚¹
+                break;
+        }
+    }
     // Í¬²½±êÇ©£º±éÀúËùÓĞÒÑÓµÓĞ¿Æ¼¼£¬½« UNLOCK_FLAG Ğ§¹ûÖĞµÄ tag ¼ÓÈë¼¯ºÏ£¨¼¯ºÏ×Ô¶¯È¥ÖØ£©
     for (TechID tid : tech.owned) {
         for (const TechNode& tech : globalTechPool) {

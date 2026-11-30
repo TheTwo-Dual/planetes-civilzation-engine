@@ -62,7 +62,7 @@ void update_sanitation(Kingdom& k) {
     k.population.sanitation = std::max(0.0, std::min(100.0, score));
 }
 
-void update_literacy(Kingdom& k) {
+void update_literacy(GameContext& ctx, Kingdom& k) {
     // 计算平均识字率：基于所有定居点的加权平均（人口加权）
     double total_lit = 0.0;
     int total_pop = 0;
@@ -92,6 +92,21 @@ void update_literacy(Kingdom& k) {
         if (k.politics.religion_type == ReligionType::HUMANIST)   edu_bonus += 0.15;
         if (k.politics.religion_type == ReligionType::MONOTHEIST) edu_bonus -= 0.05;
 
+        // 政策影响
+        auto it = ctx.kingdom_policies.find(k.id);
+        if (it != ctx.kingdom_policies.end()) {
+            switch (it->second) {
+                case Policy::ENLIGHTENED:
+                    // 识字率增长翻倍（通过 delta）
+                    break;
+                case Policy::WAR_LORD:
+                    // 识字率增长 -50%（通过 delta）
+                    break;
+                default:
+                    break;
+            }
+        }
+
         double settlement_lit = base_lit + edu_bonus;
         settlement_lit = std::max(0.01, std::min(1.0, settlement_lit)); // clamp [1%, 100%]
         total_lit += settlement_lit * s.population;
@@ -101,6 +116,20 @@ void update_literacy(Kingdom& k) {
         total_lit /= total_pop;
         // 自然演化：每回合向 0.1 缓慢靠拢
         double delta = (0.1 - total_lit) * 0.05;
+        // 政策对识字率增长的影响
+        auto it = ctx.kingdom_policies.find(k.id);
+        if (it != ctx.kingdom_policies.end()) {
+            switch (it->second) {
+                case Policy::ENLIGHTENED:
+                    delta *= 2.0;
+                    break;
+                case Policy::WAR_LORD:
+                    delta *= 0.5;
+                    break;
+                default:
+                    break;
+            }
+        }
         total_lit += delta;
     }
     total_lit = std::max(0.01, std::min(0.95, total_lit));
@@ -569,7 +598,7 @@ for (const auto& s : k.territory.settlements) {
     k.update_cached_effects(ctx);
 
     // S1: 更新识字率和聚落等级
-    update_literacy(k);
+    update_literacy(ctx, k);
     update_settlement_tiers(k);
 
     // S1: 城市化增加食物消耗

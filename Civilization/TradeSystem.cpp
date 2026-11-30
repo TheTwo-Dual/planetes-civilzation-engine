@@ -5,11 +5,13 @@
 #include <cstddef>
 #include <fstream>
 #include <ostream>
+#include <sstream>
 #include <unordered_map>
 #include <vector>
 
 #include "Constants.h"
 #include "Enums.h"
+#include "Common.h"
 #include "contracts/ContractAdapters.h"
 
 // Static helper: check if two positions are connected via roads.
@@ -333,6 +335,51 @@ static double step_market_price(double current, double base, double target) {
 }
 
 void update_market_prices(GameContext& ctx, const std::vector<Kingdom>& kingdoms) {
+    // 每 50 回合评估市场周期
+    if (ctx.next_market_cycle_turn <= 0) {
+        // 计算全球供给和需求
+        double total_supply = 0.0;
+        double total_demand = 0.0;
+        // 来自贸易品生产
+        for (const auto& kv : ctx.trade.records) {
+            const SettlementRecord& r = kv.second;
+            if (r.fallen_turn >= 0) continue;
+            total_supply += r.production.food;
+            total_supply += r.production.metal;
+            total_supply += r.production.wood;
+        }
+        // 需求：总人口
+        for (const auto& k : kingdoms) {
+            if (!k.alive) continue;
+            total_demand += k.total_population();
+        }
+        // 决定市场周期
+        MarketCycle next_cycle = MarketCycle::BALANCED;
+        if (total_supply < total_demand * 0.8) {
+            next_cycle = MarketCycle::SELLERS;
+        } else if (total_supply > total_demand * 1.2) {
+            next_cycle = MarketCycle::BUYERS;
+        }
+        if (next_cycle != ctx.market_cycle) {
+            ctx.market_cycle = next_cycle;
+            // 记录事件
+            std::ostringstream oss;
+            if (ctx.market_cycle == MarketCycle::SELLERS) {
+                oss << "全球经济进入卖方市场（物资紧缺），物价高企，生产国占据主导。";
+            } else if (ctx.market_cycle == MarketCycle::BUYERS) {
+                oss << "全球经济进入买方市场（产能过剩），物价低迷，消费国占据主导。";
+            }
+            if (!oss.str().empty()) {
+                EventRecord event(ctx.next_market_cycle_turn, format_time(ctx.next_market_cycle_turn), EventType::ECONOMIC, -1, oss.str(), true);
+                ctx.globalEventLog.push_back(event);
+            }
+        }
+        ctx.next_market_cycle_turn = 50;
+    } else {
+        ctx.next_market_cycle_turn--;
+    }
+
+    // -- 原有的价格更新逻辑 --
     double demand = 0.0;
     for (const auto& k : kingdoms) {
         if (!k.alive) continue;
@@ -372,6 +419,9 @@ static void add_trade_gold(Kingdom& k, double amount) {
 }
 
 static void settle_active_routes(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn) {
+    double cycle_mod = 1.0;
+    if (ctx.market_cycle == MarketCycle::SELLERS) cycle_mod = 2.0;
+    else if (ctx.market_cycle == MarketCycle::BUYERS) cycle_mod = 0.5;
     std::unordered_map<int, double> payout;
     for (auto& route : ctx.trade.routes) {
         if (route.status != RouteStatus::Active) continue;
@@ -389,7 +439,7 @@ static void settle_active_routes(GameContext& ctx, std::vector<Kingdom>& kingdom
         route.last_active_turn = turn;
 
         const double raw_profit = route_profit(flow, ctx.trade);
-        double profit = raw_profit * route.profit_multiplier;
+        double profit = raw_profit * route.profit_multiplier * cycle_mod;
         payout[from.kingdom_id] += profit;
         if (to.kingdom_id != from.kingdom_id) payout[to.kingdom_id] += profit;
     }
@@ -457,6 +507,33 @@ void write_trade_file(const GameContext& ctx, const std::string& dir) {
     write_trade_snapshot(out, ctx.trade);
 }
 
+static void apply_market_cycle_effects(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn) {
+    if (ctx.market_cycle == MarketCycle::SELLERS) {
+        for (auto& k : kingdoms) {
+            if (!k.alive) continue;
+            int pop = k.total_population();
+            double food_needed = pop * 0.5;
+            if (k.population.food < food_needed) {
+                k.population.food = 0;
+                k.politics.stability -= 5.0;
+                EventRecord event(turn, format_time(turn), EventType::DISASTER, k.id,
+                                 k.name + "因卖方市场导致饥荒!", false);
+                ctx.globalEventLog.push_back(event);
+            }
+        }
+    } else if (ctx.market_cycle == MarketCycle::BUYERS) {
+        for (auto& k : kingdoms) {
+            if (!k.alive) continue;
+            if (k.economy.gold < 100.0 && k.politics.stability > 40.0) {
+                k.politics.stability -= 5.0;
+                EventRecord event(turn, format_time(turn), EventType::ECONOMIC, k.id,
+                                 k.name + "因买方市场导致贸易收入锐减!", false);
+                ctx.globalEventLog.push_back(event);
+            }
+        }
+    }
+}
+
 static void maybe_match_routes(GameContext& ctx, int turn, bool production_updated) {
     if ((turn % TradeBalance::kMatchInterval != 0) && !production_updated) return;
 
@@ -494,4 +571,5 @@ void update_trade(GameContext& ctx, std::vector<Kingdom>& kingdoms,
     maybe_match_routes(ctx, turn, production_updated);
     update_market_prices(ctx, kingdoms);
     settle_active_routes(ctx, kingdoms, turn);
+    apply_market_cycle_effects(ctx, kingdoms, turn);
 }

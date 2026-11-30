@@ -1,6 +1,6 @@
 // ============================================================
 // OutputSystem.h - OutputSystem
-// ²ð·Ö×ÔÎÄÃ÷Ä£ÄâÆ÷ 2.0.0£¨C++14£©£¬ÁãÂß¼­±ä¸ü
+// ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä£ï¿½ï¿½ï¿½ï¿½ 2.0.0ï¿½ï¿½C++14ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ß¼ï¿½ï¿½ï¿½ï¿½
 // ============================================================
 #ifndef CIVILIZATION_OUTPUTSYSTEM_H
 #define CIVILIZATION_OUTPUTSYSTEM_H
@@ -19,8 +19,8 @@ double political_rating(const Kingdom& k);
 void write_kingdom_file(GameContext& ctx, const Kingdom& k, const std::string& dir);
 void write_fallen_kingdoms_file(const std::vector<Kingdom>& all_kingdoms,
                                 const std::string& dir);
-void write_international_events_file(const std::vector<EventRecord>& events,
-                                      const std::string& dir);
+void write_international_events_file(GameContext& ctx, const std::vector<EventRecord>& events,
+                                       const std::string& dir);
 void write_roads_file(GameContext& ctx, const std::vector<Kingdom>& kingdoms, const std::string& dir);
 void write_territory_file(const std::vector<Kingdom>& kingdoms, const std::string& dir);
 void write_history_file(const std::vector<EventRecord>& events, const std::string& dir);

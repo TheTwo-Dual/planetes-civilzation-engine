@@ -207,6 +207,16 @@ void write_kingdom_file(GameContext& ctx, const Kingdom& k, const std::string& d
     out << "�������: " << k.territory.tiles.size() << " �� ("
         << k.territory.tiles.size() * AREA_PER_TILE_KM2 << " km2)\n";
     out << "人口总数: " << k.total_population() << "\n";
+    auto it = ctx.kingdom_policies.find(k.id);
+    if (it != ctx.kingdom_policies.end()) {
+        const char* policy_str = "无";
+        switch (it->second) {
+            case Policy::MERCHANT: policy_str = "重商主义"; break;
+            case Policy::WAR_LORD: policy_str = "耕战体制"; break;
+            case Policy::ENLIGHTENED: policy_str = "启蒙法令"; break;
+        }
+        out << "法令政策: " << policy_str << "\n";
+    }
     // S2: 道路基础设施
     {
         int road_miles = k.road_tiles.size();
@@ -320,14 +330,20 @@ void write_fallen_kingdoms_file(const std::vector<Kingdom>& all_kingdoms, const 
     out << "========================================\n";
     out.close();
 }
-void write_international_events_file(const std::vector<EventRecord>& events, const std::string& dir) {
+void write_international_events_file(GameContext& ctx, const std::vector<EventRecord>& events, const std::string& dir) {
     std::string filename = dir + "/international.txt";
     MultiFileStream out(dir, "international");
     if (!out.ok()) {
-        std::cerr << "�޷������ļ�: " << filename << std::endl;
+        std::cerr << "无法输出文件: " << filename << std::endl;
         return;
     }
-    out << "========================================\n[�����¼���¼]\n========================================\n";
+    out << "========================================\n[国际事件日志]\n========================================\n";
+    // 输出市场周期
+    out << "  => 市场周期: ";
+    if (ctx.market_cycle == MarketCycle::SELLERS) out << "卖方市场（物资紧缺）";
+    else if (ctx.market_cycle == MarketCycle::BUYERS) out << "买方市场（产能过剩）";
+    else out << "平衡";
+    out << "\n";
     for (const auto& ev : events) {
         if (!ev.is_international) continue;
         out << "[" << ev.turn << "] " << ev.timestamp << " ����: ";

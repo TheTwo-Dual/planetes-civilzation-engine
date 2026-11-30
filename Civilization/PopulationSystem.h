@@ -13,7 +13,7 @@
 
 void distribute_garrison(Kingdom& k);
 void update_sanitation(Kingdom& k);
-void update_literacy(Kingdom& k);
+void update_literacy(GameContext& ctx, Kingdom& k);
 void update_settlement_tiers(Kingdom& k);
 void grow_population(GameContext& ctx, Kingdom& k, int turn);
 void remove_deserted_settlements(GameContext& ctx, Kingdom& k);

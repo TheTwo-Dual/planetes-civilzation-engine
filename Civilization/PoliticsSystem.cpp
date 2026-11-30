@@ -107,7 +107,7 @@ void update_religion(GameContext& ctx, Kingdom& k, int turn) {
             k.politics.has_heresy = true;
             k.politics.stability = std::max(MIN_STABILITY, k.politics.stability - 10.0);
             std::ostringstream oss;
-            oss << k.name << " ÄÚ²¿±¬·¢×Ú½ÌÒì¶ËÔË¶¯£¬Éç»áÏÝÈë¶¯µ´£¡";
+            oss << k.name << " ï¿½Ú²ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ú½ï¿½ï¿½ï¿½ï¿½ï¿½Ë¶ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ë¶¯ï¿½ï¿½ï¿½ï¿½";
             EventRecord event(turn, format_time(turn), EventType::RELIGIOUS, k.id, oss.str(), false);
             ctx.globalEventLog.push_back(event);
         }
@@ -121,6 +121,12 @@ void update_classes(GameContext& ctx, Kingdom& k, int turn) {
     drift(k.politics.noble_power);
     drift(k.politics.merchant_power);
     drift(k.politics.clergy_power);
+
+    // æ”¿ç­–ï¼šå¯è’™æ³•ä»¤ï¼šè´µæ—æƒåŠ›æ¯å›žåˆ -2
+    auto it = ctx.kingdom_policies.find(k.id);
+    if (it != ctx.kingdom_policies.end() && it->second == Policy::ENLIGHTENED) {
+        k.politics.noble_power -= 2.0;
+    }
 
     switch (k.politics.gov_type) {
     case GovernmentType::FEUDAL:
@@ -170,9 +176,9 @@ void update_classes(GameContext& ctx, Kingdom& k, int turn) {
 
     struct Cand { SocialClass cls; double* power; const char* name; };
     Cand cands[3] = {
-        {SocialClass::NOBLES, &k.politics.noble_power, "¹ó×å"},
-        {SocialClass::MERCHANTS, &k.politics.merchant_power, "ÉÌÈË"},
-        {SocialClass::CLERGY, &k.politics.clergy_power, "½ÌÊ¿"},
+        {SocialClass::NOBLES, &k.politics.noble_power, "ï¿½ï¿½ï¿½ï¿½"},
+        {SocialClass::MERCHANTS, &k.politics.merchant_power, "ï¿½ï¿½ï¿½ï¿½"},
+        {SocialClass::CLERGY, &k.politics.clergy_power, "ï¿½ï¿½Ê¿"},
     };
     for (int i = 0; i < 3; ++i) {
         if (*cands[i].power <= 80.0) continue;
@@ -192,7 +198,7 @@ void update_classes(GameContext& ctx, Kingdom& k, int turn) {
         ctx.eventQueue.push(ev);
 
         std::ostringstream oss;
-        oss << k.name << " ·¢Éú½×¼¶³åÍ»£¬" << cands[i].name << "ÊÆÁ¦¹ý´ó£¬Òý·¢Éç»á¶¯µ´£¡";
+        oss << k.name << " ï¿½ï¿½ï¿½ï¿½ï¿½×¼ï¿½ï¿½ï¿½Í»ï¿½ï¿½" << cands[i].name << "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½á¶¯ï¿½ï¿½ï¿½ï¿½";
         EventRecord event(turn, format_time(turn), EventType::POLITICAL, k.id, oss.str(), false);
         ctx.globalEventLog.push_back(event);
 
@@ -208,7 +214,7 @@ void update_stability(GameContext& ctx, Kingdom& k, const WorldData& world, int 
         k.politics.tax_rate += 0.05;
     }
 
-    // 1. Ê³Îï/ÈË¿Ú±È
+    // 1. Ê³ï¿½ï¿½/ï¿½Ë¿Ú±ï¿½
     int total_pop = k.total_population();
     if (total_pop > 0) {
         double food_per_pop = k.population.food / total_pop;
@@ -222,7 +228,7 @@ void update_stability(GameContext& ctx, Kingdom& k, const WorldData& world, int 
         }
     }
 
-    // 2. Õ½ÕùÊýÁ¿³Í·££¨Ô­£©
+    // 2. Õ½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Í·ï¿½ï¿½ï¿½Ô­ï¿½ï¿½
     int active_wars = 0;
     for (size_t i = 0; i < static_cast<size_t>(war.kingdom_count()); ++i) {
         if (i == static_cast<size_t>(k.id)) continue;
@@ -233,27 +239,27 @@ void update_stability(GameContext& ctx, Kingdom& k, const WorldData& world, int 
     double war_pen_scale = (k.politics.gov_type == GovernmentType::DEMOCRACY) ? 2.0 : 1.0;
     adjustment -= active_wars * kBalanceDefinitions.at(BalanceKey::STABILITY_WAR_PENALTY) * war_pen_scale;
 
-    // ===== ÐÂÔö£ºÕ½Õù³ÖÐøÊ±¼äÆ£ÀÍ =====
+    // ===== ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Õ½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ê±ï¿½ï¿½Æ£ï¿½ï¿½ =====
     if (k.war.timer > 0) {
         double war_exhaustion = std::min(20.0, k.war.timer * kBalanceDefinitions.at(BalanceKey::WAR_STABILITY_DECAY));
         adjustment -= war_exhaustion * war_pen_scale;
     }
 
-    // 3. Ë°ÂÊ³Í·£
+    // 3. Ë°ï¿½Ê³Í·ï¿½
     if (k.politics.tax_rate > kBalanceDefinitions.at(BalanceKey::STABILITY_TAX_THRESHOLD)) {
         double excess = k.politics.tax_rate - kBalanceDefinitions.at(BalanceKey::STABILITY_TAX_THRESHOLD);
         adjustment -= excess * kBalanceDefinitions.at(BalanceKey::STABILITY_TAX_PENALTY);
     }
 
-    // 4. ÈË¿Ú¹æÄ£Ñ¹Á¦
+    // 4. ï¿½Ë¿Ú¹ï¿½Ä£Ñ¹ï¿½ï¿½
     if (total_pop > 500) {
         adjustment -= 5.0;
     }
 
-    // 5. ÎÄÃ÷µÈ¼¶¼Ó³É
+    // 5. ï¿½ï¿½ï¿½ï¿½ï¿½È¼ï¿½ï¿½Ó³ï¿½
     adjustment += k.civilization.level * 2.0;
 
-    // 6. µÀÂ·Á¬Í¨¼Ó³É£¨ÈôÆôÓÃµÀÂ·£©
+    // 6. ï¿½ï¿½Â·ï¿½ï¿½Í¨ï¿½Ó³É£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ãµï¿½Â·ï¿½ï¿½
     if (FeatureToggle::ROADS) {
         int connected = 0;
         for (const auto& s : k.territory.settlements) {
@@ -265,7 +271,7 @@ void update_stability(GameContext& ctx, Kingdom& k, const WorldData& world, int 
         adjustment += std::min(5.0, static_cast<double>(connected));
     }
 
-    // 7. ½¨ÖþºÍ¿Æ¼¼Ö±½ÓÎÈ¶¨ÐÔÐ§¹û
+    // 7. ï¿½ï¿½ï¿½ï¿½ï¿½Í¿Æ¼ï¿½Ö±ï¿½ï¿½ï¿½È¶ï¿½ï¿½ï¿½Ð§ï¿½ï¿½
     for (const auto& s : k.territory.settlements) {
         for (BuildingType bt : s.buildings) {
             for (const auto& bd : globalBuildingData) {
@@ -293,11 +299,11 @@ void update_stability(GameContext& ctx, Kingdom& k, const WorldData& world, int 
         }
     }
 
-    // 8. ÅÑÂÒ·çÏÕÐÞÕý
+    // 8. ï¿½ï¿½ï¿½Ò·ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
     adjustment += (1.0 - k.mods.rebellion_risk_mod) * 10.0;
 
-    // ===== ÑáÕ½Öµ¶ÔÎÈ¶¨¶ÈµÄ·´À¡ =====
-    // ¼ÆËã¸ÃÍõ¹úµ±Ç°²ÎÓëµÄËùÓÐÕ½ÕùµÄÑáÕ½Öµ×ÜºÍ
+    // ===== ï¿½ï¿½Õ½Öµï¿½ï¿½ï¿½È¶ï¿½ï¿½ÈµÄ·ï¿½ï¿½ï¿½ =====
+    // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ç°ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Õ½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Õ½Öµï¿½Üºï¿½
     double total_exhaustion = 0.0;
     int war_count = 0;
     for (size_t j = 0; j < static_cast<size_t>(war.kingdom_count()); ++j) {
@@ -309,7 +315,7 @@ void update_stability(GameContext& ctx, Kingdom& k, const WorldData& world, int 
     }
     if (war_count > 0) {
         double avg_exhaustion = total_exhaustion / war_count;
-        // ÑáÕ½ÖµÃ¿µã¿Û³ý0.01ÎÈ¶¨¶È£¬×î¸ßÃ¿»ØºÏ¿Û³ý2µã
+        // ï¿½ï¿½Õ½ÖµÃ¿ï¿½ï¿½Û³ï¿½0.01ï¿½È¶ï¿½ï¿½È£ï¿½ï¿½ï¿½ï¿½Ã¿ï¿½ØºÏ¿Û³ï¿½2ï¿½ï¿½
         double stab_penalty = std::min(2.0, avg_exhaustion * 0.01);
         adjustment -= stab_penalty;
     }
@@ -318,7 +324,7 @@ void update_stability(GameContext& ctx, Kingdom& k, const WorldData& world, int 
     if (adjustment > 0) adjustment *= (1.0 + (k.politics.cohesion - 50.0) * kBalanceDefinitions.at(BalanceKey::COHESION_STABILITY_RECOVERY_MOD));
     if (adjustment < 0) adjustment *= (1.0 + (50.0 - k.politics.cohesion) * kBalanceDefinitions.at(BalanceKey::COHESION_STABILITY_RECOVERY_MOD));
 
-    // Ó¦ÓÃµ÷ÕûÁ¿
+    // Ó¦ï¿½Ãµï¿½ï¿½ï¿½ï¿½ï¿½
     k.politics.stability = std::max(MIN_STABILITY, std::min(MAX_STABILITY, k.politics.stability + adjustment));
     if (k.politics.has_heresy) {
         k.politics.stability = std::max(MIN_STABILITY, k.politics.stability - 2.0);
@@ -340,7 +346,7 @@ void handle_rebellion(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdo
         base_prob *= kBalanceDefinitions.at(BalanceKey::HAPPINESS_REBELLION_PROB_MULTIPLIER);
     }
     if (k.politics.stability < kBalanceDefinitions.at(BalanceKey::REBELLION_STABILITY_THRESHOLD)) {
-        base_prob *= 1.5; // ¿ÉÔÙ¶¨Òå³£Á¿£¬µ«´Ë´¦±£Áô
+        base_prob *= 1.5; // ï¿½ï¿½ï¿½Ù¶ï¿½ï¿½å³£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ë´ï¿½ï¿½ï¿½ï¿½ï¿½
     }
     base_prob = std::min(1.0, base_prob);
     if (k.politics.cohesion < 50.0) base_prob += (50.0 - k.politics.cohesion) * kBalanceDefinitions.at(BalanceKey::COHESION_REBELLION_PROB_MOD);
@@ -348,7 +354,7 @@ void handle_rebellion(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdo
     base_prob = std::min(0.5, std::max(0.01, base_prob));
     if (prob(ctx.global_rng) >= base_prob) return;
 
-    // ÊÕ¼¯·ÇÊ×¶¼¾Ó×¡Çø
+    // ï¿½Õ¼ï¿½ï¿½ï¿½ï¿½×¶ï¿½ï¿½ï¿½×¡ï¿½ï¿½
     std::vector<int> non_capital_indices;
     for (size_t i = 0; i < k.territory.settlements.size(); ++i) {
         if (!k.territory.settlements[i].is_capital) {
@@ -365,35 +371,35 @@ void handle_rebellion(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdo
     int rebel_pop = rebel_sett.population;
     int old_kingdom_id = k.id;
 
-    // ÅÑ¾ü½¨¹ú£ºÒÔÅÑ¾ü³ÇÎªÊ×¶¼´´½¨ÐÂ¹ú¼Ò£¬²¢À©ÈÝ¾ØÕó
+    // ï¿½Ñ¾ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ñ¾ï¿½ï¿½ï¿½Îªï¿½×¶ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Â¹ï¿½ï¿½Ò£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ý¾ï¿½ï¿½ï¿½
     if (static_cast<int>(kingdoms.size()) >= MAX_KINGDOM_COUNT) return;
     int new_id = create_kingdom(ctx, kingdoms, world, rebel_pos.x, rebel_pos.y, turn);
     ctx.resize_matrices(kingdoms.size());
 
-    // À©ÈÝºóÖØÐÂ¶¨Î»Ä¸¹úÓëÐÂ¹ú
+    // ï¿½ï¿½ï¿½Ýºï¿½ï¿½ï¿½ï¿½Â¶ï¿½Î»Ä¸ï¿½ï¿½ï¿½ï¿½ï¿½Â¹ï¿½
     Kingdom& mother = kingdoms[old_kingdom_id];
     Kingdom& rebel_kingdom = kingdoms[new_id];
 
-    // ×ªÒÆÅÑ¾ü³Ç£ºÈË¿Ú±£Áô 80%£¬ÎÈ¶¨¶ÈÉèÎª 50
+    // ×ªï¿½ï¿½ï¿½Ñ¾ï¿½ï¿½Ç£ï¿½ï¿½Ë¿Ú±ï¿½ï¿½ï¿½ 80%ï¿½ï¿½ï¿½È¶ï¿½ï¿½ï¿½ï¿½ï¿½Îª 50
     int transferred_pop = std::max(Balance::MIN_SETTLEMENT_POP, rebel_pop * 80 / 100);
     rebel_kingdom.territory.settlements[0].population = transferred_pop;
     rebel_kingdom.territory.settlements[0].init_age_groups(transferred_pop, ctx);
     rebel_kingdom.politics.stability = 50.0;
 
-    // ´ÓÄ¸¹úÒÆ³ýÅÑ¾ü³Ç¶¨¾Óµã¼°ÖÐÐÄ¸ñ
+    // ï¿½ï¿½Ä¸ï¿½ï¿½ï¿½Æ³ï¿½ï¿½Ñ¾ï¿½ï¿½Ç¶ï¿½ï¿½Óµã¼°ï¿½ï¿½ï¿½Ä¸ï¿½
     int center_idx = linear_index(rebel_pos.x, rebel_pos.y, WORLD_WIDTH);
     mother.territory.tiles.erase(center_idx);
     mother.territory.settlements.erase(mother.territory.settlements.begin() + idx);
 
-    // Ä¸¹ú¾ü¶ÓËðÊ§¡¢ÎÈ¶¨¶È»ØÉý
+    // Ä¸ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ê§ï¿½ï¿½ï¿½È¶ï¿½ï¿½È»ï¿½ï¿½ï¿½
     mother.military.infantry = std::max(0.0, mother.military.infantry - 10.0);
     mother.politics.stability = std::min(MAX_STABILITY, mother.politics.stability + 15.0);
     mother.politics.cohesion = std::max(kBalanceDefinitions.at(BalanceKey::COHESION_MIN),
                                         mother.politics.cohesion - kBalanceDefinitions.at(BalanceKey::COHESION_REBELLION_PENALTY));
 
-    // ¼ÇÂ¼ÊÂ¼þ
+    // ï¿½ï¿½Â¼ï¿½Â¼ï¿½
     std::ostringstream oss;
-    oss << mother.name << " µÄ " << rebel_name << " Ðû²¼¶ÀÁ¢£¬¾ü·§½¨Á¢ÁË " << rebel_kingdom.name << "£¡";
+    oss << mother.name << " ï¿½ï¿½ " << rebel_name << " ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ " << rebel_kingdom.name << "ï¿½ï¿½";
     EventRecord event(turn, format_time(turn),
                       EventType::POLITICAL, mother.id, oss.str(), false,
                       rebel_pos.x, rebel_pos.y);
@@ -408,15 +414,15 @@ void check_revolution(GameContext& ctx, Kingdom& k, int turn, bool forced) {
         if (prob(ctx.global_rng) >= kBalanceDefinitions.at(BalanceKey::REVOLUTION_PROB)) return;
     }
 
-    // ===== ·½°¸Ò»£ºÉú³ÉÈ«ÐÂµÄ¹úÃû£¨ÖØÖÃ£© =====
-    k.name = generate_settlement_name(ctx, true) + "¹²ºÍ¹ú";
+    // ===== ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½È«ï¿½ÂµÄ¹ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ã£ï¿½ =====
+    k.name = generate_settlement_name(ctx, true) + "ï¿½ï¿½ï¿½Í¹ï¿½";
 
-    // ¾É¹úÍõÍËÎ»
+    // ï¿½É¹ï¿½ï¿½ï¿½ï¿½ï¿½Î»
     if (!k.ruler.history.empty()) {
         k.ruler.history.back().reign_end_turn = turn;
     }
 
-    // Éú³ÉÐÂ¹úÍõ
+    // ï¿½ï¿½ï¿½ï¿½ï¿½Â¹ï¿½ï¿½ï¿½
     std::array<double,5> old_personality = {{
             k.personality.aggression, k.personality.greed, k.personality.caution,
             k.personality.industriousness, k.personality.diplomacy
@@ -426,44 +432,44 @@ void check_revolution(GameContext& ctx, Kingdom& k, int turn, bool forced) {
     KingRecord new_record(k.ruler.name, turn);
     k.ruler.history.push_back(new_record);
 
-    // ÎÈ¶¨¶ÈÖØÖÃ¡¢¾ü¶ÓËðÊ§
+    // ï¿½È¶ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ã¡ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ê§
     k.politics.stability = 60.0;
     k.military.infantry *= 0.8;
 
-    // ¼ÇÂ¼ÊÂ¼þ
+    // ï¿½ï¿½Â¼ï¿½Â¼ï¿½
     std::ostringstream oss;
-    oss << k.name << " ±¬·¢¸ïÃü£¡¾ÉÍõ±»ÍÆ·­£¬ÐÂÍõ " << k.ruler.name << " ¼´Î»¡£";
+    oss << k.name << " ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Æ·ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ " << k.ruler.name << " ï¿½ï¿½Î»ï¿½ï¿½";
     EventRecord event(turn, format_time(turn),
                       EventType::POLITICAL, k.id, oss.str(), false);
     ctx.globalEventLog.push_back(event);
     std::cout << "[" << turn << "] " << oss.str() << std::endl;
 }
 void check_king_death(GameContext& ctx, Kingdom& k, int turn) {
-    // ===== [ÐÞ¸Ä] ËÀÍö¸ÅÂÊ¼ÆËã£º¸üÃô¸Ð£¬ÇÒÔö¼ÓÄêÁäÉÏÏÞ =====
+    // ===== [ï¿½Þ¸ï¿½] ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ê¼ï¿½ï¿½ã£ºï¿½ï¿½ï¿½ï¿½ï¿½Ð£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ =====
     double death_prob = 0.0;
     
-    // »ù´¡ËÀÍö¸ÅÂÊËæÄêÁäÔö³¤£¨³¬¹ý 50 Ëêºó¼ÓËÙ£©
+    // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ 50 ï¿½ï¿½ï¿½ï¿½ï¿½Ù£ï¿½
     if (k.ruler.age > kBalanceDefinitions.at(BalanceKey::KING_DEATH_AGE_BASE)) {
         int age_over = k.ruler.age - kBalanceDefinitions.at(BalanceKey::KING_DEATH_AGE_BASE);
         death_prob += age_over * kBalanceDefinitions.at(BalanceKey::KING_DEATH_AGE_PER_YEAR);
     }
     
-    // ÄêÂõ¼Ó³É£º80 Ëêºó¶îÍâÔö¼ÓËÀÍö¸ÅÂÊ
+    // ï¿½ï¿½ï¿½ï¿½ï¿½Ó³É£ï¿½80 ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
     if (k.ruler.age > 80) {
-        death_prob += (k.ruler.age - 80) * 0.01; // Ã¿³¬ 80 Ëê +1%
+        death_prob += (k.ruler.age - 80) * 0.01; // Ã¿ï¿½ï¿½ 80 ï¿½ï¿½ +1%
     }
     
-    // Õ½Õù¼Ó³É£ºÕ½ÕùÆÚ¼äËÀÍö¸ÅÂÊÔö¼Ó
+    // Õ½ï¿½ï¿½ï¿½Ó³É£ï¿½Õ½ï¿½ï¿½ï¿½Ú¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
     if (k.war.timer > 0) {
         death_prob += kBalanceDefinitions.at(BalanceKey::KING_DEATH_WAR_BONUS);
     }
     
-    // ÎÈ¶¨¶ÈÓ°Ïì£ºÎÈ¶¨¶ÈµÍÓÚ 30 Ê±£¬¹úÍõËÀÍö·çÏÕÔö¼Ó£¨±»°µÉ±/Õþ±ä£©
+    // ï¿½È¶ï¿½ï¿½ï¿½Ó°ï¿½ì£ºï¿½È¶ï¿½ï¿½Èµï¿½ï¿½ï¿½ 30 Ê±ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ó£ï¿½ï¿½ï¿½ï¿½ï¿½É±/ï¿½ï¿½ï¿½ä£©
     if (k.politics.stability < 30.0) {
         death_prob += (30.0 - k.politics.stability) / 100.0 * 0.1;
     }
     
-    // ÏÞÖÆ×î´óËÀÍö¸ÅÂÊÎª 95%£¨±ÜÃâ±ØËÀ£©
+    // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Îª 95%ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
     death_prob = std::min(0.95, death_prob);
     
     std::uniform_real_distribution<double> prob(0.0, 1.0);
@@ -472,44 +478,44 @@ void check_king_death(GameContext& ctx, Kingdom& k, int turn) {
     int old_age = k.ruler.age;
     std::string old_name = k.ruler.name;
 
-    // ¾ÉÍõÍËÎ»
+    // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Î»
     if (!k.ruler.history.empty()) {
         k.ruler.history.back().reign_end_turn = turn;
     }
 
-    // Éú³ÉÐÂÍõ£¨ÄêÁäÖØÖÃÎª 18-40 Ëê£¬±ÈÔ­À´ÉÔ´ó£¬¸üÕæÊµ£©
+    // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Îª 18-40 ï¿½ê£¬ï¿½ï¿½Ô­ï¿½ï¿½ï¿½Ô´ó£¬¸ï¿½ï¿½ï¿½Êµï¿½ï¿½
     std::array<double,5> old_personality = {{
         k.personality.aggression, k.personality.greed, k.personality.caution,
         k.personality.industriousness, k.personality.diplomacy
     }};
     generate_new_king(ctx, k, old_personality, false);
     
-    // ÐÂÍõÄêÁäÉèÖÃÔÚ 18-40 ËêÖ®¼ä
+    // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ 18-40 ï¿½ï¿½Ö®ï¿½ï¿½
     std::uniform_int_distribution<int> age_dist(18, 40);
     k.ruler.age = age_dist(ctx.global_rng);
     
     KingRecord new_record(k.ruler.name, turn);
     k.ruler.history.push_back(new_record);
 
-    // ¿ÉÄÜ²úÉúÐÂÖ¸»Ó¹Ù£¨30% ¸ÅÂÊ£¬ÓëÔ­À´Ò»ÖÂ£©
+    // ï¿½ï¿½ï¿½Ü²ï¿½ï¿½ï¿½ï¿½ï¿½Ö¸ï¿½Ó¹Ù£ï¿½30% ï¿½ï¿½ï¿½Ê£ï¿½ï¿½ï¿½Ô­ï¿½ï¿½Ò»ï¿½Â£ï¿½
     std::uniform_real_distribution<double> cmd_prob(0.0, 1.0);
     if (cmd_prob(ctx.global_rng) < 0.3) {
         Commander new_cmd(generate_commander_name(ctx), 0.5, 0.5);
         k.military.commanders.push_back(new_cmd);
     }
 
-    // ¼ÇÂ¼ÊÂ¼þ
+    // ï¿½ï¿½Â¼ï¿½Â¼ï¿½
     std::ostringstream oss;
-    oss << k.name << " ¹úÍõ " << old_name << "£¨" << old_age << "Ëê£©¼Ý±À£¬"
-        << k.ruler.name << " ¼ÌÎ»¡£";
+    oss << k.name << " ï¿½ï¿½ï¿½ï¿½ " << old_name << "ï¿½ï¿½" << old_age << "ï¿½ê£©ï¿½Ý±ï¿½ï¿½ï¿½"
+        << k.ruler.name << " ï¿½ï¿½Î»ï¿½ï¿½";
     EventRecord event(turn, format_time(turn),
                       EventType::POLITICAL, k.id, oss.str(), false);
     ctx.globalEventLog.push_back(event);
     std::cout << "[" << turn << "] " << oss.str() << std::endl;
 }
 void update_civilization_level(GameContext& ctx, Kingdom& k, int turn) {
-    // ---------- 1. ¼ÆËãÎÄ»¯½¡¿µ¶È ----------
-    // ¸ÄÓÃ¸üÎÈ¶¨µÄÖ¸±ê£ºÎÄ»¯½¨ÖþÊýÁ¿¡¢¿Æ¼¼Ë®Æ½¡¢ÎÈ¶¨¶È¡¢ÈË¿Ú¹æÄ£µÈ
+    // ---------- 1. ï¿½ï¿½ï¿½ï¿½ï¿½Ä»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ----------
+    // ï¿½ï¿½ï¿½Ã¸ï¿½ï¿½È¶ï¿½ï¿½ï¿½Ö¸ï¿½ê£ºï¿½Ä»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Æ¼ï¿½Ë®Æ½ï¿½ï¿½ï¿½È¶ï¿½ï¿½È¡ï¿½ï¿½Ë¿Ú¹ï¿½Ä£ï¿½ï¿½
     int cultural_buildings = 0;
     for (const auto& s : k.territory.settlements) {
         for (BuildingType bt : s.buildings) {
@@ -521,40 +527,40 @@ void update_civilization_level(GameContext& ctx, Kingdom& k, int turn) {
             }
         }
     }
-    // ÎÄ»¯½¡¿µ¶È = ÎÄ»¯½¨ÖþÊý / (¶¨¾ÓµãÊý+1) µÄ¹±Ï× + ÎÈ¶¨¶È¹±Ï× + ¿Æ¼¼¹±Ï×
+    // ï¿½Ä»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ = ï¿½Ä»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ / (ï¿½ï¿½ï¿½Óµï¿½ï¿½ï¿½+1) ï¿½Ä¹ï¿½ï¿½ï¿½ + ï¿½È¶ï¿½ï¿½È¹ï¿½ï¿½ï¿½ + ï¿½Æ¼ï¿½ï¿½ï¿½ï¿½ï¿½
     double building_factor = std::min(1.0, cultural_buildings / (k.territory.settlements.size() * 2.0 + 1.0));
     double stability_factor = k.politics.stability / 100.0;  // 0~1
     double tech_factor = k.tech.level / MAX_TECH_LEVEL; // 0~1
-    // ÎÄ»¯½¡¿µ¶ÈÔÚ 0.2 ~ 1.8 Ö®¼ä
+    // ï¿½Ä»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ 0.2 ~ 1.8 Ö®ï¿½ï¿½
     double target_culture_health = 0.2 + 0.6 * building_factor + 0.4 * stability_factor + 0.3 * tech_factor;
     target_culture_health = std::max(0.2, std::min(1.8, target_culture_health));
     
-    // Æ½»¬±ä»¯£¨µ«ÈÔÈ»»á±ä»¯£¬²»»áºãÎª0.5£©
+    // Æ½ï¿½ï¿½ï¿½ä»¯ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½È»ï¿½ï¿½ä»¯ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Îª0.5ï¿½ï¿½
     k.civilization.health += (target_culture_health - k.civilization.health) * 0.05;
     k.civilization.health = std::max(0.1, std::min(2.0, k.civilization.health));
 
-    // ---------- 2. ¼ÆËãÎÄÃ÷µÈ¼¶µÄ»ù´¡·ÖÊý ----------
+    // ---------- 2. ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½È¼ï¿½ï¿½Ä»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ----------
     double base_score = 0.0;
-    base_score += k.civilization.health * 2.0;          // ÎÄ»¯¹±Ï×
-    base_score += k.tech.level * 0.3;              // ¿Æ¼¼¹±Ï×
-    base_score += (k.politics.stability / 100.0) * 1.5;      // ÎÈ¶¨¶È¹±Ï×
+    base_score += k.civilization.health * 2.0;          // ï¿½Ä»ï¿½ï¿½ï¿½ï¿½ï¿½
+    base_score += k.tech.level * 0.3;              // ï¿½Æ¼ï¿½ï¿½ï¿½ï¿½ï¿½
+    base_score += (k.politics.stability / 100.0) * 1.5;      // ï¿½È¶ï¿½ï¿½È¹ï¿½ï¿½ï¿½
     int pop = k.total_population();
-    base_score += std::min(1.0, pop / 200.0) * 0.8; // ÈË¿Ú¹±Ï×
-    base_score += std::min(1.0, k.territory.tiles.size() / 100.0) * 0.3; // ÁìÍÁ¹±Ï×
+    base_score += std::min(1.0, pop / 200.0) * 0.8; // ï¿½Ë¿Ú¹ï¿½ï¿½ï¿½
+    base_score += std::min(1.0, k.territory.tiles.size() / 100.0) * 0.3; // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 
-    // ---------- 3. ¼ÆËãÉý¼¶/½µ¼¶ãÐÖµ ----------
+    // ---------- 3. ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½/ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Öµ ----------
     double upgrade_threshold = kBalanceDefinitions.at(BalanceKey::CIV_LEVEL_BASE_UPGRADE_COST) + 
                                 k.civilization.level * kBalanceDefinitions.at(BalanceKey::CIV_LEVEL_PER_LEVEL_INCREMENT);
-    double downgrade_threshold = upgrade_threshold; // ½µ¼¶ãÐÖµÓëÉý¼¶ãÐÖµÏàÍ¬£¬µ«±È½Ï·½Ê½²»Í¬
+    double downgrade_threshold = upgrade_threshold; // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Öµï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Öµï¿½ï¿½Í¬ï¿½ï¿½ï¿½ï¿½ï¿½È½Ï·ï¿½Ê½ï¿½ï¿½Í¬
 
-    // ---------- 4. ´¦ÀíÉý¼¶ ----------
+    // ---------- 4. ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ----------
     if (k.civilization.level < MAX_CIVILIZATION_LEVEL) {
-        // Ö»ÓÐÎÈ¹ÌÆÚ½áÊøÇÒ³¬³öãÐÖµ×ã¹»¶à²ÅÉý¼¶
+        // Ö»ï¿½ï¿½ï¿½È¹ï¿½ï¿½Ú½ï¿½ï¿½ï¿½ï¿½Ò³ï¿½ï¿½ï¿½ï¿½ï¿½Öµï¿½ã¹»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
         if (k.civilization.downgrade_timer == 0 && base_score > upgrade_threshold + kBalanceDefinitions.at(BalanceKey::CIV_LEVEL_UPGRADE_THRESHOLD_OFFSET)) {
             k.civilization.level++;
             k.civilization.decline_timer = 0;
-            k.civilization.upgrade_timer = kBalanceCounts.at(BalanceCountKey::CIV_LEVEL_STABILIZE_TURNS); // ½øÈëÉý¼¶ÎÈ¹ÌÆÚ
-            k.civilization.downgrade_timer = 0; // Çå³ý½µ¼¶ÎÈ¹ÌÆÚ
+            k.civilization.upgrade_timer = kBalanceCounts.at(BalanceCountKey::CIV_LEVEL_STABILIZE_TURNS); // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½È¹ï¿½ï¿½ï¿½
+            k.civilization.downgrade_timer = 0; // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½È¹ï¿½ï¿½ï¿½
             GameContext::InternalEvent ev;
             ev.type = InternalEventType::CIVILIZATION_UPGRADE;
             ev.kingdom_id = k.id;
@@ -567,16 +573,16 @@ void update_civilization_level(GameContext& ctx, Kingdom& k, int turn) {
         }
     }
 
-    // ---------- 5. ´¦Àí½µ¼¶ ----------
+    // ---------- 5. ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ----------
     if (k.civilization.level > 0) {
-        // Ö»ÓÐÎÈ¹ÌÆÚ½áÊøÇÒµÍÓÚãÐÖµ×ã¹»¶à²Å½µ¼¶£¨ÐèÒªÁ¬ÐøµÍÓÚãÐÖµ£©
+        // Ö»ï¿½ï¿½ï¿½È¹ï¿½ï¿½Ú½ï¿½ï¿½ï¿½ï¿½Òµï¿½ï¿½ï¿½ï¿½ï¿½Öµï¿½ã¹»ï¿½ï¿½Å½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Òªï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Öµï¿½ï¿½
         if (k.civilization.upgrade_timer == 0 && base_score < downgrade_threshold - kBalanceDefinitions.at(BalanceKey::CIV_LEVEL_DOWNGRADE_THRESHOLD_OFFSET)) {
             k.civilization.decline_timer++;
-            if (k.civilization.decline_timer > 5) { // Á¬Ðø5»ØºÏµÍÓÚãÐÖµ²Å½µ¼¶
+            if (k.civilization.decline_timer > 5) { // ï¿½ï¿½ï¿½ï¿½5ï¿½ØºÏµï¿½ï¿½ï¿½ï¿½ï¿½Öµï¿½Å½ï¿½ï¿½ï¿½
                 k.civilization.level--;
                 k.civilization.decline_timer = 0;
-                k.civilization.downgrade_timer = kBalanceCounts.at(BalanceCountKey::CIV_LEVEL_STABILIZE_TURNS); // ½øÈë½µ¼¶ÎÈ¹ÌÆÚ
-                k.civilization.upgrade_timer = 0; // Çå³ýÉý¼¶ÎÈ¹ÌÆÚ
+                k.civilization.downgrade_timer = kBalanceCounts.at(BalanceCountKey::CIV_LEVEL_STABILIZE_TURNS); // ï¿½ï¿½ï¿½ë½µï¿½ï¿½ï¿½È¹ï¿½ï¿½ï¿½
+                k.civilization.upgrade_timer = 0; // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½È¹ï¿½ï¿½ï¿½
                 GameContext::InternalEvent ev2;
                 ev2.type = InternalEventType::CIVILIZATION_DOWNGRADE;
                 ev2.kingdom_id = k.id;
@@ -588,19 +594,19 @@ void update_civilization_level(GameContext& ctx, Kingdom& k, int turn) {
                 ctx.eventQueue.push(ev2);
             }
         } else {
-            // ²»Âú×ã½µ¼¶Ìõ¼þÊ±ÖØÖÃË¥ÍË¼ÆÊ±Æ÷
+            // ï¿½ï¿½ï¿½ï¿½ï¿½ã½µï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ê±ï¿½ï¿½ï¿½ï¿½Ë¥ï¿½Ë¼ï¿½Ê±ï¿½ï¿½
             k.civilization.decline_timer = std::max(0, k.civilization.decline_timer - 1);
         }
     } else {
-        // µÈ¼¶Îª0Ê±²»ÐèÒª½µ¼¶
+        // ï¿½È¼ï¿½Îª0Ê±ï¿½ï¿½ï¿½ï¿½Òªï¿½ï¿½ï¿½ï¿½
         k.civilization.decline_timer = 0;
     }
 
-    // ---------- 6. ¸üÐÂÎÈ¹Ì¼ÆÊ±Æ÷ ----------
+    // ---------- 6. ï¿½ï¿½ï¿½ï¿½ï¿½È¹Ì¼ï¿½Ê±ï¿½ï¿½ ----------
     if (k.civilization.upgrade_timer > 0) k.civilization.upgrade_timer--;
     if (k.civilization.downgrade_timer > 0) k.civilization.downgrade_timer--;
 
-    // ---------- 7. ¸ù¾ÝÎÄÃ÷µÈ¼¶¼ÆËã civilization.effect_mod ----------
+    // ---------- 7. ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½È¼ï¿½ï¿½ï¿½ï¿½ï¿½ civilization.effect_mod ----------
     double min_mod = 0.7;
     double max_mod = 1.5;
     double ratio = static_cast<double>(k.civilization.level) / MAX_CIVILIZATION_LEVEL;
@@ -613,18 +619,18 @@ void check_extinction(GameContext& ctx, Kingdom& k, int turn) {
                    (k.politics.stability <= 0.0 && k.military.army() <= 0.0);
     if (!extinct) return;
     if (k.territory.tiles.empty()) {
-        k.death_reason = "ÁìÍÁÉ¥Ê§´ù¾¡";
+        k.death_reason = "ï¿½ï¿½ï¿½ï¿½É¥Ê§ï¿½ï¿½ï¿½ï¿½";
     } else if (k.total_population() <= 0) {
-        k.death_reason = "ÈË¿ÚÃð¾ø";
+        k.death_reason = "ï¿½Ë¿ï¿½ï¿½ï¿½ï¿½";
     } else if (k.politics.stability <= 0.0 && k.military.army() <= 0.0) {
-        k.death_reason = "ÎÈ¶¨¶ÈÓë¾ü¶Ó¹éÁã";
+        k.death_reason = "ï¿½È¶ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ó¹ï¿½ï¿½ï¿½";
     } else {
-        k.death_reason = "Î´ÖªÔ­Òò";
+        k.death_reason = "Î´ÖªÔ­ï¿½ï¿½";
     }
     k.alive = false;
     k.death_turn = turn;
     std::ostringstream oss;
-    oss << k.name << " ÃðÍö£¡(" << k.death_reason << ")";
+    oss << k.name << " ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½(" << k.death_reason << ")";
     EventRecord event(turn, format_time(turn), EventType::EXTINCTION, k.id, oss.str(), false);
     ctx.globalEventLog.push_back(event);
     std::cout << "[" << turn << "] " << oss.str() << std::endl;
@@ -688,16 +694,16 @@ void update_cohesion(GameContext& ctx, Kingdom& k, const std::vector<Kingdom>& k
 }
 void apply_civilization_upgrade(GameContext& ctx, Kingdom& k, int turn) {
     std::ostringstream oss;
-    oss << k.name << " µÄÎÄÃ÷½øÈëÐÂÊ±´ú£¡ÎÄÃ÷µÈ¼¶ÌáÉýÖÁ " << k.civilization.level
-        << "£¨ÎÄ»¯½¡¿µ¶È£º" << std::fixed << std::setprecision(2) << k.civilization.health << "£©";
+    oss << k.name << " ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ê±ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½È¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ " << k.civilization.level
+        << "ï¿½ï¿½ï¿½Ä»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½È£ï¿½" << std::fixed << std::setprecision(2) << k.civilization.health << "ï¿½ï¿½";
     EventRecord event(turn, format_time(turn), EventType::CULTURAL, k.id, oss.str(), false);
     ctx.globalEventLog.push_back(event);
     std::cout << "[" << turn << "] " << oss.str() << std::endl;
 }
 void apply_civilization_downgrade(GameContext& ctx, Kingdom& k, int turn) {
     std::ostringstream oss;
-    oss << k.name << " µÄÎÄÃ÷ÏÝÈëË¥ÍË£¡ÎÄÃ÷µÈ¼¶ÏÂ½µÖÁ " << k.civilization.level
-        << "£¨ÎÄ»¯½¡¿µ¶È£º" << std::fixed << std::setprecision(2) << k.civilization.health << "£©";
+    oss << k.name << " ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ë¥ï¿½Ë£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½È¼ï¿½ï¿½Â½ï¿½ï¿½ï¿½ " << k.civilization.level
+        << "ï¿½ï¿½ï¿½Ä»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½È£ï¿½" << std::fixed << std::setprecision(2) << k.civilization.health << "ï¿½ï¿½";
     EventRecord event(turn, format_time(turn), EventType::POLITICAL, k.id, oss.str(), false);
     ctx.globalEventLog.push_back(event);
     std::cout << "[" << turn << "] " << oss.str() << std::endl;

@@ -1,7 +1,7 @@
 // ============================================================
-// GameContext.h - È«¾ÖÔËÐÐÊ±×´Ì¬·â×°
-// ½«Ô­±¾É¢ÂäÔÚ¸÷´¦µÄÈ«¾Ö¿É±ä×´Ì¬·â×°Îª GameContext ³ÉÔ±
-// ²ð·Ö×ÔÎÄÃ÷Ä£ÄâÆ÷ 2.0.0£¨C++14£©£¬ÁãÂß¼­±ä¸ü
+// GameContext.h - È«ï¿½Öµï¿½ï¿½ï¿½ï¿½×´Ì¬×°×´
+// Ô­ï¿½é¬»ï¿½ï¿½É¢ï¿½ï¿½ï¿½Ú¸ï¿½ï¿½Ö³Ù²È«ï¿½ï¿½Ö¿É±×´Ì¬×°×°Îª GameContext ï¿½ï¿½ï¿½ï¿½Ô±
+// ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä£ï¿½ï¿½ï¿½ï¿½ 2.0.0ï¿½ï¿½C++14ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ß¼ï¿½ï¿½ï¿½ï¿½
 // ============================================================
 #ifndef CIVILIZATION_GAMECONTEXT_H
 #define CIVILIZATION_GAMECONTEXT_H
@@ -10,11 +10,15 @@
 #include <array>
 #include <random>
 #include <queue>
+#include <unordered_map>
 
 #include "Constants.h"
 #include "Enums.h"
 #include "Types.h"
 #include "TradeState.h"
+
+enum class MarketCycle : int { BALANCED = 0, SELLERS = 1, BUYERS = 2 };
+enum class Policy : int { MERCHANT = 0, WAR_LORD = 1, ENLIGHTENED = 2 };
 
 struct GameContext {
     std::vector<std::vector<int>> ownerMap;
@@ -39,6 +43,10 @@ struct GameContext {
     std::mt19937 global_rng;
     ClimateEpoch climate_epoch = ClimateEpoch::NORMAL;
     TradeState trade;
+    MarketCycle market_cycle = MarketCycle::BALANCED;
+    int next_policy_turn = 20;
+    int next_market_cycle_turn = 50;
+    std::unordered_map<int, Policy> kingdom_policies;
 
     GameContext();
 
@@ -47,3 +55,4 @@ struct GameContext {
 };
 
 #endif // CIVILIZATION_GAMECONTEXT_H
+
