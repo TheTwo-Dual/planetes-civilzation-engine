@@ -72,6 +72,10 @@ struct Commander {
     int wins = 0;
     int losses = 0;
     bool active = true;
+    int birth_turn = 0;       // 登场回合
+    int death_turn = -1;      // 死亡/退役回合
+    std::string epithet;      // 称号（如“铁血将军”、“常胜侯”）
+    int battles_won = 0;      // 夺取城池的次数
     Commander() = default;
     Commander(const std::string& n, double agg, double cau)
         : name(n), aggression(agg), caution(cau) {}

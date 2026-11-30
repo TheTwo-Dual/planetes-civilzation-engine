@@ -328,6 +328,6 @@ TEST_CASE(test_war_report_generation) {
     CHECK(ev.type == EventType::WAR);
     CHECK(ev.description.find("HorseClan") != std::string::npos);
     CHECK(ev.description.find("BowClan") != std::string::npos);
-    CHECK(ev.description.find("\xc6\xef\xb1\xf8") != std::string::npos);
-    CHECK(ev.description.find("\xb9\xad\xb1\xf8") != std::string::npos);
+    CHECK(ev.description.find("cavalry") != std::string::npos);
+    CHECK(ev.description.find("archers") != std::string::npos);
 }

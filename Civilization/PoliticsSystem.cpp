@@ -478,6 +478,23 @@ void check_king_death(GameContext& ctx, Kingdom& k, int turn) {
     int old_age = k.ruler.age;
     std::string old_name = k.ruler.name;
 
+    // 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9
+    // T2: 生成国王的讣告与传记
+    // 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9
+    if (!k.ruler.history.empty()) {
+        int reign_start = k.ruler.history.back().reign_start_turn;
+        int reign_length = turn - reign_start;
+        int wars_during = k.war.total_wars; // 选值：王国总战争次数
+        int max_territory = k.territory.max_territory_size;
+        double gold_reserve = k.economy.gold;
+        
+        std::ostringstream obit;
+        obit << "第 " << turn << " 年，" << old_name << " 崩。在位 " << reign_length << " 年，历经战火 " << wars_during << " 场。国境线最广达 " << max_territory << " 格，国库留存 " << std::fixed << gold_reserve << " 金。举国哀悼。";
+        EventRecord obit_event(turn, format_time(turn), EventType::POLITICAL, k.id, obit.str(), false);
+        ctx.globalEventLog.push_back(obit_event);
+        std::cout << "[" << turn << "] " << obit.str() << std::endl;
+    }
+    
     // ������λ
     if (!k.ruler.history.empty()) {
         k.ruler.history.back().reign_end_turn = turn;
@@ -504,7 +521,7 @@ void check_king_death(GameContext& ctx, Kingdom& k, int turn) {
         k.military.commanders.push_back(new_cmd);
     }
 
-    // ��¼�¼�
+    // ��¼�����ݱ�����
     std::ostringstream oss;
     oss << k.name << " ���� " << old_name << "��" << old_age << "�꣩�ݱ���"
         << k.ruler.name << " ��λ��";

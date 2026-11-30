@@ -75,6 +75,10 @@ inline void write_commander(SnapshotWriter& out, const Commander& c) {
     out.write_i64(c.wins);
     out.write_i64(c.losses);
     out.write_u32(c.active ? 1u : 0u);
+    out.write_i64(c.birth_turn);
+    out.write_i64(c.death_turn);
+    out.write_string(c.epithet);
+    out.write_i64(c.battles_won);
 }
 
 inline Commander read_commander(SnapshotReader& in) {
@@ -85,6 +89,10 @@ inline Commander read_commander(SnapshotReader& in) {
     c.wins = static_cast<int>(in.read_i64());
     c.losses = static_cast<int>(in.read_i64());
     c.active = in.read_u32() != 0;
+    c.birth_turn = static_cast<int>(in.read_i64());
+    c.death_turn = static_cast<int>(in.read_i64());
+    c.epithet = in.read_string();
+    c.battles_won = static_cast<int>(in.read_i64());
     return c;
 }
 

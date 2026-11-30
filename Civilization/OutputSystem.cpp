@@ -271,15 +271,30 @@ void write_kingdom_file(GameContext& ctx, const Kingdom& k, const std::string& d
         } else out << "    ����: ��\n";
     }
     out << "----------------------------------------\n";
-    out << "������ʷ:\n";
+    out << "名家兵种:\n";
+    for (const auto& c : k.military.commanders) {
+        if (c.active && c.battles_won > 0) {
+            out << "  [" << c.name << "]";
+            if (!c.epithet.empty()) {
+                out << " (" << c.epithet << ")";
+            }
+            out << ": 在位 " << c.birth_turn << " 回合，胜场 " << c.battles_won << " 次。";
+            if (!c.epithet.empty() && c.death_turn >= 0) {
+                out << " 退役/阵亡于 " << c.death_turn << " 回合。";
+            }
+            out << "\n";
+        }
+    }
+    out << "----------------------------------------\n";
+    out << "国王历史:\n";
     for (const auto& r : k.ruler.history) {
-        out << "  " << r.name << " (��λ: " << r.reign_start_turn;
-        if (r.reign_end_turn != -1) out << ", ��λ: " << r.reign_end_turn;
-        else out << ", ��λ��";
+        out << "  " << r.name << " (在位: " << r.reign_start_turn;
+        if (r.reign_end_turn != -1) out << ", 终止: " << r.reign_end_turn;
+        else out << ", 在位中";
         out << ")\n";
     }
     if (!k.territory.wonders_built.empty()) {
-        out << "��ΰ���: ";
+        out << "宏伟建筑: ";
         bool first_w = true;
         for (BuildingType wt : k.territory.wonders_built) {
             if (!first_w) out << ", ";

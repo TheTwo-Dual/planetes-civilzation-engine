@@ -94,28 +94,28 @@ static bool kingdom_has_wonder(const Kingdom& k) {
 void check_surrender(GameContext& ctx, Kingdom& a, Kingdom& b, int turn) {
     WorldQueryAdapter world(ctx);
     WarQueryAdapter war(ctx);
-    // ---- ¼ì²é a ÊÇ·ñÏò b Í¶½µ ----
+    // ---- ï¿½ï¿½ï¿½ a ï¿½Ç·ï¿½ï¿½ï¿½ b Í¶ï¿½ï¿½ ----
     bool a_surrender = false;
-    // Ìõ¼ş1£º¾ü¶Ó¼«ÉÙÇÒÎÈ¶¨¶È¼«µÍ
+    // ï¿½ï¿½ï¿½ï¿½1ï¿½ï¿½ï¿½ï¿½ï¿½Ó¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½È¶ï¿½ï¿½È¼ï¿½ï¿½ï¿½
     if (a.military.army() < 5.0 && a.politics.stability < 20.0) a_surrender = true;
-    // Ìõ¼ş2£ºÊ×¶¼ÂÙÏİ£¨Ê×¶¼¸ñ±» b Õ¼Áì£©
+    // ï¿½ï¿½ï¿½ï¿½2ï¿½ï¿½ï¿½×¶ï¿½ï¿½ï¿½ï¿½İ£ï¿½ï¿½×¶ï¿½ï¿½ï¿½ b Õ¼ï¿½ì£©
     Position cap_a = a.get_capital_position();
     if (cap_a.x != -1 && world.owner_at(cap_a.x, cap_a.y) == b.id) a_surrender = true;
-    // Ìõ¼ş3£ºÑáÕ½Öµ³¬¹ı 90
+    // ï¿½ï¿½ï¿½ï¿½3ï¿½ï¿½ï¿½ï¿½Õ½Öµï¿½ï¿½ï¿½ï¿½ 90
     if (war.war_state(a.id, b.id).exhaustion > 90.0) a_surrender = true;
-    // ËÀÕ½²»ÍË£ºÓĞÑªĞÔµÄ¹úÍõ»òÊ×¶¼ÓµÓĞÆæ¹Û£¬¾Ü¾øÍ¶½µ
+    // ï¿½ï¿½Õ½ï¿½ï¿½ï¿½Ë£ï¿½ï¿½ï¿½Ñªï¿½ÔµÄ¹ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½×¶ï¿½Óµï¿½ï¿½ï¿½ï¿½Û£ï¿½ï¿½Ü¾ï¿½Í¶ï¿½ï¿½
     if (a.personality.caution < 0.4 || capital_has_wonder(a)) {
         a_surrender = false;
     }
 
     if (a_surrender) {
-        // ---- Ö´ĞĞÍ¶½µ ----
+        // ---- Ö´ï¿½ï¿½Í¶ï¿½ï¿½ ----
         ctx.warMatrix[a.id][b.id] = 0;
         ctx.warMatrix[b.id][a.id] = 0;
         ctx.warStateMatrix[a.id][b.id] = WarState();
         ctx.warStateMatrix[b.id][a.id] = WarState();
 
-        // ¸îÈÃ 10% ÁìÍÁ¸øÊ¤Àû·½£¨Ëæ»úÑ¡È¡£©
+        // ï¿½ï¿½ï¿½ï¿½ 10% ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ê¤ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ñ¡È¡ï¿½ï¿½
         int tiles_to_lose = static_cast<int>(a.territory.tiles.size() * 0.1);
         if (tiles_to_lose > 0) {
             std::vector<int> tiles(a.territory.tiles.begin(), a.territory.tiles.end());
@@ -137,32 +137,32 @@ void check_surrender(GameContext& ctx, Kingdom& a, Kingdom& b, int turn) {
                 }
             }
         }
-        // Åâ¿î£¨´Ó a ×ªÒÆ 100 ½ğ±Ò¸ø b£¬Èô²»×ãÔòÈ«²¿×ªÒÆ£©
+        // ï¿½ï¿½î£¨ï¿½ï¿½ a ×ªï¿½ï¿½ 100 ï¿½ï¿½Ò¸ï¿½ bï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½È«ï¿½ï¿½×ªï¿½Æ£ï¿½
         double transfer_gold = std::min(100.0, a.economy.gold);
         a.economy.gold -= transfer_gold;
         b.economy.gold += transfer_gold;
 
-        // ÎÈ¶¨¶È»Ö¸´£¨Í¶½µ·½ÎÈ¶¨¶È»ØÉı£©
+        // ï¿½È¶ï¿½ï¿½È»Ö¸ï¿½ï¿½ï¿½Í¶ï¿½ï¿½ï¿½ï¿½ï¿½È¶ï¿½ï¿½È»ï¿½ï¿½ï¿½ï¿½ï¿½
         a.politics.stability = std::min(MAX_STABILITY, a.politics.stability + 15.0);
 
-        // ¼ÇÂ¼ÊÂ¼ş
+        // ï¿½ï¿½Â¼ï¿½Â¼ï¿½
         std::ostringstream oss;
-        oss << a.name << " Ïò " << b.name << " Í¶½µ£¡¸îÈÃ " << tiles_to_lose << " ¸ñÁìÍÁ£¬Åâ¿î " << transfer_gold << " ½ğ±Ò¡£";
+        oss << a.name << " ï¿½ï¿½ " << b.name << " Í¶ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ " << tiles_to_lose << " ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ " << transfer_gold << " ï¿½ï¿½Ò¡ï¿½";
         EventRecord event(turn, format_time(turn), EventType::WAR, a.id, oss.str(), true);
         event.involved_kingdom_ids = {a.id, b.id};
         ctx.globalEventLog.push_back(event);
         apply_surrender_diplomatic_penalty(ctx, a, b, turn);
         std::cout << "[" << turn << "] " << oss.str() << std::endl;
-        return;  // ±¾¶ÔÕ½ÕùÒÑ½áÊø£¬²»ÔÙ¼ì²é·´Ïò
+        return;  // ï¿½ï¿½ï¿½ï¿½Õ½ï¿½ï¿½ï¿½Ñ½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ù¼ï¿½é·´ï¿½ï¿½
     }
 
-    // ---- ¼ì²é b ÊÇ·ñÏò a Í¶½µ£¨¶Ô³ÆÂß¼­£© ----
+    // ---- ï¿½ï¿½ï¿½ b ï¿½Ç·ï¿½ï¿½ï¿½ a Í¶ï¿½ï¿½ï¿½ï¿½ï¿½Ô³ï¿½ï¿½ß¼ï¿½ï¿½ï¿½ ----
     bool b_surrender = false;
     if (b.military.army() < 5.0 && b.politics.stability < 20.0) b_surrender = true;
     Position cap_b = b.get_capital_position();
     if (cap_b.x != -1 && world.owner_at(cap_b.x, cap_b.y) == a.id) b_surrender = true;
     if (war.war_state(b.id, a.id).exhaustion > 90.0) b_surrender = true;
-    // ËÀÕ½²»ÍË£ºÓĞÑªĞÔµÄ¹úÍõ»òÊ×¶¼ÓµÓĞÆæ¹Û£¬¾Ü¾øÍ¶½µ
+    // ï¿½ï¿½Õ½ï¿½ï¿½ï¿½Ë£ï¿½ï¿½ï¿½Ñªï¿½ÔµÄ¹ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½×¶ï¿½Óµï¿½ï¿½ï¿½ï¿½Û£ï¿½ï¿½Ü¾ï¿½Í¶ï¿½ï¿½
     if (b.personality.caution < 0.4 || capital_has_wonder(b)) {
         b_surrender = false;
     }
@@ -200,7 +200,7 @@ void check_surrender(GameContext& ctx, Kingdom& a, Kingdom& b, int turn) {
         b.politics.stability = std::min(MAX_STABILITY, b.politics.stability + 15.0);
 
         std::ostringstream oss;
-        oss << b.name << " Ïò " << a.name << " Í¶½µ£¡¸îÈÃ " << tiles_to_lose << " ¸ñÁìÍÁ£¬Åâ¿î " << transfer_gold << " ½ğ±Ò¡£";
+        oss << b.name << " ï¿½ï¿½ " << a.name << " Í¶ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ " << tiles_to_lose << " ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ " << transfer_gold << " ï¿½ï¿½Ò¡ï¿½";
         EventRecord event(turn, format_time(turn), EventType::WAR, b.id, oss.str(), true);
         event.involved_kingdom_ids = {a.id, b.id};
         ctx.globalEventLog.push_back(event);
@@ -210,47 +210,47 @@ void check_surrender(GameContext& ctx, Kingdom& a, Kingdom& b, int turn) {
 }
 void process_support_arrivals(GameContext& ctx, Kingdom& k, int turn) {
     for (auto& s : k.territory.settlements) {
-        // ¼ì²éÊÇ·ñÓĞÖ§Ô®ÔÚ±¾»ØºÏµ½´ï
+        // ï¿½ï¿½ï¿½ï¿½Ç·ï¿½ï¿½ï¿½Ö§Ô®ï¿½Ú±ï¿½ï¿½ØºÏµï¿½ï¿½ï¿½
         if (s.support_arrival_turn == turn && s.support_source_settlement_id >= 0) {
             int src_id = s.support_source_settlement_id;
             Settlement* src_ptr = find_settlement_by_id(k, src_id);
             if (src_ptr != nullptr) {
                 Settlement& src = *src_ptr;
-                // ×ªÒÆÖ§Ô®±øÁ¦£¨Ô´×¤¾üµÄÒ»°ë£¬µ«±£ÁôÖÁÉÙ GARRISON_SOURCE_MIN£©
+                // ×ªï¿½ï¿½Ö§Ô®ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ô´×¤ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ë£¬ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ GARRISON_SOURCE_MINï¿½ï¿½
                 double transfer = src.garrison * kBalanceDefinitions.at(BalanceKey::SUPPORT_TRANSFER_RATIO);
-                // È·±£Ô´¶¨¾ÓµãÖÁÉÙ±£Áô×îĞ¡×¤¾ü
+                // È·ï¿½ï¿½Ô´ï¿½ï¿½ï¿½Óµï¿½ï¿½ï¿½ï¿½Ù±ï¿½ï¿½ï¿½ï¿½ï¿½Ğ¡×¤ï¿½ï¿½
                 transfer = std::min(transfer, src.garrison - kBalanceDefinitions.at(BalanceKey::GARRISON_SOURCE_MIN));
                 if (transfer > 0.1) {
                     src.garrison -= transfer;
                     s.garrison += transfer;
-                    // ¼ÇÂ¼ÊÂ¼ş£¨¿ÉÑ¡£©
+                    // ï¿½ï¿½Â¼ï¿½Â¼ï¿½ï¿½ï¿½ï¿½ï¿½Ñ¡ï¿½ï¿½
                     std::ostringstream oss;
-                    oss << k.name << " µÄ¶¨¾Óµã " << s.name 
-                        << " ÊÕµ½À´×Ô " << src.name << " µÄÖ§Ô®£¨" 
-                        << std::fixed << std::setprecision(0) << transfer << " ±øÁ¦£©¡£";
+                    oss << k.name << " ï¿½Ä¶ï¿½ï¿½Óµï¿½ " << s.name 
+                        << " ï¿½Õµï¿½ï¿½ï¿½ï¿½ï¿½ " << src.name << " ï¿½ï¿½Ö§Ô®ï¿½ï¿½" 
+                        << std::fixed << std::setprecision(0) << transfer << " ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½";
                     EventRecord event(turn, format_time(turn), EventType::WAR, 
                                       k.id, oss.str(), false, s.pos.x, s.pos.y);
                     ctx.globalEventLog.push_back(event);
                     std::cout << "[" << turn << "] " << oss.str() << std::endl;
                 }
             }
-            // Çå³ıÖ§Ô®±ê¼Ç£¨ÎŞÂÛÔ´ÊÇ·ñÈÔ´æÔÚ£©
+            // ï¿½ï¿½ï¿½Ö§Ô®ï¿½ï¿½Ç£ï¿½ï¿½ï¿½ï¿½ï¿½Ô´ï¿½Ç·ï¿½ï¿½Ô´ï¿½ï¿½Ú£ï¿½
             s.support_arrival_turn = -1;
             s.support_source_settlement_id = -1;
         }
     }
 }
 static const char* dominant_troop_name(double inf, double cav, double arc) {
-    if (inf >= cav && inf >= arc) return "²½±ø";
-    if (cav >= arc) return "Æï±ø";
-    return "¹­±ø";
+    if (inf >= cav && inf >= arc) return "infantry";
+    if (cav >= arc) return "cavalry";
+    return "archers";
 }
 static const char* religion_display_name(ReligionType t) {
     switch (t) {
-        case ReligionType::POLYTHEIST: return "¶àÉñ½Ì";
-        case ReligionType::MONOTHEIST: return "Ò»Éñ½Ì";
-        case ReligionType::HUMANIST: return "ÈËÎÄÖ÷Òå";
-        default: return "·ºÁéÂÛ";
+        case ReligionType::POLYTHEIST: return "ï¿½ï¿½ï¿½ï¿½ï¿½";
+        case ReligionType::MONOTHEIST: return "Ò»ï¿½ï¿½ï¿½";
+        case ReligionType::HUMANIST: return "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½";
+        default: return "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½";
     }
 }
 
@@ -261,7 +261,7 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
     WorldQueryAdapter world_q(ctx);
     WarQueryAdapter war(ctx);
 
-    // ÊÕ¼¯ËùÓĞÕ½Õù¶Ô
+    // ï¿½Õ¼ï¿½ï¿½ï¿½ï¿½ï¿½Õ½ï¿½ï¿½ï¿½ï¿½
     std::vector<std::pair<int,int>> war_pairs;
     for (size_t i = 0; i < n; ++i) {
         for (size_t j = i + 1; j < n; ++j) {
@@ -272,9 +272,9 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
     }
 	
 	
-    // ¶ÔÃ¿¶ÔÕ½ÕùË«·½
+    // ï¿½ï¿½Ã¿ï¿½ï¿½Õ½ï¿½ï¿½Ë«ï¿½ï¿½
     for (auto& wp : war_pairs) {
-        // Ëæ»ú¾ö¶¨½ø¹¥·½Óë·ÀÊØ·½£¬Ä£ÄâË«ÏòÕ½Õù
+        // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ø·ï¿½ï¿½ï¿½Ä£ï¿½ï¿½Ë«ï¿½ï¿½Õ½ï¿½ï¿½
         Kingdom* attacker_ptr = &kingdoms[wp.first];
         Kingdom* defender_ptr = &kingdoms[wp.second];
         std::uniform_real_distribution<double> swap_prob(0.0, 1.0);
@@ -286,14 +286,14 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
         if (!attacker.alive || !defender.alive) continue;
         bool reported_capture = false;
         
-        // ===== ±£´æÕ½¶·Ç°¾ü¶ÓÊıÁ¿£¨ÓÃÓÚ¼ÆËãËğÊ§±ÈÀı£© =====
+        // ===== ï¿½ï¿½ï¿½ï¿½Õ½ï¿½ï¿½Ç°ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ú¼ï¿½ï¿½ï¿½ï¿½ï¿½Ê§ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ =====
 		double initial_atk_army = attacker.military.army();
 		double initial_def_army = defender.military.army();
 
-        // »ñÈ¡Ë«·½Ê×¶¼Î»ÖÃ£¨ÓÃÓÚ¾àÀë¼ÆËã£©
+        // ï¿½ï¿½È¡Ë«ï¿½ï¿½ï¿½×¶ï¿½Î»ï¿½Ã£ï¿½ï¿½ï¿½ï¿½Ú¾ï¿½ï¿½ï¿½ï¿½ï¿½ã£©
         Position atk_cap = attacker.get_capital_position();
         Position def_cap = defender.get_capital_position();
-        if (atk_cap.x == -1 || def_cap.x == -1) continue; // ÎŞÊ×¶¼ÔòÎŞ·¨×÷Õ½
+        if (atk_cap.x == -1 || def_cap.x == -1) continue; // ï¿½ï¿½ï¿½×¶ï¿½ï¿½ï¿½ï¿½Ş·ï¿½ï¿½ï¿½Õ½
 
         // Get the defender border tiles.
         // Only the defender's border tiles are needed (attack target selection).
@@ -305,7 +305,7 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
         // the kingdoms share a border; kept as a defensive precondition.
         if (!SystemCalc::kingdoms_share_border(ctx, attacker, defender) || defender_border.empty()) continue;
 
-        // Ëæ»úÑ¡Ôñ×î¶à5¸öÄ¿±ê¸ñ½øĞĞ¹¥»÷
+        // ï¿½ï¿½ï¿½Ñ¡ï¿½ï¿½ï¿½ï¿½ï¿½5ï¿½ï¿½Ä¿ï¿½ï¿½ï¿½ï¿½ï¿½Ğ¹ï¿½ï¿½ï¿½
         int max_attacks = std::min(5, static_cast<int>(defender_border.size()));
         std::shuffle(defender_border.begin(), defender_border.end(), ctx.global_rng);
 
@@ -314,7 +314,7 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
             int tx = target_idx % WORLD_WIDTH;
             int ty = target_idx / WORLD_WIDTH;
 
-            // ---------- 1. ¼ÆËã¹¥»÷·½ÓĞĞ§¹¥»÷Á¦£¨AttackCalc£© ----------
+            // ---------- 1. ï¿½ï¿½ï¿½ã¹¥ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ğ§ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½AttackCalcï¿½ï¿½ ----------
             war::CombatInputs in;
             in.tile_x = tx;
             in.tile_y = ty;
@@ -339,36 +339,36 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
             in.attacker_capital_y = atk_cap.y;
             double atk_power = war::compute_attack_power(in);
 
-            // ---------- 2. ¼ÆËã·ÀÊØ·½ÓĞĞ§·ÀÓùÁ¦£¨DefenseCalc£© ----------
-            // ²éÕÒÄ¿±ê¸ñÊÇ·ñÊôÓÚÄ³¸ö¶¨¾Óµã
+            // ---------- 2. ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ø·ï¿½ï¿½ï¿½Ğ§ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½DefenseCalcï¿½ï¿½ ----------
+            // ï¿½ï¿½ï¿½ï¿½Ä¿ï¿½ï¿½ï¿½ï¿½Ç·ï¿½ï¿½ï¿½ï¿½ï¿½Ä³ï¿½ï¿½ï¿½ï¿½ï¿½Óµï¿½
             int settlement_idx = -1;
             double garrison_at_target = 0.0;
             for (size_t si = 0; si < defender.territory.settlements.size(); ++si) {
                 const auto& s = defender.territory.settlements[si];
                 if (s.pos.x == tx && s.pos.y == ty) {
                     settlement_idx = static_cast<int>(si);
-                    // Ê¹ÓÃ¸Ã¶¨¾ÓµãµÄ×¤¾ü
+                    // Ê¹ï¿½Ã¸Ã¶ï¿½ï¿½Óµï¿½ï¿½×¤ï¿½ï¿½
                     garrison_at_target = s.garrison;
                     break;
                 }
             }
 			
-			// ---------- [ĞÂÔö] ×¤¾üÖ§Ô®µ÷¶È ----------
+			// ---------- [ï¿½ï¿½ï¿½ï¿½] ×¤ï¿½ï¿½Ö§Ô®ï¿½ï¿½ï¿½ï¿½ ----------
 			if (settlement_idx != -1) {
 			    Settlement& target_sett = defender.territory.settlements[settlement_idx];
-			    // ¼ì²é¸Ã¶¨¾ÓµãÊÇ·ñÒÑÓĞÖ§Ô®ÔÚÂ·ÉÏ
+			    // ï¿½ï¿½ï¿½Ã¶ï¿½ï¿½Óµï¿½ï¿½Ç·ï¿½ï¿½ï¿½ï¿½ï¿½Ö§Ô®ï¿½ï¿½Â·ï¿½ï¿½
     			if (target_sett.support_arrival_turn == -1) {
-        			// ×¤¾üµÍÓÚãĞÖµÊ±´¥·¢Ö§Ô®ÇëÇó
+        			// ×¤ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ÖµÊ±ï¿½ï¿½ï¿½ï¿½Ö§Ô®ï¿½ï¿½ï¿½ï¿½
         			if (target_sett.garrison < kBalanceDefinitions.at(BalanceKey::GARRISON_SUPPORT_THRESHOLD)) {
-        			    // Ñ°ÕÒ×î½üµÄ¡¢×¤¾ü³ä×ãµÄ¶¨¾Óµã×÷ÎªÖ§Ô®Ô´
+        			    // Ñ°ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä¡ï¿½×¤ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä¶ï¿½ï¿½Óµï¿½ï¿½ï¿½ÎªÖ§Ô®Ô´
         			    int best_src_idx = -1;
         			    double best_dist = 1e9;
             			for (size_t si = 0; si < defender.territory.settlements.size(); ++si) {
                 			if (si == static_cast<size_t>(settlement_idx)) continue;
                 			const Settlement& src = defender.territory.settlements[si];
-                			// Ô´¶¨¾Óµã±ØĞëÓĞ×ã¹»µÄ×¤¾ü
+                			// Ô´ï¿½ï¿½ï¿½Óµï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ã¹»ï¿½ï¿½×¤ï¿½ï¿½
                 			if (src.garrison < kBalanceDefinitions.at(BalanceKey::GARRISON_SOURCE_MIN) + 10.0) continue;
-                			// ¼ÆËã¾àÀë£¨Âü¹ş¶Ù¾àÀë£©
+                			// ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ë£¨ï¿½ï¿½ï¿½ï¿½ï¿½Ù¾ï¿½ï¿½ë£©
                 			double dist = std::abs(src.pos.x - target_sett.pos.x) 
                 			            + std::abs(src.pos.y - target_sett.pos.y);
                 			if (dist < best_dist && dist < kBalanceCounts.at(BalanceCountKey::SUPPORT_MAX_SEARCH_RADIUS)) {
@@ -377,16 +377,16 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                 			}
         			    }
         			    if (best_src_idx != -1) {
-        			        // ¼ÆËãĞĞ¾ü»ØºÏÊı£¨ÖÁÉÙ1»ØºÏ£©
+        			        // ï¿½ï¿½ï¿½ï¿½ï¿½Ğ¾ï¿½ï¿½Øºï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½1ï¿½ØºÏ£ï¿½
         			        int travel_turns = std::max(1, static_cast<int>(std::ceil(best_dist / kBalanceDefinitions.at(BalanceKey::SUPPORT_TRAVEL_SPEED))));
         			        target_sett.support_arrival_turn = turn + travel_turns;
         			        target_sett.support_source_settlement_id = defender.territory.settlements[best_src_idx].id;
-        			        // ¿ÉÑ¡£º¼ÇÂ¼µ÷¶ÈÊÂ¼ş£¨ÎªÁË¼õÉÙÈÕÖ¾ÔëÒô£¬ÔİÊ±²»¼ÇÂ¼£©
+        			        // ï¿½ï¿½Ñ¡ï¿½ï¿½ï¿½ï¿½Â¼ï¿½ï¿½ï¿½ï¿½ï¿½Â¼ï¿½ï¿½ï¿½Îªï¿½Ë¼ï¿½ï¿½ï¿½ï¿½ï¿½Ö¾ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ê±ï¿½ï¿½ï¿½ï¿½Â¼ï¿½ï¿½
             			}
 		        }
 		    }
 		}
-		// ---------- Ö§Ô®µ÷¶È½áÊø ----------
+		// ---------- Ö§Ô®ï¿½ï¿½ï¿½È½ï¿½ï¿½ï¿½ ----------
 			
             in.defender_army = defender.military.army();
             in.on_settlement = (settlement_idx != -1);
@@ -405,37 +405,37 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                 def_power *= 1.2;
             }
 
-            // ---------- 3. Õ½¶·ÅĞ¶¨£¨CombatResolver£© ----------
+            // ---------- 3. Õ½ï¿½ï¿½ï¿½Ğ¶ï¿½ï¿½ï¿½CombatResolverï¿½ï¿½ ----------
             war::CombatResult combat = war::resolve_combat(atk_power, def_power, in.road, ctx.global_rng);
             double effective_atk = combat.effective_attack;
             double effective_def = combat.effective_defense;
 
-            // Õ½¶·½á¹û
+            // Õ½ï¿½ï¿½ï¿½ï¿½ï¿½
             if (combat.attacker_wins) {
-                // ¹¥»÷³É¹¦
+                // ï¿½ï¿½ï¿½ï¿½ï¿½É¹ï¿½
                 double control_change = combat.control_change;
                 double new_control = world_q.control_at(tx, ty) - control_change;
 
                 if (new_control <= 0.0) {
-                    // ---------- ¸ñ×ÓÒ×Ö÷ ----------
+                    // ---------- ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ----------
                     new_control = 0.0;
-                    // ¾ÉÖ÷ÒÆ³ı
+                    // ï¿½ï¿½ï¿½ï¿½ï¿½Æ³ï¿½
                     defender.territory.tiles.erase(target_idx);
-                    // ĞÂÖ÷Õ¼Áì
+                    // ï¿½ï¿½ï¿½ï¿½Õ¼ï¿½ï¿½
                     ctx.ownerMap[ty][tx] = attacker.id;
                     ctx.controlMap[ty][tx] = 0.5;
                     ctx.cultureMap[ty][tx] = attacker.culture.values;
                     attacker.territory.tiles.insert(target_idx);
 
-                    // ¼ì²é·ÀÊØ·½ÔÚ¸Ã¸ñÊÇ·ñÓĞ²¹¸øÕ¾£¬ÈôÓĞÔòÒÆ³ı
+                    // ï¿½ï¿½ï¿½ï¿½ï¿½Ø·ï¿½ï¿½Ú¸Ã¸ï¿½ï¿½Ç·ï¿½ï¿½Ğ²ï¿½ï¿½ï¿½Õ¾ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Æ³ï¿½
                     destroy_supply_station_if_occupied(ctx, defender, world, tx, ty, turn);
 
-                    // ---------- ¼ì²é¸Ã¸ñÊÇ·ñÊÇ¶¨¾ÓµãÎ»ÖÃ£¬Èç¹ûÊÇÔòÒÆ³ı¶¨¾Óµã ----------
+                    // ---------- ï¿½ï¿½ï¿½Ã¸ï¿½ï¿½Ç·ï¿½ï¿½Ç¶ï¿½ï¿½Óµï¿½Î»ï¿½Ã£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Æ³ï¿½ï¿½ï¿½ï¿½Óµï¿½ ----------
                     std::string captured_settlement;
                     if (settlement_idx != -1) {
                         captured_settlement = defender.territory.settlements[settlement_idx].name;
 
-                        // ³ÇÏİºóÂÓ×ß³ÇÄÚÆæ¹Û£¬Ò×Ö÷¸ø¹¥Õ¼·½
+                        // ï¿½ï¿½ï¿½İºï¿½ï¿½ï¿½ï¿½ß³ï¿½ï¿½ï¿½ï¿½ï¿½Û£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Õ¼ï¿½ï¿½
                         std::vector<BuildingType> captured_wonders;
                         for (BuildingType bt : defender.territory.settlements[settlement_idx].buildings) {
                             for (const auto& bd : globalBuildingData) {
@@ -452,22 +452,22 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                             def_w.erase(std::remove(def_w.begin(), def_w.end(), wt), def_w.end());
                             attacker.territory.wonders_built.push_back(wt);
                             std::ostringstream woss;
-                            woss << attacker.name << " ¹¥Ïİ " << captured_settlement
-                                 << "£¬½«Ææ¹Û " << building_name(wt) << " ÂÓÎª¼ºÓĞ£¡";
+                            woss << attacker.name << " ï¿½ï¿½ï¿½ï¿½ " << captured_settlement
+                                 << "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ " << building_name(wt) << " ï¿½ï¿½Îªï¿½ï¿½ï¿½Ğ£ï¿½";
                             EventRecord wev(turn, format_time(turn), EventType::WAR, attacker.id, woss.str(), true);
                             wev.involved_kingdom_ids = {attacker.id, defender.id};
                             wev.x = tx;
                             wev.y = ty;
                             ctx.globalEventLog.push_back(wev);
                         }
-                                                // ---------- ÄÑÃñ³±£ºÊ§³ÇÕß 30% ÈË¿ÚÌÓÍö ----------
+                                                // ---------- ï¿½ï¿½ï¿½ñ³±£ï¿½Ê§ï¿½ï¿½ï¿½ï¿½ 30% ï¿½Ë¿ï¿½ï¿½ï¿½ï¿½ï¿½ ----------
                         int fallen_pop = defender.territory.settlements[settlement_idx].population;
                         int refugee_loss = fallen_pop * 30 / 100;
                         if (refugee_loss > 0) {
                             int refugees = refugee_loss / 2;
                             Kingdom* refuge_target = nullptr;
                             bool cultural_asylum = false;
-                            // ÓÅÏÈ£ºÍ¬½ÌÇÒ·Ç½»Õ½µÄÁÚ¹ú
+                            // ï¿½ï¿½ï¿½È£ï¿½Í¬ï¿½ï¿½ï¿½Ò·Ç½ï¿½Õ½ï¿½ï¿½ï¿½Ú¹ï¿½
                             for (auto& nk : kingdoms) {
                                 if (!nk.alive) continue;
                                 if (nk.id == defender.id || nk.id == attacker.id) continue;
@@ -477,7 +477,7 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                                 refuge_target = &nk;
                                 break;
                             }
-                            // ´ÎÑ¡£ºÎÄ»¯ÏàËÆ¶È > 0.5 µÄ½ÓÈÀÁÚ¹ú£¨²»¼Æ½»Õ½£©
+                            // ï¿½ï¿½Ñ¡ï¿½ï¿½ï¿½Ä»ï¿½ï¿½ï¿½ï¿½Æ¶ï¿½ > 0.5 ï¿½Ä½ï¿½ï¿½ï¿½ï¿½Ú¹ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Æ½ï¿½Õ½ï¿½ï¿½
                             if (refuge_target == nullptr) {
                                 for (auto& nk : kingdoms) {
                                     if (!nk.alive) continue;
@@ -502,11 +502,11 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                                 double stability_loss = cultural_asylum ? -3.0 : -2.0;
                                 refuge_target->politics.stability = std::max(MIN_STABILITY, refuge_target->politics.stability + stability_loss);
                                 std::ostringstream ross;
-                                ross << defender.name << " ÏİÂäÒı·¢ÄÑÃñ³±£¬";
+                                ross << defender.name << " ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ñ³±£ï¿½";
                                 if (cultural_asylum) {
-                                    ross << "ÄÑÃñ²»¹ËÕ½»ğÓ¿Èë " << refuge_target->name << "¡£";
+                                    ross << "ï¿½ï¿½ï¿½ñ²»¹ï¿½Õ½ï¿½ï¿½Ó¿ï¿½ï¿½ " << refuge_target->name << "ï¿½ï¿½";
                                 } else {
-                                    ross << "´óÁ¿ÄÑÃñÓ¿Èë " << refuge_target->name << "¡£";
+                                    ross << "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ó¿ï¿½ï¿½ " << refuge_target->name << "ï¿½ï¿½";
                                 }
                                 EventRecord rev(turn, format_time(turn), EventType::POLITICAL, refuge_target->id, ross.str(), true);
                                 rev.involved_kingdom_ids = {defender.id, refuge_target->id};
@@ -514,7 +514,7 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                                 rev.y = ty;
                                 ctx.globalEventLog.push_back(rev);
                             } else if (refuge_target == nullptr) {
-                                // ¶µµ×£º30% ÈË¿ÚÖÍÁô¸Ã¹úÆäËûÉĞÎ´ÂÙÏİµÄ³ÇÊĞ£¨¹úÄÚÄÑÃñ£©
+                                // ï¿½ï¿½ï¿½×£ï¿½30% ï¿½Ë¿ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ã¹ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Î´ï¿½ï¿½ï¿½İµÄ³ï¿½ï¿½Ğ£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
                                 std::vector<Settlement*> domestic;
                                 for (size_t si = 0; si < defender.territory.settlements.size(); ++si) {
                                     if (si == static_cast<size_t>(settlement_idx)) continue;
@@ -535,7 +535,7 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                                         }
                                     }
                                     std::ostringstream doss;
-                                    doss << defender.name << " ÏİÂäÒı·¢ÄÑÃñ³±£¬ÄÑÃñÖÍÁô¹úÄÚÆäËû³ÇÊĞ¡£";
+                                    doss << defender.name << " ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ñ³±£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ğ¡ï¿½";
                                     EventRecord dev(turn, format_time(turn), EventType::POLITICAL, defender.id, doss.str(), true);
                                     dev.involved_kingdom_ids = {defender.id};
                                     dev.x = tx;
@@ -545,32 +545,65 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                             }
                         }
 
-// ---------- ĞÅÑöÇåÏ´£ºÒì¶ËÕ¼ÁìÇ¿ÖÆ×ª»¯ ----------
+// ---------- ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ï´ï¿½ï¿½ï¿½ï¿½ï¿½Õ¼ï¿½ï¿½Ç¿ï¿½ï¿½×ªï¿½ï¿½ ----------
                         if (attacker.politics.religion_type != defender.politics.religion_type) {
                             attacker.politics.stability = std::max(MIN_STABILITY, attacker.politics.stability - 5.0);
                             std::ostringstream poss;
-                            poss << attacker.name << " ÔÚ " << captured_settlement << " Ç¿ĞĞÍÆĞĞ "
-                                 << religion_display_name(attacker.politics.religion_type) << "£¬Òı·¢Á÷Ñª³åÍ»¡£";
+                            poss << attacker.name << " ï¿½ï¿½ " << captured_settlement << " Ç¿ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ "
+                                 << religion_display_name(attacker.politics.religion_type) << "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ñªï¿½ï¿½Í»ï¿½ï¿½";
                             EventRecord pev(turn, format_time(turn), EventType::POLITICAL, attacker.id, poss.str(), true);
                             pev.involved_kingdom_ids = {attacker.id, defender.id};
                             pev.x = tx;
                             pev.y = ty;
                             ctx.globalEventLog.push_back(pev);
                         }
-                        // ÒÆ³ı¸Ã¶¨¾Óµã
+                        // ï¿½Æ³ï¿½ï¿½Ã¶ï¿½ï¿½Óµï¿½
                         defender.territory.settlements.erase(defender.territory.settlements.begin() + settlement_idx);
                         defender.update_cached_effects(ctx);
+                        
+                        // T2: ï¿½ï¿½ï¿½ï¿½Ö¸ï¿½Ó¹ï¿½Õ½ï¿½ï¿½Â±
+                        if (!attacker.military.commanders.empty() && 
+                            attacker.active_cmd_index >= 0 && 
+                            attacker.active_cmd_index < static_cast<int>(attacker.military.commanders.size())) {
+                            Commander& cmd = attacker.military.commanders[attacker.active_cmd_index];
+                            cmd.battles_won++;
+                            
+                            // åå­—æ®µ: è®°å½•æŒ‡æŒ¥å®˜å‚æˆ˜
+                            if (cmd.birth_turn == 0) {
+                                cmd.birth_turn = turn;
+                            }
+                            
+                            // å¸¸èƒœç§°å·: 3 æ¬¡æˆ˜åŠŸè‡ªåŠ¨æˆäºˆ
+                            if (cmd.battles_won >= 3 && cmd.epithet.empty()) {
+                                cmd.epithet = "å¸¸èƒœ";
+                                EventRecord event(turn, format_time(turn), EventType::WAR, attacker.id,
+                                                cmd.name + "å› æˆ˜åŠŸå“è‘—ï¼Œè¢«å°Šç§°ä¸ºå¸¸èƒœå°†å†›ï¼", false);
+                                ctx.globalEventLog.push_back(event);
+                                std::cout << "[" << turn << "] " << cmd.name + "å› æˆ˜åŠŸå“è‘—ï¼Œè¢«å°Šç§°ä¸ºå¸¸èƒœå°†å†›ï¼" << std::endl;
+                            }
+                        }
                     }
 
                     if (!reported_capture) {
                         std::ostringstream oss;
-                        oss << attacker.name << " µÄ "
+                        std::string commander_prefix = "";
+                        
+                        // T2: å¦‚æœè¿›æ”»æ–¹æœ‰æŒ‡æŒ¥å®˜ï¼Œåœ¨æˆ˜æŠ¥ä¸­åŠ å…¥æŒ‡æŒ¥å®˜ä¿¡æ¯
+                        if (!attacker.military.commanders.empty() && 
+                            attacker.active_cmd_index >= 0 && 
+                            attacker.active_cmd_index < static_cast<int>(attacker.military.commanders.size())) {
+                            const Commander& cmd = attacker.military.commanders[attacker.active_cmd_index];
+                            commander_prefix = "[" + cmd.name + "] ";
+                        }
+                        
+                        oss << commander_prefix << attacker.name << " çš„ "
                             << dominant_troop_name(attacker.military.infantry, attacker.military.cavalry, attacker.military.archers)
-                            << " ¾üÍÅ »÷À£ÁË " << defender.name << " µÄ "
+                            << " å†›å›¢ å‡»æºƒäº† "
+                            << defender.name << " çš„ "
                             << dominant_troop_name(defender.military.infantry, defender.military.cavalry, defender.military.archers)
-                            << " ·ÀÏß£¬³É¹¦¹¥Õ¼ (" << tx << ", " << ty << ")¡£";
+                            << " é˜²çº¿ï¼ŒæˆåŠŸæ”»å  (" << tx << ", " << ty << ")ã€‚";
                         if (!captured_settlement.empty()) {
-                            oss << "¶¨¾Óµã " << captured_settlement << " Ôâµ½Ï´½Ù£¡";
+                            oss << "å®šå±…ç‚¹ " << captured_settlement << " é­åˆ°æ´—åŠ«ï¼";
                         }
                         EventRecord event(turn, format_time(turn), EventType::WAR, attacker.id, oss.str(), true);
                         event.involved_kingdom_ids = {attacker.id, defender.id};
@@ -580,7 +613,7 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                         reported_capture = true;
                     }
 
-                    // ---------- ±øÁ¦ËğÊ§£¨¾ø¶ÔÖµ + ¶¯Ì¬Õ½Ëğ±È£¬CasualtyCalc£© ----------
+                    // ---------- ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ê§ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Öµ + ï¿½ï¿½Ì¬Õ½ï¿½ï¿½È£ï¿½CasualtyCalcï¿½ï¿½ ----------
                     war::CasualtyInputs cin;
                     cin.attacker_wins = true;
                     cin.attack_power = effective_atk;
@@ -592,8 +625,8 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                     defender.military.infantry = std::max(0.0, defender.military.infantry - cas.defender_loss - cas.defender_percent_loss);
                     attacker.military.infantry = std::max(0.0, attacker.military.infantry - cas.attacker_loss - cas.attacker_percent_loss);
 
-                    // ÈË¿ÚËğºÄ£¨Õ÷±øËğºÄ£©
-                    // ·ÀÊØ·½ÈË¿Ú¿Û³ı
+                    // ï¿½Ë¿ï¿½ï¿½ï¿½Ä£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä£ï¿½
+                    // ï¿½ï¿½ï¿½Ø·ï¿½ï¿½Ë¿Ú¿Û³ï¿½
                     if (!defender.territory.settlements.empty()) {
                         int total_pop = defender.total_population();
                         if (total_pop > 0) {
@@ -604,7 +637,7 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                             }
                         }
                     }
-                    // ¹¥»÷·½ÈË¿Ú¿Û³ı
+                    // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ë¿Ú¿Û³ï¿½
                     if (!attacker.territory.settlements.empty()) {
                         int total_pop = attacker.total_population();
                         if (total_pop > 0) {
@@ -616,18 +649,18 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                         }
                     }
 
-                    // Õ½Õù¶îÍâ½ğ±ÒÏûºÄ£¨¾üĞè£©
+                    // Õ½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä£ï¿½ï¿½ï¿½ï¿½è£©
                     defender.economy.gold = std::max(0.0, defender.economy.gold + cas.defender_gold_delta);
                     attacker.economy.gold = std::max(0.0, attacker.economy.gold + cas.attacker_gold_delta);
 
                 } else {
-                    // Î´Õ¼Áì£¬µ«¿ØÖÆ¶ÈÏÂ½µ
+                    // Î´Õ¼ï¿½ì£¬ï¿½ï¿½ï¿½ï¿½ï¿½Æ¶ï¿½ï¿½Â½ï¿½
                     ctx.controlMap[ty][tx] = new_control;
                     defender.economy.gold = std::max(0.0, defender.economy.gold - 10.0);
                     attacker.economy.gold = std::max(0.0, attacker.economy.gold - 10.0);
                 }
             } else {
-                // ¹¥»÷Ê§°Ü£¨CasualtyCalc£©
+                // ï¿½ï¿½ï¿½ï¿½Ê§ï¿½Ü£ï¿½CasualtyCalcï¿½ï¿½
                 war::CasualtyInputs cin;
                 cin.attacker_wins = false;
                 cin.attacker_army = attacker.military.army();
@@ -641,13 +674,13 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                 defender.economy.gold = std::max(0.0, defender.economy.gold + cas.defender_gold_delta);
             }
 
-            // È·±£¾ü¶Ó·Ç¸º
+            // È·ï¿½ï¿½ï¿½ï¿½ï¿½Ó·Ç¸ï¿½
             attacker.military.infantry = std::max(0.0, attacker.military.infantry);
             defender.military.infantry = std::max(0.0, defender.military.infantry);
         }
 		
 
-		// [ĞÂÔö] ¾«È·¼ÆËãÑáÕ½ÖµÔöÁ¿£¨ExhaustionUpdater£©
+		// [ï¿½ï¿½ï¿½ï¿½] ï¿½ï¿½È·ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Õ½Öµï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ExhaustionUpdaterï¿½ï¿½
 		war::ExhaustionInputs ein;
 		ein.turn = turn;
 		ein.war_start_turn = war.war_state(attacker.id, defender.id).start_turn;
@@ -661,16 +694,16 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
 		ein.defender_aggression = defender.personality.aggression;
 		double delta_exhaustion = war::compute_exhaustion_delta(ein, ctx.global_rng);
 
-		// ·Ö±ğÀÛ¼Óµ½¹¥ÊØË«·½µÄÑáÕ½ÖµÉÏ (Ë«·½¸ĞÊÜÏàÍ¬£¬µ«¿É·Ö±ğÀÛ»ı£¬ÕâÀïÏÈ±£³ÖÒ»ÖÂ)
+		// ï¿½Ö±ï¿½ï¿½Û¼Óµï¿½ï¿½ï¿½ï¿½ï¿½Ë«ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Õ½Öµï¿½ï¿½ (Ë«ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Í¬ï¿½ï¿½ï¿½ï¿½ï¿½É·Ö±ï¿½ï¿½Û»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½È±ï¿½ï¿½ï¿½Ò»ï¿½ï¿½)
 		ctx.warStateMatrix[attacker.id][defender.id].exhaustion += delta_exhaustion;
 		ctx.warStateMatrix[defender.id][attacker.id].exhaustion += delta_exhaustion;
 
-		// ½Ø¶Ïµ½ [0, 100] Çø¼ä
+		// ï¿½Ø¶Ïµï¿½ [0, 100] ï¿½ï¿½ï¿½ï¿½
 		ctx.warStateMatrix[attacker.id][defender.id].exhaustion = std::min(100.0, ctx.warStateMatrix[attacker.id][defender.id].exhaustion);
 		ctx.warStateMatrix[defender.id][attacker.id].exhaustion = std::min(100.0, ctx.warStateMatrix[defender.id][attacker.id].exhaustion);
 
 		
-        // Õ½Õù¼ÆÊ±Æ÷ÀÛ¼Ó
+        // Õ½ï¿½ï¿½ï¿½ï¿½Ê±ï¿½ï¿½ï¿½Û¼ï¿½
         attacker.war.timer++;
         defender.war.timer++;
     }
@@ -692,13 +725,13 @@ void ally_join_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn) 
     for (auto& wp : war_pairs) {
         int attacker_id = wp.first;
         int defender_id = wp.second;
-        // ·ÀÊØ·½ÃËÓÑ
+        // ï¿½ï¿½ï¿½Ø·ï¿½ï¿½ï¿½ï¿½ï¿½
                 for (int ally_id : kingdoms[defender_id].diplomacy.allies) {
             if (ally_id == attacker_id || ally_id == defender_id) continue;
             if (!kingdoms[ally_id].alive) continue;
             if (!war.is_at_war(ally_id, attacker_id)) {
                 std::uniform_real_distribution<double> prob(0.0, 1.0);
-                // ÒâÊ¶ĞÎÌ¬ÅĞ¶¨£º½ø¹¥·½Óë·ÀÊØ·½ÒâÊ¶ĞÎÌ¬²»Í¬£¬ÇÒÃËÓÑÓë·ÀÊØ·½Í¬ÒâÊ¶ĞÎÌ¬
+                // ï¿½ï¿½Ê¶ï¿½ï¿½Ì¬ï¿½Ğ¶ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ø·ï¿½ï¿½ï¿½Ê¶ï¿½ï¿½Ì¬ï¿½ï¿½Í¬ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ø·ï¿½Í¬ï¿½ï¿½Ê¶ï¿½ï¿½Ì¬
                 bool attacker_diff_ideology = (kingdoms[attacker_id].politics.religion_type != kingdoms[defender_id].politics.religion_type);
                 bool ally_same_ideology = (kingdoms[ally_id].politics.religion_type == kingdoms[defender_id].politics.religion_type) &&
                                           (kingdoms[ally_id].politics.religion_type == ReligionType::MONOTHEIST ||
@@ -711,8 +744,8 @@ void ally_join_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn) 
                         kingdoms[ally_id].war.timer = 0;
                         kingdoms[attacker_id].war.timer = 0;
                         std::ostringstream oss;
-                        oss << kingdoms[ally_id].name << " ÒòÒâÊ¶ĞÎÌ¬³åÍ»Ô®¾È "
-                            << kingdoms[defender_id].name << " ¶Ô¿¹ " << kingdoms[attacker_id].name << " ¡£";
+                        oss << kingdoms[ally_id].name << " ï¿½ï¿½ï¿½ï¿½Ê¶ï¿½ï¿½Ì¬ï¿½ï¿½Í»Ô®ï¿½ï¿½ "
+                            << kingdoms[defender_id].name << " ï¿½Ô¿ï¿½ " << kingdoms[attacker_id].name << " ï¿½ï¿½";
                         EventRecord event(turn, format_time(turn),
                                           EventType::WAR, ally_id, oss.str(), true);
                         event.involved_kingdom_ids.clear();
@@ -729,8 +762,8 @@ void ally_join_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn) 
                         kingdoms[ally_id].war.timer = 0;
                         kingdoms[attacker_id].war.timer = 0;
                         std::ostringstream oss;
-                        oss << kingdoms[ally_id].name << " ×÷ÎªÃËÓÑ¼ÓÈëÕ½Õù£¬Ö§³Ö "
-                            << kingdoms[defender_id].name << " ¶Ô¿¹ " << kingdoms[attacker_id].name << " ¡£";
+                        oss << kingdoms[ally_id].name << " ï¿½ï¿½Îªï¿½ï¿½ï¿½Ñ¼ï¿½ï¿½ï¿½Õ½ï¿½ï¿½ï¿½ï¿½Ö§ï¿½ï¿½ "
+                            << kingdoms[defender_id].name << " ï¿½Ô¿ï¿½ " << kingdoms[attacker_id].name << " ï¿½ï¿½";
                         EventRecord event(turn, format_time(turn),
                                           EventType::WAR, ally_id, oss.str(), true);
                         event.involved_kingdom_ids.clear();
@@ -744,7 +777,7 @@ void ally_join_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn) 
             }
         }
 
-        // ¹¥»÷·½ÃËÓÑ
+        // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
         for (int ally_id : kingdoms[attacker_id].diplomacy.allies) {
             if (ally_id == attacker_id || ally_id == defender_id) continue;
             if (!kingdoms[ally_id].alive) continue;
@@ -756,8 +789,8 @@ void ally_join_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn) 
                     kingdoms[ally_id].war.timer = 0;
                     kingdoms[defender_id].war.timer = 0;
                     std::ostringstream oss;
-                    oss << kingdoms[ally_id].name << " ×÷ÎªÃËÓÑ¼ÓÈëÕ½Õù£¬Ïò "
-                        << kingdoms[defender_id].name << " ĞûÕ½£¡";
+                    oss << kingdoms[ally_id].name << " ï¿½ï¿½Îªï¿½ï¿½ï¿½Ñ¼ï¿½ï¿½ï¿½Õ½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ "
+                        << kingdoms[defender_id].name << " ï¿½ï¿½Õ½ï¿½ï¿½";
                     EventRecord event(turn, format_time(turn),
                                       EventType::WAR, ally_id, oss.str(), true);
                     event.involved_kingdom_ids = {ally_id, attacker_id, defender_id};
@@ -795,7 +828,7 @@ void check_world_war(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn)
             }
         }
     }
-    // ²»ÔÙ¼ÇÂ¼ÊÂ¼ş£¬²»ĞŞ¸ÄÈÎºÎ±ê¼Ç
+    // ï¿½ï¿½ï¿½Ù¼ï¿½Â¼ï¿½Â¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ş¸ï¿½ï¿½ÎºÎ±ï¿½ï¿½
 }
 void apply_surrender_diplomatic_penalty(GameContext& ctx, Kingdom& loser, Kingdom& winner, int turn) {
     auto& diplomacy = ctx.diplomacyMatrix;
@@ -808,7 +841,7 @@ void apply_surrender_diplomatic_penalty(GameContext& ctx, Kingdom& loser, Kingdo
     diplomacy[loser_id][winner_id] = new_val;
     diplomacy[winner_id][loser_id] = new_val;
     std::ostringstream oss;
-    oss << loser.name << " Ïò " << winner.name << " Í¶½µºó£¬Ë«·½Íâ½»¹ØÏµÑÏÖØ¶ñ»¯¡£";
+    oss << loser.name << " ï¿½ï¿½ " << winner.name << " Í¶ï¿½ï¿½ï¿½ï¿½Ë«ï¿½ï¿½ï¿½â½»ï¿½ï¿½Ïµï¿½ï¿½ï¿½Ø¶ñ»¯¡ï¿½";
     EventRecord event(turn, format_time(turn), EventType::INTERNATIONAL, loser_id, oss.str(), true);
     event.involved_kingdom_ids = {loser_id, winner_id};
     ctx.globalEventLog.push_back(event);
