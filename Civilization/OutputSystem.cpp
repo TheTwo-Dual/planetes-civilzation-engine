@@ -116,6 +116,29 @@ double military_rating(const Kingdom& k) {
 double political_rating(const Kingdom& k) {
     return k.politics.stability / MAX_STABILITY;
 }
+// U1: strongest hatred / bond target from a character's memories
+static std::string strongest_memory_target(const std::vector<MemoryEvent>& memories, bool want_bond) {
+    std::map<int, double> sums;
+    std::map<int, std::string> names;
+    for (const auto& m : memories) {
+        if (want_bond ? (m.emotion <= 0.0) : (m.emotion >= 0.0)) continue;
+        sums[m.target_kingdom_id] += m.emotion;
+        if (names.find(m.target_kingdom_id) == names.end() && !m.target_name.empty()) {
+            names[m.target_kingdom_id] = m.target_name;
+        }
+    }
+    int best_id = -1;
+    double best = 0.0;
+    bool first = true;
+    for (const auto& kv : sums) {
+        bool better = want_bond ? (first || kv.second > best) : (first || kv.second < best);
+        if (better) { best = kv.second; best_id = kv.first; first = false; }
+    }
+    if (best_id < 0) return "无";
+    const auto it = names.find(best_id);
+    if (it != names.end() && !it->second.empty()) return it->second;
+    return std::to_string(best_id);
+}
 void write_kingdom_file(GameContext& ctx, const Kingdom& k, const std::string& dir) {
     std::string filename = dir + "/kingdom_" + std::to_string(k.id) + ".txt";
     MultiFileStream out(dir, "kingdom_" + std::to_string(k.id));
@@ -282,6 +305,10 @@ void write_kingdom_file(GameContext& ctx, const Kingdom& k, const std::string& d
             if (!c.epithet.empty() && c.death_turn >= 0) {
                 out << " 退役/阵亡于 " << c.death_turn << " 回合。";
             }
+            if (!c.memories.empty()) {
+                out << " 最大仇恨对象: " << strongest_memory_target(c.memories, false)
+                    << "; 最大羁绊对象: " << strongest_memory_target(c.memories, true) << "。";
+            }
             out << "\n";
         }
     }
@@ -292,6 +319,11 @@ void write_kingdom_file(GameContext& ctx, const Kingdom& k, const std::string& d
         if (r.reign_end_turn != -1) out << ", 终止: " << r.reign_end_turn;
         else out << ", 在位中";
         out << ")\n";
+    }
+    if (!k.ruler.memories.empty()) {
+        out << "国王 " << k.ruler.name << " 最大仇恨对象: "
+            << strongest_memory_target(k.ruler.memories, false)
+            << "; 最大羁绊对象: " << strongest_memory_target(k.ruler.memories, true) << "。\n";
     }
     if (!k.territory.wonders_built.empty()) {
         out << "宏伟建筑: ";

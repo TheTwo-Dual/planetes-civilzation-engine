@@ -442,6 +442,20 @@ static void settle_active_routes(GameContext& ctx, std::vector<Kingdom>& kingdom
         double profit = raw_profit * route.profit_multiplier * cycle_mod;
         payout[from.kingdom_id] += profit;
         if (to.kingdom_id != from.kingdom_id) payout[to.kingdom_id] += profit;
+
+        // U1: large cross-kingdom trade profit builds gratitude (bond) between kings
+        if (to.kingdom_id != from.kingdom_id && profit >= 1.0) {
+            Kingdom* from_k = find_kingdom_by_id(kingdoms, from.kingdom_id);
+            Kingdom* to_k = find_kingdom_by_id(kingdoms, to.kingdom_id);
+            if (from_k != nullptr && to_k != nullptr) {
+                MemoryEvent fm(turn, to.kingdom_id, "与 " + to_k->name + " 的繁荣贸易", 10.0);
+                MemoryEvent tm(turn, from.kingdom_id, "与 " + from_k->name + " 的繁荣贸易", 10.0);
+                fm.target_name = to_k->name;
+                tm.target_name = from_k->name;
+                from_k->ruler.memories.push_back(fm);
+                to_k->ruler.memories.push_back(tm);
+            }
+        }
     }
     for (auto& kv : payout) {
         const double amount = std::min(kv.second, TradeBalance::kMaxProfitPerKingdomTurn);

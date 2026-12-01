@@ -50,6 +50,10 @@ double supply_station_value(const Assessment& a, const Kingdom& k);
 // 宣战效用（0~1）：侵略性、军力优势、文化差异与自身处境共同决定
 double war_utility(const Assessment& attacker_ai, const Kingdom& attacker,
                    const Kingdom& defender);
+// U1: sum of king memory emotion against a target kingdom
+double king_memory_hatred(const Kingdom& king, int target_kingdom_id);
+// U1: causal narrative for a revenge-driven declaration
+std::string revenge_war_narrative(const Kingdom& attacker, const Kingdom& defender);
 
 // 接受和平的意愿（0~1）：军力劣势、稳定度、厌战与双方性格共同决定
 double peace_willingness(const Kingdom& a_k, const Kingdom& b_k, double exhaustion_avg);

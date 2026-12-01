@@ -204,6 +204,21 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
                 csv_lines.push_back(csv_row.str());
             }
         }
+        // U1: individual memory decay (halve emotion, prune faded memories)
+        if (turn > 0 && turn % Balance::MEMORY_DECAY_INTERVAL == 0) {
+            for (auto& k : kingdoms) {
+                if (!k.alive) continue;
+                auto decay = [&](std::vector<MemoryEvent>& mems) {
+                    for (auto& m : mems) m.emotion *= 0.5;
+                    mems.erase(std::remove_if(mems.begin(), mems.end(),
+                        [](const MemoryEvent& m) { return std::abs(m.emotion) < 0.25; }),
+                        mems.end());
+                };
+                decay(k.ruler.memories);
+                for (auto& c : k.military.commanders) decay(c.memories);
+            }
+        }
+
         int total_months = turn * 3;
         int current_month = total_months % 12;
 

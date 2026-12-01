@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <unordered_set>
 #include <cmath>
+#include <sstream>
+#include <string>
 
 #include "AIDecision.h"
 #include "Common.h"
@@ -16,6 +18,24 @@ static double clamp01(double v) {
     if (v < 0.0) return 0.0;
     if (v > 1.0) return 1.0;
     return v;
+}
+
+// U1: king's accumulated memory emotion against a target kingdom
+double king_memory_hatred(const Kingdom& king, int target_kingdom_id) {
+    double total = 0.0;
+    for (const auto& m : king.ruler.memories) {
+        if (m.target_kingdom_id == target_kingdom_id) total += m.emotion;
+    }
+    return total;
+}
+
+// U1: causal narrative for a revenge-driven declaration
+std::string revenge_war_narrative(const Kingdom& attacker, const Kingdom& defender) {
+    std::ostringstream oss;
+    oss << attacker.name << " 的国王 " << attacker.ruler.name
+        << " 无法忘记 " << defender.name << " 带来的屈辱，集结大军向 "
+        << defender.name << " 复仇！";
+    return oss.str();
 }
 
 Assessment assess(const GameContext& ctx, const Kingdom& k) {
@@ -126,6 +146,10 @@ double war_utility(const Assessment& attacker_ai, const Kingdom& attacker,
     // Q1: prey on troubles
     if (defender.population.plague_timer > 0 || defender.economy.gold < 0.0) {
         u += Balance::AI_WAR_PREY_BONUS;
+    }
+    // U1: deep personal hatred against the defender greatly magnifies war intent
+    if (king_memory_hatred(attacker, defender.id) < Balance::MEMORY_REVENGE_HATRED_THRESHOLD) {
+        u += Balance::AI_WAR_REVENGE_BONUS;
     }
     return clamp01(u);
 }

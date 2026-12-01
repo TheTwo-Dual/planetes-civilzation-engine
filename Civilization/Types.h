@@ -65,6 +65,17 @@ struct GameContext;
 struct Kingdom;
 struct WorldData;
 
+struct MemoryEvent {
+    int turn = 0;
+    int target_kingdom_id = -1;
+    std::string target_name;
+    std::string description;
+    double emotion = 0.0;   // >0 羁绊/感恩，<0 仇恨
+    MemoryEvent() = default;
+    MemoryEvent(int t, int target, const std::string& desc, double e)
+        : turn(t), target_kingdom_id(target), description(desc), emotion(e) {}
+};
+
 struct Commander {
     std::string name;
     double aggression;
@@ -76,6 +87,7 @@ struct Commander {
     int death_turn = -1;      // 死亡/退役回合
     std::string epithet;      // 称号（如“铁血将军”、“常胜侯”）
     int battles_won = 0;      // 夺取城池的次数
+    std::vector<MemoryEvent> memories;  // 个人记忆（仇恨/羁绊）
     Commander() = default;
     Commander(const std::string& n, double agg, double cau)
         : name(n), aggression(agg), caution(cau) {}

@@ -58,6 +58,7 @@ struct RulerState {
     int age = 30;
     std::vector<KingRecord> history;
     std::vector<std::string> recent_names;
+    std::vector<MemoryEvent> memories;   // 国王个人记忆（仇恨/羁绊）
 };
 
 struct CivilizationState {

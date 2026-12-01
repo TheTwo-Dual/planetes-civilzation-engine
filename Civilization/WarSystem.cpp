@@ -560,6 +560,15 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                         // �Ƴ��ö��ӵ�
                         defender.territory.settlements.erase(defender.territory.settlements.begin() + settlement_idx);
                         defender.update_cached_effects(ctx);
+
+                        // U1: defender king & commanders remember hatred toward the attacker
+                        MemoryEvent hatred_mem(turn, attacker.id,
+                            attacker.name + " 掠夺了我们的 " + captured_settlement, -20.0);
+                        hatred_mem.target_name = attacker.name;
+                        defender.ruler.memories.push_back(hatred_mem);
+                        for (auto& dc : defender.military.commanders) {
+                            if (dc.active) dc.memories.push_back(hatred_mem);
+                        }
                         
                         // T2: ����ָ�ӹ�ս��±
                         if (!attacker.military.commanders.empty() && 

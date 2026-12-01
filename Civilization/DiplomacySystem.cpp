@@ -106,6 +106,28 @@ void update_diplomacy(GameContext& ctx, std::vector<Kingdom>& kingdoms, const Wo
                     event.involved_kingdom_ids = {a.id, b.id};
                     ctx.globalEventLog.push_back(event);
                     std::cout << "[" << turn << "] " << oss.str() << std::endl;
+                    // U1: revenge-driven war declaration causal narrative
+                    {
+                        double hatred_ab = AIDecision::king_memory_hatred(a, b.id);
+                        double hatred_ba = AIDecision::king_memory_hatred(b, a.id);
+                        const Kingdom* rev_atk = nullptr;
+                        const Kingdom* rev_def = nullptr;
+                        if (hatred_ab < Balance::MEMORY_REVENGE_HATRED_THRESHOLD) {
+                            rev_atk = &a;
+                            rev_def = &b;
+                        } else if (hatred_ba < Balance::MEMORY_REVENGE_HATRED_THRESHOLD) {
+                            rev_atk = &b;
+                            rev_def = &a;
+                        }
+                        if (rev_atk != nullptr) {
+                            std::string narr = AIDecision::revenge_war_narrative(*rev_atk, *rev_def);
+                            EventRecord rev_event(turn, format_time(turn), EventType::WAR,
+                                                  rev_atk->id, narr, true);
+                            rev_event.involved_kingdom_ids = { static_cast<int>(i), static_cast<int>(j) };
+                            ctx.globalEventLog.push_back(rev_event);
+                            std::cout << "[" << turn << "] " << narr << std::endl;
+                        }
+                    }
                 }
             } else {
                 // 和平判定
@@ -664,6 +686,12 @@ void process_strong_aid(GameContext& ctx, std::vector<Kingdom>& kingdoms, const 
         recipient.economy.gold += 100.0;
         recipient.population.food += 50.0;
         recipient.politics.stability = std::min(MAX_STABILITY, recipient.politics.stability + 10.0);
+        // U1: aid recipient remembers gratitude toward the donor
+        {
+            MemoryEvent aid_mem(turn, donor.id, "", 10.0);
+            aid_mem.target_name = donor.name;
+            recipient.ruler.memories.push_back(aid_mem);
+        }
 
         // 记录事件
         std::ostringstream oss;

@@ -68,6 +68,24 @@ inline Position read_position(SnapshotReader& in) {
     return Position(x, y);
 }
 
+inline void write_memory_event(SnapshotWriter& out, const MemoryEvent& m) {
+    out.write_i64(m.turn);
+    out.write_i64(m.target_kingdom_id);
+    out.write_string(m.target_name);
+    out.write_string(m.description);
+    out.write_double(m.emotion);
+}
+
+inline MemoryEvent read_memory_event(SnapshotReader& in) {
+    MemoryEvent m;
+    m.turn = static_cast<int>(in.read_i64());
+    m.target_kingdom_id = static_cast<int>(in.read_i64());
+    m.target_name = in.read_string();
+    m.description = in.read_string();
+    m.emotion = in.read_double();
+    return m;
+}
+
 inline void write_commander(SnapshotWriter& out, const Commander& c) {
     out.write_string(c.name);
     out.write_double(c.aggression);
@@ -79,6 +97,9 @@ inline void write_commander(SnapshotWriter& out, const Commander& c) {
     out.write_i64(c.death_turn);
     out.write_string(c.epithet);
     out.write_i64(c.battles_won);
+    out.write_u32(static_cast<uint32_t>(c.memories.size()));
+    for (const MemoryEvent& m : c.memories)
+        write_memory_event(out, m);
 }
 
 inline Commander read_commander(SnapshotReader& in) {
@@ -93,6 +114,10 @@ inline Commander read_commander(SnapshotReader& in) {
     c.death_turn = static_cast<int>(in.read_i64());
     c.epithet = in.read_string();
     c.battles_won = static_cast<int>(in.read_i64());
+    c.memories.clear();
+    uint32_t mem_count = in.read_u32();
+    for (uint32_t i = 0; i < mem_count; ++i)
+        c.memories.push_back(read_memory_event(in));
     return c;
 }
 

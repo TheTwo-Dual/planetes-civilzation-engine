@@ -420,6 +420,10 @@ namespace Balance {
     constexpr double AI_WAR_UNDERDOG_PENALTY= 0.5;
     constexpr double AI_WAR_UNDERDOG_RATIO  = 0.5;
     constexpr double AI_WAR_PREY_BONUS      = 0.2;
+    // U1: causal memory / revenge
+    constexpr double MEMORY_REVENGE_HATRED_THRESHOLD = -50.0;
+    constexpr double AI_WAR_REVENGE_BONUS            = 0.6;
+    constexpr int    MEMORY_DECAY_INTERVAL           = 10;
     constexpr double WOOD_BUILDING_COST     = 10.0;
     constexpr double METAL_BUILDING_COST    = 5.0;
 
