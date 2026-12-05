@@ -421,9 +421,24 @@ namespace Balance {
     constexpr double AI_WAR_UNDERDOG_RATIO  = 0.5;
     constexpr double AI_WAR_PREY_BONUS      = 0.2;
     // U1: causal memory / revenge
-    constexpr double MEMORY_REVENGE_HATRED_THRESHOLD = -50.0;
+    constexpr double MEMORY_REVENGE_HATRED_THRESHOLD = -30.0;
     constexpr double AI_WAR_REVENGE_BONUS            = 0.6;
-    constexpr int    MEMORY_DECAY_INTERVAL           = 10;
+    constexpr int    MEMORY_DECAY_INTERVAL           = 20;
+    constexpr double MEMORY_DECAY_AMOUNT             = 5.0;
+    // U2: hatred accumulation (blood feud)
+    constexpr double MEMORY_HATRED_CONQUEST          = -20.0;
+    constexpr double MEMORY_HATRED_CAPITAL           = -50.0;
+    constexpr int    MEMORY_HATRED_LARGE_CITY_POP    = 200;
+    constexpr double MEMORY_HATRED_DECLARED          = -10.0;  // 被宣战的无故侵犯
+    constexpr double MEMORY_HATRED_BORDER_TILE       = -2.0;   // 边境地块被攻占的持续摩擦
+    constexpr double EXILE_HATRED_TRANSFER           = -20.0;  // 流亡将领带来的仇恨
+    // U2: faction politics
+    constexpr double AI_WAR_WARHAWK_BONUS            = 0.4;
+    constexpr double AI_WAR_DOVE_PENALTY             = 0.5;
+    constexpr double FACTION_DOVE_STABILITY_PENALTY  = 10.0;
+    constexpr double FACTION_DOVE_MERCHANT_POWER     = 50.0;
+    constexpr double FACTION_DOVE_GOODWILL_THRESHOLD = 20.0;
+    constexpr int    FACTION_CHECK_INTERVAL          = 10;
     constexpr double WOOD_BUILDING_COST     = 10.0;
     constexpr double METAL_BUILDING_COST    = 5.0;
 

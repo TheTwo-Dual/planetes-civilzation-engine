@@ -99,6 +99,18 @@ void update_diplomacy(GameContext& ctx, std::vector<Kingdom>& kingdoms, const Wo
                     a.population.food = std::max(0.0, a.population.food - 30.0);
                     b.population.food = std::max(0.0, b.population.food - 30.0);
 
+                    // U2: 被宣战方对侵略方产生 -10 的仇恨（无缘无故被侵犯）
+                    {
+                        Kingdom& victim = (ua >= ub) ? b : a;
+                        const Kingdom& aggr = (ua >= ub) ? a : b;
+                        MemoryEvent decl_mem(turn, aggr.id, aggr.name + " 无缘无故侵犯了我们", Balance::MEMORY_HATRED_DECLARED);
+                        decl_mem.target_name = aggr.name;
+                        victim.ruler.memories.push_back(decl_mem);
+                        for (auto& vc : victim.military.commanders) {
+                            if (vc.active) vc.memories.push_back(decl_mem);
+                        }
+                    }
+
                     std::ostringstream oss;
                     oss << a.name << " 向 " << b.name << " 宣战！";
                     EventRecord event(turn, format_time(turn),
@@ -106,6 +118,52 @@ void update_diplomacy(GameContext& ctx, std::vector<Kingdom>& kingdoms, const Wo
                     event.involved_kingdom_ids = {a.id, b.id};
                     ctx.globalEventLog.push_back(event);
                     std::cout << "[" << turn << "] " << oss.str() << std::endl;
+                    // U1: revenge-driven war declaration causal narrative
+                    {
+                        double hatred_ab = AIDecision::king_memory_hatred(a, b.id);
+                        double hatred_ba = AIDecision::king_memory_hatred(b, a.id);
+                        const Kingdom* rev_atk = nullptr;
+                        const Kingdom* rev_def = nullptr;
+                        if (hatred_ab < Balance::MEMORY_REVENGE_HATRED_THRESHOLD) {
+                            rev_atk = &a;
+                            rev_def = &b;
+                        } else if (hatred_ba < Balance::MEMORY_REVENGE_HATRED_THRESHOLD) {
+                            rev_atk = &b;
+                            rev_def = &a;
+                        }
+                        if (rev_atk != nullptr) {
+                            std::string narr = AIDecision::revenge_war_narrative(*rev_atk, *rev_def);
+                            EventRecord rev_event(turn, format_time(turn), EventType::WAR,
+                                                  rev_atk->id, narr, true);
+                            rev_event.involved_kingdom_ids = { static_cast<int>(i), static_cast<int>(j) };
+                            ctx.globalEventLog.push_back(rev_event);
+                            std::cout << "[" << turn << "] " << narr << std::endl;
+                        }
+                    }
+                    // U2: war instigated by the war-hawk faction
+                    if (a.has_flag("faction_war_hawks")) {
+                        std::string hawk_narr_a = AIDecision::faction_war_narrative(a, b);
+                        EventRecord hawk_event_a(turn, format_time(turn), EventType::WAR,
+                                                a.id, hawk_narr_a, true);
+                        hawk_event_a.involved_kingdom_ids = { static_cast<int>(i), static_cast<int>(j) };
+                        ctx.globalEventLog.push_back(hawk_event_a);
+                        std::cout << "[" << turn << "] " << hawk_narr_a << std::endl;
+                    }
+                    if (b.has_flag("faction_war_hawks")) {
+                        std::string hawk_narr_b = AIDecision::faction_war_narrative(b, a);
+                        EventRecord hawk_event_b(turn, format_time(turn), EventType::WAR,
+                                                b.id, hawk_narr_b, true);
+                        hawk_event_b.involved_kingdom_ids = { static_cast<int>(i), static_cast<int>(j) };
+                        ctx.globalEventLog.push_back(hawk_event_b);
+                        std::cout << "[" << turn << "] " << hawk_narr_b << std::endl;
+                    }
+                    // U2: the dove faction protests reckless war, sapping stability
+                    if (a.has_flag("faction_doves")) {
+                        a.politics.stability = std::max(0.0, a.politics.stability - Balance::FACTION_DOVE_STABILITY_PENALTY);
+                    }
+                    if (b.has_flag("faction_doves")) {
+                        b.politics.stability = std::max(0.0, b.politics.stability - Balance::FACTION_DOVE_STABILITY_PENALTY);
+                    }
                     // U1: revenge-driven war declaration causal narrative
                     {
                         double hatred_ab = AIDecision::king_memory_hatred(a, b.id);

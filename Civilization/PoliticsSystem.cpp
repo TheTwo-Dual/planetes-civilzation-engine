@@ -35,6 +35,7 @@
 #include "Common.h"
 #include "KingdomFactory.h"
 #include "DataRegistry.h"
+#include "SystemCalc.h"
 #include "contracts/ContractAdapters.h"
 
 void update_government(GameContext& ctx, Kingdom& k, int turn) {
@@ -429,6 +430,17 @@ void check_revolution(GameContext& ctx, Kingdom& k, int turn, bool forced) {
         }
     };
     generate_new_king(ctx, k, old_personality, false);
+    // U2: inherit 40% of deep hatred (national trauma)
+    {
+        std::vector<MemoryEvent> inherited;
+        for (const auto& mem : k.ruler.memories) {
+            if (mem.emotion < -5.0) {
+                MemoryEvent inv(turn, mem.target_kingdom_id, "[传承]" + mem.description, mem.emotion * 0.4);
+                inherited.push_back(inv);
+            }
+        }
+        for (const auto& im : inherited) k.ruler.memories.push_back(im);
+    }
     KingRecord new_record(k.ruler.name, turn);
     k.ruler.history.push_back(new_record);
 
@@ -630,11 +642,92 @@ void update_civilization_level(GameContext& ctx, Kingdom& k, int turn) {
     k.civilization.effect_mod = min_mod + (max_mod - min_mod) * ratio;
     k.civilization.effect_mod = std::max(0.3, std::min(2.0, k.civilization.effect_mod));
 }
-void check_extinction(GameContext& ctx, Kingdom& k, int turn) {
+// U2: recompute the dominant domestic faction from NPC memories
+void update_factions(Kingdom& k) {
+    k.unlocked_flags.erase("faction_war_hawks");
+    k.unlocked_flags.erase("faction_doves");
+
+    // war hawks: >2 active commanders share deep hatred toward the same target
+    std::map<int, int> hawk_votes;
+    for (const auto& c : k.military.commanders) {
+        if (!c.active) continue;
+        std::map<int, double> per_target;
+        for (const auto& m : c.memories) {
+            per_target[m.target_kingdom_id] += m.emotion;
+        }
+        for (const auto& kv : per_target) {
+            if (kv.second < Balance::MEMORY_REVENGE_HATRED_THRESHOLD) {
+                hawk_votes[kv.first]++;
+            }
+        }
+    }
+    for (const auto& kv : hawk_votes) {
+        if (kv.second >= 2) {
+            k.unlocked_flags.insert("faction_war_hawks");
+            break;
+        }
+    }
+
+    // doves: influential merchants plus accumulated foreign goodwill
+    if (k.politics.merchant_power > Balance::FACTION_DOVE_MERCHANT_POWER) {
+        std::map<int, double> goodwill;
+        for (const auto& m : k.ruler.memories) {
+            if (m.emotion > 0.0) goodwill[m.target_kingdom_id] += m.emotion;
+        }
+        for (const auto& kv : goodwill) {
+            if (kv.second > Balance::FACTION_DOVE_GOODWILL_THRESHOLD) {
+                k.unlocked_flags.insert("faction_doves");
+                break;
+            }
+        }
+    }
+}
+
+void check_extinction(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdoms, const WorldData& world, int turn) {
     if (!k.alive) return;
     bool extinct = k.territory.tiles.empty() || k.total_population() <= 0 ||
                    (k.politics.stability <= 0.0 && k.military.army() <= 0.0);
     if (!extinct) return;
+
+    // U2: 亡国前将深仇大恨的流亡将领托付给周边同文化/同宗教国家，仇恨得以延续
+    {
+        std::map<int, double> grudge;
+        for (const auto& m : k.ruler.memories) grudge[m.target_kingdom_id] += m.emotion;
+        for (const auto& c : k.military.commanders) {
+            if (!c.active) continue;
+            for (const auto& m : c.memories) grudge[m.target_kingdom_id] += m.emotion;
+        }
+        for (const auto& kv : grudge) {
+            if (kv.second >= Balance::MEMORY_REVENGE_HATRED_THRESHOLD) continue;
+            int hated_target = kv.first;
+            Kingdom* host = nullptr;
+            for (auto& nk : kingdoms) {
+                if (!nk.alive || nk.id == k.id || nk.id == hated_target) continue;
+                if (!SystemCalc::kingdoms_share_border(ctx, k, nk)) continue;
+                bool same_religion = (nk.politics.religion_type == k.politics.religion_type);
+                bool same_culture = cosine_similarity(nk.culture.values, k.culture.values) > 0.5;
+                if (!same_religion && !same_culture) continue;
+                host = &nk;
+                break;
+            }
+            if (host == nullptr) continue;
+            MemoryEvent exile_mem(turn, hated_target,
+                k.name + " 的流亡将领带来的国仇家恨", Balance::EXILE_HATRED_TRANSFER);
+            if (hated_target >= 0 && hated_target < static_cast<int>(kingdoms.size())) {
+                exile_mem.target_name = kingdoms[hated_target].name;
+            }
+            host->ruler.memories.push_back(exile_mem);
+            for (auto& hc : host->military.commanders) {
+                if (hc.active) hc.memories.push_back(exile_mem);
+            }
+            std::ostringstream eoss;
+            eoss << k.name << " 的余部流亡至 " << host->name << "，将不灭的国仇家恨一并带去；";
+            EventRecord eev(turn, format_time(turn), EventType::POLITICAL, host->id, eoss.str(), true);
+            eev.involved_kingdom_ids = { k.id, host->id };
+            ctx.globalEventLog.push_back(eev);
+        }
+    }
+
     if (k.territory.tiles.empty()) {
         k.death_reason = "����ɥʧ����";
     } else if (k.total_population() <= 0) {
@@ -646,6 +739,43 @@ void check_extinction(GameContext& ctx, Kingdom& k, int turn) {
     }
     k.alive = false;
     k.death_turn = turn;
+    // U2: if kingdom had deep hatred, generate rebel resistance at capital
+    if (!k.territory.tiles.empty() && !k.territory.settlements.empty()) {
+        int cap_idx = -1;
+        for (size_t si = 0; si < k.territory.settlements.size(); ++si) {
+            if (k.territory.settlements[si].is_capital) { cap_idx = si; break; }
+        }
+        if (cap_idx >= 0) {
+            const auto& cap = k.territory.settlements[cap_idx];
+            std::map<int, double> grudge_sum;
+            for (const auto& mem : k.ruler.memories) {
+                if (mem.emotion < Balance::MEMORY_REVENGE_HATRED_THRESHOLD)
+                    grudge_sum[mem.target_kingdom_id] += mem.emotion;
+            }
+            for (const auto& c : k.military.commanders) {
+                for (const auto& mem : c.memories) {
+                    if (mem.emotion < Balance::MEMORY_REVENGE_HATRED_THRESHOLD)
+                        grudge_sum[mem.target_kingdom_id] += mem.emotion;
+                }
+            }
+            if (!grudge_sum.empty()) {
+                int worst_target = -1;
+                double worst_val = 0.0;
+                for (const auto& kv : grudge_sum) {
+                    if (kv.second < worst_val) { worst_val = kv.second; worst_target = kv.first; }
+                }
+                if (worst_target >= 0 && worst_target < static_cast<int>(kingdoms.size())) {
+                    std::string target_name = kingdoms[worst_target].name;
+                    std::ostringstream rebell_oss;
+                    rebell_oss << k.name << " 的余部誓死不降，在首都附近建立根据地，时刻威胁" << target_name << "的安全。";
+                    EventRecord rebell_ev(turn, format_time(turn), EventType::POLITICAL, worst_target, rebell_oss.str(), true);
+                    rebell_ev.involved_kingdom_ids = { k.id, worst_target };
+                    ctx.globalEventLog.push_back(rebell_ev);
+                    std::cout << "[" << turn << "] " << rebell_oss.str() << std::endl;
+                }
+            }
+        }
+    }
     std::ostringstream oss;
     oss << k.name << " ������(" << k.death_reason << ")";
     EventRecord event(turn, format_time(turn), EventType::EXTINCTION, k.id, oss.str(), false);

@@ -49,6 +49,7 @@
 #include "Simulation.h"
 #include "Logger.h"
 #include "TradeSystem.h"
+#include "contracts/ContractAdapters.h"
 
 
 // 政策评估函数
@@ -204,12 +205,17 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
                 csv_lines.push_back(csv_row.str());
             }
         }
-        // U1: individual memory decay (halve emotion, prune faded memories)
+        // U1/U2: individual memory decay (blood feud: -5 magnitude per interval, no decay while at war)
         if (turn > 0 && turn % Balance::MEMORY_DECAY_INTERVAL == 0) {
+            WarQueryAdapter war(ctx);
             for (auto& k : kingdoms) {
                 if (!k.alive) continue;
                 auto decay = [&](std::vector<MemoryEvent>& mems) {
-                    for (auto& m : mems) m.emotion *= 0.5;
+                    for (auto& m : mems) {
+                        if (war.is_at_war(k.id, m.target_kingdom_id)) continue;
+                        if (m.emotion > 0.0) m.emotion = std::max(0.0, m.emotion - Balance::MEMORY_DECAY_AMOUNT);
+                        else if (m.emotion < 0.0) m.emotion = std::min(0.0, m.emotion + Balance::MEMORY_DECAY_AMOUNT);
+                    }
                     mems.erase(std::remove_if(mems.begin(), mems.end(),
                         [](const MemoryEvent& m) { return std::abs(m.emotion) < 0.25; }),
                         mems.end());
@@ -268,7 +274,7 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
             process_domestic_events(ctx, k, turn);
             process_hidden_events(ctx, k, turn);
             if (turn > 20) apply_disasters(ctx, k, world, turn);
-            check_extinction(ctx, k, turn);
+            check_extinction(ctx, k, kingdoms, world, turn);
         }
 
         // ---------- 3.2 ȫ�ִ�����ÿ�غϱ�ִ�У� ----------
@@ -283,6 +289,10 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
         propagate_tech_globally(ctx, kingdoms, turn);
         ally_join_wars(ctx, kingdoms, turn);
         process_wars(ctx, kingdoms, world, turn);
+        // U2: recompute domestic factions before war decisions
+        if (turn % Balance::FACTION_CHECK_INTERVAL == 0) {
+            for (auto& k : kingdoms) if (k.alive) update_factions(k);
+        }
         update_diplomacy(ctx, kingdoms, world, turn);
         update_espionage(ctx, kingdoms, turn);
         update_diplomacy_values(ctx, kingdoms, turn);

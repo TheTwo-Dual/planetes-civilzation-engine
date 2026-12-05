@@ -26,6 +26,7 @@
 #include "Types.h"
 #include "Kingdom.h"
 #include "WorldData.h"
+#include "AIDecision.h"
 #include "WarSystem.h"
 #include "GlobalState.h"
 #include "TechSystem.h"
@@ -432,8 +433,12 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
 
                     // ---------- ���ø��Ƿ��Ƕ��ӵ�λ�ã���������Ƴ����ӵ� ----------
                     std::string captured_settlement;
+                    bool captured_capital = false;
+                    int captured_pop = 0;
                     if (settlement_idx != -1) {
                         captured_settlement = defender.territory.settlements[settlement_idx].name;
+                        captured_capital = defender.territory.settlements[settlement_idx].is_capital;
+                        captured_pop = defender.territory.settlements[settlement_idx].population;
 
                         // ���ݺ����߳�����ۣ���������ռ��
                         std::vector<BuildingType> captured_wonders;
@@ -462,6 +467,22 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                         }
                                                 // ---------- ���񳱣�ʧ���� 30% �˿����� ----------
                         int fallen_pop = defender.territory.settlements[settlement_idx].population;
+                        // U2: if the attacker's king harbors deep hatred, order a massacre of the city
+                        if (AIDecision::king_memory_hatred(attacker, defender.id) < Balance::MEMORY_REVENGE_HATRED_THRESHOLD) {
+                            int killed = fallen_pop * 30 / 100;
+                            if (killed > 0) {
+                                defender.territory.settlements[settlement_idx].population = std::max(1, fallen_pop - killed);
+                                fallen_pop -= killed;
+                                std::ostringstream moss;
+                                moss << attacker.ruler.name << " 为了发泄多年前的仇恨，下令血洗了 " << captured_settlement << "。";
+                                EventRecord mev(turn, format_time(turn), EventType::WAR, attacker.id, moss.str(), true);
+                                mev.involved_kingdom_ids = {attacker.id, defender.id};
+                                mev.x = tx;
+                                mev.y = ty;
+                                ctx.globalEventLog.push_back(mev);
+                                std::cout << "[" << turn << "] " << moss.str() << std::endl;
+                            }
+                        }
                         int refugee_loss = fallen_pop * 30 / 100;
                         if (refugee_loss > 0) {
                             int refugees = refugee_loss / 2;
@@ -561,13 +582,26 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                         defender.territory.settlements.erase(defender.territory.settlements.begin() + settlement_idx);
                         defender.update_cached_effects(ctx);
 
-                        // U1: defender king & commanders remember hatred toward the attacker
+                        // U1/U2: defender king & commanders remember hatred toward the attacker.
+                        // Capital fall or a huge city loss is an undying grudge (-50); a normal city is -20.
+                        double conquest_hatred = (captured_capital || captured_pop >= Balance::MEMORY_HATRED_LARGE_CITY_POP)
+                            ? Balance::MEMORY_HATRED_CAPITAL : Balance::MEMORY_HATRED_CONQUEST;
                         MemoryEvent hatred_mem(turn, attacker.id,
-                            attacker.name + " 掠夺了我们的 " + captured_settlement, -20.0);
+                            attacker.name + " 掠夺了我们的 " + captured_settlement, conquest_hatred);
                         hatred_mem.target_name = attacker.name;
                         defender.ruler.memories.push_back(hatred_mem);
                         for (auto& dc : defender.military.commanders) {
                             if (dc.active) dc.memories.push_back(hatred_mem);
+                        }
+                        // U2: a massacre deepens the blood feud into a generational vendetta
+                        if (AIDecision::king_memory_hatred(attacker, defender.id) < Balance::MEMORY_REVENGE_HATRED_THRESHOLD) {
+                            MemoryEvent feud_mem(turn, attacker.id,
+                                attacker.name + " 血洗了 " + captured_settlement + "，血海深仇", -40.0);
+                            feud_mem.target_name = attacker.name;
+                            defender.ruler.memories.push_back(feud_mem);
+                            for (auto& dc : defender.military.commanders) {
+                                if (dc.active) dc.memories.push_back(feud_mem);
+                            }
                         }
                         
                         // T2: ����ָ�ӹ�ս��±
@@ -590,6 +624,17 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                                 ctx.globalEventLog.push_back(event);
                                 std::cout << "[" << turn << "] " << cmd.name + "因战功卓著，被尊称为常胜将军！" << std::endl;
                             }
+                        }
+                    }
+
+                    // U2: 边境地块被攻占（非城池）产生 -2 持续摩擦仇恨
+                    if (settlement_idx == -1) {
+                        MemoryEvent friction_mem(turn, attacker.id,
+                            attacker.name + " 蚕食了我们的边境", Balance::MEMORY_HATRED_BORDER_TILE);
+                        friction_mem.target_name = attacker.name;
+                        defender.ruler.memories.push_back(friction_mem);
+                        for (auto& dc : defender.military.commanders) {
+                            if (dc.active) dc.memories.push_back(friction_mem);
                         }
                     }
 

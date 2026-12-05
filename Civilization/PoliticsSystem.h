@@ -20,7 +20,8 @@ void handle_rebellion(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdo
 void check_revolution(GameContext& ctx, Kingdom& k, int turn, bool forced = false);
 void check_king_death(GameContext& ctx, Kingdom& k, int turn);
 void update_civilization_level(GameContext& ctx, Kingdom& k, int turn);
-void check_extinction(GameContext& ctx, Kingdom& k, int turn);
+void update_factions(Kingdom& k);
+void check_extinction(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdoms, const WorldData& world, int turn);
 void apply_civilization_upgrade(GameContext& ctx, Kingdom& k, int turn);
 void apply_civilization_downgrade(GameContext& ctx, Kingdom& k, int turn);
 

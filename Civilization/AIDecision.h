@@ -54,6 +54,10 @@ double war_utility(const Assessment& attacker_ai, const Kingdom& attacker,
 double king_memory_hatred(const Kingdom& king, int target_kingdom_id);
 // U1: causal narrative for a revenge-driven declaration
 std::string revenge_war_narrative(const Kingdom& attacker, const Kingdom& defender);
+// U2: war-hawk commander with deepest hatred toward a target
+std::string faction_war_hawk_leader(const Kingdom& k, int target_kingdom_id);
+// U2: causal narrative for a war instigated by a war-hawk faction
+std::string faction_war_narrative(const Kingdom& attacker, const Kingdom& defender);
 
 // 接受和平的意愿（0~1）：军力劣势、稳定度、厌战与双方性格共同决定
 double peace_willingness(const Kingdom& a_k, const Kingdom& b_k, double exhaustion_avg);

@@ -240,6 +240,12 @@ void write_kingdom_file(GameContext& ctx, const Kingdom& k, const std::string& d
         }
         out << "法令政策: " << policy_str << "\n";
     }
+    // U2: 朝堂主导派系
+    if (k.has_flag("faction_war_hawks")) {
+        out << "当前朝堂: 主战派掌权 (将领们渴望复仇)\n";
+    } else if (k.has_flag("faction_doves")) {
+        out << "当前朝堂: 主和派掌权 (商人渴望和平)\n";
+    }
     // S2: 道路基础设施
     {
         int road_miles = k.road_tiles.size();
