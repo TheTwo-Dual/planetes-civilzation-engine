@@ -150,6 +150,13 @@ void apply_surrender(GameContext& ctx, Kingdom& loser, Kingdom& winner, int turn
 }
 
 void check_surrender(GameContext& ctx, Kingdom& a, Kingdom& b, int turn) {
+    // 战争可能已在本回合更早的 process_wars 中结束；避免重复割地/赔款。
+    // 单测可能只构造两个王国而没有初始化完整矩阵，因此先做边界检查。
+    if (a.id < 0 || b.id < 0 ||
+        a.id >= static_cast<int>(ctx.warMatrix.size()) ||
+        b.id >= static_cast<int>(ctx.warMatrix.size())) return;
+    if (ctx.warMatrix[a.id][b.id] == 0) return;
+
     WorldQueryAdapter world(ctx);
     WarQueryAdapter war(ctx);
 

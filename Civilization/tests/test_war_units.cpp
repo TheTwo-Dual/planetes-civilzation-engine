@@ -235,6 +235,8 @@ TEST_CASE(surrender_clears_settlements_on_ceded_tiles) {
         GameContext ctx;
         ctx.init_maps(WORLD_WIDTH, WORLD_HEIGHT);
         ctx.resize_matrices(2);
+        ctx.warMatrix[0][1] = 1;
+        ctx.warMatrix[1][0] = 1;
 
         std::vector<Kingdom> ks(2);
         ks[0].id = 0;
