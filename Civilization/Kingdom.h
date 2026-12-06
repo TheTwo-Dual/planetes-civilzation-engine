@@ -1,6 +1,4 @@
 // ============================================================
-// Kingdom.h - ����ʵ��
-// ���������ģ���� 2.0.0��C++14�������߼����
 // ============================================================
 #ifndef CIVILIZATION_KINGDOM_H
 #define CIVILIZATION_KINGDOM_H
@@ -40,9 +38,8 @@ struct CachedModifiers {
     double mortality_mod = 1.0;
     double diplomacy_mod = 0.0;
     double soil_degrade_mod = 0.0;
-    // ����/�Ƽ����С��޷�������� mod �ĳ�����Ч������ update_cached_effects �������ѣ�
-    double research_points_flat = 0.0;   // ֱ���о���ӳɣ�ÿ�غ��ۼӣ�
-    double culture_change_mod = 0.0;     // �Ļ���Ǩ��������
+    double research_points_flat = 0.0;
+    double culture_change_mod = 0.0;
 };
 
 struct Personality {
@@ -167,19 +164,16 @@ struct Kingdom {
 
     RulerState ruler;
     DiplomacyState diplomacy;
-    std::unordered_set<std::string> unlocked_flags;   // ������ǩ���ϣ���Ƽ�/�¼������������ǩ��
+    std::unordered_set<std::string> unlocked_flags;
 
-    // �洢ÿ��������о�ƫ�ã�����AI���ߣ�
     std::unordered_map<std::string, double> domain_urgency;
-    std::unordered_map<std::string, double> domain_progress; // ���غϸ������о��˶���
+    std::unordered_map<std::string, double> domain_progress;
 
-    // ����
     CachedModifiers mods;
 
     std::unordered_set<int> road_tiles;
-    std::unordered_set<int> supply_stations;   // ����վ���ڸ����������
+    std::unordered_set<int> supply_stations;
 
-    // �ֺ��ָ�״̬����¼ÿ�����ӵ����ֺ����µ�NPP/������ʧ�������𲽻ָ�
     DisasterState disaster;
     
     Position get_capital_position() const {
@@ -196,14 +190,13 @@ struct Kingdom {
     }
 
     bool has_coastal_settlement(const WorldData& world) const;
-    double get_mortality_rate() const; // ��ǰƽ�������ʣ���ҽ�ƿƼ�Ӱ�죩
-    bool has_flag(const std::string& flag) const; // �Ƿ��ѽ���ĳ�ؼ���ǩ
+    double get_mortality_rate() const;
+    bool has_flag(const std::string& flag) const;
 
     double effective_tech() const {
         return tech.level * (1.0 + civilization.level * Balance::CIV_LEVEL_TECH_MOD);
     }
 
-    // ��Ч�⽻�������Ը����ֵ���ӽ���/�Ƽ��ṩ�� DIPLOMACY ���������ü��� [0,1]
     double effective_diplomacy() const {
         return std::max(0.0, std::min(1.0, personality.diplomacy + mods.diplomacy_mod));
     }

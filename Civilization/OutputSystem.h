@@ -1,6 +1,5 @@
 // ============================================================
 // OutputSystem.h - OutputSystem
-// ���������ģ���� 2.0.0��C++14�������߼����
 // ============================================================
 #ifndef CIVILIZATION_OUTPUTSYSTEM_H
 #define CIVILIZATION_OUTPUTSYSTEM_H

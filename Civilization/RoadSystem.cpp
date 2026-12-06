@@ -45,8 +45,6 @@ bool is_settlement_connected_to_capital(GameContext& ctx, const Kingdom& k, cons
     }
     if (capital_pos.x == -1) return false;
     
-    // ���ʱ��������ڶ�ε��ü临�ã�BFS ����˳��������ȫ���䣬
-    // ��ȥ��ÿ�ε��ù��� unordered_set/deque �����Ĺ�ϣ���ڴ���俪��
     static std::vector<unsigned int> visited(WORLD_WIDTH * WORLD_HEIGHT, 0);
     static unsigned int visit_gen = 0;
     ++visit_gen;
@@ -94,31 +92,22 @@ double get_nearest_supply_station_distance(const Kingdom& k, int x, int y) {
     return static_cast<double>(min_dist);
 }
 bool build_supply_station(GameContext& ctx, Kingdom& k, const WorldData& world, int x, int y, int turn) {
-    // ��������������
     if (k.supply_stations.size() >= Balance::SUPPLY_STATION_MAX_PER_KINGDOM) return false;
     WorldQueryAdapter world_q(ctx);
-    // ����Ƿ����ǲ���վ
     int idx = linear_index(x, y, WORLD_WIDTH);
     if (k.supply_stations.find(idx) != k.supply_stations.end()) return false;
-    // ����Ƿ��Ǳ�������
     if (world_q.owner_at(x, y) != k.id) return false;
-    // ���ø��Ƿ����ж��ӵ�
     for (const auto& s : k.territory.settlements) {
         if (s.pos.x == x && s.pos.y == y) return false;
     }
-    // ����Ƿ�Ϊ½���ҿ�ͨ�У��ɷſ���
     if (!is_land(world, x, y)) return false;
-    // ���㽨��ɱ������� + ����������
     double cost = Balance::SUPPLY_STATION_BUILD_COST +
                   static_cast<double>(k.supply_stations.size()) * Balance::SUPPLY_STATION_BUILD_COST_INCREASE;
     if (k.economy.gold < cost) return false;
 
-    // �۳����
     k.economy.gold -= cost;
-    // ���Ӳ���վ
     k.supply_stations.insert(idx);
 
-    // ��¼�¼�
     std::ostringstream oss;
     oss << k.name << " 在 (" << x << ", " << y << ") 建造了补给站。";
     EventRecord event(turn, format_time(turn), EventType::ROAD, k.id, oss.str(), false, x, y);
@@ -130,7 +119,6 @@ void destroy_supply_station_if_occupied(GameContext& ctx, Kingdom& k, const Worl
     int idx = linear_index(x, y, WORLD_WIDTH);
     if (k.supply_stations.find(idx) == k.supply_stations.end()) return;
     WorldQueryAdapter world_q(ctx);
-    // ���ø������ڸ����������Ƴ�����վ
     if (world_q.owner_at(x, y) != k.id) {
         k.supply_stations.erase(idx);
         std::ostringstream oss;
@@ -160,20 +148,16 @@ void maintain_supply_stations(GameContext& ctx, Kingdom& k, int turn) {
     }
 }
 void ai_build_supply_stations(GameContext& ctx, Kingdom& k, const WorldData& world, int turn) {
-    // �����������ҡ����ӡ�������С��
     if (k.economy.gold < Balance::SUPPLY_STATION_AI_BUILD_THRESHOLD_GOLD) return;
     if (k.military.army() < Balance::SUPPLY_STATION_AI_BUILD_THRESHOLD_ARMY) return;
     if (k.supply_stations.size() >= Balance::SUPPLY_STATION_MAX_PER_KINGDOM) return;
-	// Ч��ģ������ս�Լ�ֵ����ֵ�������޽���ȷ���ԣ���������ʣ�
 	AIDecision::Assessment ai = AIDecision::assess(ctx, k);
 	if (AIDecision::supply_station_value(ai, k) < Balance::AI_SUPPLY_VALUE_THRESHOLD) return;
 
-    // ѡ���ѡ�������ڷǶ��ӵ�ǲ���վ�ҿ�ͨ��
     std::vector<int> candidates;
     for (int idx : k.territory.tiles) {
         if (k.supply_stations.find(idx) != k.supply_stations.end()) continue;
         int x = idx % WORLD_WIDTH, y = idx / WORLD_WIDTH;
-        // ����Ƿ����ж��ӵ�
         bool has_settlement = false;
         for (const auto& s : k.territory.settlements) {
             if (s.pos.x == x && s.pos.y == y) { has_settlement = true; break; }
@@ -183,7 +167,6 @@ void ai_build_supply_stations(GameContext& ctx, Kingdom& k, const WorldData& wor
         candidates.push_back(idx);
     }
     if (candidates.empty()) return;
-	// ȷ����ѡַ������в���վ���׶�������࣬�γɺ��ڸ��ǣ��������ȡ��
 	Position cap = k.get_capital_position();
 	int best_idx = candidates.front();
 	double best_spacing = -1.0;
@@ -231,7 +214,6 @@ bool astar_find_path(GameContext& ctx, int start_x, int start_y, int goal_x, int
         epoch = 0;
     }
     ++epoch;
-    // ����ʼ�������������ʹ��Ľڵ㣬����ÿ�ε����������ŵ�ͼ
     auto touch = [&](int idx) {
         if (visit_epoch[idx] != epoch) {
             visit_epoch[idx] = epoch;
@@ -321,7 +303,6 @@ void build_roads(GameContext& ctx, Kingdom& k, const WorldData& world, int turn)
 
     WorldQueryAdapter world_q(ctx);
 
-    // �ҵ��׶�
     Position capital_pos(-1, -1);
     for (const auto& s : k.territory.settlements) {
         if (s.is_capital) {
@@ -331,7 +312,6 @@ void build_roads(GameContext& ctx, Kingdom& k, const WorldData& world, int turn)
     }
     if (capital_pos.x == -1) return;
 
-    // ��������δ��ͨ���ӵ�
     std::vector<const Settlement*> unconnected;
     for (const auto& s : k.territory.settlements) {
         if (s.is_capital) continue;
@@ -341,7 +321,6 @@ void build_roads(GameContext& ctx, Kingdom& k, const WorldData& world, int turn)
     }
 
     if (!unconnected.empty()) {
-        // ��δ��ͨ���ӵ㣬�����޽����ӵ�·
         std::uniform_int_distribution<size_t> dist(0, unconnected.size() - 1);
         const Settlement* target = unconnected[dist(ctx.global_rng)];
 
@@ -350,7 +329,6 @@ void build_roads(GameContext& ctx, Kingdom& k, const WorldData& world, int turn)
                                      target->pos.x, target->pos.y, world, path);
         if (!found || path.empty()) return;
 
-        // ��·�����ҵ�һ��δ�޽���·�ĸ���
         Position build_pos(-1, -1);
         for (const Position& p : path) {
             if (world_q.road_at(p.x, p.y) == 0) {
@@ -477,13 +455,13 @@ void maintain_roads(GameContext& ctx, Kingdom& k, int turn) {
     if (k.road_tiles.empty()) return;
 
     double total_maintenance = k.road_tiles.size() * Balance::ROAD_MAINTENANCE;
-    if (k.economy.gold >= total_maintenance) return; // ����㹻��������
+    if (k.economy.gold >= total_maintenance) return;
 
     std::vector<int> road_list(k.road_tiles.begin(), k.road_tiles.end());
     std::shuffle(road_list.begin(), road_list.end(), ctx.global_rng);
 
     for (int idx : road_list) {
-        if (k.economy.gold >= k.road_tiles.size() * Balance::ROAD_MAINTENANCE) break; // �Ѿ�����
+        if (k.economy.gold >= k.road_tiles.size() * Balance::ROAD_MAINTENANCE) break;
         int x = idx % WORLD_WIDTH;
         int y = idx / WORLD_WIDTH;
         ctx.roadMap[y][x] = 0;

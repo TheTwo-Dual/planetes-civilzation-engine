@@ -147,14 +147,12 @@ void update_settlement_tiers(Kingdom& k) {
 
 void distribute_garrison(Kingdom& k) {
     if (k.territory.settlements.empty()) return;
-    // �ҵ��׶�
     Position capital_pos(-1, -1);
     for (const auto& s : k.territory.settlements) {
         if (s.is_capital) { capital_pos = s.pos; break; }
     }
-    if (capital_pos.x == -1) return; // û���׶����쳣��
+    if (capital_pos.x == -1) return;
 
-    // ����ÿ�����ӵ�ľ����Ȩ��
     std::vector<double> distances;
     std::vector<double> weights;
     double total_weight = 0.0;
@@ -162,31 +160,25 @@ void distribute_garrison(Kingdom& k) {
         double dist = std::sqrt((s.pos.x - capital_pos.x)*(s.pos.x - capital_pos.x) +
                                 (s.pos.y - capital_pos.y)*(s.pos.y - capital_pos.y));
         distances.push_back(dist);
-        // Ȩ�أ�����Խ��Ȩ��Խ�ߣ����׶�����ӳ�
         double weight = 1.0 - dist * kBalanceDefinitions.at(BalanceKey::GARRISON_DISTANCE_DECAY_RATE);
         if (s.is_capital) weight *= kBalanceDefinitions.at(BalanceKey::GARRISON_CAPITAL_BONUS);
-        weight = std::max(0.1, weight); // ���Ȩ��
+        weight = std::max(0.1, weight);
         weights.push_back(weight);
         total_weight += weight;
     }
 
-    // �������
     double total_army = k.military.army();
     double remaining_army = total_army;
-    // �ȼ���ÿ�����ӵ�ĳ������䣨��Ȩ�أ���Ȼ�����
     std::vector<double> assigned(k.territory.settlements.size(), 0.0);
     for (size_t i = 0; i < k.territory.settlements.size(); ++i) {
         double max_garrison = k.territory.settlements[i].population * kBalanceDefinitions.at(BalanceKey::GARRISON_MAX_RATIO);
         double min_garrison = k.territory.settlements[i].population * kBalanceDefinitions.at(BalanceKey::GARRISON_MIN_RATIO);
         double raw = (weights[i] / total_weight) * total_army;
-        // ��������
         assigned[i] = std::max(min_garrison, std::min(max_garrison, raw));
         remaining_army -= assigned[i];
     }
 
-    // �������ʣ����ӣ�����������������ӵ㣨��������������ƣ�
     if (remaining_army > 0.001) {
-        // ����ÿ�����ӵ㻹�����ɶ��٣����-��ǰ��
         double total_remaining_capacity = 0.0;
         std::vector<double> remaining_capacity(k.territory.settlements.size(), 0.0);
         for (size_t i = 0; i < k.territory.settlements.size(); ++i) {
@@ -207,7 +199,6 @@ void distribute_garrison(Kingdom& k) {
         }
     }
 
-    // �������ʣ����ӣ�������������ȫ�����׶�
     if (remaining_army > 0.001) {
         for (auto& s : k.territory.settlements) {
             if (s.is_capital) {
@@ -218,22 +209,17 @@ void distribute_garrison(Kingdom& k) {
         }
     }
 
-    // ����ÿ�����ӵ��פ��
     for (size_t i = 0; i < k.territory.settlements.size(); ++i) {
         k.territory.settlements[i].garrison = assigned[i];
     }
 }
 void grow_population(GameContext& ctx, Kingdom& k, int turn) {
-    // ---------- 1. ������������� ----------
     double base_rate = kBalanceDefinitions.at(BalanceKey::BASE_POP_GROWTH_RATE);
     double effective_growth_mod = std::max(0.6, k.mods.growth_mod);
     double total_rate_factor = k.personality.industriousness * effective_growth_mod;
 
-    // ---------- 2. �����˿ڳ����� ----------
-    // ������ = �������� * ÿ������� + �Ƽ��ȼ� * ÿ���Ƽ�������
     double carrying_capacity = static_cast<double>(k.territory.tiles.size()) * kBalanceDefinitions.at(BalanceKey::CARRYING_CAPACITY_PER_TILE)
                                + k.tech.level * kBalanceDefinitions.at(BalanceKey::CARRYING_CAPACITY_PER_TECH);
-    // ȷ������������Ϊ 10�������ʼʱ��С��
     carrying_capacity = std::max(10.0, carrying_capacity);
 
     int total_pop = k.total_population();
@@ -266,19 +252,14 @@ void grow_population(GameContext& ctx, Kingdom& k, int turn) {
     total_pop = k.total_population();
     double load_factor = static_cast<double>(total_pop) / carrying_capacity;
 
-    // ---------- 3. ���������˥������ ----------
-    // load_factor = 0.5 ʱ˥���� 0.67��=1.0 ʱ˥���� 0.33��>1.5 ʱ��Ϊ�������˿ڼ��٣�
     double carrying_factor = 1.0 / (1.0 + load_factor * kBalanceDefinitions.at(BalanceKey::CARRYING_FACTOR_SCALE));
-    // ���Ʒ�Χ�����⼫�˸������������������أ�factor �ɵ��� 0.1 ���£�
     carrying_factor = std::max(0.1, std::min(1.0, carrying_factor));
 
-    // ---------- 4. ���������ʣ����ٱ�֤ 0.1% ��΢�������������ͣ�ͣ� ----------
     double load = static_cast<double>(total_pop) / carrying_capacity;
     double logistic_factor = std::max(0.01, 1.0 - load);
     double growth_rate = base_rate * total_rate_factor * logistic_factor;
     growth_rate = std::max(kBalanceDefinitions.at(BalanceKey::MIN_GROWTH_RATE), growth_rate);
 
-    // ---------- 5. ����ÿ�����ӵ��Ǳ������ ----------
     std::vector<int> potential_growth(k.territory.settlements.size(), 0);
     int total_potential_growth = 0;
     for (size_t i = 0; i < k.territory.settlements.size(); ++i) {
@@ -289,7 +270,6 @@ void grow_population(GameContext& ctx, Kingdom& k, int turn) {
         total_potential_growth += int_growth;
     }
 
-    // ---------- 6. ʳ������������ ----------
     double food_required = static_cast<double>(total_potential_growth);
     k.population.food -= food_required;
 
@@ -358,10 +338,8 @@ void grow_population(GameContext& ctx, Kingdom& k, int turn) {
         }
     }
 
-    // ---------- 7. �Ƴ��������ӵ㣨�˿ڵ�����ֵ�� ----------
     remove_deserted_settlements(ctx, k);
 
-    // ---------- 8. ���·�ֵ��¼ ----------
     int current_pop = k.total_population();
     if (current_pop > k.population.max_population) k.population.max_population = current_pop;
     if (static_cast<int>(k.territory.tiles.size()) > k.territory.max_territory_size)
@@ -385,7 +363,6 @@ void remove_deserted_settlements(GameContext& ctx, Kingdom& k) {
     for (auto& s : k.territory.settlements) s.update_total_workers();
 }
 void manage_settlements(GameContext& ctx, Kingdom& k, const std::vector<Kingdom>& kingdoms, const WorldData& world, int turn) {
-    // ---------- 1. ǰ�ü��� ----------
     double food_ratio = (k.total_population() > 0) ? (k.population.food / k.total_population()) : 1.5;
     bool gold_shortage = (k.economy.gold < 50.0);
     bool food_shortage = (food_ratio < 1.0);
@@ -404,7 +381,6 @@ for (const auto& s : k.territory.settlements) {
     }
 }
 
-    // ---------- 2. ���ɺ�ѡ�����б� ----------
     struct BuildCandidate {
         double score;
         int settlement_index;
@@ -486,7 +462,6 @@ for (const auto& s : k.territory.settlements) {
                 if (eff.stat == EffectStat::GOLD && gold_shortage) desire += 0.5;
                 if (eff.stat == EffectStat::MILITARY_POWER_MOD && army_shortage) desire += 0.5;
             }
-			// ȷ���Ա߼�������ͬ�ཨ���ظ���������ݼ�
 			desire -= kBalanceDefinitions.at(BalanceKey::AI_BUILD_DUPLICATE_PENALTY) * existing_count;
             if (bd.type == BuildingType::FARM && ctx.trade.price_food > TradeBalance::kFoodPriceFarmBoost) desire *= 1.5;
             if (desire > 0.0) {
@@ -502,18 +477,13 @@ for (const auto& s : k.territory.settlements) {
                   return a.score > b.score;
               });
 
-    // ---------- 3. �����˿ڼ�飨������ ----------
-    // ͳ��ÿ�����ӵ㱾�غϼƻ�����Ľ����������˿�����
     std::unordered_map<int, int> pop_cost_per_settlement;
-    // ����������ཨ�� MAX_BUILDINGS_PER_TURN��ͨ��Ϊ2���������Բ�����࣬��Ϊͨ���Ա�������
-    // ��ͳ��ǰ MAX_BUILDINGS_PER_TURN ����ѡ����Ϊ������ཨ��ô�ࣩ
     int max_to_consider = std::min(MAX_BUILDINGS_PER_TURN, static_cast<int>(candidates.size()));
     for (int i = 0; i < max_to_consider; ++i) {
         int idx = candidates[i].settlement_index;
-        pop_cost_per_settlement[idx] += 1;  // ÿ��������2�˿�
+        pop_cost_per_settlement[idx] += 1;
     }
 
-    // ---------- 4. ִ�н��죨���˿ڼ�飩 ----------
     int buildings_built = 0;
     for (const BuildCandidate& cand : candidates) {
         if (buildings_built >= MAX_BUILDINGS_PER_TURN) break;
@@ -521,11 +491,8 @@ for (const auto& s : k.territory.settlements) {
         int si = cand.settlement_index;
         Settlement& s = k.territory.settlements[si];
 
-        // ���ö��ӵ㱾�غ����мƻ���������˿������Ƿ񳬳���ǰ�˿�
         int total_pop_cost = pop_cost_per_settlement[si];
         if (s.population - total_pop_cost < kBalanceCounts.at(BalanceCountKey::MIN_SETTLEMENT_POP)) {
-            // �˿ڲ��㣬�����ö��ӵ�����н��죨���غϲ���Ϊ�佨�죩
-            // ��Ϊ�˼򻯣�����ֱ��������ǰ��������ҽ��ö��ӵ��ʣ��ƻ�����������㣬�����ظ����
             pop_cost_per_settlement[si] = 0;
             continue;
         }
@@ -540,22 +507,18 @@ for (const auto& s : k.territory.settlements) {
         if (!bd_ptr) continue;
 
         double gold_cost = bd_ptr->cost * k.mods.building_cost_mod;
-        double food_cost = gold_cost * 0.8;          // ʳ������Ϊ��ҳɱ���80%
+        double food_cost = gold_cost * 0.8;
         if (k.economy.gold < gold_cost || k.population.food < food_cost) continue;
 
-        // �۳���Դ
         k.economy.gold -= gold_cost;
         k.population.food -= food_cost;
-        s.population -= 1;      // �۳��˿ڣ���ͨ���������ȷ����ȫ��
+        s.population -= 1;
         s.construction_queue.push_back(cand.type);
         s.construction_progress.push_back(0);
-        // ע�⣺ԭ���� s.assign_worker_to_building ���ڽ������ʱ�� advance_construction ���ã��������ﲻ�ظ�����
         buildings_built++;
-        // ���ٸö��ӵ�ʣ��ƻ��������
         pop_cost_per_settlement[si] -= 1;
     }
 
-    // ---------- 5. ��۽��죨ȫ��Ψһ�� ----------
     for (const BuildingData& bd : globalBuildingData) {
         if (!bd.is_wonder) continue;
         bool taken = false;
@@ -599,7 +562,6 @@ for (const auto& s : k.territory.settlements) {
         ctx.globalEventLog.push_back(event);
     }
 
-    // ���ո��»���
     k.update_cached_effects(ctx);
 
     // S1: 更新识字率和聚落等级

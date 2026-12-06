@@ -215,7 +215,6 @@ void update_stability(GameContext& ctx, Kingdom& k, const WorldData& world, int 
         k.politics.tax_rate += 0.05;
     }
 
-    // 1. ʳ��/�˿ڱ�
     int total_pop = k.total_population();
     if (total_pop > 0) {
         double food_per_pop = k.population.food / total_pop;
@@ -229,7 +228,6 @@ void update_stability(GameContext& ctx, Kingdom& k, const WorldData& world, int 
         }
     }
 
-    // 2. ս�������ͷ���ԭ��
     int active_wars = 0;
     for (size_t i = 0; i < static_cast<size_t>(war.kingdom_count()); ++i) {
         if (i == static_cast<size_t>(k.id)) continue;
@@ -240,27 +238,22 @@ void update_stability(GameContext& ctx, Kingdom& k, const WorldData& world, int 
     double war_pen_scale = (k.politics.gov_type == GovernmentType::DEMOCRACY) ? 2.0 : 1.0;
     adjustment -= active_wars * kBalanceDefinitions.at(BalanceKey::STABILITY_WAR_PENALTY) * war_pen_scale;
 
-    // ===== ������ս������ʱ��ƣ�� =====
     if (k.war.timer > 0) {
         double war_exhaustion = std::min(20.0, k.war.timer * kBalanceDefinitions.at(BalanceKey::WAR_STABILITY_DECAY));
         adjustment -= war_exhaustion * war_pen_scale;
     }
 
-    // 3. ˰�ʳͷ�
     if (k.politics.tax_rate > kBalanceDefinitions.at(BalanceKey::STABILITY_TAX_THRESHOLD)) {
         double excess = k.politics.tax_rate - kBalanceDefinitions.at(BalanceKey::STABILITY_TAX_THRESHOLD);
         adjustment -= excess * kBalanceDefinitions.at(BalanceKey::STABILITY_TAX_PENALTY);
     }
 
-    // 4. �˿ڹ�ģѹ��
     if (total_pop > 500) {
         adjustment -= 5.0;
     }
 
-    // 5. �����ȼ��ӳ�
     adjustment += k.civilization.level * 2.0;
 
-    // 6. ��·��ͨ�ӳɣ������õ�·��
     if (FeatureToggle::ROADS) {
         int connected = 0;
         for (const auto& s : k.territory.settlements) {
@@ -272,7 +265,6 @@ void update_stability(GameContext& ctx, Kingdom& k, const WorldData& world, int 
         adjustment += std::min(5.0, static_cast<double>(connected));
     }
 
-    // 7. �����ͿƼ�ֱ���ȶ���Ч��
     for (const auto& s : k.territory.settlements) {
         for (BuildingType bt : s.buildings) {
             for (const auto& bd : globalBuildingData) {
@@ -300,11 +292,8 @@ void update_stability(GameContext& ctx, Kingdom& k, const WorldData& world, int 
         }
     }
 
-    // 8. ���ҷ�������
     adjustment += (1.0 - k.mods.rebellion_risk_mod) * 10.0;
 
-    // ===== ��սֵ���ȶ��ȵķ��� =====
-    // �����������ǰ���������ս������սֵ�ܺ�
     double total_exhaustion = 0.0;
     int war_count = 0;
     for (size_t j = 0; j < static_cast<size_t>(war.kingdom_count()); ++j) {
@@ -316,7 +305,6 @@ void update_stability(GameContext& ctx, Kingdom& k, const WorldData& world, int 
     }
     if (war_count > 0) {
         double avg_exhaustion = total_exhaustion / war_count;
-        // ��սֵÿ��۳�0.01�ȶ��ȣ����ÿ�غϿ۳�2��
         double stab_penalty = std::min(2.0, avg_exhaustion * 0.01);
         adjustment -= stab_penalty;
     }
@@ -325,7 +313,6 @@ void update_stability(GameContext& ctx, Kingdom& k, const WorldData& world, int 
     if (adjustment > 0) adjustment *= (1.0 + (k.politics.cohesion - 50.0) * kBalanceDefinitions.at(BalanceKey::COHESION_STABILITY_RECOVERY_MOD));
     if (adjustment < 0) adjustment *= (1.0 + (50.0 - k.politics.cohesion) * kBalanceDefinitions.at(BalanceKey::COHESION_STABILITY_RECOVERY_MOD));
 
-    // Ӧ�õ�����
     k.politics.stability = std::max(MIN_STABILITY, std::min(MAX_STABILITY, k.politics.stability + adjustment));
     if (k.politics.has_heresy) {
         k.politics.stability = std::max(MIN_STABILITY, k.politics.stability - 2.0);
@@ -347,7 +334,7 @@ void handle_rebellion(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdo
         base_prob *= kBalanceDefinitions.at(BalanceKey::HAPPINESS_REBELLION_PROB_MULTIPLIER);
     }
     if (k.politics.stability < kBalanceDefinitions.at(BalanceKey::REBELLION_STABILITY_THRESHOLD)) {
-        base_prob *= 1.5; // ���ٶ��峣�������˴�����
+        base_prob *= 1.5;
     }
     base_prob = std::min(1.0, base_prob);
     if (k.politics.cohesion < 50.0) base_prob += (50.0 - k.politics.cohesion) * kBalanceDefinitions.at(BalanceKey::COHESION_REBELLION_PROB_MOD);
@@ -355,7 +342,6 @@ void handle_rebellion(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdo
     base_prob = std::min(0.5, std::max(0.01, base_prob));
     if (prob(ctx.global_rng) >= base_prob) return;
 
-    // �ռ����׶���ס��
     std::vector<int> non_capital_indices;
     for (size_t i = 0; i < k.territory.settlements.size(); ++i) {
         if (!k.territory.settlements[i].is_capital) {
@@ -372,33 +358,27 @@ void handle_rebellion(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdo
     int rebel_pop = rebel_sett.population;
     int old_kingdom_id = k.id;
 
-    // �Ѿ����������Ѿ���Ϊ�׶������¹��ң������ݾ���
     if (static_cast<int>(kingdoms.size()) >= MAX_KINGDOM_COUNT) return;
     int new_id = create_kingdom(ctx, kingdoms, world, rebel_pos.x, rebel_pos.y, turn);
     ctx.resize_matrices(kingdoms.size());
 
-    // ���ݺ����¶�λĸ�����¹�
     Kingdom& mother = kingdoms[old_kingdom_id];
     Kingdom& rebel_kingdom = kingdoms[new_id];
 
-    // ת���Ѿ��ǣ��˿ڱ��� 80%���ȶ�����Ϊ 50
     int transferred_pop = std::max(Balance::MIN_SETTLEMENT_POP, rebel_pop * 80 / 100);
     rebel_kingdom.territory.settlements[0].population = transferred_pop;
     rebel_kingdom.territory.settlements[0].init_age_groups(transferred_pop, ctx);
     rebel_kingdom.politics.stability = 50.0;
 
-    // ��ĸ���Ƴ��Ѿ��Ƕ��ӵ㼰���ĸ�
     int center_idx = linear_index(rebel_pos.x, rebel_pos.y, WORLD_WIDTH);
     mother.territory.tiles.erase(center_idx);
     mother.territory.settlements.erase(mother.territory.settlements.begin() + idx);
 
-    // ĸ��������ʧ���ȶ��Ȼ���
     mother.military.infantry = std::max(0.0, mother.military.infantry - 10.0);
     mother.politics.stability = std::min(MAX_STABILITY, mother.politics.stability + 15.0);
     mother.politics.cohesion = std::max(kBalanceDefinitions.at(BalanceKey::COHESION_MIN),
                                         mother.politics.cohesion - kBalanceDefinitions.at(BalanceKey::COHESION_REBELLION_PENALTY));
 
-    // ��¼�¼�
     std::ostringstream oss;
     oss << mother.name << " 的 " << rebel_name << " 宣布独立，军阀建立了 " << rebel_kingdom.name << "！";
     EventRecord event(turn, format_time(turn),
@@ -415,15 +395,12 @@ void check_revolution(GameContext& ctx, Kingdom& k, int turn, bool forced) {
         if (prob(ctx.global_rng) >= kBalanceDefinitions.at(BalanceKey::REVOLUTION_PROB)) return;
     }
 
-    // ===== ����һ������ȫ�µĹ��������ã� =====
     k.name = generate_settlement_name(ctx, true) + "共和国";
 
-    // �ɹ�����λ
     if (!k.ruler.history.empty()) {
         k.ruler.history.back().reign_end_turn = turn;
     }
 
-    // �����¹���
     std::array<double,5> old_personality = {{
             k.personality.aggression, k.personality.greed, k.personality.caution,
             k.personality.industriousness, k.personality.diplomacy
@@ -444,11 +421,9 @@ void check_revolution(GameContext& ctx, Kingdom& k, int turn, bool forced) {
     KingRecord new_record(k.ruler.name, turn);
     k.ruler.history.push_back(new_record);
 
-    // �ȶ������á�������ʧ
     k.politics.stability = 60.0;
     k.military.infantry *= 0.8;
 
-    // ��¼�¼�
     std::ostringstream oss;
     oss << k.name << " 爆发革命！旧王被推翻，新王 " << k.ruler.name << " 即位。";
     EventRecord event(turn, format_time(turn),
@@ -457,31 +432,25 @@ void check_revolution(GameContext& ctx, Kingdom& k, int turn, bool forced) {
     std::cout << "[" << turn << "] " << oss.str() << std::endl;
 }
 void check_king_death(GameContext& ctx, Kingdom& k, int turn) {
-    // ===== [�޸�] �������ʼ��㣺�����У��������������� =====
     double death_prob = 0.0;
     
-    // ���������������������������� 50 �����٣�
     if (k.ruler.age > kBalanceDefinitions.at(BalanceKey::KING_DEATH_AGE_BASE)) {
         int age_over = k.ruler.age - kBalanceDefinitions.at(BalanceKey::KING_DEATH_AGE_BASE);
         death_prob += age_over * kBalanceDefinitions.at(BalanceKey::KING_DEATH_AGE_PER_YEAR);
     }
     
-    // �����ӳɣ�80 ������������������
     if (k.ruler.age > 80) {
-        death_prob += (k.ruler.age - 80) * 0.01; // ÿ�� 80 �� +1%
+        death_prob += (k.ruler.age - 80) * 0.01;
     }
     
-    // ս���ӳɣ�ս���ڼ�������������
     if (k.war.timer > 0) {
         death_prob += kBalanceDefinitions.at(BalanceKey::KING_DEATH_WAR_BONUS);
     }
     
-    // �ȶ���Ӱ�죺�ȶ��ȵ��� 30 ʱ�����������������ӣ�����ɱ/���䣩
     if (k.politics.stability < 30.0) {
         death_prob += (30.0 - k.politics.stability) / 100.0 * 0.1;
     }
     
-    // ���������������Ϊ 95%�����������
     death_prob = std::min(0.95, death_prob);
     
     std::uniform_real_distribution<double> prob(0.0, 1.0);
@@ -519,33 +488,28 @@ void apply_king_death(GameContext& ctx, Kingdom& k, int turn) {
         std::cout << "[" << turn << "] " << obit.str() << std::endl;
     }
     
-    // ������λ
     if (!k.ruler.history.empty()) {
         k.ruler.history.back().reign_end_turn = turn;
     }
 
-    // ������������������Ϊ 18-40 �꣬��ԭ���Դ󣬸���ʵ��
     std::array<double,5> old_personality = {{
         k.personality.aggression, k.personality.greed, k.personality.caution,
         k.personality.industriousness, k.personality.diplomacy
     }};
     generate_new_king(ctx, k, old_personality, false);
     
-    // �������������� 18-40 ��֮��
     std::uniform_int_distribution<int> age_dist(18, 40);
     k.ruler.age = age_dist(ctx.global_rng);
     
     KingRecord new_record(k.ruler.name, turn);
     k.ruler.history.push_back(new_record);
 
-    // ���ܲ�����ָ�ӹ٣�30% ���ʣ���ԭ��һ�£�
     std::uniform_real_distribution<double> cmd_prob(0.0, 1.0);
     if (cmd_prob(ctx.global_rng) < 0.3) {
         Commander new_cmd(generate_commander_name(ctx), 0.5, 0.5);
         k.military.commanders.push_back(new_cmd);
     }
 
-    // ��¼�����ݱ�����
     std::ostringstream oss;
     oss << k.name << " 国王 " << old_name << "（" << old_age << "岁）驾崩，"
         << k.ruler.name << " 继位。";
@@ -555,8 +519,6 @@ void apply_king_death(GameContext& ctx, Kingdom& k, int turn) {
     std::cout << "[" << turn << "] " << oss.str() << std::endl;
 }
 void update_civilization_level(GameContext& ctx, Kingdom& k, int turn) {
-    // ---------- 1. �����Ļ������� ----------
-    // ���ø��ȶ���ָ�꣺�Ļ������������Ƽ�ˮƽ���ȶ��ȡ��˿ڹ�ģ��
     int cultural_buildings = 0;
     for (const auto& s : k.territory.settlements) {
         for (BuildingType bt : s.buildings) {
@@ -568,40 +530,33 @@ void update_civilization_level(GameContext& ctx, Kingdom& k, int turn) {
             }
         }
     }
-    // �Ļ������� = �Ļ������� / (���ӵ���+1) �Ĺ��� + �ȶ��ȹ��� + �Ƽ�����
     double building_factor = std::min(1.0, cultural_buildings / (k.territory.settlements.size() * 2.0 + 1.0));
     double stability_factor = k.politics.stability / 100.0;  // 0~1
     double tech_factor = k.tech.level / MAX_TECH_LEVEL; // 0~1
-    // �Ļ��������� 0.2 ~ 1.8 ֮��
     double target_culture_health = 0.2 + 0.6 * building_factor + 0.4 * stability_factor + 0.3 * tech_factor;
     target_culture_health = std::max(0.2, std::min(1.8, target_culture_health));
     
-    // ƽ���仯������Ȼ��仯�������Ϊ0.5��
     k.civilization.health += (target_culture_health - k.civilization.health) * 0.05;
     k.civilization.health = std::max(0.1, std::min(2.0, k.civilization.health));
 
-    // ---------- 2. ���������ȼ��Ļ������� ----------
     double base_score = 0.0;
-    base_score += k.civilization.health * 2.0;          // �Ļ�����
-    base_score += k.tech.level * 0.3;              // �Ƽ�����
-    base_score += (k.politics.stability / 100.0) * 1.5;      // �ȶ��ȹ���
+    base_score += k.civilization.health * 2.0;
+    base_score += k.tech.level * 0.3;
+    base_score += (k.politics.stability / 100.0) * 1.5;
     int pop = k.total_population();
-    base_score += std::min(1.0, pop / 200.0) * 0.8; // �˿ڹ���
-    base_score += std::min(1.0, k.territory.tiles.size() / 100.0) * 0.3; // ��������
+    base_score += std::min(1.0, pop / 200.0) * 0.8;
+    base_score += std::min(1.0, k.territory.tiles.size() / 100.0) * 0.3;
 
-    // ---------- 3. ��������/������ֵ ----------
     double upgrade_threshold = kBalanceDefinitions.at(BalanceKey::CIV_LEVEL_BASE_UPGRADE_COST) + 
                                 k.civilization.level * kBalanceDefinitions.at(BalanceKey::CIV_LEVEL_PER_LEVEL_INCREMENT);
-    double downgrade_threshold = upgrade_threshold; // ������ֵ��������ֵ��ͬ�����ȽϷ�ʽ��ͬ
+    double downgrade_threshold = upgrade_threshold;
 
-    // ---------- 4. �������� ----------
     if (k.civilization.level < MAX_CIVILIZATION_LEVEL) {
-        // ֻ���ȹ��ڽ����ҳ�����ֵ�㹻�������
         if (k.civilization.downgrade_timer == 0 && base_score > upgrade_threshold + kBalanceDefinitions.at(BalanceKey::CIV_LEVEL_UPGRADE_THRESHOLD_OFFSET)) {
             k.civilization.level++;
             k.civilization.decline_timer = 0;
-            k.civilization.upgrade_timer = kBalanceCounts.at(BalanceCountKey::CIV_LEVEL_STABILIZE_TURNS); // ���������ȹ���
-            k.civilization.downgrade_timer = 0; // ��������ȹ���
+            k.civilization.upgrade_timer = kBalanceCounts.at(BalanceCountKey::CIV_LEVEL_STABILIZE_TURNS);
+            k.civilization.downgrade_timer = 0;
             GameContext::InternalEvent ev;
             ev.type = InternalEventType::CIVILIZATION_UPGRADE;
             ev.kingdom_id = k.id;
@@ -614,16 +569,14 @@ void update_civilization_level(GameContext& ctx, Kingdom& k, int turn) {
         }
     }
 
-    // ---------- 5. �������� ----------
     if (k.civilization.level > 0) {
-        // ֻ���ȹ��ڽ����ҵ�����ֵ�㹻��Ž�������Ҫ����������ֵ��
         if (k.civilization.upgrade_timer == 0 && base_score < downgrade_threshold - kBalanceDefinitions.at(BalanceKey::CIV_LEVEL_DOWNGRADE_THRESHOLD_OFFSET)) {
             k.civilization.decline_timer++;
-            if (k.civilization.decline_timer > 5) { // ����5�غϵ�����ֵ�Ž���
+            if (k.civilization.decline_timer > 5) {
                 k.civilization.level--;
                 k.civilization.decline_timer = 0;
-                k.civilization.downgrade_timer = kBalanceCounts.at(BalanceCountKey::CIV_LEVEL_STABILIZE_TURNS); // ���뽵���ȹ���
-                k.civilization.upgrade_timer = 0; // ��������ȹ���
+                k.civilization.downgrade_timer = kBalanceCounts.at(BalanceCountKey::CIV_LEVEL_STABILIZE_TURNS);
+                k.civilization.upgrade_timer = 0;
                 GameContext::InternalEvent ev2;
                 ev2.type = InternalEventType::CIVILIZATION_DOWNGRADE;
                 ev2.kingdom_id = k.id;
@@ -635,19 +588,15 @@ void update_civilization_level(GameContext& ctx, Kingdom& k, int turn) {
                 ctx.eventQueue.push(ev2);
             }
         } else {
-            // �����㽵������ʱ����˥�˼�ʱ��
             k.civilization.decline_timer = std::max(0, k.civilization.decline_timer - 1);
         }
     } else {
-        // �ȼ�Ϊ0ʱ����Ҫ����
         k.civilization.decline_timer = 0;
     }
 
-    // ---------- 6. �����ȹ̼�ʱ�� ----------
     if (k.civilization.upgrade_timer > 0) k.civilization.upgrade_timer--;
     if (k.civilization.downgrade_timer > 0) k.civilization.downgrade_timer--;
 
-    // ---------- 7. ���������ȼ����� civilization.effect_mod ----------
     double min_mod = 0.7;
     double max_mod = 1.5;
     double ratio = static_cast<double>(k.civilization.level) / MAX_CIVILIZATION_LEVEL;

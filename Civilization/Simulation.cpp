@@ -78,7 +78,6 @@ std::vector<int> shuffle_kingdoms(GameContext& ctx, const std::vector<Kingdom>& 
     return indices;
 }
 
-// ���򼢻����񳱣������쳣�������ʳ�ݽߵ����������ֳ����˿�Ǩ�������ڹ���
 static void process_climate_refugees(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn,
                                      std::unordered_map<int, int>& last_refugee_turn) {
     if (ctx.climate_epoch == ClimateEpoch::NORMAL) return;
@@ -179,7 +178,6 @@ static void drain_internal_event_queue(GameContext& ctx, std::vector<Kingdom>& k
 void run_simulation(GameContext& ctx, const std::string& world_file, const std::string& output_dir, int max_turns) {
     std::vector<std::string> csv_lines;
     csv_lines.push_back("turn,kingdom_id,name,pop,gold,army,stability,tech_level");
-    // ---------- 1. ��ʼ��������ȫ������ ----------
     WorldData world;
     if (!load_world(world_file, world)) {
         std::cerr << "世界加载失败，模拟终止。" << std::endl;
@@ -194,30 +192,25 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
     initialize_first_kingdom(ctx, world, kingdoms);
     generate_ruins(ctx, world, 20);
 
-    // ---------- 2. ʱ�����¼����Ʊ��� ----------
     std::uniform_real_distribution<double> prob(0.0, 1.0);
 
-    // �¼����������Ϊ��λ����ÿ�δ����������������
     int months_until_next_event = 0;
     bool event_this_cycle = false;
     std::unordered_map<int, int> climate_refugee_cooldown;
-    int global_events_this_year = 0;   // �����Ѵ����¼��������ڡ�ƽ�����¡��ж���
+    int global_events_this_year = 0;
 
-    // �����ж���0=��,1=��,2=��,3=�
     auto get_season = [&](int month) -> int {
-        if (month >= 11 || month <= 1) return 0; // ������12,1,2��
-        if (month >= 2 && month <= 4) return 1;  // ������3,4,5��
-        if (month >= 5 && month <= 7) return 2;  // �ļ���6,7,8��
-        return 3; // �＾��9,10,11��
+        if (month >= 11 || month <= 1) return 0;
+        if (month >= 2 && month <= 4) return 1;
+        if (month >= 5 && month <= 7) return 2;
+        return 3;
     };
 
-    // ---------- 3. ��ѭ�������غ��ƽ� ----------
     for (int turn = 0; turn < max_turns; ++turn) {
         // 每 20 回合评估政策法规
         if (turn % 20 == 0) {
             evaluate_kingdom_policies(ctx, kingdoms, turn);
         }
-        // ---------- �����Ԫ��ÿ 100 �غ�����л� ----------
         if (turn > 0 && turn % Balance::CLIMATE_EPOCH_TURNS == 0) {
             int roll = std::uniform_int_distribution<int>(0, 2)(ctx.global_rng);
             ctx.climate_epoch = static_cast<ClimateEpoch>(roll);
@@ -239,7 +232,6 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
             std::cout << "所有王国已灭亡，模拟提前终止于回合 " << turn << std::endl;
             break;
         }
-        // ���㵱ǰ�·ݣ�0~11��
         if (turn % 10 == 0) {
             for (const auto& k : kingdoms) {
                 if (!k.alive) continue;
@@ -291,14 +283,10 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
         int total_months = turn * 3;
         int current_month = total_months % 12;
 
-        // ---------- 3.1 �����ж���ÿ�غϱ�ִ�У� ----------
-        // ��ȴ����
         for (auto& k : kingdoms) if (k.alive) update_cooldowns(k);
 
-        // �����ж�˳��
         std::vector<int> order = shuffle_kingdoms(ctx, kingdoms);
 
-        // ÿ�������ج���ʹ�� turn ��Ϊ��ǰ�غϣ�
         for (int kid : order) {
             Kingdom& k = kingdoms[kid];
             if (!k.alive) continue;
@@ -310,10 +298,10 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
             update_classes(ctx, k, turn);
             k.update_cached_effects(ctx);
             adjust_tax_rate(ctx, k);
-            distribute_garrison(k);   // ����
+            distribute_garrison(k);
             process_support_arrivals(ctx, k, turn);
             collect_resources(ctx, k, world, turn);
-            recover_disaster_environment(k, world, turn);   // ����
+            recover_disaster_environment(k, world, turn);
             update_sanitation(k);
             grow_population(ctx, k, turn);
             manage_settlements(ctx, k, kingdoms, world, turn);
@@ -340,14 +328,12 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
             check_extinction(ctx, k, kingdoms, world, turn);
         }
 
-        // ---------- 3.2 ȫ�ִ�����ÿ�غϱ�ִ�У� ----------
         if (turn % CULTURE_SPREAD_INTERVAL == 0) {
             spread_culture(ctx, kingdoms, world, turn);
         }
         recover_control(ctx, kingdoms, turn);
         update_alliances(ctx, kingdoms, world, turn);
         process_international_events(ctx, kingdoms, turn);
-        // ===== [����] ǿ��Ԯ������ =====
         process_strong_aid(ctx, kingdoms, world, turn);
         propagate_tech_globally(ctx, kingdoms, turn);
         ally_join_wars(ctx, kingdoms, turn);
@@ -445,38 +431,29 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
         process_climate_refugees(ctx, kingdoms, turn, climate_refugee_cooldown);
         drain_internal_event_queue(ctx, kingdoms, world, turn);
 
-        // ---------- 3.3 ������Ե�����ÿ��1�£��� current_month == 0�� ----------
         if (current_month == 0) {
             for (auto& k : kingdoms) {
                 if (!k.alive) continue;
-                // ���Ļ�������Ȼ���ݻ����ܽ���/�Ƽ����Ļ���Ǩ����Ӱ�졣
                 double culture_change_mod = 1.0 + k.mods.culture_change_mod;
                 for (int c = 0; c < CULTURE_DIM; ++c) {
                     k.culture.values[c] += (0.5 - k.culture.values[c]) * 0.01 * culture_change_mod;
                 }
-                // ˿����Ȼ΢��
                 double pop_adjust = 0.005 * (k.politics.stability / 100.0 - 0.5);
                 for (auto& s : k.territory.settlements) {
                     s.population += static_cast<int>(s.population * pop_adjust);
                     s.population = std::max(Balance::MIN_SETTLEMENT_POP, s.population);
                 }
-                // ���ȶ��Ȼ�����60��£
                 k.politics.stability += (60.0 - k.politics.stability) * 0.005;
             }
-            // ��������¼�������������1�����ã���������ۻ���
             global_events_this_year = 0;
-            // ===== [����] ���ȫ���¼������������� =====
             check_global_events(ctx, kingdoms, world, turn);
         }
 
-        // ---------- 3.4 �¼������������������ж��������������� ----------
-        // ���غϵݼ��¼������ÿ�غ�=3���£�
         if (months_until_next_event <= 0) {
-            // �����µļ����1~12���£�
             months_until_next_event = std::uniform_int_distribution<int>(1, 12)(ctx.global_rng);
             event_this_cycle = false;
         }
-        months_until_next_event -= 3;  // ���غϼ���3���£�
+        months_until_next_event -= 3;
 
         // 间歇事件调度：当前没有需要延迟结算的逐国事件，仅保留节奏提示。
         if (months_until_next_event <= 0 && !event_this_cycle) {
@@ -488,7 +465,6 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
         }
     } // end for turn
 
-    // ---------- 4. ģ�����������ļ� ----------
     std::cout << "\n模拟结束，开始输出文件...\n";
     for (const auto& k : kingdoms) if (k.alive) write_kingdom_file(ctx, k, output_dir);
     write_fallen_kingdoms_file(kingdoms, output_dir);
@@ -525,7 +501,6 @@ int main(int argc, char** argv) {
     if (stat(output_dir.c_str(), &st) == -1) {
         mkdir(output_dir.c_str(), 0777);
     }
-    // ����ģʽ��������̨ stdout ��������Ϊ output/console.txt
     if (FeatureToggle::DEBUG_MODE == 2) {
         init_console_capture(output_dir + "/console.txt");
     }
@@ -534,7 +509,6 @@ int main(int argc, char** argv) {
     unsigned int sim_seed = SIMULATION_RANDOM_SEED;
     if (positional.size() > 0) sim_seed = static_cast<unsigned int>(std::stoul(positional[0]));
     ctx.global_rng.seed(sim_seed);
-    // �°� Weather-Terrain Ĭ�����Ϊ������ worldmap.bin��Ĭ��ʹ�ø��ļ���
     std::string world_file = "worldmap.bin";
     int max_turns = MAX_TURNS;
     if (positional.size() > 1) max_turns = std::max(1, std::stoi(positional[1]));

@@ -230,5 +230,5 @@ Entries discovered by the Agent during task execution should follow this format:
   - eventQueue 已由 Simulation.cpp 的 drain_internal_event_queue 每回合末消费：REBELLION / REVOLUTION / CIVILIZATION_UPGRADE / DOWNGRADE。
   - has_coastal_settlement(world) 改为八邻域海洋（海拔<=0）判定；SystemCalc::tech_domain_urgency 与 update_technology 均新增 WorldData 参数。
   - 其他修复：外交矩阵 [j][i] 对称写入、道路边界 owner != -1、市场周期稳定度 clamp 到 MIN_STABILITY、年龄组按人口比例同步、删除 Simulation 空跑间歇事件循环、删除重复的复仇宣战叙事。
-  - 当前测试 checks=1341 failures=0；golden 22 文件 hash=a7d5dc14683152af。
-  - 遗留：源码仍含 8000+ U+FFFD（历史有损转码导致），无法从仓库自动恢复；只影响中文显示，不影响确定性。
+  - 当前测试 checks=1354 failures=0；golden 38 文件 hash=2d47f7090fca8a5d。
+  - 乱码已清零：255 个字符串字面量从最后一次未损坏的提交恢复，无法恢复的损坏注释已删除；源码和输出均为 0 U+FFFD。

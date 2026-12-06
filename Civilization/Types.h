@@ -1,6 +1,4 @@
 // ============================================================
-// Types.h - ������������
-// ���������ģ���� 2.0.0��C++14�������߼����
 // ============================================================
 #ifndef CIVILIZATION_TYPES_H
 #define CIVILIZATION_TYPES_H
@@ -38,7 +36,7 @@ struct Effect {
     int duration = 0;
     std::string target = "self";
     double chance = 1.0;
-    std::string tag;   // ���� UNLOCK_FLAG �� TRIGGER_EVENT ʱ�ĸ�����Ϣ
+    std::string tag;
     Effect() = default;
     Effect(EffectStat s, double v, int d = 0, std::string t = "self", double c = 1.0, std::string tg = "")
         : stat(s), value(v), duration(d), target(t), chance(c), tag(tg) {}

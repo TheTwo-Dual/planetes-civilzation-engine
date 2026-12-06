@@ -44,7 +44,6 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
     double base_food = 0.0;
     double base_gold = 0.0;
 
-    // �������������
     for (int idx : k.territory.tiles) {
         int x = idx % WORLD_WIDTH;
         int y = idx / WORLD_WIDTH;
@@ -53,7 +52,6 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
         if (control <= 0.0) continue;
 
         double npp = world.get(LAYER_NPP, x, y);
-        // �����Ԫ����ʳ������������С����ȫ�����������ЧӦ��γ����������γ�ȼ���
         double climate_mod = 1.0;
         if (ctx.climate_epoch == ClimateEpoch::LITTLE_ICE_AGE) {
             climate_mod *= kBalanceDefinitions.at(BalanceKey::ICE_AGE_NPP_PENALTY);
@@ -61,7 +59,6 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
             double lat = std::abs(static_cast<double>(y) - WORLD_HEIGHT / 2.0) / (WORLD_HEIGHT / 2.0);
             climate_mod *= 1.15 - 0.35 * lat;
         }
-        // Ӧ���ֺ��ͷ�
         double penalty = 0.0;
         auto it_npp = k.disaster.npp_penalty.find(idx);
         if (it_npp != k.disaster.npp_penalty.end()) {
@@ -69,8 +66,7 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
         }
         auto it_soil = k.disaster.soil_penalty.find(idx);
         if (it_soil != k.disaster.soil_penalty.end()) {
-            // ������������Ҳ��Ӱ��NPP����������򵥽������ͷ��۰�ӵ�npp�ͷ���
-            penalty += it_soil->second * 0.1; // 0.1Ϊת��ϵ��
+            penalty += it_soil->second * 0.1;
         }
         penalty = std::min(1.0, penalty);
         double effective_npp = npp * (1.0 - penalty) * climate_mod;
@@ -100,7 +96,6 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
         base_gold += wildlife * kBalanceDefinitions.at(BalanceKey::HUNTING_GOLD_FACTOR) * control;
     }
 
-    // ����ֱ�Ӳ������ܹ��˷���Ӱ�죩
     double building_food = 0.0;
     double building_gold = 0.0;
     for (const auto& s : k.territory.settlements) {
@@ -120,7 +115,6 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
         }
     }
 
-    // ˰�գ������������Ӻ��ȶ������ӣ�
     double corruption_factor = 1.0 / (1.0 + static_cast<double>(k.territory.tiles.size()) / 1000.0);
     double stability_tax_factor = 0.5 + (k.politics.stability / 200.0);
     double tax_income = k.total_population() * k.politics.tax_rate * k.mods.tax_mod 
@@ -149,7 +143,6 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
         std::cout << "[" << turn << "] " << oss.str() << std::endl;
     }
 
-    // ����Դ��Ӧ��������
     double industriousness_factor = 0.8 + k.personality.industriousness * 0.4;
     double total_food = base_food * k.mods.food_mod * industriousness_factor + building_food;
     double total_gold = base_gold * k.mods.gold_mod * industriousness_factor + building_gold + tax_income;
@@ -168,7 +161,6 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
         total_gold *= (1.0 + tier_tax_bonus);
     }
 
-    // ---------- ά���� ----------
     double building_maintenance = 0.0;
     for (const auto& s : k.territory.settlements) {
         for (BuildingType bt : s.buildings) {
@@ -209,21 +201,17 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
     k.economy.gold -= admin_cost;
     if (k.economy.gold < Balance::GOLD_DEBT_FLOOR) k.economy.gold = Balance::GOLD_DEBT_FLOOR;
 
-    // ===== Զ�����ģ���������Ĳ���վ���׶��� =====
-    // ����ƽ���������������վ/�׶��ľ���
     double avg_dist = 0.0;
     double total_dist = 0.0;
     int tile_count = 0;
     for (int idx : k.territory.tiles) {
         int x = idx % WORLD_WIDTH;
         int y = idx / WORLD_WIDTH;
-        // ��ȡ���������վ�ľ��룬���޲���վ�򷵻� -1
         double dist_to_supply = get_nearest_supply_station_distance(k, x, y);
         double dist;
         if (dist_to_supply >= 0) {
-            dist = dist_to_supply;  // ʹ�ò���վ����
+            dist = dist_to_supply;
         } else {
-            // �˻ص��׶�����
             Position capital_pos = k.get_capital_position();
             if (capital_pos.x == -1) continue;
             dist = std::sqrt((x - capital_pos.x)*(x - capital_pos.x) + (y - capital_pos.y)*(y - capital_pos.y));
@@ -235,7 +223,6 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
         avg_dist = total_dist / tile_count;
     }
 
-    // �������ά���Ѻ�Զ������
     double extra_food_cost = 0.0;
     double extra_gold_cost = 0.0;
     if (avg_dist > 0) {
@@ -243,25 +230,15 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
         extra_gold_cost = k.military.army() * kBalanceDefinitions.at(BalanceKey::ARMY_EXTRA_GOLD_COST_PER_DIST) * avg_dist;
     }
 
-    // ===== [����] �˿ڻ���ʳ������ =====
-    // ÿ������ÿ�غ����� 0.3 ʳ�ά�ֻ������棩
     int total_pop = k.total_population();
     double population_food_consumption = total_pop * 0.15;
 
-    // ===== [����] �����ӻ�������̰���ȣ� =====
-    // ̰����Խ�ߣ����Ľ��Խ��
     double king_squander = k.personality.greed * 0.1 * total_pop;
-    // ���ǲ��ܳ����ܽ�ҵ� 10%
     king_squander = std::min(king_squander, k.economy.gold * 0.1);
 
-    // ===== [����] ���Ÿ��ܣ�����������С�� =====
-    // ����Խ�󣬹�����ϵԽӷ�ף�����Խ����
     double corruption_cost = static_cast<double>(k.territory.tiles.size()) * 0.05;
-    // �����ܳ����ܽ�ҵ� 15%
     corruption_cost = std::min(corruption_cost, k.economy.gold * 0.15);
 
-    // ===== [����] ʳ�︯����� =====
-    // ʳ�ﳬ�� 5000 �󣬳�������ÿ�غ�˥�� 5%
     constexpr double FOOD_SPOILAGE_THRESHOLD = 5000.0;
     constexpr double FOOD_SPOILAGE_RATE = 0.05;
     double food_spoilage = 0.0;
@@ -270,8 +247,6 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
         food_spoilage = excess * FOOD_SPOILAGE_RATE;
     }
 
-    // ===== [����] ��˰�¼�������ȶ��ȹ��ͻ������ң� =====
-    // ���ȶ��� < 30 ��˰�� > 0.15 ʱ���Զ���˰��ģ��ũ�񷴿���
     if (k.politics.stability < 30.0 && k.politics.tax_rate > 0.15) {
         double tax_reduction = std::min(0.02, (30.0 - k.politics.stability) / 100.0 * 0.05);
         k.politics.tax_rate = std::max(0.05, k.politics.tax_rate - tax_reduction);
@@ -287,17 +262,14 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
         }
     }
 
-    // ---------- Ӧ��������������� ----------
     k.population.food += total_food - extra_food_cost - population_food_consumption - food_spoilage;
     k.economy.gold += total_gold - extra_gold_cost - building_maintenance - road_maintenance - king_squander - corruption_cost;
 
-    // ---------- ��Դ���޽ض� ----------
     if (k.population.food > MAX_FOOD) k.population.food = MAX_FOOD;
     if (k.population.food < 0.0) k.population.food = 0.0;
     if (k.economy.gold > MAX_GOLD) k.economy.gold = MAX_GOLD;
     if (k.economy.gold < Balance::GOLD_DEBT_FLOOR) k.economy.gold = Balance::GOLD_DEBT_FLOOR;
 
-    // ---------- ��Դ�����ģ�����ԭ�е����˥���� ----------
     constexpr double SURPLUS_THRESHOLD = 90000.0;
     constexpr double DECAY_RATE = 0.05;
     if (k.population.food > SURPLUS_THRESHOLD) {
@@ -309,7 +281,6 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
         k.economy.gold -= excess * DECAY_RATE;
     }
 
-    // �ٴνض�
     if (k.population.food > MAX_FOOD) k.population.food = MAX_FOOD;
     if (k.population.food < 0.0) k.population.food = 0.0;
     if (k.economy.gold > MAX_GOLD) k.economy.gold = MAX_GOLD;
@@ -347,7 +318,6 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
         ctx.globalEventLog.push_back(event);
         std::cout << "[" << turn << "] " << oss.str() << std::endl;
     }
-    // ��Դ�˻�
     if (FeatureToggle::RESOURCE_DEGRADATION) {
         apply_resource_degradation(ctx, k, world, turn);
     }
@@ -371,7 +341,6 @@ void apply_resource_degradation(GameContext& ctx, Kingdom& k, WorldData& world, 
             if (bt == BuildingType::FORTRESS) has_fortress = true;
         }
 
-        // �����˻�/�ָ�
         if (farm_count > 3 && world.get(LAYER_SOIL_FERT, x, y) > 0.0) {
             double degrade_prob = kBalanceDefinitions.at(BalanceKey::SOIL_DEGRADE_PROB) + k.mods.soil_degrade_mod;
             degrade_prob = std::max(0.0, std::min(1.0, degrade_prob));
@@ -388,14 +357,12 @@ void apply_resource_degradation(GameContext& ctx, Kingdom& k, WorldData& world, 
             }
         }
 
-        // ����ݽ�
         if (has_mine && world.get(LAYER_MINERAL, x, y) > 0.0) {
             if (prob(ctx.global_rng) < kBalanceDefinitions.at(BalanceKey::MINERAL_DEPLETE_PROB)) {
                 world.set(LAYER_MINERAL, x, y, 0.0);
             }
         }
 
-        // ɭ�ֿ���
         if (has_shipyard || has_fortress) {
             const int dx[4] = {1, -1, 0, 0};
             const int dy[4] = {0, 0, 1, -1};
@@ -505,5 +472,4 @@ void recruit_army(GameContext& ctx, Kingdom& k, int turn) {
 
 void update_cooldowns(Kingdom& k) {
     if (k.war.peace_timer > 0) k.war.peace_timer--;
-    // ս��������ս��ϵͳ���ӣ��˴����ظ�
 }

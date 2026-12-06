@@ -1,6 +1,5 @@
 // ============================================================
 // DiplomacySystem.h - DiplomacySystem
-// ���������ģ���� 2.0.0��C++14�������߼����
 // ============================================================
 #ifndef CIVILIZATION_DIPLOMACYSYSTEM_H
 #define CIVILIZATION_DIPLOMACYSYSTEM_H

@@ -1,6 +1,4 @@
 // ============================================================
-// Constants.h - ȫ�ֳ�����ƽ�����
-// ���������ģ���� 2.0.0��C++14�������߼����
 // ============================================================
 #ifndef CIVILIZATION_CONSTANTS_H
 #define CIVILIZATION_CONSTANTS_H
@@ -76,11 +74,11 @@ namespace Balance {
 	constexpr int    MIN_SETTLEMENT_POP    = 1;
 	constexpr int    DESERTED_POP_THRESHOLD= 5;
 	
-	constexpr double CARRYING_CAPACITY_PER_TILE = 0.5;    // ÿ������֧���˿���
-    constexpr double CARRYING_CAPACITY_PER_TECH = 100.0;  // ÿ���Ƽ����ӳ�����
-    constexpr double CARRYING_FACTOR_SCALE       = 2.0;   // ������˥���ٶȣ�Խ��˥��Խ�죩
-    constexpr double MIN_GROWTH_RATE             = 0.001; // ��������ʣ�0.1%��
-    constexpr double MAX_FAMINE_RATIO            = 0.3;   // ��󼢻�������
+	constexpr double CARRYING_CAPACITY_PER_TILE = 0.5;
+    constexpr double CARRYING_CAPACITY_PER_TECH = 100.0;
+    constexpr double CARRYING_FACTOR_SCALE       = 2.0;
+    constexpr double MIN_GROWTH_RATE             = 0.001;
+    constexpr double MAX_FAMINE_RATIO            = 0.3;
 
 	constexpr double NPP_TO_FOOD_FACTOR    = 0.005;
 	constexpr double MINERAL_GOLD_BASE     = 5.0;
@@ -98,12 +96,12 @@ namespace Balance {
 	constexpr double ARMY_LOSS_MIN_ATTACKER= 3.0;
 	constexpr double ARMY_LOSS_MAX_ATTACKER= 10.0;
 	
-	constexpr bool   WAR_LOSS_PERCENTAGE_ENABLED = true;   // �Ƿ����ðٷֱ����
-    constexpr double WAR_LOSS_PCT_MIN = 0.01;               // ��С��ʧ�ٷֱȣ�1%��
-    constexpr double WAR_LOSS_PCT_MAX = 0.10;               // �����ʧ�ٷֱȣ�10%��
-    constexpr double WAR_LOSS_PCT_BASE_ATK_ADVANTAGE = 0.04; // ������������
+	constexpr bool   WAR_LOSS_PERCENTAGE_ENABLED = true;
+    constexpr double WAR_LOSS_PCT_MIN = 0.01;
+    constexpr double WAR_LOSS_PCT_MAX = 0.10;
+    constexpr double WAR_LOSS_PCT_BASE_ATK_ADVANTAGE = 0.04;
     constexpr double WAR_LOSS_PCT_BASE_DEF_ADVANTAGE = 0.07;
-    constexpr double WAR_LOSS_ABSOLUTE_SCALE = 0.3;         // ����ֵ��ʧ�������ӣ����;���ֵ��ʧ��
+    constexpr double WAR_LOSS_ABSOLUTE_SCALE = 0.3;
 
 	constexpr double STABILITY_BASE        = 70.0;
 	constexpr double STABILITY_FOOD_GOOD   = 1.5;
@@ -125,11 +123,11 @@ namespace Balance {
 	constexpr double FOREST_DEGRADE_PROB   = 0.01;
 	constexpr int    SOIL_RECOVER_INTERVAL = 50;
 	
-	constexpr double CIV_LEVEL_UPGRADE_THRESHOLD_OFFSET = 1.0;    // ����������ⳬ������ԭ0.5��
-    constexpr double CIV_LEVEL_DOWNGRADE_THRESHOLD_OFFSET = 1.0;   // ���������������ԭ0.5��
-    constexpr int    CIV_LEVEL_STABILIZE_TURNS = 10;               // �ȹ̻غ���
-    constexpr double CIV_LEVEL_BASE_UPGRADE_COST = 3.0;            // ÿ����������ԭ3.0��
-    constexpr double CIV_LEVEL_PER_LEVEL_INCREMENT = 1.5;          // ÿ��������ԭ1.5��
+	constexpr double CIV_LEVEL_UPGRADE_THRESHOLD_OFFSET = 1.0;
+    constexpr double CIV_LEVEL_DOWNGRADE_THRESHOLD_OFFSET = 1.0;
+    constexpr int    CIV_LEVEL_STABILIZE_TURNS = 10;
+    constexpr double CIV_LEVEL_BASE_UPGRADE_COST = 3.0;
+    constexpr double CIV_LEVEL_PER_LEVEL_INCREMENT = 1.5;
 
 	constexpr double ALLIANCE_SCORE_THRESH = 0.75;
 	constexpr double ALLIANCE_BREAK_PROB   = 0.015;
@@ -150,9 +148,9 @@ namespace Balance {
 	constexpr double EXPAND_CONTROL_INIT   = 0.5;
 	
 	constexpr double EXPANSION_EFFICIENCY_DECAY_RATE = 500.0;
-	constexpr double EXPANSION_COST_EXPONENT_BASE = 100.0;    // ��׼������ģ����
-    constexpr double EXPANSION_COST_EXPONENT      = 1.8;      // ָ���ݴΣ�1.8��ʾ��ƽ���Ի����������������죩
-    constexpr double EXPANSION_COST_MIN_MULTIPLIER = 1.0;     // ��С���ʣ�������1��
+	constexpr double EXPANSION_COST_EXPONENT_BASE = 100.0;
+    constexpr double EXPANSION_COST_EXPONENT      = 1.8;
+    constexpr double EXPANSION_COST_MIN_MULTIPLIER = 1.0;
 
 	constexpr double NEW_SETTLEMENT_COST   = 60.0;
 	constexpr int    NEW_SETTLEMENT_POP    = 50;
@@ -160,9 +158,9 @@ namespace Balance {
 
 	constexpr double AUTO_SETTLE_TERRITORY_PER_SETTLEMENT_THRESHOLD = 50.0;   // ԭ 30.0
     constexpr double AUTO_SETTLE_POP_PER_SETTLEMENT_THRESHOLD      = 250.0;   // ԭ 150.0
-    constexpr int    AUTO_SETTLE_COOLDOWN_TURNS                    = 10;      // ��ȴ�غ���
-    constexpr double AUTO_SETTLE_EXTRA_COST_GOLD                   = 30.0;    // �������Ľ��
-    constexpr double AUTO_SETTLE_EXTRA_COST_FOOD                   = 20.0;    // ��������ʳ��
+    constexpr int    AUTO_SETTLE_COOLDOWN_TURNS                    = 10;
+    constexpr double AUTO_SETTLE_EXTRA_COST_GOLD                   = 30.0;
+    constexpr double AUTO_SETTLE_EXTRA_COST_FOOD                   = 20.0;
 
 	constexpr double REBELLION_PROB        = 0.08;
 	constexpr double REBELLION_STABILITY_THRESHOLD = 30.0;
@@ -172,47 +170,42 @@ namespace Balance {
 	constexpr double KING_DEATH_AGE_BASE   = 50.0;
 	constexpr double KING_DEATH_AGE_PER_YEAR = 0.025;
 	constexpr double KING_DEATH_WAR_BONUS  = 0.05;	
-	constexpr int    KING_NAME_HISTORY_SIZE = 5;   // ��¼������ι�����������ȥ��
-    constexpr double KING_NAME_USE_PROBABILITY = 0.3; // ʹ�óƺ�/���ϵĸ��ʣ�ʣ��Ϊ��ͨ����
+	constexpr int    KING_NAME_HISTORY_SIZE = 5;
+    constexpr double KING_NAME_USE_PROBABILITY = 0.3;
     
-    constexpr double GARRISON_DISTANCE_DECAY_RATE = 0.02;  // ÿ�����˥��ϵ��
-    constexpr double GARRISON_MIN_RATIO = 0.1;             // ���פ��������������˿ڣ�
-    constexpr double GARRISON_MAX_RATIO = 0.3;             // ���פ��������������˿ڣ�
-    constexpr double GARRISON_CAPITAL_BONUS = 1.5;         // �׶�פ���ӳ�
+    constexpr double GARRISON_DISTANCE_DECAY_RATE = 0.02;
+    constexpr double GARRISON_MIN_RATIO = 0.1;
+    constexpr double GARRISON_MAX_RATIO = 0.3;
+    constexpr double GARRISON_CAPITAL_BONUS = 1.5;
     
-    constexpr double DISTANCE_PENALTY_FACTOR       = 50.0;   // ����ÿ50�񣬹���������
-    constexpr double NON_SETTLEMENT_DEFENSE_RATIO  = 0.1;    // �Ƕ��ӵ��������Ϊȫ�����ӵ�10%
-    constexpr double ATTACK_DEPLOYMENT_RATIO       = 0.2;    // �������ɵ����ľ��ӱ���
-    constexpr double GARRISON_DEFENSE_BONUS        = 0.5;    // ���ӵ�פ����������ӳɣ�ÿ��פ���ӳɣ�
+    constexpr double DISTANCE_PENALTY_FACTOR       = 50.0;
+    constexpr double NON_SETTLEMENT_DEFENSE_RATIO  = 0.1;
+    constexpr double ATTACK_DEPLOYMENT_RATIO       = 0.2;
+    constexpr double GARRISON_DEFENSE_BONUS        = 0.5;
     
-    // ===== �ֺ��ָ����� =====
-    constexpr int DISASTER_RECOVERY_TURNS = 20;      // �ֺ��󻷾��ָ�����غ���
-    constexpr double NPP_DISASTER_REDUCTION = 0.3;    // �ֺ���NPP���ͱ��������30%��
-    constexpr double SOIL_DISASTER_REDUCTION = 1.0;   // �ֺ���������������ֵ
-    constexpr double DISASTER_RECOVERY_RATE = 0.02;   // ÿ�غϻָ��ٶȣ�2%��
+    constexpr int DISASTER_RECOVERY_TURNS = 20;
+    constexpr double NPP_DISASTER_REDUCTION = 0.3;
+    constexpr double SOIL_DISASTER_REDUCTION = 1.0;
+    constexpr double DISASTER_RECOVERY_RATE = 0.02;
 
-    // ===== ����ά����Զ�����ĳ��� =====
-    constexpr double ARMY_GOLD_MAINTENANCE = 0.2;     // ÿ��λ����ÿ�غϽ��ά����
-    constexpr double ARMY_EXTRA_FOOD_COST_PER_DIST = 0.0005;  // Զ��ÿ���뵥λʳ���������
-    constexpr double ARMY_EXTRA_GOLD_COST_PER_DIST = 0.0005;  // Զ��ÿ���뵥λ��Ҷ�������
+    constexpr double ARMY_GOLD_MAINTENANCE = 0.2;
+    constexpr double ARMY_EXTRA_FOOD_COST_PER_DIST = 0.0005;
+    constexpr double ARMY_EXTRA_GOLD_COST_PER_DIST = 0.0005;
 
-    // ===== ����վ��س��� =====
-    constexpr double SUPPLY_STATION_BUILD_COST = 300.0;      // ����һ������վ�Ľ�ҳɱ�
-    constexpr double SUPPLY_STATION_MAINTENANCE = 2.0;       // ÿ������վÿ�غ�ά����
-    constexpr double SUPPLY_STATION_BUILD_COST_INCREASE = 50.0; // ÿ�ཨһ������վ���ɱ�����
-    constexpr int    SUPPLY_STATION_MAX_PER_KINGDOM = 20;    // ��󲹸�վ����
-    constexpr double SUPPLY_STATION_AI_BUILD_THRESHOLD_GOLD = 1000.0;  // AI ������������ֵ
-    constexpr double SUPPLY_STATION_AI_BUILD_THRESHOLD_ARMY = 200.0;   // AI �������������ֵ
-    constexpr double SUPPLY_STATION_AI_BUILD_PROB = 0.02;    // ÿ�غϽ������
+    constexpr double SUPPLY_STATION_BUILD_COST = 300.0;
+    constexpr double SUPPLY_STATION_MAINTENANCE = 2.0;
+    constexpr double SUPPLY_STATION_BUILD_COST_INCREASE = 50.0;
+    constexpr int    SUPPLY_STATION_MAX_PER_KINGDOM = 20;
+    constexpr double SUPPLY_STATION_AI_BUILD_THRESHOLD_GOLD = 1000.0;
+    constexpr double SUPPLY_STATION_AI_BUILD_THRESHOLD_ARMY = 200.0;
+    constexpr double SUPPLY_STATION_AI_BUILD_PROB = 0.02;
     
-        // ===== פ��֧Ԯ��س��� =====
-    constexpr double GARRISON_SUPPORT_THRESHOLD = 30.0;      // ���ڴ�פ��ֵ����֧Ԯ����
-    constexpr double GARRISON_SOURCE_MIN = 20.0;             // Դ���ӵ����ٱ�����פ��
-    constexpr double SUPPORT_TRAVEL_SPEED = 10.0;            // ÿ�غ��ƶ������������پ��룩
-    constexpr double SUPPORT_TRANSFER_RATIO = 0.5;           // ת�Ʊ�����Դפ����50%��
-    constexpr int    SUPPORT_MAX_SEARCH_RADIUS = 100;        // ����������루��
+    constexpr double GARRISON_SUPPORT_THRESHOLD = 30.0;
+    constexpr double GARRISON_SOURCE_MIN = 20.0;
+    constexpr double SUPPORT_TRAVEL_SPEED = 10.0;
+    constexpr double SUPPORT_TRANSFER_RATIO = 0.5;
+    constexpr int    SUPPORT_MAX_SEARCH_RADIUS = 100;
 
-    // ===== �˿������������� =====
     constexpr int AGE_GROUP_COUNT = 9;
     constexpr int MAX_AGE = 80;
     constexpr double BASE_MORTALITY[AGE_GROUP_COUNT] = {0.002,0.001,0.001,0.002,0.003,0.005,0.01,0.02,0.05};
@@ -250,7 +243,6 @@ namespace Balance {
     constexpr double DIPLOMACY_MAX = 100.0;
     constexpr double WORKER_RATIO = 0.6;
     constexpr int WORKERS_PER_BUILDING = 1;
-    // �����ʱ
     constexpr int BASE_BUILD_TURNS = 2;
     constexpr int BUILD_TURNS_PER_POP_FACTOR = 50;
     constexpr int MAX_BUILD_TURNS = 10;
@@ -258,7 +250,6 @@ namespace Balance {
     constexpr int BASE_DEMOLISH_TURNS = 1;
     constexpr int DEMOLISH_TURNS_PER_BUILDING_LEVEL = 1;
 
-    // �Ҹ���
     constexpr double INITIAL_HAPPINESS = 50.0;
     constexpr double HAPPINESS_MIN = 0.0;
     constexpr double HAPPINESS_MAX = 100.0;
@@ -266,7 +257,7 @@ namespace Balance {
     constexpr double HAPPINESS_FOOD_BAD_THRESHOLD = 0.5;
     constexpr double HAPPINESS_FOOD_GOOD_BONUS = 10.0;
     constexpr double HAPPINESS_FOOD_BAD_PENALTY = -15.0;
-    constexpr double HAPPINESS_FOOD_MIDDLE_RANGE = 5.0; // δʹ�ã��ɺ���
+    constexpr double HAPPINESS_FOOD_MIDDLE_RANGE = 5.0;
     constexpr double HAPPINESS_GARRISON_OPTIMAL = 0.2;
     constexpr double HAPPINESS_GARRISON_PENALTY_RATE = 0.5;
     constexpr double HAPPINESS_GARRISON_EXCESS_BONUS = 5.0;
@@ -279,7 +270,6 @@ namespace Balance {
     constexpr double HAPPINESS_POP_DENSITY_PENALTY_RATE = 0.02;
     constexpr double HAPPINESS_REBELLION_TRIGGER = 20.0;
     constexpr double HAPPINESS_REBELLION_PROB_MULTIPLIER = 2.0;
-    // ���������
     constexpr double INITIAL_COHESION = 60.0;
     constexpr double COHESION_MIN = 0.0;
     constexpr double COHESION_MAX = 100.0;
@@ -295,104 +285,102 @@ namespace Balance {
     constexpr double COHESION_REBELLION_PROB_MOD = 0.002;
     constexpr double COHESION_STABILITY_RECOVERY_MOD = 0.005;
 
-	// ===== �Ƽ�ϵͳƽ�ⳣ�� =====
-	constexpr double TECH_WAR_RESEARCH_PENALTY   = 0.5;    // սʱ�о��ٶȳͷ�ϵ��
-	constexpr double TECH_BOTTLENECK_START_LEVEL = 5.0;    // �Ƽ�ƿ����ʼ�ȼ�
-	constexpr double TECH_BOTTLENECK_PER_LEVEL   = 0.15;   // ÿ���� 1 ���Ķ���ͷ�
-	constexpr double TECH_BOTTLENECK_MIN_PENALTY = 0.2;    // ƿ���ͷ�����
+	constexpr double TECH_WAR_RESEARCH_PENALTY   = 0.5;
+	constexpr double TECH_BOTTLENECK_START_LEVEL = 5.0;
+	constexpr double TECH_BOTTLENECK_PER_LEVEL   = 0.15;
+	constexpr double TECH_BOTTLENECK_MIN_PENALTY = 0.2;
 
-	constexpr double DEFAULT_FOOD_PER_POP        = 1.5;    // ȱʡ�˾���ʳ(��������)
-	constexpr double DEFAULT_GOLD_PER_POP        = 5.0;    // ȱʡ�˾����(��������)
-	constexpr int    EXPANSION_URGENCY_WINDOW    = 15;     // ���ϴ����Ŷ��ٻغ�����Ϊ������
+	constexpr double DEFAULT_FOOD_PER_POP        = 1.5;
+	constexpr double DEFAULT_GOLD_PER_POP        = 5.0;
+	constexpr int    EXPANSION_URGENCY_WINDOW    = 15;
 
-	constexpr double THREAT_PER_WAR              = 0.6;    // ÿ����ս�����׵���в
-	constexpr double DIPLOMACY_NEUTRAL_BASE      = 50.0;   // �⽻������׼ֵ
-	constexpr double HOSTILITY_MAX               = 0.8;    // ���⹱������
-	constexpr double HOSTILITY_SCALE             = 0.3;    // ������в����ϵ��
-	constexpr double THREAT_MAX                  = 1.5;    // �ۺ���в����
+	constexpr double THREAT_PER_WAR              = 0.6;
+	constexpr double DIPLOMACY_NEUTRAL_BASE      = 50.0;
+	constexpr double HOSTILITY_MAX               = 0.8;
+	constexpr double HOSTILITY_SCALE             = 0.3;
+	constexpr double THREAT_MAX                  = 1.5;
 
-	constexpr double URGENCY_BASE                = 10.0;   // ������������ȶ�
-	constexpr double URGENCY_MIN                 = 1.0;    // ���ȶ�����
-	constexpr double URGENCY_WEIGHT              = 0.01;   // ���ȶȶ����ֵ�Ȩ��
-	constexpr double URGENCY_LOW_TECH_LEVEL      = 3.0;    // ���ڿƼ�������ֵ
+	constexpr double URGENCY_BASE                = 10.0;
+	constexpr double URGENCY_MIN                 = 1.0;
+	constexpr double URGENCY_WEIGHT              = 0.01;
+	constexpr double URGENCY_LOW_TECH_LEVEL      = 3.0;
 	constexpr double URGENCY_LOW_TECH_SCALE      = 15.0;
-	constexpr double URGENCY_FOOD_TARGET         = 1.5;    // �˾���ʳĿ��
+	constexpr double URGENCY_FOOD_TARGET         = 1.5;
 	constexpr double URGENCY_FOOD_SCALE          = 60.0;
-	constexpr double URGENCY_INDUSTRY_BASE       = 12.0;   // ��ҵ�������ȶ��Ը�
-	constexpr double URGENCY_GOLD_RICH_THRESHOLD = 300.0;  // ��Ϊ�ʽ��ԣ���ż�
+	constexpr double URGENCY_INDUSTRY_BASE       = 12.0;
+	constexpr double URGENCY_GOLD_RICH_THRESHOLD = 300.0;
 	constexpr double URGENCY_GOLD_RICH_BONUS     = 18.0;
 	constexpr double URGENCY_EXPANDING_BONUS     = 15.0;
 	constexpr double URGENCY_THREAT_SCALE        = 45.0;
 	constexpr double URGENCY_WAR_BONUS           = 20.0;
-	constexpr double URGENCY_NAVAL_BASE          = 12.0;   // �غ����Һ����������ȶ�
+	constexpr double URGENCY_NAVAL_BASE          = 12.0;
 	constexpr double URGENCY_NAVAL_GOLD_TARGET   = 5.0;
 	constexpr double URGENCY_NAVAL_SCALE         = 4.0;
-	constexpr double URGENCY_NAVAL_LAND          = 2.0;    // ��½���Һ������ȶ�
+	constexpr double URGENCY_NAVAL_LAND          = 2.0;
 	constexpr double URGENCY_ECONOMY_GOLD_TARGET = 5.0;
 	constexpr double URGENCY_ECONOMY_SCALE       = 15.0;
-	constexpr double URGENCY_CULTURE_TARGET      = 50.0;   // ������Ŀ��
+	constexpr double URGENCY_CULTURE_TARGET      = 50.0;
 	constexpr double URGENCY_CULTURE_SCALE       = 1.2;
-	constexpr double URGENCY_POLITICS_TARGET     = 50.0;   // �ȶ���Ŀ��
+	constexpr double URGENCY_POLITICS_TARGET     = 50.0;
 	constexpr double URGENCY_POLITICS_SCALE      = 1.5;
 	constexpr double URGENCY_POLITICS_THREAT     = 10.0;
-	constexpr double URGENCY_MEDICINE_TARGET     = 0.010;  // ������Ŀ��
+	constexpr double URGENCY_MEDICINE_TARGET     = 0.010;
 	constexpr double URGENCY_MEDICINE_SCALE      = 2000.0;
-	constexpr double URGENCY_WAR_AGRI_MULT       = 0.9;    // սʱũҵ���ȶȱ���
+	constexpr double URGENCY_WAR_AGRI_MULT       = 0.9;
 	constexpr double URGENCY_WAR_CULTURE_MULT    = 0.6;
 	constexpr double URGENCY_WAR_NAVAL_MULT      = 0.8;
 
-	constexpr double ERA_LEVEL_CLASSICAL         = 1.5;    // ����ŵ�ʱ���ĿƼ��ȼ�
-	constexpr double ERA_LEVEL_MEDIEVAL          = 3.5;    // ���������͵ĿƼ��ȼ�
-	constexpr double ERA_LEVEL_RENAISSANCE       = 6.0;    // �������ո��˵ĿƼ��ȼ�
-	constexpr double ERA_TARGET_ANCIENT          = 0.0;    // ��ʱ��Ŀ��㼶
+	constexpr double ERA_LEVEL_CLASSICAL         = 1.5;
+	constexpr double ERA_LEVEL_MEDIEVAL          = 3.5;
+	constexpr double ERA_LEVEL_RENAISSANCE       = 6.0;
+	constexpr double ERA_TARGET_ANCIENT          = 0.0;
 	constexpr double ERA_TARGET_CLASSICAL        = 1.0;
 	constexpr double ERA_TARGET_MEDIEVAL         = 2.0;
 	constexpr double ERA_TARGET_RENAISSANCE      = 3.0;
-	constexpr double ERA_AHEAD_TOLERANCE         = 0.5;    // ��ǰ�ж��ݲ�
-	constexpr double ERA_AHEAD_FACTOR            = 0.6;    // ��ǰʱ�����ֳͷ�
-	constexpr double ERA_NORMAL_FACTOR           = 1.15;   // ����ʱ�����ּӳ�
+	constexpr double ERA_AHEAD_TOLERANCE         = 0.5;
+	constexpr double ERA_AHEAD_FACTOR            = 0.6;
+	constexpr double ERA_NORMAL_FACTOR           = 1.15;
 
-	constexpr int    TECH_TOP_CANDIDATES         = 3;      // ÿ�����������ȡ�ĺ�ѡ��
-	constexpr double TECH_GLOBAL_DISCOVERY_MULT  = 0.5;    // �ѱ�ȫ���ֺ�ĸ��ʱ���
-	constexpr double TECH_DISCOVERY_MAX_PROB     = 0.8;    // ���η��ָ�������
-	constexpr int    TECH_TRANSFER_MAX_PER_CALL  = 3;      // ���οƼ���������
-	constexpr double TECH_SPREAD_DIPLO_BASE      = 0.5;    // ���������⽻��׼
-	constexpr double TECH_SPREAD_DIPLO_SCALE     = 0.5;    // ���������⽻Ȩ��
-	constexpr double TECH_SPREAD_CIV_LEVEL_SCALE = 0.1;    // �������������ȼ�Ȩ��
-	constexpr double TECH_SPREAD_MAX_PROB        = 0.5;    // ������������
+	constexpr int    TECH_TOP_CANDIDATES         = 3;
+	constexpr double TECH_GLOBAL_DISCOVERY_MULT  = 0.5;
+	constexpr double TECH_DISCOVERY_MAX_PROB     = 0.8;
+	constexpr int    TECH_TRANSFER_MAX_PER_CALL  = 3;
+	constexpr double TECH_SPREAD_DIPLO_BASE      = 0.5;
+	constexpr double TECH_SPREAD_DIPLO_SCALE     = 0.5;
+	constexpr double TECH_SPREAD_CIV_LEVEL_SCALE = 0.1;
+	constexpr double TECH_SPREAD_MAX_PROB        = 0.5;
 
-	// ---------- AI Ч�þ���ģ�� ----------
-	constexpr double AI_WAR_THREAT              = 0.5;    // ÿ��ս���������в
-	constexpr double AI_HOSTILITY_THREAT        = 0.5;    // �߾������������в
-	constexpr double AI_HOSTILITY_NORMALIZER    = 1.0;    // �����һ����׼
-	constexpr double AI_ARMY_PER_POP_TARGET     = 0.12;   // Ŀ�����/�˿ڱ�
-	constexpr double AI_ARMY_GAP_WEIGHT         = 0.6;    // ����ȱ�ڶ԰�ȫ�����Ȩ��
-	constexpr double AI_FOOD_TARGET             = 2.0;    // �˾���ʳĿ��
-	constexpr double AI_GOLD_TARGET             = 5.0;    // �˾����Ŀ��
-	constexpr double AI_EXPANSION_GOLD_TARGET   = 8.0;    // �������ŵ��˾����
-	constexpr double AI_MOBILIZE_FLOOR          = 0.15;   // ��Ͷ�Ա��Ը
-	constexpr double AI_WARTIME_MOBILIZE_FLOOR  = 0.60;   // սʱ��Ա��Ը����
-	constexpr double AI_WILL_BASE               = 0.50;   // ��Ը=����+����Ȩ��*����
+	constexpr double AI_WAR_THREAT              = 0.5;
+	constexpr double AI_HOSTILITY_THREAT        = 0.5;
+	constexpr double AI_HOSTILITY_NORMALIZER    = 1.0;
+	constexpr double AI_ARMY_PER_POP_TARGET     = 0.12;
+	constexpr double AI_ARMY_GAP_WEIGHT         = 0.6;
+	constexpr double AI_FOOD_TARGET             = 2.0;
+	constexpr double AI_GOLD_TARGET             = 5.0;
+	constexpr double AI_EXPANSION_GOLD_TARGET   = 8.0;
+	constexpr double AI_MOBILIZE_FLOOR          = 0.15;
+	constexpr double AI_WARTIME_MOBILIZE_FLOOR  = 0.60;
+	constexpr double AI_WILL_BASE               = 0.50;
 	constexpr double AI_WILL_INDUSTRY_W         = 0.50;
-	constexpr double AI_SUPPLY_SECURITY_W       = 0.45;   // ����վ��ֵ����ȫȨ��
-	constexpr double AI_SUPPLY_EXPANSION_W      = 0.25;   // ����վ��ֵ������Ȩ��
-	constexpr double AI_SUPPLY_ARMY_W           = 0.30;   // ����վ��ֵ������Ȩ��
-	constexpr double AI_SUPPLY_VALUE_THRESHOLD  = 0.35;   // ���ڸü�ֵ���޽�
-	constexpr double AI_BUILD_DUPLICATE_PENALTY = 0.40;   // �ظ�ͬ�ཨ���ı߼ʳͷ�
-	constexpr double AI_WAR_BASE                = 0.10;   // ��սЧ�û�׼
-	constexpr double AI_WAR_AGGRESSION_W        = 0.30;   // ������Ȩ��
-	constexpr double AI_WAR_CULTURE_W           = 0.20;   // �Ļ�����Ȩ��
-	constexpr double AI_WAR_ADVANTAGE_W         = 0.30;   // ��������Ȩ��
-	constexpr double AI_WAR_ADVANTAGE_SPAN      = 1.00;   // �����ȹ�һ�����
-	constexpr double AI_WAR_CIV_W               = 0.03;   // �����ȼ��Ŀ���Ȩ��
-	constexpr double AI_WAR_EXPOSURE_W          = 0.25;   // ��������в�Ŀ���Ȩ��
-	constexpr double AI_WAR_HAZARD_SCALE        = 0.80;   // Ч��->ÿ�غ���ս����
-	constexpr double AI_PEACE_ARMY_W            = 0.30;   // ��ƽ��Ը����������Ȩ��
-	constexpr double AI_PEACE_STABILITY_W       = 0.25;   // ��ƽ��Ը���ȶ���Ȩ��
-	constexpr double AI_PEACE_EXHAUSTION_W      = 0.35;   // ��ƽ��Ը����սȨ��
-	constexpr double AI_PEACE_EXHAUSTION_NORM   = 100.0;  // ��ս��һ��
-	constexpr double AI_PEACE_DIPLO_W           = 0.20;   // ��ƽ��Ը���⽻�Ը�Ȩ��
-	constexpr double AI_PEACE_AGGRESSION_W      = 0.10;   // ��ƽ��Ը�������Ը�Ȩ��
+	constexpr double AI_SUPPLY_SECURITY_W       = 0.45;
+	constexpr double AI_SUPPLY_EXPANSION_W      = 0.25;
+	constexpr double AI_SUPPLY_ARMY_W           = 0.30;
+	constexpr double AI_SUPPLY_VALUE_THRESHOLD  = 0.35;
+	constexpr double AI_BUILD_DUPLICATE_PENALTY = 0.40;
+	constexpr double AI_WAR_BASE                = 0.10;
+	constexpr double AI_WAR_AGGRESSION_W        = 0.30;
+	constexpr double AI_WAR_CULTURE_W           = 0.20;
+	constexpr double AI_WAR_ADVANTAGE_W         = 0.30;
+	constexpr double AI_WAR_ADVANTAGE_SPAN      = 1.00;
+	constexpr double AI_WAR_CIV_W               = 0.03;
+	constexpr double AI_WAR_EXPOSURE_W          = 0.25;
+	constexpr double AI_WAR_HAZARD_SCALE        = 0.80;
+	constexpr double AI_PEACE_ARMY_W            = 0.30;
+	constexpr double AI_PEACE_STABILITY_W       = 0.25;
+	constexpr double AI_PEACE_EXHAUSTION_W      = 0.35;
+	constexpr double AI_PEACE_EXHAUSTION_NORM   = 100.0;
+	constexpr double AI_PEACE_DIPLO_W           = 0.20;
+	constexpr double AI_PEACE_AGGRESSION_W      = 0.10;
 	// ---------- O1: residual magic numbers migrated to Balance ----------
 	constexpr double GOLD_DEBT_FLOOR                 = -5000.0;  // minimum treasury (debt floor)
 	constexpr double DESERTION_RATE                  = 0.97;     // military desertion rate per turn in debt
@@ -463,10 +451,6 @@ namespace FeatureToggle {
 	constexpr bool RESOURCE_DEGRADATION = true;
 	constexpr bool ENABLE_CONSOLE_LOG   = true;
 
-	// ���Ա���������ģ������ļ��ĸ�ʽ
-	//   0 = ����ģʽ������ļ��� .bin
-	//   1 = ��������ģʽ����� .bin �� .txt ���ָ�ʽ
-	//   2 = ����ģʽ������ļ��� .txt����������̨ stdout ��������Ϊ output/console.txt
 	constexpr int  DEBUG_MODE           = 0;
 }
 

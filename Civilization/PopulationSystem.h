@@ -1,6 +1,5 @@
 // ============================================================
 // PopulationSystem.h - PopulationSystem
-// ���������ģ���� 2.0.0��C++14�������߼����
 // ============================================================
 #ifndef CIVILIZATION_POPULATIONSYSTEM_H
 #define CIVILIZATION_POPULATIONSYSTEM_H

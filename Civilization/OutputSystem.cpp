@@ -35,10 +35,6 @@
 
 namespace {
 
-// ���� FeatureToggle::DEBUG_MODE ��������ļ�����չ����ϣ�
-//   0 = ����ģʽ   -> �� .bin
-//   1 = ��������   -> .bin �� .txt
-//   2 = ����ģʽ   -> �� .txt������̨��־����� Logger��
 std::vector<std::string> output_paths(const std::string& dir, const std::string& base) {
     std::vector<std::string> paths;
     const int mode = FeatureToggle::DEBUG_MODE;
@@ -47,7 +43,6 @@ std::vector<std::string> output_paths(const std::string& dir, const std::string&
     return paths;
 }
 
-// ��ͬһ���ı�����ͬʱд�뵱ǰ����ģʽҪ��Ķ��Ŀ���ļ�
 class MultiFileBuffer : public std::streambuf {
 public:
     MultiFileBuffer(const std::string& dir, const std::string& base, bool append) {
