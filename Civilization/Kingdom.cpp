@@ -31,7 +31,7 @@
 #include "DataRegistry.h"
 
 void Kingdom::update_cached_effects(GameContext& ctx) {
-    // ---------- 1. ÖØÖÃËùÓĞ»º´æÎª»ù×¼Öµ ----------
+    // ---------- 1. é‡ç½®æ‰€æœ‰ç¼“å­˜ä¸ºåŸºå‡†å€¼ ----------
     mods.food_mod = 1.0;
     mods.gold_mod = 1.0;
     mods.military_mod = 1.0;
@@ -55,10 +55,10 @@ void Kingdom::update_cached_effects(GameContext& ctx) {
     mods.research_points_flat = 0.0;
     mods.culture_change_mod = 0.0;
 
-    // ½¨Öş/¿Æ¼¼ÖĞµÄ³ÖĞøĞÍĞ§¹ûÍ³Ò»ÔÚ´ËÀÛ¼Ó£º
-    // - apply_one_effect ÄÜ´¦ÀíµÄ£¨»º´æĞŞÕıÀà£©ÓÉÆäÖ±½ÓĞ´Èë mods ²¢·µ»Ø true£»
-    // - ·µ»Ø false µÄĞ§¹ûÈôÊÇ³ÖĞøĞÍµÄ£¨ÑĞ¾¿µã¡¢ÎÄ»¯±äÇ¨£©£¬¼ÆÈë¶ÔÓ¦µÄ»º´æ×Ö¶Î£¬
-    //   ÓÉ¿Æ¼¼/ÎÄ»¯ÏµÍ³°´»ØºÏÏû·Ñ£¬±ÜÃâ½¨ÖşĞ§¹û"¶¨ÒåÁËÈ´²»ÉúĞ§"¡£
+    // å»ºç­‘/ç§‘æŠ€ä¸­çš„æŒç»­å‹æ•ˆæœç»Ÿä¸€åœ¨æ­¤ç´¯åŠ ï¼š
+    // - apply_one_effect èƒ½å¤„ç†çš„ï¼ˆç¼“å­˜ä¿®æ­£ç±»ï¼‰ç”±å…¶ç›´æ¥å†™å…¥ mods å¹¶è¿”å› trueï¼›
+    // - è¿”å› false çš„æ•ˆæœè‹¥æ˜¯æŒç»­å‹çš„ï¼ˆç ”ç©¶ç‚¹ã€æ–‡åŒ–å˜è¿ï¼‰ï¼Œè®¡å…¥å¯¹åº”çš„ç¼“å­˜å­—æ®µï¼Œ
+    //   ç”±ç§‘æŠ€/æ–‡åŒ–ç³»ç»ŸæŒ‰å›åˆæ¶ˆè´¹ï¼Œé¿å…å»ºç­‘æ•ˆæœ"å®šä¹‰äº†å´ä¸ç”Ÿæ•ˆ"ã€‚
     auto accumulate_effect = [this](const Effect& eff) {
         if (apply_one_effect(*this, eff)) return;
         switch (eff.stat) {
@@ -69,13 +69,13 @@ void Kingdom::update_cached_effects(GameContext& ctx) {
             mods.culture_change_mod += eff.value;
             break;
         default:
-            // ÆäÓàÎªÒ»´ÎĞÔĞ§¹û£¨STABILITY/FOOD/GOLD/POPULATION/ARMY µÈ£©£¬
-            // ÓÉ¶ÔÓ¦ÏµÍ³°´ĞèÉ¨Ãè´¦Àí£¬ÕâÀï²»ÖØ¸´ÀÛ¼Ó¡£
+            // å…¶ä½™ä¸ºä¸€æ¬¡æ€§æ•ˆæœï¼ˆSTABILITY/FOOD/GOLD/POPULATION/ARMY ç­‰ï¼‰ï¼Œ
+            // ç”±å¯¹åº”ç³»ç»ŸæŒ‰éœ€æ‰«æå¤„ç†ï¼Œè¿™é‡Œä¸é‡å¤ç´¯åŠ ã€‚
             break;
         }
     };
 
-    // ---------- 2. ÀÛ¼Ó½¨ÖşĞ§¹û ----------
+    // ---------- 2. ç´¯åŠ å»ºç­‘æ•ˆæœ ----------
     for (const auto& s : territory.settlements) {
         for (BuildingType bt : s.buildings) {
             for (const auto& bd : globalBuildingData) {
@@ -89,7 +89,7 @@ void Kingdom::update_cached_effects(GameContext& ctx) {
         }
     }
 
-    // ---------- 3. ÀÛ¼Ó¿Æ¼¼Ğ§¹û ----------
+    // ---------- 3. ç´¯åŠ ç§‘æŠ€æ•ˆæœ ----------
     for (TechID tech_id : tech.owned) {
         for (const TechNode& tech : globalTechPool) {
             if (tech.id == tech_id) {
@@ -101,7 +101,7 @@ void Kingdom::update_cached_effects(GameContext& ctx) {
         }
     }
 
-    // ---------- 3.5 ¹Ø¼ü±êÇ©Çı¶¯µÄ¹æÔòĞŞÕı£¨Ã¿´ÎÖØËã£¬±ÜÃâÖØ¸´ÀÛ¼Ó£© ----------
+    // ---------- 3.5 å…³é”®æ ‡ç­¾é©±åŠ¨çš„è§„åˆ™ä¿®æ­£ï¼ˆæ¯æ¬¡é‡ç®—ï¼Œé¿å…é‡å¤ç´¯åŠ ï¼‰ ----------
     if (has_flag("banking")) mods.gold_mod += 0.05;
     if (has_flag("coinage")) mods.tax_mod += 0.03;
     if (has_flag("bureaucracy")) mods.tax_mod += 0.04;
@@ -184,9 +184,9 @@ void Kingdom::update_cached_effects(GameContext& ctx) {
     if (mods.mortality_mod < 0.2) mods.mortality_mod = 0.2;
     if (mods.mortality_mod > 2.0) mods.mortality_mod = 2.0;
 
-    // ---------- 4. Ó¦ÓÃÎÄÃ÷µÈ¼¶³Ö¾ÃĞŞÕıÏµÊı ----------
-    // civilization.effect_mod ÓÉ update_civilization_level(ctx) Î¬»¤£¬·¶Î§ 0.3 ~ 2.0
-    // µÍÎÄÃ÷³Í·££¨ÏµÊıĞ¡ÓÚ1£©£¬¸ßÎÄÃ÷¼Ó³É£¨ÏµÊı´óÓÚ1£©
+    // ---------- 4. åº”ç”¨æ–‡æ˜ç­‰çº§æŒä¹…ä¿®æ­£ç³»æ•° ----------
+    // civilization.effect_mod ç”± update_civilization_level(ctx) ç»´æŠ¤ï¼ŒèŒƒå›´ 0.3 ~ 2.0
+    // ä½æ–‡æ˜æƒ©ç½šï¼ˆç³»æ•°å°äº1ï¼‰ï¼Œé«˜æ–‡æ˜åŠ æˆï¼ˆç³»æ•°å¤§äº1ï¼‰
     mods.growth_mod = std::max(0.6, mods.growth_mod);
     
     mods.food_mod *= civilization.effect_mod;
@@ -195,16 +195,16 @@ void Kingdom::update_cached_effects(GameContext& ctx) {
     mods.research_mod *= civilization.effect_mod;
     mods.research_points_flat *= civilization.effect_mod;
     mods.growth_mod *= civilization.effect_mod;
-    mods.defense_bonus *= civilization.effect_mod;      // ·ÀÓù¼Ó³ÉÒ²ÊÜÎÄÃ÷Ó°Ïì
+    mods.defense_bonus *= civilization.effect_mod;      // é˜²å¾¡åŠ æˆä¹Ÿå—æ–‡æ˜å½±å“
     mods.attack_bonus *= civilization.effect_mod;
     mods.tax_mod *= civilization.effect_mod;
-    mods.building_cost_mod /= civilization.effect_mod;   // ×¢Òâ£º³É±¾ÏµÊı£¬ÎÄÃ÷Ô½¸ß³É±¾Ô½µÍ£¨µ«¸ÃÖµÔ½´ó±íÊ¾³É±¾Ôö¼Ó£¬ËùÒÔ³ËÒÔÏµÊı¿ÉÄÜ²»ºÏÀí£¬ÎÒÃÇ¸ÄÎª³É±¾ = »ù´¡ / civilization.effect_mod£¿ÕâÀï±£³Ö¼òµ¥£¬Ö±½ÓÏà³Ë£¬ºóĞø¿Éµ÷Õû£©
+    mods.building_cost_mod /= civilization.effect_mod;   // æ³¨æ„ï¼šæˆæœ¬ç³»æ•°ï¼Œæ–‡æ˜è¶Šé«˜æˆæœ¬è¶Šä½ï¼ˆä½†è¯¥å€¼è¶Šå¤§è¡¨ç¤ºæˆæœ¬å¢åŠ ï¼Œæ‰€ä»¥ä¹˜ä»¥ç³»æ•°å¯èƒ½ä¸åˆç†ï¼Œæˆ‘ä»¬æ”¹ä¸ºæˆæœ¬ = åŸºç¡€ / civilization.effect_modï¼Ÿè¿™é‡Œä¿æŒç®€å•ï¼Œç›´æ¥ç›¸ä¹˜ï¼Œåç»­å¯è°ƒæ•´ï¼‰
     if (mods.building_cost_mod < 0.3) mods.building_cost_mod = 0.3;
     if (mods.building_cost_mod > 3.0) mods.building_cost_mod = 3.0;
     mods.road_speed_mod *= civilization.effect_mod;
-    // ÅÑÂÒ·çÏÕ£ºÎÄÃ÷Ô½µÍ£¬·çÏÕÔ½¸ß£¨ÏµÊı´óÓÚ1£©
-    mods.rebellion_risk_mod *= 1.0 + (1.0 - civilization.effect_mod) * 0.5;  // µ±civ_effect_mod=0.5Ê±£¬·çÏÕ=1.25£»=1.0Ê±£¬·çÏÕ=1.0£»=1.5Ê±£¬·çÏÕ=0.75
-    mods.maintenance_mod *= civilization.effect_mod;    // Î¬»¤·ÑÊÜÎÄÃ÷Ó°Ïì
+    // å›ä¹±é£é™©ï¼šæ–‡æ˜è¶Šä½ï¼Œé£é™©è¶Šé«˜ï¼ˆç³»æ•°å¤§äº1ï¼‰
+    mods.rebellion_risk_mod *= 1.0 + (1.0 - civilization.effect_mod) * 0.5;  // å½“civ_effect_mod=0.5æ—¶ï¼Œé£é™©=1.25ï¼›=1.0æ—¶ï¼Œé£é™©=1.0ï¼›=1.5æ—¶ï¼Œé£é™©=0.75
+    mods.maintenance_mod *= civilization.effect_mod;    // ç»´æŠ¤è´¹å—æ–‡æ˜å½±å“
     // æ”¿ç­–ï¼šé‡å•†ä¸»ä¹‰ã€æˆ˜äº‰é¢†ä¸»ã€å¯è’™
     auto it = ctx.kingdom_policies.find(id);
     if (it != ctx.kingdom_policies.end()) {
@@ -222,7 +222,7 @@ void Kingdom::update_cached_effects(GameContext& ctx) {
                 break;
         }
     }
-    // Í¬²½±êÇ©£º±éÀúËùÓĞÒÑÓµÓĞ¿Æ¼¼£¬½« UNLOCK_FLAG Ğ§¹ûÖĞµÄ tag ¼ÓÈë¼¯ºÏ£¨¼¯ºÏ×Ô¶¯È¥ÖØ£©
+    // åŒæ­¥æ ‡ç­¾ï¼šéå†æ‰€æœ‰å·²æ‹¥æœ‰ç§‘æŠ€ï¼Œå°† UNLOCK_FLAG æ•ˆæœä¸­çš„ tag åŠ å…¥é›†åˆï¼ˆé›†åˆè‡ªåŠ¨å»é‡ï¼‰
     for (TechID tid : tech.owned) {
         for (const TechNode& tech : globalTechPool) {
             if (tech.id == tid) {
@@ -238,12 +238,12 @@ void Kingdom::update_cached_effects(GameContext& ctx) {
 }
 
 bool Kingdom::has_coastal_settlement() const {
-    // ¼ò»¯£º´æÔÚ¶¨¾Óµã¼´ÊÓÎª¾ß±¸ÑØº£Ìõ¼ş£¬¾«È·µØĞÎÅĞ¶ÏÓÉÊÀ½çÊı¾İ²¹³ä
+    // ç®€åŒ–ï¼šå­˜åœ¨å®šå±…ç‚¹å³è§†ä¸ºå…·å¤‡æ²¿æµ·æ¡ä»¶ï¼Œç²¾ç¡®åœ°å½¢åˆ¤æ–­ç”±ä¸–ç•Œæ•°æ®è¡¥å……
     return !territory.settlements.empty();
 }
 
 double Kingdom::get_mortality_rate() const {
-    // »ù×¼ËÀÍöÂÊ¾­Ò½ÁÆ¿Æ¼¼/ÎÀÉúÌõ¼şĞŞÕı£¬·¶Î§ 0.2~2.0 ±¶
+    // åŸºå‡†æ­»äº¡ç‡ç»åŒ»ç–—ç§‘æŠ€/å«ç”Ÿæ¡ä»¶ä¿®æ­£ï¼ŒèŒƒå›´ 0.2~2.0 å€
     double rate = 0.010 * mods.mortality_mod;
     return std::max(0.0, std::min(0.5, rate));
 }

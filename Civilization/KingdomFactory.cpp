@@ -36,23 +36,23 @@
 #include "TradeSystem.h"
 
 std::string generate_settlement_name(GameContext& ctx, bool is_capital) {
-    // ===== Ç°×º³Ø =====
+    // ===== å‰ç¼€æ±  =====
     static const std::vector<std::string> prefix_human = {
-        "ĞÂ", "¾É", "±±", "ÄÏ", "¶«", "Î÷", "ÖĞ", "ÉÏ", "ÏÂ", "´ó", "Ğ¡",
-        "°×", "ºÚ", "ºì", "½ğ", "Òø", "Ìú", "Í­", "Ê¯", "Ä¾", "Ë®", "»ğ",
-        "·ç", "ÔÆ", "ĞÇ", "ÔÂ", "ÈÕ", "¹â", "Ã÷", "°µ", "Éî", "Ç³", "¸ß",
-        "µÍ", "Ô¶", "½ü", "ÄÚ", "Íâ", "Ç°", "ºó", "Çà", "´ä", "±Ì", "²Ô",
-        "Ëª", "Ñ©", "Óê", "À×", "µç", "Ï¼", "ºç", "Îí", "ÁÖ", "É½", "´¨",
-        "ºÓ", "ºş", "º£", "Èª", "Ïª", "½§", "Ô¨", "Ôó", "¸Û", "Íå", "Ï¿"
+        "æ–°", "æ—§", "åŒ—", "å—", "ä¸œ", "è¥¿", "ä¸­", "ä¸Š", "ä¸‹", "å¤§", "å°",
+        "ç™½", "é»‘", "çº¢", "é‡‘", "é“¶", "é“", "é“œ", "çŸ³", "æœ¨", "æ°´", "ç«",
+        "é£", "äº‘", "æ˜Ÿ", "æœˆ", "æ—¥", "å…‰", "æ˜", "æš—", "æ·±", "æµ…", "é«˜",
+        "ä½", "è¿œ", "è¿‘", "å†…", "å¤–", "å‰", "å", "é’", "ç¿ ", "ç¢§", "è‹",
+        "éœœ", "é›ª", "é›¨", "é›·", "ç”µ", "éœ", "è™¹", "é›¾", "æ—", "å±±", "å·",
+        "æ²³", "æ¹–", "æµ·", "æ³‰", "æºª", "æ¶§", "æ¸Š", "æ³½", "æ¸¯", "æ¹¾", "å³¡"
     };
 
-    // ºó×º³Ø£¨À©³ä£©
+    // åç¼€æ± ï¼ˆæ‰©å……ï¼‰
     static const std::vector<std::string> suffix = {
-        "³Ç", "±¤", "Õò", "´å", "¸Û", "ÒªÈû", "¶É", "¹Ø", "æä", "Í¤", "Ì¨",
-        "¸ó", "Â¥", "µî", "¹¬", "¸®", "Û¡", "×¯", "Ô°", "ÆÔ", "Ô·", "ÁÖ",
-        "Ò°", "Ô­", "ÖŞ", "µº", "Íå", "Ï¿", "¿Ú", "ÃÅ", "½ò", "²´", "Ôó",
-        "³Ø", "ÌÁ", "Ô¨", "½§", "Èª", "Ïª", "ºÓ", "½­", "ºş", "º£", "É½",
-        "Áë", "·å", "ÑÂ", "¹È", "ÛÖ", "Çğ", "¸Ú", "Æº", "°Ó", "Ñß"
+        "åŸ", "å ¡", "é•‡", "æ‘", "æ¸¯", "è¦å¡", "æ¸¡", "å…³", "é©¿", "äº­", "å°",
+        "é˜", "æ¥¼", "æ®¿", "å®«", "åºœ", "é‚¸", "åº„", "å›­", "åœƒ", "è‹‘", "æ—",
+        "é‡", "åŸ", "æ´²", "å²›", "æ¹¾", "å³¡", "å£", "é—¨", "æ´¥", "æ³Š", "æ³½",
+        "æ± ", "å¡˜", "æ¸Š", "æ¶§", "æ³‰", "æºª", "æ²³", "æ±Ÿ", "æ¹–", "æµ·", "å±±",
+        "å²­", "å³°", "å´–", "è°·", "å£‘", "ä¸˜", "å²—", "åª", "å", "å °"
     };
 
     const std::vector<std::string>* prefixes = &prefix_human;
@@ -62,7 +62,7 @@ std::string generate_settlement_name(GameContext& ctx, bool is_capital) {
     std::uniform_real_distribution<double> prob(0.0, 1.0);
 
     std::string name;
-    // Ë«Ç°×º¸ÅÂÊ 20%£¨Ô­À´ÊÇ30%£¬ÊÊµ±½µµÍ£©
+    // åŒå‰ç¼€æ¦‚ç‡ 20%ï¼ˆåŸæ¥æ˜¯30%ï¼Œé€‚å½“é™ä½ï¼‰
     if (prob(ctx.global_rng) < 0.2) {
         std::string p1 = (*prefixes)[dist_p(ctx.global_rng)];
         std::string p2 = (*prefixes)[dist_p(ctx.global_rng)];
@@ -71,50 +71,50 @@ std::string generate_settlement_name(GameContext& ctx, bool is_capital) {
         name = (*prefixes)[dist_p(ctx.global_rng)] + suffix[dist_s(ctx.global_rng)];
     }
 
-    // Ê×¶¼ÌØÊâÃû³Æ£ºÔÚÃû³ÆÇ°¼Ó¡°Ê×¶¼¡±¡¢¡°Íõ¶¼¡±µÈ£¬»òÕß¸ÄÎª¸ü¶ÀÌØµÄĞŞÊÎ
+    // é¦–éƒ½ç‰¹æ®Šåç§°ï¼šåœ¨åç§°å‰åŠ â€œé¦–éƒ½â€ã€â€œç‹éƒ½â€ç­‰ï¼Œæˆ–è€…æ”¹ä¸ºæ›´ç‹¬ç‰¹çš„ä¿®é¥°
     if (is_capital) {
-        std::vector<std::string> capital_prefix = {"Íõ¶¼", "»Ê³Ç", "¾©¶¼", "Ê¥³Ç", "´ó³Ç", "µÛ¶¼", "Íõ³Ç"};
+        std::vector<std::string> capital_prefix = {"ç‹éƒ½", "çš‡åŸ", "äº¬éƒ½", "åœ£åŸ", "å¤§åŸ", "å¸éƒ½", "ç‹åŸ"};
         std::uniform_int_distribution<size_t> dist_c(0, capital_prefix.size() - 1);
-        // ½«Ô­ÓĞµÄÇ°×ºÌæ»»ÎªÊ×¶¼Ç°×º£¬»òÕß×·¼Ó£¿ÕâÀïÑ¡ÔñÌæ»»Îª¡°Ê×¶¼Ç°×º+Ô­Ãû×Ö¡±»ò¡°Ô­Ãû×Ö+¶¼¡±
-        // Îª±£³Ö¶àÑùĞÔ£¬Ëæ»úÑ¡ÔñÊÇ¼ÓÇ°×º»¹ÊÇ¼Óºó×º¡°¶¼¡±
+        // å°†åŸæœ‰çš„å‰ç¼€æ›¿æ¢ä¸ºé¦–éƒ½å‰ç¼€ï¼Œæˆ–è€…è¿½åŠ ï¼Ÿè¿™é‡Œé€‰æ‹©æ›¿æ¢ä¸ºâ€œé¦–éƒ½å‰ç¼€+åŸåå­—â€æˆ–â€œåŸåå­—+éƒ½â€
+        // ä¸ºä¿æŒå¤šæ ·æ€§ï¼Œéšæœºé€‰æ‹©æ˜¯åŠ å‰ç¼€è¿˜æ˜¯åŠ åç¼€â€œéƒ½â€
         if (prob(ctx.global_rng) < 0.5) {
             name = capital_prefix[dist_c(ctx.global_rng)] + name;
         } else {
-            name = name + "¶¼";
+            name = name + "éƒ½";
         }
     }
 
     return name;
 }
 std::string generate_king_name(GameContext& ctx) {
-    // Ñ¡ÔñÃû×Ö³Ø£¨ÈËÀà£©
+    // é€‰æ‹©åå­—æ± ï¼ˆäººç±»ï¼‰
     const std::vector<std::string>* name_pool = &HUMAN_NAMES;
     std::uniform_int_distribution<size_t> dist_name(0, name_pool->size() - 1);
     std::uniform_real_distribution<double> prob(0.0, 1.0);
 
-    // »ù´¡Ãû×Ö
+    // åŸºç¡€åå­—
     std::string name = (*name_pool)[dist_name(ctx.global_rng)];
 
-    // ÓĞ¸ÅÂÊÌí¼Ó³ÆºÅ/ĞÕÊÏ£¨Ôö¼Ó±äÌå£©
+    // æœ‰æ¦‚ç‡æ·»åŠ ç§°å·/å§“æ°ï¼ˆå¢åŠ å˜ä½“ï¼‰
     if (prob(ctx.global_rng) < Balance::KING_NAME_USE_PROBABILITY) {
         std::uniform_int_distribution<size_t> dist_title(0, KING_TITLES.size() - 1);
         std::string title = KING_TITLES[dist_title(ctx.global_rng)];
-        name = name + "¡¤" + title;  // ÓÃ¼ä¸ô·ûÁ¬½Ó
+        name = name + "Â·" + title;  // ç”¨é—´éš”ç¬¦è¿æ¥
     }
     return name;
 }
 std::string generate_commander_name(GameContext& ctx) {
-    // ÏÈÈ¡Ò»¸ö¹úÍõÃû×÷Îª»ù´¡£¨¸´ÓÃÃû×Ö³Ø£©
-    std::string base_name = generate_king_name(ctx);  // ¿ÉÄÜ´ø³ÆºÅ
-    // µ«Ö¸»Ó¹Ù³ÆºÅ¸üÆ«Ïò¾üÊÂ£¬ËùÒÔÖØĞÂËæ»úÒ»¸ö¾üÊÂ³ÆºÅ
+    // å…ˆå–ä¸€ä¸ªå›½ç‹åä½œä¸ºåŸºç¡€ï¼ˆå¤ç”¨åå­—æ± ï¼‰
+    std::string base_name = generate_king_name(ctx);  // å¯èƒ½å¸¦ç§°å·
+    // ä½†æŒ‡æŒ¥å®˜ç§°å·æ›´åå‘å†›äº‹ï¼Œæ‰€ä»¥é‡æ–°éšæœºä¸€ä¸ªå†›äº‹ç§°å·
     std::uniform_int_distribution<size_t> dist_title(0, COMMANDER_TITLES.size() - 1);
     std::string title = COMMANDER_TITLES[dist_title(ctx.global_rng)];
-    // Èç¹û base_name ÒÑ¾­°üº¬ "¡¤"£¬ÔòÌæ»»Ô­ÓĞ³ÆºÅ£¬·ñÔò×·¼Ó
-    size_t pos = base_name.find("¡¤");
+    // å¦‚æœ base_name å·²ç»åŒ…å« "Â·"ï¼Œåˆ™æ›¿æ¢åŸæœ‰ç§°å·ï¼Œå¦åˆ™è¿½åŠ 
+    size_t pos = base_name.find("Â·");
     if (pos != std::string::npos) {
-        base_name = base_name.substr(0, pos) + "¡¤" + title;
+        base_name = base_name.substr(0, pos) + "Â·" + title;
     } else {
-        base_name = base_name + "¡¤" + title;
+        base_name = base_name + "Â·" + title;
     }
     return base_name;
 }
@@ -132,7 +132,7 @@ std::array<double, 5> generate_personality(GameContext& ctx) {
     std::uniform_real_distribution<double> jitter(-0.35, 0.35);
     for (int i = 0; i < 5; ++i) {
         base[i] = std::max(0.0, std::min(1.0, base[i] + jitter(ctx.global_rng)));
-        base[i] = base[i] * 0.9 + ideal[i] * 0.1; // »Ø¹é10%
+        base[i] = base[i] * 0.9 + ideal[i] * 0.1; // å›å½’10%
     }
     return base;
 }
@@ -145,52 +145,52 @@ void generate_new_king(GameContext& ctx, Kingdom& k, const std::array<double, 5>
         k.ruler.age = age_dist(ctx.global_rng);
     }
 
-    // ---------- Éú³É¹úÍõÃû×Ö£¨´øÈ¥ÖØ£© ----------
-    // 1. Ñ¡ÔñÃû×Ö³Ø£¨ÈËÀà£©
+    // ---------- ç”Ÿæˆå›½ç‹åå­—ï¼ˆå¸¦å»é‡ï¼‰ ----------
+    // 1. é€‰æ‹©åå­—æ± ï¼ˆäººç±»ï¼‰
     const std::vector<std::string>* name_pool = &HUMAN_NAMES;
 
-    // 2. ½¨Á¢ÅÅ³ıÃûµ¥£¨×î½ü N ÈÎ¹úÍõµÄ»ù´¡Ãû×Ö£¬²»º¬³ÆºÅ£©
+    // 2. å»ºç«‹æ’é™¤åå•ï¼ˆæœ€è¿‘ N ä»»å›½ç‹çš„åŸºç¡€åå­—ï¼Œä¸å«ç§°å·ï¼‰
     std::unordered_set<std::string> exclude_set;
-    // ´Ó ruler.recent_names ÖĞÌáÈ¡»ù´¡Ãû£¨È¥µô³ÆºÅ£©
+    // ä» ruler.recent_names ä¸­æå–åŸºç¡€åï¼ˆå»æ‰ç§°å·ï¼‰
     for (const std::string& full_name : k.ruler.recent_names) {
-        size_t pos = full_name.find("¡¤");
+        size_t pos = full_name.find("Â·");
         std::string base = (pos != std::string::npos) ? full_name.substr(0, pos) : full_name;
         exclude_set.insert(base);
     }
 
-    // 3. ¹¹½¨¿ÉÓÃµÄÃû×ÖÁĞ±í£¨ÅÅ³ıÅÅ³ıÃûµ¥£©
+    // 3. æ„å»ºå¯ç”¨çš„åå­—åˆ—è¡¨ï¼ˆæ’é™¤æ’é™¤åå•ï¼‰
     std::vector<std::string> available_names;
     for (const std::string& name : *name_pool) {
         if (exclude_set.find(name) == exclude_set.end()) {
             available_names.push_back(name);
         }
     }
-    // Èç¹û¿ÉÓÃÁĞ±íÎª¿Õ£¨¼«¶ËÇé¿ö£¬ËùÓĞÃû×Ö¶¼ÓÃ¹ıÁË£©£¬Ôò»ØÍËµ½È«²¿Ãû×Ö£¨ÔÊĞíÖØ¸´£©
+    // å¦‚æœå¯ç”¨åˆ—è¡¨ä¸ºç©ºï¼ˆæç«¯æƒ…å†µï¼Œæ‰€æœ‰åå­—éƒ½ç”¨è¿‡äº†ï¼‰ï¼Œåˆ™å›é€€åˆ°å…¨éƒ¨åå­—ï¼ˆå…è®¸é‡å¤ï¼‰
     if (available_names.empty()) {
         available_names = *name_pool;
     }
 
-    // 4. Ëæ»úÑ¡Ôñ»ù´¡Ãû×Ö
+    // 4. éšæœºé€‰æ‹©åŸºç¡€åå­—
     std::uniform_int_distribution<size_t> dist_name(0, available_names.size() - 1);
     std::string base_name = available_names[dist_name(ctx.global_rng)];
 
-    // 5. Ìí¼Ó³ÆºÅ/ĞÕÊÏ£¨¸ÅÂÊ£©
+    // 5. æ·»åŠ ç§°å·/å§“æ°ï¼ˆæ¦‚ç‡ï¼‰
     std::uniform_real_distribution<double> prob(0.0, 1.0);
     if (prob(ctx.global_rng) < Balance::KING_NAME_USE_PROBABILITY) {
         std::uniform_int_distribution<size_t> dist_title(0, KING_TITLES.size() - 1);
         std::string title = KING_TITLES[dist_title(ctx.global_rng)];
-        k.ruler.name = base_name + "¡¤" + title;
+        k.ruler.name = base_name + "Â·" + title;
     } else {
         k.ruler.name = base_name;
     }
 
-    // ---------- ¸üĞÂ×î½üÃû×ÖÀúÊ· ----------
+    // ---------- æ›´æ–°æœ€è¿‘åå­—å†å² ----------
     k.ruler.recent_names.push_back(k.ruler.name);
     if (k.ruler.recent_names.size() > Balance::KING_NAME_HISTORY_SIZE) {
         k.ruler.recent_names.erase(k.ruler.recent_names.begin());
     }
 
-    // ---------- Ô­ÓĞĞÔ¸ñÉú³ÉÂß¼­²»±ä ----------
+    // ---------- åŸæœ‰æ€§æ ¼ç”Ÿæˆé€»è¾‘ä¸å˜ ----------
     std::array<double, 5> base_person = generate_personality(ctx);
     if (!is_initial && old_personality[0] != -1.0) {
         k.personality.aggression = std::max(0.0, std::min(1.0, old_personality[0]*0.7 + base_person[0]*0.3));
@@ -215,7 +215,7 @@ int create_kingdom(GameContext& ctx, std::vector<Kingdom>& kingdoms, const World
                    int capital_x, int capital_y, int turn) {
     Kingdom new_kingdom;
     new_kingdom.id = static_cast<int>(kingdoms.size());
-    new_kingdom.name = generate_settlement_name(ctx, true) + "Íõ¹ú";
+    new_kingdom.name = generate_settlement_name(ctx, true) + "ç‹å›½";
     new_kingdom.culture.values = generate_initial_culture(ctx);
     new_kingdom.establish_turn = turn;
     new_kingdom.alive = true;
@@ -268,8 +268,8 @@ int create_kingdom(GameContext& ctx, std::vector<Kingdom>& kingdoms, const World
     ctx.resize_matrices(new_size);
 
     std::ostringstream oss;
-    oss << "ĞÂÍõ¹ú \"" << new_kingdom.name << "\" ÔÚ (" << capital_x << ", " << capital_y
-        << ") ½¨Á¢";
+    oss << "æ–°ç‹å›½ \"" << new_kingdom.name << "\" åœ¨ (" << capital_x << ", " << capital_y
+        << ") å»ºç«‹";
     EventRecord event(turn, format_time(turn),
                       EventType::FOUNDATION, new_kingdom.id, oss.str(), false,
                       capital_x, capital_y);
@@ -285,7 +285,7 @@ void initialize_first_kingdom(GameContext& ctx, const WorldData& world, std::vec
         }
     }
     if (candidates.empty()) {
-        std::cerr << "´íÎó£ºÊÀ½çÖĞÃ»ÓĞÊÊºÏ½¨¹úµÄÎ»ÖÃ£¡" << std::endl;
+        std::cerr << "é”™è¯¯ï¼šä¸–ç•Œä¸­æ²¡æœ‰é€‚åˆå»ºå›½çš„ä½ç½®ï¼" << std::endl;
         return;
     }
     std::uniform_int_distribution<size_t> dist(0, candidates.size() - 1);
@@ -333,6 +333,6 @@ void check_for_new_kingdoms(GameContext& ctx, int turn, const WorldData& world, 
     kingdoms[new_id].population.food = Balance::NEW_KINGDOM_FOOD;
     kingdoms[new_id].military.infantry = Balance::NEW_KINGDOM_ARMY;
     kingdoms[new_id].politics.stability = Balance::NEW_KINGDOM_STABILITY;
-    std::cout << "[" << turn << "] ¶¯Ì¬½¨¹ú£ºĞÂÍõ¹ú " << kingdoms[new_id].name
-              << "£¨ID=" << new_id << "£©" << std::endl;
+    std::cout << "[" << turn << "] åŠ¨æ€å»ºå›½ï¼šæ–°ç‹å›½ " << kingdoms[new_id].name
+              << "ï¼ˆID=" << new_id << "ï¼‰" << std::endl;
 }

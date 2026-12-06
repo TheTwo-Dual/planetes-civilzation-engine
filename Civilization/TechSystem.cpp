@@ -34,12 +34,12 @@
 #include "contracts/ContractAdapters.h"
 
 void update_technology(GameContext& ctx, Kingdom& k, int turn) {
-    // ---------- 1. ¼ÆËã»ù´¡ÑĞ¾¿µã ----------
+    // ---------- 1. è®¡ç®—åŸºç¡€ç ”ç©¶ç‚¹ ----------
     double research_points = SystemCalc::tech_research_points(k);
     k.tech.level += research_points;
     k.tech.level = std::max(0.0, std::min(MAX_TECH_LEVEL, k.tech.level));
 
-    // ---------- 2. ĞèÇóÍÆµ¼£ºÓÉµ±Ç°´¦¾³¼ÆËã¸÷ÁìÓò½ôÆÈ¶È ----------
+    // ---------- 2. éœ€æ±‚æ¨å¯¼ï¼šç”±å½“å‰å¤„å¢ƒè®¡ç®—å„é¢†åŸŸç´§è¿«åº¦ ----------
     bool at_war = (k.war.timer > 0);
     bool expanding = SystemCalc::tech_is_expanding(k, turn);
     double threat = SystemCalc::tech_threat(ctx, k);
@@ -48,7 +48,7 @@ void update_technology(GameContext& ctx, Kingdom& k, int turn) {
     k.domain_urgency = U;
     k.domain_progress.clear();
 
-    // ---------- 3. ¹¹½¨ºòÑ¡¿Æ¼¼£¨Ç°ÖÃ + ¹Ø¼ü±êÇ© + »¥³â¹ıÂË£¬È¡ÏûÊ±´úÓ²ÃÅ¼÷£© ----------
+    // ---------- 3. æ„å»ºå€™é€‰ç§‘æŠ€ï¼ˆå‰ç½® + å…³é”®æ ‡ç­¾ + äº’æ–¥è¿‡æ»¤ï¼Œå–æ¶ˆæ—¶ä»£ç¡¬é—¨æ§›ï¼‰ ----------
     struct CandidateTech { const TechNode* node; double score; };
     std::unordered_map<std::string, std::vector<CandidateTech>> by_domain;
 
@@ -65,14 +65,14 @@ void update_technology(GameContext& ctx, Kingdom& k, int turn) {
         }
         if (!pre_ok) continue;
 
-        // ¹Ø¼ü¿Æ¼¼±êÇ©ÃÅ¼÷£ºÈ¡´ú¡°Ê±´úµÈ¼¶²»µ½²»×¼ÑĞ¾¿¡±
+        // å…³é”®ç§‘æŠ€æ ‡ç­¾é—¨æ§›ï¼šå–ä»£â€œæ—¶ä»£ç­‰çº§ä¸åˆ°ä¸å‡†ç ”ç©¶â€
         bool flag_ok = true;
         for (const std::string& f : tech.required_flags) {
             if (!k.has_flag(f)) { flag_ok = false; break; }
         }
         if (!flag_ok) continue;
 
-        // »¥³â¹ıÂË
+        // äº’æ–¥è¿‡æ»¤
         bool conflict = false;
         for (TechID owned_id : k.tech.owned) {
             for (TechID conf : tech.conflicts) { if (owned_id == conf) { conflict = true; break; } }
@@ -80,7 +80,7 @@ void update_technology(GameContext& ctx, Kingdom& k, int turn) {
         }
         if (conflict) continue;
 
-        // Ê±´ú½ö×÷ÈíÆ«ºÃ£ºÏû»¯µ±´úÓë¾ÉÊ±´ú¸üÒ×£¬¿çÔ½Ê±´ú¸üÄÑµ«²»½û
+        // æ—¶ä»£ä»…ä½œè½¯åå¥½ï¼šæ¶ˆåŒ–å½“ä»£ä¸æ—§æ—¶ä»£æ›´æ˜“ï¼Œè·¨è¶Šæ—¶ä»£æ›´éš¾ä½†ä¸ç¦
         double era_factor = SystemCalc::tech_era_factor(k.tech.level, static_cast<int>(tech.era));
 
         double urgency = Balance::URGENCY_BASE;
@@ -92,7 +92,7 @@ void update_technology(GameContext& ctx, Kingdom& k, int turn) {
 
     if (by_domain.empty()) return;
 
-    // ---------- 4. ÏÈ°´½ôÆÈ¶È¼ÓÈ¨Ñ¡ÁìÓò£¬ÁìÓòÄÚ°´·ÖÊıÅÅĞò ----------
+    // ---------- 4. å…ˆæŒ‰ç´§è¿«åº¦åŠ æƒé€‰é¢†åŸŸï¼Œé¢†åŸŸå†…æŒ‰åˆ†æ•°æ’åº ----------
     std::vector<std::string> domains;
     std::vector<double> domain_weights;
     for (auto& kv : by_domain) {
@@ -102,7 +102,7 @@ void update_technology(GameContext& ctx, Kingdom& k, int turn) {
         double w = U.count(kv.first) ? U[kv.first] : Balance::URGENCY_BASE;
         domain_weights.push_back(w);
     }
-	// È·¶¨ĞÔÑ¡Ôñ£ºÈ¡½ôÆÈ¶È×î¸ßµÄÁìÓòÄÚÆÀ·Ö×î¸ßµÄºòÑ¡£¨ÎŞ¼ÓÈ¨Ëæ»ú/ÎŞ¶¶¶¯£©
+	// ç¡®å®šæ€§é€‰æ‹©ï¼šå–ç´§è¿«åº¦æœ€é«˜çš„é¢†åŸŸå†…è¯„åˆ†æœ€é«˜çš„å€™é€‰ï¼ˆæ— åŠ æƒéšæœº/æ— æŠ–åŠ¨ï¼‰
 	size_t best_domain = 0;
 	for (size_t i = 1; i < domains.size(); ++i) {
 		if (domain_weights[i] > domain_weights[best_domain] ||
@@ -113,7 +113,7 @@ void update_technology(GameContext& ctx, Kingdom& k, int turn) {
 	const std::vector<CandidateTech>* pool = &by_domain[domains[best_domain]];
 	const TechNode* selected = pool->front().node;
 
-    // ---------- 6. ÑĞ¾¿ÅĞ¶¨ ----------
+    // ---------- 6. ç ”ç©¶åˆ¤å®š ----------
     double discovery_prob = SystemCalc::tech_discovery_probability(*selected, k.personality.industriousness);
 
     std::uniform_real_distribution<double> prob(0.0, 1.0);
@@ -130,7 +130,7 @@ void update_technology(GameContext& ctx, Kingdom& k, int turn) {
             }
         }
         std::ostringstream oss;
-        oss << k.name << " ·¢ÏÖÁËĞÂ¿Æ¼¼£º¡¸" << selected->name << "¡¹ (ÁìÓò:" << selected->domain << ")";
+        oss << k.name << " å‘ç°äº†æ–°ç§‘æŠ€ï¼šã€Œ" << selected->name << "ã€ (é¢†åŸŸ:" << selected->domain << ")";
         EventRecord event(turn, format_time(turn), EventType::TECHNOLOGICAL, k.id, oss.str(), false);
         ctx.globalEventLog.push_back(event);
         std::cout << "[" << turn << "] " << oss.str() << std::endl;
@@ -172,7 +172,7 @@ void transfer_tech(GameContext& ctx, Kingdom& from, Kingdom& to, int turn) {
     if (transferred > 0) {
         to.update_cached_effects(ctx);
         std::ostringstream oss;
-        oss << from.name << " µÄ¿Æ¼¼´«²¥ÖÁ " << to.name << "£¬¹² " << transferred << " Ïî¡£";
+        oss << from.name << " çš„ç§‘æŠ€ä¼ æ’­è‡³ " << to.name << "ï¼Œå…± " << transferred << " é¡¹ã€‚";
         EventRecord event(turn, format_time(turn), EventType::TECHNOLOGICAL, from.id, oss.str(), true);
         event.involved_kingdom_ids = {from.id, to.id};
         ctx.globalEventLog.push_back(event);

@@ -1,6 +1,6 @@
 // ============================================================
 // EconomySystem.h - EconomySystem
-// 拆分自文明模拟器 2.0.0（C++14），零逻辑变更
+// 鎷嗗垎鑷枃鏄庢ā鎷熷櫒 2.0.0锛圕++14锛夛紝闆堕�昏緫鍙樻洿
 // ============================================================
 #ifndef CIVILIZATION_ECONOMYSYSTEM_H
 #define CIVILIZATION_ECONOMYSYSTEM_H

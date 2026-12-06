@@ -1,6 +1,6 @@
 // ============================================================
-// TechData.h - ¿Æ¼¼Êı¾İ±í
-// ²ğ·Ö×ÔÎÄÃ÷Ä£ÄâÆ÷ 2.0.0£¨C++14£©£¬ÁãÂß¼­±ä¸ü
+// TechData.h - ç§‘æŠ€æ•°æ®è¡¨
+// æ‹†åˆ†è‡ªæ–‡æ˜æ¨¡æ‹Ÿå™¨ 2.0.0ï¼ˆC++14ï¼‰ï¼Œé›¶é€»è¾‘å˜æ›´
 // ============================================================
 #ifndef CIVILIZATION_TECHDATA_H
 #define CIVILIZATION_TECHDATA_H
@@ -19,8 +19,8 @@ struct TechNode {
     TechEra era;
     double weight = 1.0;
     std::vector<Effect> effects;
-    std::vector<TechID> conflicts;   // ĞÂÔö£º»¥³â¿Æ¼¼ÁĞ±í
-    std::vector<std::string> required_flags;   // ¹Ø¼ü¿Æ¼¼±êÇ©ÃÅ¼÷£¨È¡´úÊ±´úÓ²ÃÅ¼÷£©
+    std::vector<TechID> conflicts;   // æ–°å¢ï¼šäº’æ–¥ç§‘æŠ€åˆ—è¡¨
+    std::vector<std::string> required_flags;   // å…³é”®ç§‘æŠ€æ ‡ç­¾é—¨æ§›ï¼ˆå–ä»£æ—¶ä»£ç¡¬é—¨æ§›ï¼‰
     bool globally_discovered = false;
     int first_discovered_kingdom = -1;
     TechNode() = default;

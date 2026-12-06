@@ -16,7 +16,7 @@ static Kingdom make_kingdom(int id) {
     return k;
 }
 
-// assess ÊÇ´¿º¯Êı£ºÍ¬Ò»ÊäÈë±ØµÃÍ¬Ò»Êä³ö£¬ÇÒÈË¾ù»ØÍËÖµÕıÈ·
+// assess æ˜¯çº¯å‡½æ•°ï¼šåŒä¸€è¾“å…¥å¿…å¾—åŒä¸€è¾“å‡ºï¼Œä¸”äººå‡å›é€€å€¼æ­£ç¡®
 TEST_CASE(aidecision_assess_is_deterministic) {
     GameContext ctx;
     ctx.init_maps(WORLD_WIDTH, WORLD_HEIGHT);
@@ -39,13 +39,13 @@ TEST_CASE(aidecision_assess_is_deterministic) {
     CHECK_EQ(a.expansion_need, b.expansion_need);
     CHECK_EQ(a.knowledge_need, b.knowledge_need);
 
-    // ÎŞÈË¿ÚÊ±ÈË¾ù×ÊÔ´»ØÍËµ½Ä¬ÈÏÖµ
+    // æ— äººå£æ—¶äººå‡èµ„æºå›é€€åˆ°é»˜è®¤å€¼
     CHECK(std::abs(a.food_per_pop - Balance::DEFAULT_FOOD_PER_POP) < 1e-12);
     CHECK(std::abs(a.gold_per_pop - Balance::DEFAULT_GOLD_PER_POP) < 1e-12);
     CHECK(std::abs(a.stability_norm - 0.8) < 1e-12);
 }
 
-// Õ½ÕùÓëÇÚÃãĞÔ¸ñ¶¼»áÌá¸ß¶¯Ô±ÒâÔ¸£¬ÇÒ½á¹ûÊ¼ÖÕÂäÔÚ [0,1]
+// æˆ˜äº‰ä¸å‹¤å‹‰æ€§æ ¼éƒ½ä¼šæé«˜åŠ¨å‘˜æ„æ„¿ï¼Œä¸”ç»“æœå§‹ç»ˆè½åœ¨ [0,1]
 TEST_CASE(aidecision_mobilization_war_and_industry) {
     Kingdom k = make_kingdom(0);
     k.personality.industriousness = 0.5;
@@ -68,7 +68,7 @@ TEST_CASE(aidecision_mobilization_war_and_industry) {
     CHECK(AIDecision::mobilization_ratio(peace, lazy) <= m_peace + 1e-12);
 }
 
-// ÇÖÂÔĞÔÌá¸ßĞûÕ½Ğ§ÓÃ£¬×ÔÉíÊÜÍşĞ²Ê±Ğ§ÓÃÏÂ½µ£¬½á¹ûÂäÔÚ [0,1]
+// ä¾µç•¥æ€§æé«˜å®£æˆ˜æ•ˆç”¨ï¼Œè‡ªèº«å—å¨èƒæ—¶æ•ˆç”¨ä¸‹é™ï¼Œç»“æœè½åœ¨ [0,1]
 TEST_CASE(aidecision_war_utility_bounds_and_drivers) {
     AIDecision::Assessment calm;
 
@@ -89,7 +89,7 @@ TEST_CASE(aidecision_war_utility_bounds_and_drivers) {
     CHECK(AIDecision::war_utility(threatened, atk_high, def) < u_high);
 }
 
-// ÑáÕ½¶ÈÌá¸ßºÍÆ½ÒâÔ¸£¬¾üÁ¦ÁÓÊÆÒ»·½¸ü¿ÊÍûºÍÆ½
+// åŒæˆ˜åº¦æé«˜å’Œå¹³æ„æ„¿ï¼Œå†›åŠ›åŠ£åŠ¿ä¸€æ–¹æ›´æ¸´æœ›å’Œå¹³
 TEST_CASE(aidecision_peace_willingness_drivers) {
     Kingdom a = make_kingdom(0);
     Kingdom b = make_kingdom(1);
@@ -107,7 +107,7 @@ TEST_CASE(aidecision_peace_willingness_drivers) {
           AIDecision::peace_willingness(strong, weak, 0.0));
 }
 
-// ²¹¸øÕ¾¼ÛÖµËæ°²È«ĞèÇóÉÏÉı£¬½á¹ûÂäÔÚ [0,1]
+// è¡¥ç»™ç«™ä»·å€¼éšå®‰å…¨éœ€æ±‚ä¸Šå‡ï¼Œç»“æœè½åœ¨ [0,1]
 TEST_CASE(aidecision_supply_value_follows_security) {
     Kingdom k = make_kingdom(0);
     AIDecision::Assessment calm;

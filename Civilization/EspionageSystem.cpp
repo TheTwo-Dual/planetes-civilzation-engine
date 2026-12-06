@@ -26,7 +26,7 @@ std::string tech_display_name(TechID id) {
     for (const TechNode& node : globalTechPool) {
         if (node.id == id) return node.name;
     }
-    return "Î´Öª¼¼Êõ";
+    return "æœªçŸ¥æŠ€æœ¯";
 }
 
 void clamp_diplomacy(GameContext& ctx, int a, int b, double delta) {
@@ -73,7 +73,7 @@ bool attempt_espionage_mission(GameContext& ctx, Kingdom& source, Kingdom& targe
     if (prob(ctx.global_rng) >= rate) {
         clamp_diplomacy(ctx, source.id, target.id, -10.0);
         std::ostringstream oss;
-        oss << source.name << "¹ú¼äµýÔÚ" << target.name << "¹úÂäÍø£¬Á½¹ú¹ØÏµ¶ñ»¯£¡";
+        oss << source.name << "å›½é—´è°åœ¨" << target.name << "å›½è½ç½‘ï¼Œä¸¤å›½å…³ç³»æ¶åŒ–ï¼";
         EventRecord event(turn, format_time(turn), EventType::INTERNATIONAL, source.id, oss.str(), true);
         event.involved_kingdom_ids = std::vector<int>{source.id, target.id};
         ctx.globalEventLog.push_back(event);
@@ -96,9 +96,9 @@ bool attempt_espionage_mission(GameContext& ctx, Kingdom& source, Kingdom& targe
             TechID stolen = stealable[dist(ctx.global_rng)];
             source.tech.owned.push_back(stolen);
             source.update_cached_effects(ctx);
-            oss << source.name << "¹ú¼äµýÇÔÈ¡ÁË" << target.name << "¹úµÄ" << tech_display_name(stolen) << "¼¼Êõ";
+            oss << source.name << "å›½é—´è°çªƒå–äº†" << target.name << "å›½çš„" << tech_display_name(stolen) << "æŠ€æœ¯";
         } else {
-            oss << "ÒÉËÆ" << source.name << "¹ú¼äµýËùÎª";
+            oss << "ç–‘ä¼¼" << source.name << "å›½é—´è°æ‰€ä¸º";
         }
     } else if (action_kind == 1) {
         target.politics.stability = std::max(MIN_STABILITY, target.politics.stability - 5.0);
@@ -112,11 +112,11 @@ bool attempt_espionage_mission(GameContext& ctx, Kingdom& source, Kingdom& targe
             ev.sub_type = 0;
             ctx.eventQueue.push(ev);
         }
-        oss << "ÒÉËÆ" << source.name << "¹ú¼äµýÔÚ" << target.name << "¹úÉ¿¶¯ÅÑÂÒ";
+        oss << "ç–‘ä¼¼" << source.name << "å›½é—´è°åœ¨" << target.name << "å›½ç…½åŠ¨å›ä¹±";
     } else {
         target.population.food = std::max(0.0, target.population.food - 100.0);
         target.economy.gold = std::max(0.0, target.economy.gold - 50.0);
-        oss << source.name << "¹úµÄ¼äµýÉÕ»ÙÁË" << target.name << "¹úµÄºóÇÚÁ¸²Ý";
+        oss << source.name << "å›½çš„é—´è°çƒ§æ¯äº†" << target.name << "å›½çš„åŽå‹¤ç²®è‰";
     }
 
     EventRecord event(turn, format_time(turn), EventType::INTERNATIONAL, source.id, oss.str(), true);

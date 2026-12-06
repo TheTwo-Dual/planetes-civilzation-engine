@@ -42,10 +42,10 @@ void spread_culture(GameContext& ctx, std::vector<Kingdom>& kingdoms, const Worl
     const int dx[4] = {1, -1, 0, 0};
     const int dy[4] = {0, 0, 1, -1};
 
-    // µÚÒ»²½£ºÄÚ²¿ÎÄ»¯Í³Ò»
+    // ç¬¬ä¸€æ­¥ï¼šå†…éƒ¨æ–‡åŒ–ç»Ÿä¸€
     for (auto& k : kingdoms) {
         if (!k.alive) continue;
-        // ½¨Öş/¿Æ¼¼µÄÎÄ»¯±äÇ¨ĞŞÕı£º¼Ó¿ì»ò¼õÂı±¾Íõ¹úÁìÍÁÄÚµÄÎÄ»¯Í¬»¯
+        // å»ºç­‘/ç§‘æŠ€çš„æ–‡åŒ–å˜è¿ä¿®æ­£ï¼šåŠ å¿«æˆ–å‡æ…¢æœ¬ç‹å›½é¢†åœŸå†…çš„æ–‡åŒ–åŒåŒ–
         double change_mod = 1.0 + k.mods.culture_change_mod;
         for (int idx : k.territory.tiles) {
             int x = idx % WORLD_WIDTH;
@@ -58,7 +58,7 @@ void spread_culture(GameContext& ctx, std::vector<Kingdom>& kingdoms, const Worl
         }
     }
 
-    // µÚ¶ş²½£º±ß¾³ÎÄ»¯ÉøÍ¸
+    // ç¬¬äºŒæ­¥ï¼šè¾¹å¢ƒæ–‡åŒ–æ¸—é€
     for (auto& k : kingdoms) {
         if (!k.alive) continue;
         double change_mod = 1.0 + k.mods.culture_change_mod;
@@ -76,13 +76,13 @@ void spread_culture(GameContext& ctx, std::vector<Kingdom>& kingdoms, const Worl
                 int neighbor_owner = world_q.owner_at(nx, ny);
                 if (neighbor_owner == k.id) continue;
 
-                // ÁÚ¸ñÎÄ»¯ÊÜµ±Ç°Íõ¹úÓ°Ïì
+                // é‚»æ ¼æ–‡åŒ–å—å½“å‰ç‹å›½å½±å“
                 auto& neighbor_culture = ctx.cultureMap[ny][nx];
                 for (int c = 0; c < CULTURE_DIM; ++c) {
                     neighbor_culture[c] += (k.culture.values[c] - neighbor_culture[c]) * FOREIGN_INFLUENCE_RATE * change_mod;
                 }
 
-                // ÈôÁÚ¸ñÊôÓÚÆäËûÍõ¹ú£¬·´ÏòÓ°Ïì
+                // è‹¥é‚»æ ¼å±äºå…¶ä»–ç‹å›½ï¼Œåå‘å½±å“
                 if (neighbor_owner >= 0 && neighbor_owner < static_cast<int>(kingdoms.size())) {
                     Kingdom& neighbor_kingdom = kingdoms[neighbor_owner];
                     if (neighbor_kingdom.alive) {
@@ -99,7 +99,7 @@ void spread_culture(GameContext& ctx, std::vector<Kingdom>& kingdoms, const Worl
 }
 void recover_control(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn) {
     WorldQueryAdapter world(ctx);
-    // Íõ¹úÁìÍÁ¸ñ¿ØÖÆ¶È»Ö¸´
+    // ç‹å›½é¢†åœŸæ ¼æ§åˆ¶åº¦æ¢å¤
     for (auto& k : kingdoms) {
         if (!k.alive) continue;
         for (int idx : k.territory.tiles) {
@@ -112,7 +112,7 @@ void recover_control(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn)
         }
     }
 
-    // ÎŞÖ÷¸ñ¿ØÖÆ¶ÈË¥¼õ
+    // æ— ä¸»æ ¼æ§åˆ¶åº¦è¡°å‡
     for (int y = 0; y < WORLD_HEIGHT; ++y) {
         for (int x = 0; x < WORLD_WIDTH; ++x) {
             if (world.owner_at(x, y) == -1 && world.control_at(x, y) > 0.0) {

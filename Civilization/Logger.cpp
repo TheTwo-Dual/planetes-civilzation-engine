@@ -7,7 +7,7 @@
 
 namespace {
 
-// ¶ªÆúËùÓĞĞ´ÈëµÄ»º³åÇø£¬ÓÃÓÚ¹Ø±Õ¿ØÖÆÌ¨Êä³ö
+// ä¸¢å¼ƒæ‰€æœ‰å†™å…¥çš„ç¼“å†²åŒºï¼Œç”¨äºå…³é—­æ§åˆ¶å°è¾“å‡º
 class NullStreamBuffer : public std::streambuf {
 protected:
     int overflow(int ch) override {
@@ -18,7 +18,7 @@ protected:
     }
 };
 
-// ½«Ğ´ÈëÄÚÈİÍ¬Ê±×ª·¢µ½Ö÷»º³åÇøÓëÈÕÖ¾ÎÄ¼ş£¨tee£©
+// å°†å†™å…¥å†…å®¹åŒæ—¶è½¬å‘åˆ°ä¸»ç¼“å†²åŒºä¸æ—¥å¿—æ–‡ä»¶ï¼ˆteeï¼‰
 class TeeStreamBuffer : public std::streambuf {
 public:
     TeeStreamBuffer() : primary_(nullptr), secondary_(nullptr) {}
@@ -61,13 +61,13 @@ void init_console_log(bool enabled) {
 }
 
 void init_console_capture(const std::string& path) {
-    // ¶Ñ·ÖÅäÇÒ²»ÊÍ·Å£º×÷Îª½ø³Ì¼¶ stdout ÖØ¶¨Ïò£¬±ÜÃâÍË³öÆÚÎö¹¹Ë³ĞòÎÊÌâ
+    // å †åˆ†é…ä¸”ä¸é‡Šæ”¾ï¼šä½œä¸ºè¿›ç¨‹çº§ stdout é‡å®šå‘ï¼Œé¿å…é€€å‡ºæœŸææ„é¡ºåºé—®é¢˜
     static std::ofstream* capture = nullptr;
     static TeeStreamBuffer* tee = nullptr;
     if (capture != nullptr) return;
     capture = new std::ofstream(path, std::ios::out);
     if (!*capture) {
-        std::cerr << "ÎŞ·¨´´½¨¿ØÖÆÌ¨ÈÕÖ¾ÎÄ¼ş: " << path << std::endl;
+        std::cerr << "æ— æ³•åˆ›å»ºæ§åˆ¶å°æ—¥å¿—æ–‡ä»¶: " << path << std::endl;
         delete capture;
         capture = nullptr;
         return;

@@ -34,10 +34,10 @@ const char* const all_layer_names[TOTAL_LAYERS] = {
     "CONTINENTALITY", "MOISTURE"
 };
 bool load_world(const std::string& filename, WorldData& world) {
-    // ÏÈ°´¶ş½øÖÆ¸ñÊ½³¢ÊÔ´ò¿ª²¢¶ÁÈ¡ÎÄ¼şÍ·£¬Í¬Ê±¼æÈİ¾ÉµÄÎÄ±¾¸ñÊ½
+    // å…ˆæŒ‰äºŒè¿›åˆ¶æ ¼å¼å°è¯•æ‰“å¼€å¹¶è¯»å–æ–‡ä»¶å¤´ï¼ŒåŒæ—¶å…¼å®¹æ—§çš„æ–‡æœ¬æ ¼å¼
     std::ifstream inbin(filename, std::ios::binary);
     if (!inbin.is_open()) {
-        std::cerr << "ÎŞ·¨´ò¿ªÎÄ¼ş " << filename << std::endl;
+        std::cerr << "æ— æ³•æ‰“å¼€æ–‡ä»¶ " << filename << std::endl;
         return false;
     }
 
@@ -51,53 +51,53 @@ bool load_world(const std::string& filename, WorldData& world) {
             inbin.read(reinterpret_cast<char*>(&gen_h), sizeof(gen_h));
             inbin.read(reinterpret_cast<char*>(&num_layers), sizeof(num_layers));
             if (!inbin) {
-                std::cerr << "¶ÁÈ¡µØÍ¼ÎÄ¼şÍ·Ê§°Ü: " << filename << std::endl;
+                std::cerr << "è¯»å–åœ°å›¾æ–‡ä»¶å¤´å¤±è´¥: " << filename << std::endl;
                 return false;
             }
             if (num_layers != WORLD_LAYERS) {
-                std::cerr << "ÎÄ¼ş²ãÊı(" << num_layers << ")Óë³ÌĞò²ãÊı(" << WORLD_LAYERS << ")²»·û" << std::endl;
+                std::cerr << "æ–‡ä»¶å±‚æ•°(" << num_layers << ")ä¸ç¨‹åºå±‚æ•°(" << WORLD_LAYERS << ")ä¸ç¬¦" << std::endl;
                 return false;
             }
             int buffer_calc_w = (gen_w - WORLD_WIDTH) / 2;
             int buffer_calc_h = (gen_h - WORLD_HEIGHT) / 2;
             if (buffer_calc_w != BUFFER_SIZE || (gen_w - WORLD_WIDTH) % 2 != 0 ||
                 buffer_calc_h != BUFFER_SIZE || (gen_h - WORLD_HEIGHT) % 2 != 0) {
-                std::cerr << "µØÍ¼³ß´ç/±ß½çÓë³ÌĞòÉè¶¨²»Æ¥Åä (gen_w=" << gen_w << ", gen_h=" << gen_h
+                std::cerr << "åœ°å›¾å°ºå¯¸/è¾¹ç•Œä¸ç¨‹åºè®¾å®šä¸åŒ¹é… (gen_w=" << gen_w << ", gen_h=" << gen_h
                           << ", expected buffer=" << BUFFER_SIZE << ")" << std::endl;
                 return false;
             }
 
-            // ¶ÁÈ¡Ã¿²ãÃû³Æ£¨Weather Êä³ö£ºuint16_t len + raw bytes£©
+            // è¯»å–æ¯å±‚åç§°ï¼ˆWeather è¾“å‡ºï¼šuint16_t len + raw bytesï¼‰
             std::vector<std::string> layer_names;
             for (int l = 0; l < num_layers; ++l) {
                 uint16_t len = 0;
                 inbin.read(reinterpret_cast<char*>(&len), sizeof(len));
                 if (!inbin) {
-                    std::cerr << "¶ÁÈ¡¶ş½øÖÆ²ã³¤¶ÈÊ§°Ü (layer " << l << ")" << std::endl;
+                    std::cerr << "è¯»å–äºŒè¿›åˆ¶å±‚é•¿åº¦å¤±è´¥ (layer " << l << ")" << std::endl;
                     return false;
                 }
                 std::string name;
                 name.resize(len);
                 inbin.read(&name[0], len);
                 if (!inbin) {
-                    std::cerr << "¶ÁÈ¡²ãÃûÊ§°Ü (layer " << l << ")" << std::endl;
+                    std::cerr << "è¯»å–å±‚åå¤±è´¥ (layer " << l << ")" << std::endl;
                     return false;
                 }
                 layer_names.push_back(name);
                 if (l < TOTAL_LAYERS && name != all_layer_names[l]) {
-                    std::cerr << "¾¯¸æ£ºÎÄ¼şµÚ " << l << " ²ãÃûÎª '" << name << "'£¬ÆÚÍû '"
-                              << all_layer_names[l] << "'£¬³¢ÊÔ¼ÌĞø¶ÁÈ¡" << std::endl;
+                    std::cerr << "è­¦å‘Šï¼šæ–‡ä»¶ç¬¬ " << l << " å±‚åä¸º '" << name << "'ï¼ŒæœŸæœ› '"
+                              << all_layer_names[l] << "'ï¼Œå°è¯•ç»§ç»­è¯»å–" << std::endl;
                 }
             }
 
-            // Öğ²ã¶ÁÈ¡²¢²Ã¼ôµ½ÊÀ½ç·¶Î§£¬±ÜÃâ¶îÍâµÄ´ó¿éÖĞ¼ä»º³å
+            // é€å±‚è¯»å–å¹¶è£å‰ªåˆ°ä¸–ç•ŒèŒƒå›´ï¼Œé¿å…é¢å¤–çš„å¤§å—ä¸­é—´ç¼“å†²
             world = WorldData(WORLD_WIDTH, WORLD_HEIGHT);
             std::vector<double> layer_buf(static_cast<size_t>(gen_h) * static_cast<size_t>(gen_w));
             for (int l = 0; l < num_layers; ++l) {
                 inbin.read(reinterpret_cast<char*>(layer_buf.data()),
                            static_cast<std::streamsize>(layer_buf.size() * sizeof(double)));
                 if (!inbin) {
-                    std::cerr << "¶ÁÈ¡µØÍ¼Êı¾İÊ§°Ü»òÊı¾İ²»ÍêÕû" << std::endl;
+                    std::cerr << "è¯»å–åœ°å›¾æ•°æ®å¤±è´¥æˆ–æ•°æ®ä¸å®Œæ•´" << std::endl;
                     return false;
                 }
                 if (l >= WORLD_LAYERS) continue;
@@ -110,24 +110,24 @@ bool load_world(const std::string& filename, WorldData& world) {
                 }
             }
             inbin.close();
-            std::cout << "¶ş½øÖÆµØÍ¼¼ÓÔØ³É¹¦: " << WORLD_WIDTH << "x" << WORLD_HEIGHT
-                      << " ¹² " << WORLD_LAYERS << std::endl;
+            std::cout << "äºŒè¿›åˆ¶åœ°å›¾åŠ è½½æˆåŠŸ: " << WORLD_WIDTH << "x" << WORLD_HEIGHT
+                      << " å…± " << WORLD_LAYERS << std::endl;
             return true;
         }
     }
     inbin.close();
 
-    // »ØÍËµ½¾ÉµÄÎÄ±¾¸ñÊ½
+    // å›é€€åˆ°æ—§çš„æ–‡æœ¬æ ¼å¼
     std::ifstream in(filename);
     if (!in.is_open()) {
-        std::cerr << "ÎŞ·¨´ò¿ªÎÄ¼ş " << filename << std::endl;
+        std::cerr << "æ— æ³•æ‰“å¼€æ–‡ä»¶ " << filename << std::endl;
         return false;
     }
 
     std::string header;
     in >> header;
     if (header != "WORLDMAP") {
-        std::cerr << "ÎÄ¼şÍ·¼È²»ÊÇÎÄ±¾ WORLDMAP£¬Ò²²»ÊÇ¶ş½øÖÆ WORLDMAPBIN£¬ÎŞ·¨½âÎö: " << header << std::endl;
+        std::cerr << "æ–‡ä»¶å¤´æ—¢ä¸æ˜¯æ–‡æœ¬ WORLDMAPï¼Œä¹Ÿä¸æ˜¯äºŒè¿›åˆ¶ WORLDMAPBINï¼Œæ— æ³•è§£æ: " << header << std::endl;
         in.close();
         return false;
     }
@@ -135,14 +135,14 @@ bool load_world(const std::string& filename, WorldData& world) {
     int gen_w, gen_h, num_layers;
     in >> gen_w >> gen_h >> num_layers;
     if (num_layers != WORLD_LAYERS) {
-        std::cerr << "µØÍ¼ÎÄ¼ş²ãÊıÓ¦Îª " << WORLD_LAYERS << "£¬µ«ÎÄ¼şÎª " << num_layers << std::endl;
+        std::cerr << "åœ°å›¾æ–‡ä»¶å±‚æ•°åº”ä¸º " << WORLD_LAYERS << "ï¼Œä½†æ–‡ä»¶ä¸º " << num_layers << std::endl;
         in.close();
         return false;
     }
     int buffer_calc = (gen_w - WORLD_WIDTH) / 2;
     if (buffer_calc != BUFFER_SIZE || (gen_w - WORLD_WIDTH) % 2 != 0 ||
         (gen_h - WORLD_HEIGHT) / 2 != BUFFER_SIZE || (gen_h - WORLD_HEIGHT) % 2 != 0) {
-        std::cerr << "µØÍ¼³ß´ç/±ß½ç¼ì²é²»Í¨¹ı£¬ÇëÈ·ÈÏµØÍ¼Óë±¾³ÌĞò WORLD_WIDTH/WORLD_HEIGHT/BUFFER_SIZE Æ¥Åä" << std::endl;
+        std::cerr << "åœ°å›¾å°ºå¯¸/è¾¹ç•Œæ£€æŸ¥ä¸é€šè¿‡ï¼Œè¯·ç¡®è®¤åœ°å›¾ä¸æœ¬ç¨‹åº WORLD_WIDTH/WORLD_HEIGHT/BUFFER_SIZE åŒ¹é…" << std::endl;
         in.close();
         return false;
     }
@@ -152,8 +152,8 @@ bool load_world(const std::string& filename, WorldData& world) {
         std::string layer_name;
         in >> layer_name;
         if (layer_name != all_layer_names[l]) {
-            std::cerr << "ÎÄ¼şµÚ " << l << " ²ãÃûÓ¦Îª " << all_layer_names[l]
-                      << "£¬µ«¶Áµ½ " << layer_name << "£¬³¢ÊÔ¼ÌĞø¶ÁÈ¡" << std::endl;
+            std::cerr << "æ–‡ä»¶ç¬¬ " << l << " å±‚ååº”ä¸º " << all_layer_names[l]
+                      << "ï¼Œä½†è¯»åˆ° " << layer_name << "ï¼Œå°è¯•ç»§ç»­è¯»å–" << std::endl;
         }
         for (int y = 0; y < gen_h; ++y) {
             for (int x = 0; x < gen_w; ++x) {
@@ -168,8 +168,8 @@ bool load_world(const std::string& filename, WorldData& world) {
     }
     in.close();
 
-    std::cout << "ÎÄ±¾µØÍ¼¼ÓÔØ³É¹¦: " << WORLD_WIDTH << "x" << WORLD_HEIGHT
-              << " ¹² " << WORLD_LAYERS << std::endl;
+    std::cout << "æ–‡æœ¬åœ°å›¾åŠ è½½æˆåŠŸ: " << WORLD_WIDTH << "x" << WORLD_HEIGHT
+              << " å…± " << WORLD_LAYERS << std::endl;
     return true;
 }
 bool is_land(const WorldData& world, int x, int y) {

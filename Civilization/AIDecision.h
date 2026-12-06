@@ -1,11 +1,11 @@
 // ============================================================
-// AIDecision.h - Íõ¹ú AI Ğ§ÓÃ¾ö²ßÄ£ĞÍ
-// ÎÄÃ÷Ä£Äâ³ÌĞò v2.0.0£¨C++14£©
+// AIDecision.h - ç‹å›½ AI æ•ˆç”¨å†³ç­–æ¨¡å‹
+// æ–‡æ˜æ¨¡æ‹Ÿç¨‹åº v2.0.0ï¼ˆC++14ï¼‰
 //
-// ÓÃÈ·¶¨ĞÔµÄĞ§ÓÃº¯ÊıÌæ´ú¡°Æô·¢Ê½ + Ëæ»ú¶¶¶¯¡±£º
-//   - assess() ´ÓÍõ¹úÓëÈ«¾Ö×´Ì¬ÆÀ¹ÀÁùÀàĞèÇó£¨°²È«/ÎÂ±¥/²Æ¸»/ÖÈĞò/À©ÕÅ/ÖªÊ¶£©
-//   - ¸÷Ğ§ÓÃ¾ùÎª´¿º¯Êı£ºÏàÍ¬ÊäÈë±ØµÃÏàÍ¬Êä³ö£¬±ãÓÚµ¥Ôª²âÊÔÓë½âÊÍ
-//   - Ëæ»úĞÔÖ»±£ÁôÔÚ½á¹û±¾¾Í²»È·¶¨µÄÊÀ½ç¹ı³Ì£¨ÌìÆø/Ì½Ë÷/Õ½¶·ÃÔÎí£©ÖĞ
+// ç”¨ç¡®å®šæ€§çš„æ•ˆç”¨å‡½æ•°æ›¿ä»£â€œå¯å‘å¼ + éšæœºæŠ–åŠ¨â€ï¼š
+//   - assess() ä»ç‹å›½ä¸å…¨å±€çŠ¶æ€è¯„ä¼°å…­ç±»éœ€æ±‚ï¼ˆå®‰å…¨/æ¸©é¥±/è´¢å¯Œ/ç§©åº/æ‰©å¼ /çŸ¥è¯†ï¼‰
+//   - å„æ•ˆç”¨å‡ä¸ºçº¯å‡½æ•°ï¼šç›¸åŒè¾“å…¥å¿…å¾—ç›¸åŒè¾“å‡ºï¼Œä¾¿äºå•å…ƒæµ‹è¯•ä¸è§£é‡Š
+//   - éšæœºæ€§åªä¿ç•™åœ¨ç»“æœæœ¬å°±ä¸ç¡®å®šçš„ä¸–ç•Œè¿‡ç¨‹ï¼ˆå¤©æ°”/æ¢ç´¢/æˆ˜æ–—è¿·é›¾ï¼‰ä¸­
 // ============================================================
 #ifndef CIVILIZATION_AIDECISION_H
 #define CIVILIZATION_AIDECISION_H
@@ -18,36 +18,36 @@
 
 namespace AIDecision {
 
-// Íõ¹ú´¦¾³ÆÀ¹À£ºËùÓĞ×Ö¶Î¾ùÎªÈ·¶¨ĞÔ´¿º¯Êı½á¹û
+// ç‹å›½å¤„å¢ƒè¯„ä¼°ï¼šæ‰€æœ‰å­—æ®µå‡ä¸ºç¡®å®šæ€§çº¯å‡½æ•°ç»“æœ
 struct Assessment {
-    bool   at_war = false;          // ÊÇ·ñ´¦ÓÚÕ½Õù
-    int    war_count = 0;           // ½»Õ½·½ÊıÁ¿
-    int    neighbor_count = 0;      // Â½µØ½ÓÈÀµÄÁÚ¹úÊıÁ¿
-    double threat = 0.0;            // ¸ĞÖªÍşĞ²£¨0~1£©
-    double hostility = 0.0;         // ±ß¾³Æ½¾ùµĞÒâ£¨0~1£©
-    double food_per_pop = 0.0;      // ÈË¾ùÁ¸Ê³
-    double gold_per_pop = 0.0;      // ÈË¾ù½ğ±Ò
-    double army_per_pop = 0.0;      // ±øÁ¦/ÈË¿Ú
-    double stability_norm = 0.0;    // ÎÈ¶¨¶È¹éÒ»»¯£¨0~1£©
+    bool   at_war = false;          // æ˜¯å¦å¤„äºæˆ˜äº‰
+    int    war_count = 0;           // äº¤æˆ˜æ–¹æ•°é‡
+    int    neighbor_count = 0;      // é™†åœ°æ¥å£¤çš„é‚»å›½æ•°é‡
+    double threat = 0.0;            // æ„ŸçŸ¥å¨èƒï¼ˆ0~1ï¼‰
+    double hostility = 0.0;         // è¾¹å¢ƒå¹³å‡æ•Œæ„ï¼ˆ0~1ï¼‰
+    double food_per_pop = 0.0;      // äººå‡ç²®é£Ÿ
+    double gold_per_pop = 0.0;      // äººå‡é‡‘å¸
+    double army_per_pop = 0.0;      // å…µåŠ›/äººå£
+    double stability_norm = 0.0;    // ç¨³å®šåº¦å½’ä¸€åŒ–ï¼ˆ0~1ï¼‰
 
-    double security_need = 0.0;     // °²È«ĞèÇó£¨0~1£©
-    double sustenance_need = 0.0;   // ÎÂ±¥ĞèÇó£¨0~1£©
-    double wealth_need = 0.0;       // ²Æ¸»ĞèÇó£¨0~1£©
-    double order_need = 0.0;        // ÖÈĞòĞèÇó£¨0~1£©
-    double expansion_need = 0.0;    // À©ÕÅĞèÇó£¨0~1£©
-    double knowledge_need = 0.0;    // ÖªÊ¶ĞèÇó£¨0~1£©
+    double security_need = 0.0;     // å®‰å…¨éœ€æ±‚ï¼ˆ0~1ï¼‰
+    double sustenance_need = 0.0;   // æ¸©é¥±éœ€æ±‚ï¼ˆ0~1ï¼‰
+    double wealth_need = 0.0;       // è´¢å¯Œéœ€æ±‚ï¼ˆ0~1ï¼‰
+    double order_need = 0.0;        // ç§©åºéœ€æ±‚ï¼ˆ0~1ï¼‰
+    double expansion_need = 0.0;    // æ‰©å¼ éœ€æ±‚ï¼ˆ0~1ï¼‰
+    double knowledge_need = 0.0;    // çŸ¥è¯†éœ€æ±‚ï¼ˆ0~1ï¼‰
 };
 
-// ÆÀ¹ÀÍõ¹ú´¦¾³£¨´¿º¯Êı£©
+// è¯„ä¼°ç‹å›½å¤„å¢ƒï¼ˆçº¯å‡½æ•°ï¼‰
 Assessment assess(const GameContext& ctx, const Kingdom& k);
 
-// ¾ü¶Ó¶¯Ô±ÒâÔ¸£¨0~1£©£ºÓÉ°²È«ĞèÇóÓëÇÚÃãĞÔ¸ñ¾ö¶¨
+// å†›é˜ŸåŠ¨å‘˜æ„æ„¿ï¼ˆ0~1ï¼‰ï¼šç”±å®‰å…¨éœ€æ±‚ä¸å‹¤å‹‰æ€§æ ¼å†³å®š
 double mobilization_ratio(const Assessment& a, const Kingdom& k);
 
-// ²¹¸øÕ¾Õ½ÂÔ¼ÛÖµ£¨0~1£©£º°²È«¡¢À©ÕÅÓë±øÁ¦¹²Í¬¾ö¶¨
+// è¡¥ç»™ç«™æˆ˜ç•¥ä»·å€¼ï¼ˆ0~1ï¼‰ï¼šå®‰å…¨ã€æ‰©å¼ ä¸å…µåŠ›å…±åŒå†³å®š
 double supply_station_value(const Assessment& a, const Kingdom& k);
 
-// ĞûÕ½Ğ§ÓÃ£¨0~1£©£ºÇÖÂÔĞÔ¡¢¾üÁ¦ÓÅÊÆ¡¢ÎÄ»¯²îÒìÓë×ÔÉí´¦¾³¹²Í¬¾ö¶¨
+// å®£æˆ˜æ•ˆç”¨ï¼ˆ0~1ï¼‰ï¼šä¾µç•¥æ€§ã€å†›åŠ›ä¼˜åŠ¿ã€æ–‡åŒ–å·®å¼‚ä¸è‡ªèº«å¤„å¢ƒå…±åŒå†³å®š
 double war_utility(const Assessment& attacker_ai, const Kingdom& attacker,
                    const Kingdom& defender);
 // U1: sum of king memory emotion against a target kingdom
@@ -59,7 +59,7 @@ std::string faction_war_hawk_leader(const Kingdom& k, int target_kingdom_id);
 // U2: causal narrative for a war instigated by a war-hawk faction
 std::string faction_war_narrative(const Kingdom& attacker, const Kingdom& defender);
 
-// ½ÓÊÜºÍÆ½µÄÒâÔ¸£¨0~1£©£º¾üÁ¦ÁÓÊÆ¡¢ÎÈ¶¨¶È¡¢ÑáÕ½ÓëË«·½ĞÔ¸ñ¹²Í¬¾ö¶¨
+// æ¥å—å’Œå¹³çš„æ„æ„¿ï¼ˆ0~1ï¼‰ï¼šå†›åŠ›åŠ£åŠ¿ã€ç¨³å®šåº¦ã€åŒæˆ˜ä¸åŒæ–¹æ€§æ ¼å…±åŒå†³å®š
 double peace_willingness(const Kingdom& a_k, const Kingdom& b_k, double exhaustion_avg);
 
 } // namespace AIDecision

@@ -46,43 +46,43 @@ void mark_event_triggered(int event_id, int kingdom_id, int turn) {
     event_cooldowns[event_id][kingdom_id] = turn;
 }
 void check_global_events(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldData& world, int turn) {
-    // »ñÈ¡µ±Ç°ÔÂ·İ£¨¼ÙÉèÃ¿Äê1ÔÂµ÷ÓÃ£©
+    // è·å–å½“å‰æœˆä»½ï¼ˆå‡è®¾æ¯å¹´1æœˆè°ƒç”¨ï¼‰
     int total_months = turn * 3;
     int current_month = total_months % 12;
-    if (current_month != 0) return;  // ½öÔÚÃ¿Äê1ÔÂ¼ì²é
+    if (current_month != 0) return;  // ä»…åœ¨æ¯å¹´1æœˆæ£€æŸ¥
 
     for (auto& ge : globalGlobalEvents) {
-        // ¼ì²éÊÇ·ñ´¦ÓÚÀäÈ´ÆÚ
+        // æ£€æŸ¥æ˜¯å¦å¤„äºå†·å´æœŸ
         if (ge.global_cooldown > 0 && ge.last_triggered_turn != -1 &&
             (turn - ge.last_triggered_turn) < ge.global_cooldown) {
             continue;
         }
-        // Èô½ö´¥·¢Ò»´ÎÇÒÒÑ´¥·¢£¬Ìø¹ı
+        // è‹¥ä»…è§¦å‘ä¸€æ¬¡ä¸”å·²è§¦å‘ï¼Œè·³è¿‡
         if (ge.is_one_time && ge.triggered_once) continue;
 
-        // Ö´ĞĞÌõ¼ş¼ì²é
+        // æ‰§è¡Œæ¡ä»¶æ£€æŸ¥
         if (!ge.condition(kingdoms, world, turn)) continue;
 
-        // Ìõ¼şÂú×ã£¬´¥·¢ÊÂ¼ş
+        // æ¡ä»¶æ»¡è¶³ï¼Œè§¦å‘äº‹ä»¶
         ge.last_triggered_turn = turn;
         ge.triggered_once = true;
 
-        // ¶ÔÃ¿¸ö´æ»îÍõ¹úÓ¦ÓÃĞ§¹û
+        // å¯¹æ¯ä¸ªå­˜æ´»ç‹å›½åº”ç”¨æ•ˆæœ
         for (auto& k : kingdoms) {
             if (!k.alive) continue;
             apply_effects(ctx, k, ge.effects);
         }
 
-        // ¼ÇÂ¼ÊÂ¼ş
+        // è®°å½•äº‹ä»¶
         std::string desc = ge.description;
-        // ¿ÉÒÔÌæ»»Õ¼Î»·û£¬ÕâÀï²»À©Õ¹
+        // å¯ä»¥æ›¿æ¢å ä½ç¬¦ï¼Œè¿™é‡Œä¸æ‰©å±•
         EventRecord event(turn, format_time(turn), EventType::INTERNATIONAL, -1, desc, true);
         ctx.globalEventLog.push_back(event);
-        std::cout << "[" << turn << "] È«ÇòÊÂ¼ş´¥·¢: " << ge.name << " - " << desc << std::endl;
+        std::cout << "[" << turn << "] å…¨çƒäº‹ä»¶è§¦å‘: " << ge.name << " - " << desc << std::endl;
 
-        // ÈôÊÂ¼ş½ö´¥·¢Ò»´Î£¬»òÉèÖÃÁËÀäÈ´£¬Ôò²»ÔÙ¼ì²éÆäËûÊÂ¼ş£¨¿ÉÈÃ¶à¸öÊÂ¼şÍ¬Ê±´¥·¢£¬µ«Îª¿ØÖÆ½Ú×à£¬Ã¿´ÎÖ»´¥·¢Ò»¸ö£©
-        // ÕâÀïÎÒÃÇÃ¿´ÎÖ»´¥·¢Ò»¸öÊÂ¼ş£¨±ÜÃâ¶àÊÂ¼şÍ¬Ê±±¬·¢£©£¬°´ÓÅÏÈ¼¶¿Éµ÷ÕûË³Ğò
-        break;  // Ã¿´ÎÖ»´¥·¢Ò»¸ö
+        // è‹¥äº‹ä»¶ä»…è§¦å‘ä¸€æ¬¡ï¼Œæˆ–è®¾ç½®äº†å†·å´ï¼Œåˆ™ä¸å†æ£€æŸ¥å…¶ä»–äº‹ä»¶ï¼ˆå¯è®©å¤šä¸ªäº‹ä»¶åŒæ—¶è§¦å‘ï¼Œä½†ä¸ºæ§åˆ¶èŠ‚å¥ï¼Œæ¯æ¬¡åªè§¦å‘ä¸€ä¸ªï¼‰
+        // è¿™é‡Œæˆ‘ä»¬æ¯æ¬¡åªè§¦å‘ä¸€ä¸ªäº‹ä»¶ï¼ˆé¿å…å¤šäº‹ä»¶åŒæ—¶çˆ†å‘ï¼‰ï¼ŒæŒ‰ä¼˜å…ˆçº§å¯è°ƒæ•´é¡ºåº
+        break;  // æ¯æ¬¡åªè§¦å‘ä¸€ä¸ª
     }
 }
 void process_domestic_events(GameContext& ctx, Kingdom& k, int turn) {
@@ -146,22 +146,22 @@ void process_hidden_events(GameContext& ctx, Kingdom& k, int turn) {
 bool is_settlement_affected_by_disaster(const Settlement& s, const WorldData& world,
                                         const EventTemplate& ev, double& intensity) {
     int x = s.pos.x, y = s.pos.y;
-    intensity = 0.0;  // Ä¬ÈÏÎŞÓ°Ïì
+    intensity = 0.0;  // é»˜è®¤æ— å½±å“
 
-    if (ev.name == "»ğÉ½±¬·¢") {
-        // ¼ì²é»ğÉ½»î¶¯Ç¿¶È£¨LAYER_VOLCANIC Öµ 0~2£©
+    if (ev.name == "ç«å±±çˆ†å‘") {
+        // æ£€æŸ¥ç«å±±æ´»åŠ¨å¼ºåº¦ï¼ˆLAYER_VOLCANIC å€¼ 0~2ï¼‰
         double vol = world.get(LAYER_VOLCANIC, x, y);
         if (vol > 0.0) {
-            intensity = vol / 2.0;  // ¹éÒ»»¯µ½0~1
+            intensity = vol / 2.0;  // å½’ä¸€åŒ–åˆ°0~1
             return true;
         }
-        // Ò²¿É¼ì²éÖÜÎ§Ò»¶¨°ë¾¶ÄÚÊÇ·ñÓĞ»ğÉ½£¨¼ò»¯ÂÔ£©
+        // ä¹Ÿå¯æ£€æŸ¥å‘¨å›´ä¸€å®šåŠå¾„å†…æ˜¯å¦æœ‰ç«å±±ï¼ˆç®€åŒ–ç•¥ï¼‰
         return false;
     }
-    else if (ev.name == "ºéË®") {
+    else if (ev.name == "æ´ªæ°´") {
         double elev = world.get(LAYER_ELEVATION, x, y);
         double precip = world.get(LAYER_PRECIP, x, y);
-        // º£°Î<10ÇÒ½µË®>1000 »ò º£°Î<5ÇÒ½µË®>800 µÈ
+        // æµ·æ‹”<10ä¸”é™æ°´>1000 æˆ– æµ·æ‹”<5ä¸”é™æ°´>800 ç­‰
         if (elev < 10.0 && precip > 1000.0) {
             intensity = std::min(1.0, (10.0 - elev) / 10.0 * 0.5 + (precip - 1000.0) / 1000.0 * 0.5);
             return true;
@@ -172,32 +172,32 @@ bool is_settlement_affected_by_disaster(const Settlement& s, const WorldData& wo
         }
         return false;
     }
-    else if (ev.name == "¸Éºµ") {
+    else if (ev.name == "å¹²æ—±") {
         double aridity = world.get(LAYER_ARIDITY, x, y);
         double precip = world.get(LAYER_PRECIP, x, y);
-        // ¸ÉºµÖ¸Êı>2 »ò ½µË®<300
+        // å¹²æ—±æŒ‡æ•°>2 æˆ– é™æ°´<300
         if (aridity > 2.0 || precip < 300.0) {
             intensity = std::min(1.0, (aridity - 2.0) / 3.0 * 0.7 + (300.0 - precip) / 300.0 * 0.3);
             return true;
         }
         return false;
     }
-    else if (ev.name == "µØÕğ") {
-        // µØÕğÊÜ»ùÑÒÀàĞÍÓ°Ïì£º³Á»ıÑÒºÍ»ğÉ½ÑÒ¸üÒ×ÊÜÔÖ
+    else if (ev.name == "åœ°éœ‡") {
+        // åœ°éœ‡å—åŸºå²©ç±»å‹å½±å“ï¼šæ²‰ç§¯å²©å’Œç«å±±å²©æ›´æ˜“å—ç¾
         int bedrock = static_cast<int>(world.get(LAYER_BEDROCK, x, y));
         double base_prob = 0.0;
         if (bedrock == static_cast<int>(BedrockType::SEDIMENTARY)) base_prob = 0.8;
         else if (bedrock == static_cast<int>(BedrockType::VOLCANIC)) base_prob = 0.7;
         else if (bedrock == static_cast<int>(BedrockType::METAMORPHIC)) base_prob = 0.4;
         else base_prob = 0.3;
-        // ½áºÏµØĞÎÆÂ¶ÈĞŞÕı
+        // ç»“åˆåœ°å½¢å¡åº¦ä¿®æ­£
         double slope = world.get(LAYER_SLOPE, x, y);
         if (slope > 0.5) base_prob += 0.2;
         intensity = std::min(1.0, base_prob);
-        return (intensity > 0.3);  // Ö»ÓĞÇ¿¶È>0.3²ÅÊÓÎªÊÜÔÖ
+        return (intensity > 0.3);  // åªæœ‰å¼ºåº¦>0.3æ‰è§†ä¸ºå—ç¾
     }
-    else if (ev.name == "ÎÁÒß") {
-        // ÎÁÒßÓëÈË¿ÚÃÜ¶ÈÏà¹Ø£¨¶¨¾ÓµãÈË¿Ú/¸Ã¸ñ³ĞÔØÁ¦£¿¼ò»¯Ê¹ÓÃÈË¿ÚÊı£©
+    else if (ev.name == "ç˜Ÿç–«") {
+        // ç˜Ÿç–«ä¸äººå£å¯†åº¦ç›¸å…³ï¼ˆå®šå±…ç‚¹äººå£/è¯¥æ ¼æ‰¿è½½åŠ›ï¼Ÿç®€åŒ–ä½¿ç”¨äººå£æ•°ï¼‰
         int pop = s.population;
         if (pop > 100) {
             intensity = std::min(1.0, (pop - 100) / 400.0 * 0.8 + 0.2);
@@ -205,7 +205,7 @@ bool is_settlement_affected_by_disaster(const Settlement& s, const WorldData& wo
         }
         return false;
     }
-    else if (ev.name == "±©·çÑ©") {
+    else if (ev.name == "æš´é£é›ª") {
         double elev = world.get(LAYER_ELEVATION, x, y);
         int biome = static_cast<int>(world.get(LAYER_BIOME, x, y));
         bool cold_biome = (biome == static_cast<int>(Biome::SNOW_PLAINS) ||
@@ -219,7 +219,7 @@ bool is_settlement_affected_by_disaster(const Settlement& s, const WorldData& wo
         }
         return false;
     }
-    // ÆäËûÔÖº¦¿ÉÀ©Õ¹
+    // å…¶ä»–ç¾å®³å¯æ‰©å±•
     return false;
 }
 void recover_disaster_environment(Kingdom& k, WorldData& world, int turn) {
@@ -248,7 +248,7 @@ void recover_disaster_environment(Kingdom& k, WorldData& world, int turn) {
 }
 void destroy_buildings_prioritized(GameContext& ctx, Settlement& s, int count) {
     if (s.buildings.empty() || count <= 0) return;
-    // ¶¨Òå´àÈõ½¨ÖşÀà±ğ£¨ÓÅÏÈ´İ»Ù£©
+    // å®šä¹‰è„†å¼±å»ºç­‘ç±»åˆ«ï¼ˆä¼˜å…ˆæ‘§æ¯ï¼‰
     std::vector<BuildingType> fragile = {
         BuildingType::FARM,
         BuildingType::GRANARY,
@@ -294,7 +294,7 @@ void destroy_buildings_prioritized(GameContext& ctx, Settlement& s, int count) {
         BuildingType::FISHERY,
         BuildingType::MINE,
     };
-    // ·ÖÀàµ±Ç°½¨Öş
+    // åˆ†ç±»å½“å‰å»ºç­‘
     std::vector<BuildingType> fragile_present, normal_present;
     for (BuildingType bt : s.buildings) {
         if (std::find(fragile.begin(), fragile.end(), bt) != fragile.end())
@@ -302,7 +302,7 @@ void destroy_buildings_prioritized(GameContext& ctx, Settlement& s, int count) {
         else
             normal_present.push_back(bt);
     }
-    // ÏÈ´İ»Ù´àÈõ½¨Öş
+    // å…ˆæ‘§æ¯è„†å¼±å»ºç­‘
     std::shuffle(fragile_present.begin(), fragile_present.end(), ctx.global_rng);
     int destroyed = 0;
     for (BuildingType bt : fragile_present) {
@@ -313,7 +313,7 @@ void destroy_buildings_prioritized(GameContext& ctx, Settlement& s, int count) {
             destroyed++;
         }
     }
-    // Èô»¹Ğè´İ»Ù£¬´ÓÆÕÍ¨½¨ÖşÖĞËæ»úÉ¾
+    // è‹¥è¿˜éœ€æ‘§æ¯ï¼Œä»æ™®é€šå»ºç­‘ä¸­éšæœºåˆ 
     if (destroyed < count) {
         std::shuffle(normal_present.begin(), normal_present.end(), ctx.global_rng);
         for (BuildingType bt : normal_present) {
@@ -337,7 +337,7 @@ void apply_disasters(GameContext& ctx, Kingdom& k, const WorldData& world, int t
         if (ev.scope != "domestic") continue;
         if (event_on_cooldown(ev.id, k.id, turn, ev.cooldown)) continue;
 
-        // ¼ì²éÍõ¹úÕûÌåÌõ¼ş£¨Èç¹ûÓĞ£©
+        // æ£€æŸ¥ç‹å›½æ•´ä½“æ¡ä»¶ï¼ˆå¦‚æœæœ‰ï¼‰
         bool conditions_met = true;
         for (const Condition& cond : ev.conditions) {
             if (!evaluate_condition(k, cond, turn)) {
@@ -347,7 +347,7 @@ void apply_disasters(GameContext& ctx, Kingdom& k, const WorldData& world, int t
         }
         if (!conditions_met) continue;
 
-        // ÊÕ¼¯ÊÜÓ°ÏìµÄ¶¨¾Óµã¼°ÆäÇ¿¶È
+        // æ”¶é›†å—å½±å“çš„å®šå±…ç‚¹åŠå…¶å¼ºåº¦
         struct AffectedSettlement {
             int index;
             double intensity;
@@ -361,25 +361,25 @@ void apply_disasters(GameContext& ctx, Kingdom& k, const WorldData& world, int t
         }
         if (affected.empty()) continue;
 
-        // ´¥·¢ÅĞ¶¨£¨Ê¹ÓÃÄ£°å»ù´¡¸ÅÂÊ£¬¿É½áºÏÇ¿¶Èµ÷Õû£©
+        // è§¦å‘åˆ¤å®šï¼ˆä½¿ç”¨æ¨¡æ¿åŸºç¡€æ¦‚ç‡ï¼Œå¯ç»“åˆå¼ºåº¦è°ƒæ•´ï¼‰
         double trigger_prob = ev.probability;
-        // ÈôÆ½¾ùÇ¿¶È½Ï¸ß£¬Ôö¼Ó´¥·¢¸ÅÂÊ£¨¿ÉÑ¡£©
+        // è‹¥å¹³å‡å¼ºåº¦è¾ƒé«˜ï¼Œå¢åŠ è§¦å‘æ¦‚ç‡ï¼ˆå¯é€‰ï¼‰
         double avg_intensity = 0.0;
         for (auto& a : affected) avg_intensity += a.intensity;
         avg_intensity /= affected.size();
-        trigger_prob *= (0.8 + 0.4 * avg_intensity); // Ç¿¶È¸ßÔò¸üÒ×´¥·¢
+        trigger_prob *= (0.8 + 0.4 * avg_intensity); // å¼ºåº¦é«˜åˆ™æ›´æ˜“è§¦å‘
         trigger_prob = std::min(1.0, trigger_prob);
-        // È«Çò±äÅ¯£ºÔÖº¦´¥·¢¸ÅÂÊ·­±¶
+        // å…¨çƒå˜æš–ï¼šç¾å®³è§¦å‘æ¦‚ç‡ç¿»å€
         if (ctx.climate_epoch == ClimateEpoch::GLOBAL_WARMING) {
             trigger_prob = std::min(1.0, trigger_prob * 2.0);
         }
 
         if (prob(ctx.global_rng) >= trigger_prob) continue;
 
-        // ---- ÔÖº¦´¥·¢ ----
+        // ---- ç¾å®³è§¦å‘ ----
         mark_event_triggered(ev.id, k.id, turn);
 
-        // ´ÓÄ£°åÖĞÌáÈ¡»ù´¡Ğ§¹ûÖµ£¨¸ºÖµ±íÊ¾ËğÊ§£©
+        // ä»æ¨¡æ¿ä¸­æå–åŸºç¡€æ•ˆæœå€¼ï¼ˆè´Ÿå€¼è¡¨ç¤ºæŸå¤±ï¼‰
         double base_pop_loss_ratio = 0.0;
         double base_gold_loss = 0.0;
         double base_stab_loss = 0.0;
@@ -389,43 +389,43 @@ void apply_disasters(GameContext& ctx, Kingdom& k, const WorldData& world, int t
             else if (eff.stat == EffectStat::STABILITY) base_stab_loss = eff.value;
         }
 
-        // ¶ÔÃ¿¸öÊÜÓ°ÏìµÄ¶¨¾ÓµãÓ¦ÓÃĞ§¹û£¨Ç¿¶È¼ÓÈ¨£©
+        // å¯¹æ¯ä¸ªå—å½±å“çš„å®šå±…ç‚¹åº”ç”¨æ•ˆæœï¼ˆå¼ºåº¦åŠ æƒï¼‰
         for (auto& a : affected) {
             Settlement& s = k.territory.settlements[a.index];
             double intensity = a.intensity;
-            // ÈË¿ÚËğÊ§£¨°´±ÈÀı£¬Ç¿¶ÈÔ½´óËğÊ§Ô½´ó£©
+            // äººå£æŸå¤±ï¼ˆæŒ‰æ¯”ä¾‹ï¼Œå¼ºåº¦è¶Šå¤§æŸå¤±è¶Šå¤§ï¼‰
             if (base_pop_loss_ratio < 0.0) {
                 double loss_ratio = (-base_pop_loss_ratio) * (0.5 + 0.5 * intensity);
                 int reduction = static_cast<int>(std::llround(s.population * loss_ratio));
                 s.population = std::max(Balance::MIN_SETTLEMENT_POP, s.population - reduction);
             }
-            // ½ğ±ÒËğÊ§£¨°´Ç¿¶È¼ÓÈ¨£¬ÇÒ¸ù¾İ¶¨¾ÓµãÈË¿Ú¹æÄ£µ÷Õû£©
+            // é‡‘å¸æŸå¤±ï¼ˆæŒ‰å¼ºåº¦åŠ æƒï¼Œä¸”æ ¹æ®å®šå±…ç‚¹äººå£è§„æ¨¡è°ƒæ•´ï¼‰
             if (base_gold_loss < 0.0) {
                 double gold_multiplier = 0.5 + 0.5 * intensity;
-                // ¸ù¾İ¶¨¾ÓµãÈË¿Úµ÷Õû½ğ±ÒËğÊ§£¨´ó³ÇËğÊ§¸ü¶à£©
+                // æ ¹æ®å®šå±…ç‚¹äººå£è°ƒæ•´é‡‘å¸æŸå¤±ï¼ˆå¤§åŸæŸå¤±æ›´å¤šï¼‰
                 double pop_factor = std::min(1.0, s.population / 100.0);
                 double loss = (-base_gold_loss) * gold_multiplier * (0.5 + 0.5 * pop_factor);
                 k.economy.gold = std::max(0.0, k.economy.gold - loss);
             }
-            // ÎÈ¶¨¶ÈËğÊ§
+            // ç¨³å®šåº¦æŸå¤±
             if (base_stab_loss < 0.0) {
                 double stab_loss = (-base_stab_loss) * (0.5 + 0.5 * intensity);
                 k.politics.stability = std::max(MIN_STABILITY, k.politics.stability - stab_loss);
             }
 
-            // ½¨Öş´İ»Ù£º1~2¸ö£¬Ç¿¶È¸ßÊ±´İ»Ù¸ü¶à
-            int destroy_count = 1 + static_cast<int>(intensity * 2); // 1~3¸ö
+            // å»ºç­‘æ‘§æ¯ï¼š1~2ä¸ªï¼Œå¼ºåº¦é«˜æ—¶æ‘§æ¯æ›´å¤š
+            int destroy_count = 1 + static_cast<int>(intensity * 2); // 1~3ä¸ª
             destroy_count = std::min(destroy_count, static_cast<int>(s.buildings.size()));
             if (destroy_count > 0) {
                 destroy_buildings_prioritized(ctx, s, destroy_count);
             }
 
-            // »·¾³ºóĞ§£º½µµÍNPPºÍÍÁÈÀ·ÊÁ¦£¨¼ÇÂ¼³Í·££©
+            // ç¯å¢ƒåæ•ˆï¼šé™ä½NPPå’ŒåœŸå£¤è‚¥åŠ›ï¼ˆè®°å½•æƒ©ç½šï¼‰
             int idx = linear_index(s.pos.x, s.pos.y, WORLD_WIDTH);
             double npp_penalty = intensity * Balance::NPP_DISASTER_REDUCTION;
             double soil_penalty = intensity * Balance::SOIL_DISASTER_REDUCTION;
             if (npp_penalty > 0.01) {
-                // ÀÛ¼Ó³Í·££¨¶à´ÎÔÖº¦¿Éµş¼Ó£©
+                // ç´¯åŠ æƒ©ç½šï¼ˆå¤šæ¬¡ç¾å®³å¯å åŠ ï¼‰
                 k.disaster.npp_penalty[idx] = std::min(1.0, k.disaster.npp_penalty[idx] + npp_penalty);
             }
             if (soil_penalty > 0.01) {
@@ -433,13 +433,13 @@ void apply_disasters(GameContext& ctx, Kingdom& k, const WorldData& world, int t
             }
         }
 
-        // ¼ÇÂ¼ÊÂ¼ş£¨°üº¬ÊÜÓ°Ïì¶¨¾ÓµãÊıºÍ×î´óÇ¿¶È£©
+        // è®°å½•äº‹ä»¶ï¼ˆåŒ…å«å—å½±å“å®šå±…ç‚¹æ•°å’Œæœ€å¤§å¼ºåº¦ï¼‰
         std::string desc = ev.message;
         size_t pos = desc.find("{kingdom}");
         if (pos != std::string::npos) {
             desc.replace(pos, 9, k.name);
-            desc += "£¨Ó°Ïì " + std::to_string(affected.size()) + " ¸ö¶¨¾Óµã£¬×î´óÇ¿¶È " +
-                    std::to_string(affected.front().intensity) + "£©";
+            desc += "ï¼ˆå½±å“ " + std::to_string(affected.size()) + " ä¸ªå®šå±…ç‚¹ï¼Œæœ€å¤§å¼ºåº¦ " +
+                    std::to_string(affected.front().intensity) + "ï¼‰";
         }
         EventRecord event(turn, format_time(turn),
                           ev.type, k.id, desc, false);

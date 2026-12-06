@@ -10,10 +10,10 @@
 #include "WorldData.h"
 
 TEST_CASE(format_time_basic) {
-    CHECK_EQ(format_time(0), std::string("µÚ1Äê1ÔÂ1ÈÕ"));
-    CHECK_EQ(format_time(1), std::string("µÚ1Äê4ÔÂ1ÈÕ"));
-    CHECK_EQ(format_time(4), std::string("µÚ2Äê1ÔÂ1ÈÕ"));
-    CHECK_EQ(format_time(5), std::string("µÚ2Äê4ÔÂ1ÈÕ"));
+    CHECK_EQ(format_time(0), std::string("ç¬¬1å¹´1æœˆ1æ—¥"));
+    CHECK_EQ(format_time(1), std::string("ç¬¬1å¹´4æœˆ1æ—¥"));
+    CHECK_EQ(format_time(4), std::string("ç¬¬2å¹´1æœˆ1æ—¥"));
+    CHECK_EQ(format_time(5), std::string("ç¬¬2å¹´4æœˆ1æ—¥"));
 }
 
 TEST_CASE(linear_index_roundtrip) {

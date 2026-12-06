@@ -1,6 +1,6 @@
 // ============================================================
-// Enums.h - È«²¿Ã¶¾Ù¶¨Òå
-// ²ð·Ö×ÔÎÄÃ÷Ä£ÄâÆ÷ 2.0.0£¨C++14£©£¬ÁãÂß¼­±ä¸ü
+// Enums.h - å…¨éƒ¨æžšä¸¾å®šä¹‰
+// æ‹†åˆ†è‡ªæ–‡æ˜Žæ¨¡æ‹Ÿå™¨ 2.0.0ï¼ˆC++14ï¼‰ï¼Œé›¶é€»è¾‘å˜æ›´
 // ============================================================
 #ifndef CIVILIZATION_ENUMS_H
 #define CIVILIZATION_ENUMS_H
@@ -27,7 +27,7 @@ enum class BedrockType : int {
     SERPENTINE, NUM_BEDROCK_TYPES
 };
 
-// ½¨ÖþÀàÐÍÃ¶¾Ù
+// å»ºç­‘ç±»åž‹æžšä¸¾
 enum class BuildingType : int {
     FARM = 0, GRANARY, IRRIGATION_DITCH, WINDMILL, GREENHOUSE,
     MARKET, MARKET_SQUARE, TRADING_POST, MINT, GUILD_HALL, WAREHOUSE, TAVERN,
@@ -42,7 +42,7 @@ enum class BuildingType : int {
     NUM_BUILDING_TYPES
 };
 
-// ========== ¿Æ¼¼Ê±´ú ==========
+// ========== ç§‘æŠ€æ—¶ä»£ ==========
 enum class TechEra : int {
     ANCIENT = 0,
     CLASSICAL,
@@ -51,9 +51,9 @@ enum class TechEra : int {
     NUM_ERAS
 };
 
-// ========== ¿Æ¼¼ID£¨È«ÃæÀ©³ä£© ==========
+// ========== ç§‘æŠ€IDï¼ˆå…¨é¢æ‰©å……ï¼‰ ==========
 enum class TechID : int {
-    // ----- Í¨ÓÃ»ù´¡ (General) -----
+    // ----- é€šç”¨åŸºç¡€ (General) -----
     ORAL_TRADITION = 0,
     PRIMITIVE_COUNTING,
     WRITING,
@@ -63,7 +63,7 @@ enum class TechID : int {
     RHETORIC,
     EDUCATION,
 
-    // ----- Å©Òµ (Agriculture) -----
+    // ----- å†œä¸š (Agriculture) -----
     SLASH_BURN,
     PLOUGH_AND_DRAUGHT,
     TERRACE_FARMING,
@@ -73,7 +73,7 @@ enum class TechID : int {
     VINEYARD_CULTIVATION,
     OLIVE_CULTIVATION,
 
-    // ----- ¹¤ÒµÓë¹¤³Ì (Industry) -----
+    // ----- å·¥ä¸šä¸Žå·¥ç¨‹ (Industry) -----
     STONEWORKING,
     ARCH_STRUCTURE,
     WATER_MILL,
@@ -83,7 +83,7 @@ enum class TechID : int {
     METALLURGY,
     MACHINERY,
 
-    // ----- ¾üÊÂ (Military) -----
+    // ----- å†›äº‹ (Military) -----
     TRIBAL_WARRIORS,
     BRONZE_WEAPONS,
     MILITARY_DRILL,
@@ -95,7 +95,7 @@ enum class TechID : int {
     FORTIFICATION_TECHNIQUE,
     NAVAL_WARFARE,
 
-    // ----- º½º£ÓëÌ½Ë÷ (Naval) -----
+    // ----- èˆªæµ·ä¸ŽæŽ¢ç´¢ (Naval) -----
     CANOE,
     LATEEN_SAIL,
     ASTRONOMICAL_NAVIGATION,
@@ -104,7 +104,7 @@ enum class TechID : int {
     DEEP_SEA_FISHING,
     COMPASS,
 
-    // ----- ¾­¼ÃÓëÉÌÒµ (Economy) -----
+    // ----- ç»æµŽä¸Žå•†ä¸š (Economy) -----
     BARTER,
     WEIGHTED_CURRENCY,
     COINAGE,
@@ -115,7 +115,7 @@ enum class TechID : int {
     FREE_TRADE,
     ACCOUNTING,
 
-    // ----- ÎÄ»¯Óë×Ú½Ì (Culture) -----
+    // ----- æ–‡åŒ–ä¸Žå®—æ•™ (Culture) -----
     TOTEMISM,
     POLYTHEISM,
     MONOTHEISM,
@@ -124,7 +124,7 @@ enum class TechID : int {
     ART_PATRONAGE,
     EPIC_POETRY,
 
-    // ----- ÕþÖÎÓëÖÎÀí (Politics) -----
+    // ----- æ”¿æ²»ä¸Žæ²»ç† (Politics) -----
     TRIBAL_COUNCIL,
     CUSTOMARY_LAW,
     STATUTORY_LAW,
@@ -138,7 +138,7 @@ enum class TechID : int {
     DEMOCRACY,
     IMPERIAL_ADMINISTRATION,
 
-    // ----- Ò½Ñ§ÓëÎÀÉú (Medicine) -----
+    // ----- åŒ»å­¦ä¸Žå«ç”Ÿ (Medicine) -----
     HERBALISM,
     PUBLIC_SANITATION,
     ANATOMY,
@@ -146,7 +146,7 @@ enum class TechID : int {
     EPIDEMIOLOGY,
     PHARMACOPOEIA,
 
-    // ----- ²¹³äÓë½»²æ -----
+    // ----- è¡¥å……ä¸Žäº¤å‰ -----
     ALCHEMY,
     PRINTING_PRESS,
 
@@ -160,7 +160,7 @@ enum class EventType : int {
 };
 
 enum class EffectStat : int {
-    // ´«Í³ÊýÖµ
+    // ä¼ ç»Ÿæ•°å€¼
     FOOD = 0, GOLD, STABILITY, POPULATION, ARMY, RESEARCH_POINTS,
     FOOD_MOD, GOLD_MOD, MILITARY_POWER_MOD, DEFENSE_BONUS, ATTACK_BONUS,
     TECH_MOD, GROWTH_MOD, TAX_MOD, BUILDING_COST_MOD, ROAD_SPEED_MOD,
@@ -168,12 +168,12 @@ enum class EffectStat : int {
     TRADE_MOD, WAR_LOOT_MOD, MAINTENANCE_MOD, POPULATION_CAP_MOD,
     ARMY_MAINTENANCE_MOD, STABILITY_REGEN_MOD, RESEARCH_RATE_MOD,
     EXPANSION_COST_MOD, SETTLEMENT_COST_MOD,
-    // ÐÂÔöÖÊ±äÐ§¹û
-    UNLOCK_FLAG,          // ½âËø±êÇ©£¨tag×Ö¶Î´æ´¢±êÇ©Ãû£©
-    TRIGGER_EVENT,        // Ç¿ÖÆ´¥·¢ÄÚ²¿ÊÂ¼þ£¨Èç¸ïÃü¡¢¸Ä¸ï£©
-    DIPLOMACY,            // Íâ½»ÄÜÁ¦ÐÞÕý£¨µþ¼Óµ½Íõ¹úÓÐÐ§Íâ½»Öµ£¬Ó°ÏìÍâ½»Óë¿Æ¼¼´«²¥£©
-    SOIL_DEGRADE_PROB,    // ÍÁÈÀÍË»¯¸ÅÂÊÐÞÕý£¨Ö±½ÓÊýÖµ£©
-    MORTALITY_MOD,        // ËÀÍöÂÊÐÞÕý£¨¸ºÖµ½µµÍËÀÍöÂÊ£©
+    // æ–°å¢žè´¨å˜æ•ˆæžœ
+    UNLOCK_FLAG,          // è§£é”æ ‡ç­¾ï¼ˆtagå­—æ®µå­˜å‚¨æ ‡ç­¾åï¼‰
+    TRIGGER_EVENT,        // å¼ºåˆ¶è§¦å‘å†…éƒ¨äº‹ä»¶ï¼ˆå¦‚é©å‘½ã€æ”¹é©ï¼‰
+    DIPLOMACY,            // å¤–äº¤èƒ½åŠ›ä¿®æ­£ï¼ˆå åŠ åˆ°çŽ‹å›½æœ‰æ•ˆå¤–äº¤å€¼ï¼Œå½±å“å¤–äº¤ä¸Žç§‘æŠ€ä¼ æ’­ï¼‰
+    SOIL_DEGRADE_PROB,    // åœŸå£¤é€€åŒ–æ¦‚çŽ‡ä¿®æ­£ï¼ˆç›´æŽ¥æ•°å€¼ï¼‰
+    MORTALITY_MOD,        // æ­»äº¡çŽ‡ä¿®æ­£ï¼ˆè´Ÿå€¼é™ä½Žæ­»äº¡çŽ‡ï¼‰
     NUM_EFFECT_STATS
 };
 
@@ -181,7 +181,7 @@ enum class ConditionStat : int {
     FOOD = 0, GOLD, POPULATION, ARMY, STABILITY, TECH_LEVEL, FOOD_PER_POP,
     AT_PEACE, AT_WAR, HAS_BUILDING, HAS_TECH, CULTURE_SIMILARITY,
     CIVILIZATION_LEVEL, TURN, TAX_RATE,
-    HAS_FLAG,             // ÐÂÔö£º¼ì²éÊÇ·ñÓÐÄ³±êÇ©
+    HAS_FLAG,             // æ–°å¢žï¼šæ£€æŸ¥æ˜¯å¦æœ‰æŸæ ‡ç­¾
     NUM_CONDITION_STATS
 };
 
@@ -210,7 +210,7 @@ enum class InternalEventType : int {
     CIVILIZATION_DOWNGRADE,
     DIPLOMATIC_EVENT,
     DISASTER_OCCURRED,
-    TECH_UNLOCKED,        // ÐÂÔö£º¿Æ¼¼½âËøÊÂ¼þ
+    TECH_UNLOCKED,        // æ–°å¢žï¼šç§‘æŠ€è§£é”äº‹ä»¶
     NUM_INTERNAL_EVENTS
 };
 

@@ -1,6 +1,6 @@
 // ============================================================
-// EventSystem.h - ÊÂ¼şÏµÍ³£¨Ä£°åÓëÈ«¾ÖÊÂ¼ş£©
-// ²ğ·Ö×ÔÎÄÃ÷Ä£ÄâÆ÷ 2.0.0£¨C++14£©£¬ÁãÂß¼­±ä¸ü
+// EventSystem.h - äº‹ä»¶ç³»ç»Ÿï¼ˆæ¨¡æ¿ä¸å…¨å±€äº‹ä»¶ï¼‰
+// æ‹†åˆ†è‡ªæ–‡æ˜æ¨¡æ‹Ÿå™¨ 2.0.0ï¼ˆC++14ï¼‰ï¼Œé›¶é€»è¾‘å˜æ›´
 // ============================================================
 #ifndef CIVILIZATION_EVENTSYSTEM_H
 #define CIVILIZATION_EVENTSYSTEM_H
@@ -16,7 +16,7 @@
 #include "WorldData.h"
 #include "GameContext.h"
 
-struct Kingdom;  // Ç°ÖÃÉùÃ÷£¬±ÜÃâÓë Kingdom.h µÄ°üº¬Ñ­»·
+struct Kingdom;  // å‰ç½®å£°æ˜ï¼Œé¿å…ä¸ Kingdom.h çš„åŒ…å«å¾ªç¯
 
 struct EventTemplate {
     int id;
@@ -46,8 +46,8 @@ struct GlobalEvent {
     int id;
     std::string name;
     std::string description;
-    std::function<bool(const std::vector<Kingdom>&, const WorldData&, int)> condition;  // È«¾ÖÌõ¼ş
-    std::vector<Effect> effects;   // ¶ÔÃ¿¸ö´æ»îÍõ¹úÓ¦ÓÃ
+    std::function<bool(const std::vector<Kingdom>&, const WorldData&, int)> condition;  // å…¨å±€æ¡ä»¶
+    std::vector<Effect> effects;   // å¯¹æ¯ä¸ªå­˜æ´»ç‹å›½åº”ç”¨
     int global_cooldown;
     int last_triggered_turn;
     bool is_one_time;

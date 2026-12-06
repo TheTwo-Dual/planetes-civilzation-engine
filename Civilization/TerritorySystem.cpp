@@ -37,22 +37,22 @@
 std::vector<Ruin> global_ruins;
 
 void expand_territory(GameContext& ctx, Kingdom& k, const WorldData& world, int turn) {
-    // ---------- 1. ¼ÆËã»ù´¡À©ÕÅÄÜÁ¦£¨»ùÓÚ¾ü¶Ó£© ----------
+    // ---------- 1. è®¡ç®—åŸºç¡€æ‰©å¼ èƒ½åŠ›ï¼ˆåŸºäºå†›é˜Ÿï¼‰ ----------
     double base_expand = k.military.army() * 0.05;
     int base_max = static_cast<int>(std::floor(base_expand));
     if (base_max <= 0) return;
 
-    // ---------- 2. ¼ÆËãĞ§ÂÊµİ¼õÒò×Ó£¨·½°¸A£© ----------
+    // ---------- 2. è®¡ç®—æ•ˆç‡é€’å‡å› å­ï¼ˆæ–¹æ¡ˆAï¼‰ ----------
     double territory_size = static_cast<double>(k.territory.tiles.size());
     double efficiency = 1.0 / (1.0 + territory_size / Balance::EXPANSION_EFFICIENCY_DECAY_RATE);
     efficiency = std::max(0.05, efficiency);
 
-    // ---------- 3. ¼ÆËã×îÖÕ¿ÉÀ©ÕÅ¸ñÊı ----------
+    // ---------- 3. è®¡ç®—æœ€ç»ˆå¯æ‰©å¼ æ ¼æ•° ----------
     int max_expand = static_cast<int>(std::floor(base_max * efficiency));
     max_expand = std::max(1, max_expand);
     max_expand = std::min(max_expand, MAX_EXPANSION_PER_TURN);
 
-    // ---------- 4. ¹¹½¨ºòÑ¡¸ñ×ÓÁĞ±í ----------
+    // ---------- 4. æ„å»ºå€™é€‰æ ¼å­åˆ—è¡¨ ----------
     std::vector<Position> candidates;
     const int dx[4] = {1, -1, 0, 0};
     const int dy[4] = {0, 0, 1, -1};
@@ -77,34 +77,34 @@ void expand_territory(GameContext& ctx, Kingdom& k, const WorldData& world, int 
 
     if (candidates.empty()) return;
 
-    // ---------- 5. Ëæ»ú´òÂÒºòÑ¡Ë³Ğò ----------
+    // ---------- 5. éšæœºæ‰“ä¹±å€™é€‰é¡ºåº ----------
     std::shuffle(candidates.begin(), candidates.end(), ctx.global_rng);
 
-    // ---------- 6. Ö´ĞĞÀ©ÕÅ£¨Ê¹ÓÃÖ¸Êı³É±¾£© ----------
+    // ---------- 6. æ‰§è¡Œæ‰©å¼ ï¼ˆä½¿ç”¨æŒ‡æ•°æˆæœ¬ï¼‰ ----------
     int expanded = 0;
     for (const Position& pos : candidates) {
         if (expanded >= max_expand) break;
 
-        // ===== ·½°¸B£ºÖ¸Êı¼¶³É±¾¼ÆËã =====
-        // ¼ÆËãÁìÍÁ¹æÄ£±¶ÂÊ£º (territory_size / BASE) ^ EXPONENT
+        // ===== æ–¹æ¡ˆBï¼šæŒ‡æ•°çº§æˆæœ¬è®¡ç®— =====
+        // è®¡ç®—é¢†åœŸè§„æ¨¡å€ç‡ï¼š (territory_size / BASE) ^ EXPONENT
         double size_ratio = territory_size / Balance::EXPANSION_COST_EXPONENT_BASE;
         double size_multiplier = std::pow(size_ratio, Balance::EXPANSION_COST_EXPONENT);
-        // È·±£ÖÁÉÙÎª1
+        // ç¡®ä¿è‡³å°‘ä¸º1
         size_multiplier = std::max(Balance::EXPANSION_COST_MIN_MULTIPLIER, size_multiplier);
 
-        // Èç¹ûµ±Ç°¸ñÊÇÑØº£»òÌØÊâµØĞÎ£¬¿ÉÊÊµ±µ÷Õû£¨¿ÉÑ¡£¬µ«Ôİ²»ÊµÏÖ£©
-        // »ù´¡³É±¾ * Ö¸Êı±¶ÂÊ
+        // å¦‚æœå½“å‰æ ¼æ˜¯æ²¿æµ·æˆ–ç‰¹æ®Šåœ°å½¢ï¼Œå¯é€‚å½“è°ƒæ•´ï¼ˆå¯é€‰ï¼Œä½†æš‚ä¸å®ç°ï¼‰
+        // åŸºç¡€æˆæœ¬ * æŒ‡æ•°å€ç‡
         double gold_cost = Balance::EXPAND_COST_GOLD * size_multiplier;
         double food_cost = Balance::EXPAND_COST_FOOD * size_multiplier;
 
-        // ¼ì²é×ÊÔ´ÊÇ·ñ×ã¹»
-        if (k.economy.gold < gold_cost || k.population.food < food_cost) break;  // ×ÊÔ´²»×ãÍ£Ö¹À©ÕÅ
+        // æ£€æŸ¥èµ„æºæ˜¯å¦è¶³å¤Ÿ
+        if (k.economy.gold < gold_cost || k.population.food < food_cost) break;  // èµ„æºä¸è¶³åœæ­¢æ‰©å¼ 
 
-        // ¿Û³ı×ÊÔ´
+        // æ‰£é™¤èµ„æº
         k.economy.gold -= gold_cost;
         k.population.food -= food_cost;
 
-        // Õ¼Áì¸ñ×Ó
+        // å é¢†æ ¼å­
         int idx = linear_index(pos.x, pos.y, WORLD_WIDTH);
         ctx.ownerMap[pos.y][pos.x] = k.id;
         ctx.controlMap[pos.y][pos.x] = Balance::EXPAND_CONTROL_INIT;
@@ -112,18 +112,18 @@ void expand_territory(GameContext& ctx, Kingdom& k, const WorldData& world, int 
         k.territory.tiles.insert(idx);
 
         expanded++;
-        // ×¢Òâ£ºÃ¿´ÎÀ©ÕÅºóÁìÍÁ´óĞ¡±ä»¯£¬µ«ÎªÁËĞÔÄÜ£¬ÎÒÃÇ²»ÔÚÑ­»·ÄÚ¸üĞÂ territory_size£¬ÒòÎª³É±¾»ùÓÚÀ©ÕÅÇ°µÄÁìÍÁ´óĞ¡¼ÆËã£¬Õâ¸ü¼òµ¥ÇÒ¶ÔÍæ¼ÒÓĞÀû£¨²»»áÒòÀ©ÕÅ¶øÁ¢¿ÌÕÇ¼Û£©¡£µ«¸üÕæÊµµÄÓ¦¸ÃÊÇ¶¯Ì¬¸üĞÂ£¬ÎÒÃÇ¿ÉÒÔ¿¼ÂÇÔÚÃ¿´ÎÀ©ÕÅºó¸üĞÂ territory_size£¬µ«ÄÇÑù»áÏÔÖøÔö¼Ó¼ÆËã¸´ÔÓ¶È¡£ÎªÁË±£³Ö¼ò½à£¬ÎÒÃÇÊ¹ÓÃÀ©ÕÅÇ°µÄÁìÍÁ´óĞ¡×÷Îª»ù×¼¡£
-        // ²»¹ı£¬Èç¹ûÏ£Íû¸ü¶¯Ì¬£¬¿ÉÒÔÔÚÑ­»·ÄÚÃ¿´Î¸üĞÂ territory_size = k.territory.tiles.size();
-        // ÕâÀïÎÒÃÇÑ¡Ôñ²»¸üĞÂ£¬ÒÔ±£³ÖÎÈ¶¨¡£
+        // æ³¨æ„ï¼šæ¯æ¬¡æ‰©å¼ åé¢†åœŸå¤§å°å˜åŒ–ï¼Œä½†ä¸ºäº†æ€§èƒ½ï¼Œæˆ‘ä»¬ä¸åœ¨å¾ªç¯å†…æ›´æ–° territory_sizeï¼Œå› ä¸ºæˆæœ¬åŸºäºæ‰©å¼ å‰çš„é¢†åœŸå¤§å°è®¡ç®—ï¼Œè¿™æ›´ç®€å•ä¸”å¯¹ç©å®¶æœ‰åˆ©ï¼ˆä¸ä¼šå› æ‰©å¼ è€Œç«‹åˆ»æ¶¨ä»·ï¼‰ã€‚ä½†æ›´çœŸå®çš„åº”è¯¥æ˜¯åŠ¨æ€æ›´æ–°ï¼Œæˆ‘ä»¬å¯ä»¥è€ƒè™‘åœ¨æ¯æ¬¡æ‰©å¼ åæ›´æ–° territory_sizeï¼Œä½†é‚£æ ·ä¼šæ˜¾è‘—å¢åŠ è®¡ç®—å¤æ‚åº¦ã€‚ä¸ºäº†ä¿æŒç®€æ´ï¼Œæˆ‘ä»¬ä½¿ç”¨æ‰©å¼ å‰çš„é¢†åœŸå¤§å°ä½œä¸ºåŸºå‡†ã€‚
+        // ä¸è¿‡ï¼Œå¦‚æœå¸Œæœ›æ›´åŠ¨æ€ï¼Œå¯ä»¥åœ¨å¾ªç¯å†…æ¯æ¬¡æ›´æ–° territory_size = k.territory.tiles.size();
+        // è¿™é‡Œæˆ‘ä»¬é€‰æ‹©ä¸æ›´æ–°ï¼Œä»¥ä¿æŒç¨³å®šã€‚
     }
 }
 void build_new_settlement(GameContext& ctx, Kingdom& k, const WorldData& world, int turn) {
-    // ---------- »ù´¡Ìõ¼ş¼ì²é ----------
+    // ---------- åŸºç¡€æ¡ä»¶æ£€æŸ¥ ----------
     if (k.territory.settlements.size() >= MAX_SETTLEMENTS_PER_KINGDOM) return;
     if (k.economy.gold < Balance::NEW_SETTLEMENT_COST) return;
     if (k.personality.greed <= 0.05) return;
 
-    // ÕÒµ½Ê×¶¼Î»ÖÃ
+    // æ‰¾åˆ°é¦–éƒ½ä½ç½®
     Position capital_pos(-1, -1);
     for (const auto& s : k.territory.settlements) {
         if (s.is_capital) {
@@ -133,22 +133,22 @@ void build_new_settlement(GameContext& ctx, Kingdom& k, const WorldData& world, 
     }
     if (capital_pos.x == -1) return;
 
-    // ---------- ¼ÆËã¶¨¾ÓµãÏà¹ØÖ¸±ê ----------
+    // ---------- è®¡ç®—å®šå±…ç‚¹ç›¸å…³æŒ‡æ ‡ ----------
     double territory_per_settlement = k.territory.tiles.size() / std::max(1.0, static_cast<double>(k.territory.settlements.size()));
     double pop_per_settlement = k.total_population() / std::max(1.0, static_cast<double>(k.territory.settlements.size()));
 
-    // ---------- ¼ì²é×Ô¶¯½¨³ÇÌõ¼ş£¨ÒÑµ÷ÕûãĞÖµ£© ----------
+    // ---------- æ£€æŸ¥è‡ªåŠ¨å»ºåŸæ¡ä»¶ï¼ˆå·²è°ƒæ•´é˜ˆå€¼ï¼‰ ----------
     bool auto_settle = (territory_per_settlement > Balance::AUTO_SETTLE_TERRITORY_PER_SETTLEMENT_THRESHOLD) ||
                        (pop_per_settlement > Balance::AUTO_SETTLE_POP_PER_SETTLEMENT_THRESHOLD);
 
-    // ---------- ´¦Àí×Ô¶¯½¨³Ç ----------
+    // ---------- å¤„ç†è‡ªåŠ¨å»ºåŸ ----------
     if (auto_settle) {
-        // 1. ÀäÈ´¼ì²é
+        // 1. å†·å´æ£€æŸ¥
         if (turn - k.last_auto_settlement_turn < Balance::AUTO_SETTLE_COOLDOWN_TURNS) {
-            return;  // ÀäÈ´ÖĞ£¬½ûÖ¹×Ô¶¯½¨³Ç
+            return;  // å†·å´ä¸­ï¼Œç¦æ­¢è‡ªåŠ¨å»ºåŸ
         }
 
-        // 2. ²éÕÒ×î¼ÑºòÑ¡Î»ÖÃ£¨¼´Ê¹ÆÀ·ÖµÍÒ²Òª½¨£©
+        // 2. æŸ¥æ‰¾æœ€ä½³å€™é€‰ä½ç½®ï¼ˆå³ä½¿è¯„åˆ†ä½ä¹Ÿè¦å»ºï¼‰
         Position best_pos(-1, -1);
         double best_score = -1000.0;
         std::unordered_set<int> settlement_positions;
@@ -162,11 +162,11 @@ void build_new_settlement(GameContext& ctx, Kingdom& k, const WorldData& world, 
             if (settlement_positions.find(idx) != settlement_positions.end()) continue;
             if (!is_habitable(world, x, y)) continue;
 
-            // ÆÀ·Ö£º¾àÀëÊ×¶¼Ô½½üÔ½ºÃ£¬ÍÁÈÀÔ½·ÊÎÖÔ½ºÃ£¬²¢¿¼ÂÇÒÑÓĞ¶¨¾ÓµãÃÜ¶È
+            // è¯„åˆ†ï¼šè·ç¦»é¦–éƒ½è¶Šè¿‘è¶Šå¥½ï¼ŒåœŸå£¤è¶Šè‚¥æ²ƒè¶Šå¥½ï¼Œå¹¶è€ƒè™‘å·²æœ‰å®šå±…ç‚¹å¯†åº¦
             double dist_to_cap = std::sqrt((x - capital_pos.x) * (x - capital_pos.x) +
                                            (y - capital_pos.y) * (y - capital_pos.y));
             double score = -dist_to_cap * 0.1 + world.get(LAYER_SOIL_FERT, x, y) * 2.0;
-            // ¶îÍâ³Í·££ºÖÜÎ§ÒÑÓĞ¶¨¾Óµã¹ı¶àÔò½µµÍÆÀ·Ö£¨±ÜÃâ¼·ÔÚÒ»Æğ£©
+            // é¢å¤–æƒ©ç½šï¼šå‘¨å›´å·²æœ‰å®šå±…ç‚¹è¿‡å¤šåˆ™é™ä½è¯„åˆ†ï¼ˆé¿å…æŒ¤åœ¨ä¸€èµ·ï¼‰
             int nearby_settlements = 0;
             for (const auto& s : k.territory.settlements) {
                 double d = std::sqrt((x - s.pos.x)*(x - s.pos.x) + (y - s.pos.y)*(y - s.pos.y));
@@ -181,23 +181,23 @@ void build_new_settlement(GameContext& ctx, Kingdom& k, const WorldData& world, 
 
         if (best_pos.x == -1) return;
 
-        // 3. ¼ÆËã½¨³Ç³É±¾£¨»ù´¡·ÑÓÃ + ¶îÍâÏûºÄ£©
+        // 3. è®¡ç®—å»ºåŸæˆæœ¬ï¼ˆåŸºç¡€è´¹ç”¨ + é¢å¤–æ¶ˆè€—ï¼‰
         double total_gold_cost = Balance::NEW_SETTLEMENT_COST + Balance::AUTO_SETTLE_EXTRA_COST_GOLD;
         double total_food_cost = Balance::NEW_SETTLEMENT_COST * 0.8 + Balance::AUTO_SETTLE_EXTRA_COST_FOOD;
         if (k.economy.gold < total_gold_cost || k.population.food < total_food_cost) return;
 
-        // 4. ¿Û³ı×ÊÔ´
+        // 4. æ‰£é™¤èµ„æº
         k.economy.gold -= total_gold_cost;
         k.population.food -= total_food_cost;
 
-        // 5. ¼ÆËãĞÂ¶¨¾ÓµãµÄÈË¿Ú£¨¶¯Ì¬£º»ù´¡50 + Ëæ»úÆ«ÒÆ0~50£¬ÇÒÓëÁìÍÁÃÜ¶ÈÕıÏà¹Ø£¬µ«²»³¬¹ı100£©
+        // 5. è®¡ç®—æ–°å®šå±…ç‚¹çš„äººå£ï¼ˆåŠ¨æ€ï¼šåŸºç¡€50 + éšæœºåç§»0~50ï¼Œä¸”ä¸é¢†åœŸå¯†åº¦æ­£ç›¸å…³ï¼Œä½†ä¸è¶…è¿‡100ï¼‰
         int base_pop = Balance::NEW_SETTLEMENT_POP;
         int random_offset = std::uniform_int_distribution<int>(0, 50)(ctx.global_rng);
-        double density_factor = std::min(1.0, territory_per_settlement / 100.0);  // ÁìÍÁÃÜ¶ÈÔ½¸ß£¬ÈË¿ÚÔ½¶à
+        double density_factor = std::min(1.0, territory_per_settlement / 100.0);  // é¢†åœŸå¯†åº¦è¶Šé«˜ï¼Œäººå£è¶Šå¤š
         int extra_pop = static_cast<int>(base_pop * 0.3 * density_factor);
         int final_pop = std::max(30, std::min(100, base_pop + random_offset + extra_pop));
 
-        // 6. ´´½¨¶¨¾Óµã
+        // 6. åˆ›å»ºå®šå±…ç‚¹
         Settlement new_sett(best_pos.x, best_pos.y, final_pop,
                             false, generate_settlement_name(ctx, false), 0.3, 0.4);
         new_sett.init_workers(ctx);
@@ -206,23 +206,23 @@ void build_new_settlement(GameContext& ctx, Kingdom& k, const WorldData& world, 
         k.territory.settlements.push_back(new_sett);
         k.update_cached_effects(ctx);
 
-        // 7. ¼ÇÂ¼ÀäÈ´»ØºÏ
+        // 7. è®°å½•å†·å´å›åˆ
         k.last_auto_settlement_turn = turn;
 
-        // 8. ¼ÇÂ¼ÊÂ¼ş
+        // 8. è®°å½•äº‹ä»¶
         std::string reason;
         if (territory_per_settlement > Balance::AUTO_SETTLE_TERRITORY_PER_SETTLEMENT_THRESHOLD &&
             pop_per_settlement > Balance::AUTO_SETTLE_POP_PER_SETTLEMENT_THRESHOLD) {
-            reason = "ÁìÍÁ¹ı´óÇÒÈË¿Ú¹ı¶à";
+            reason = "é¢†åœŸè¿‡å¤§ä¸”äººå£è¿‡å¤š";
         } else if (territory_per_settlement > Balance::AUTO_SETTLE_TERRITORY_PER_SETTLEMENT_THRESHOLD) {
-            reason = "ÁìÍÁ¹ı´ó£¨" + std::to_string((int)territory_per_settlement) + "¸ñ/¶¨¾Óµã£©";
+            reason = "é¢†åœŸè¿‡å¤§ï¼ˆ" + std::to_string((int)territory_per_settlement) + "æ ¼/å®šå±…ç‚¹ï¼‰";
         } else {
-            reason = "ÈË¿Ú¹ı¶à£¨" + std::to_string((int)pop_per_settlement) + "ÈË/¶¨¾Óµã£©";
+            reason = "äººå£è¿‡å¤šï¼ˆ" + std::to_string((int)pop_per_settlement) + "äºº/å®šå±…ç‚¹ï¼‰";
         }
 
         std::ostringstream oss;
-        oss << k.name << " Òò" << reason << "ÔÚ (" << best_pos.x << ", " << best_pos.y 
-            << ") ×Ô¶¯½¨Á¢ÁËĞÂ¾Ó×¡Çø " << new_sett.name << "£¬ÈË¿Ú " << final_pop;
+        oss << k.name << " å› " << reason << "åœ¨ (" << best_pos.x << ", " << best_pos.y 
+            << ") è‡ªåŠ¨å»ºç«‹äº†æ–°å±…ä½åŒº " << new_sett.name << "ï¼Œäººå£ " << final_pop;
         EventRecord event(turn, format_time(turn),
                           EventType::SOCIAL, k.id, oss.str(), false, best_pos.x, best_pos.y);
         ctx.globalEventLog.push_back(event);
@@ -230,7 +230,7 @@ void build_new_settlement(GameContext& ctx, Kingdom& k, const WorldData& world, 
         return;
     }
 
-    // ---------- Ô­Âß¼­£ºÕı³£ÆÀ·Ö½¨³Ç£¨ÆÀ·ÖãĞÖµÈÔÎª1.5£¬µ«Ôö¼ÓÈË¿Ú¶¯Ì¬£© ----------
+    // ---------- åŸé€»è¾‘ï¼šæ­£å¸¸è¯„åˆ†å»ºåŸï¼ˆè¯„åˆ†é˜ˆå€¼ä»ä¸º1.5ï¼Œä½†å¢åŠ äººå£åŠ¨æ€ï¼‰ ----------
     struct CandidateSettlement {
         Position pos;
         double score;
@@ -311,7 +311,7 @@ void build_new_settlement(GameContext& ctx, Kingdom& k, const WorldData& world, 
 
     CandidateSettlement best = candidates.front();
 
-    // Ç¿ÖÆ½¨³ÇÌõ¼ş£¨±£Áôµ«·Å¿í£©
+    // å¼ºåˆ¶å»ºåŸæ¡ä»¶ï¼ˆä¿ç•™ä½†æ”¾å®½ï¼‰
     bool force_settle = false;
     if (k.territory.tiles.size() > 50 && k.territory.settlements.size() < 3) force_settle = true;
     if (k.territory.tiles.size() > 80 && k.territory.settlements.size() < 5) force_settle = true;
@@ -324,10 +324,10 @@ void build_new_settlement(GameContext& ctx, Kingdom& k, const WorldData& world, 
         return;
     }
 
-    // ¿Û³ı»ù´¡·ÑÓÃ
+    // æ‰£é™¤åŸºç¡€è´¹ç”¨
     k.economy.gold -= Balance::NEW_SETTLEMENT_COST;
 
-    // ¼ÆËãÆÀ·Ö½¨³ÇµÄÈË¿Ú£¨Í¬Ñù¶¯Ì¬£¬µ«±È×Ô¶¯½¨³ÇÂÔµÍ£©
+    // è®¡ç®—è¯„åˆ†å»ºåŸçš„äººå£ï¼ˆåŒæ ·åŠ¨æ€ï¼Œä½†æ¯”è‡ªåŠ¨å»ºåŸç•¥ä½ï¼‰
     int base_pop = Balance::NEW_SETTLEMENT_POP;
     int random_offset = std::uniform_int_distribution<int>(-10, 30)(ctx.global_rng);
     int final_pop = std::max(30, std::min(80, base_pop + random_offset));
@@ -341,8 +341,8 @@ void build_new_settlement(GameContext& ctx, Kingdom& k, const WorldData& world, 
     k.update_cached_effects(ctx);
 
     std::ostringstream oss;
-    oss << k.name << " ÔÚ (" << best.pos.x << ", " << best.pos.y << ") ½¨Á¢ÁËĞÂ¾Ó×¡Çø "
-        << new_sett.name << "£¬ÈË¿Ú " << final_pop;
+    oss << k.name << " åœ¨ (" << best.pos.x << ", " << best.pos.y << ") å»ºç«‹äº†æ–°å±…ä½åŒº "
+        << new_sett.name << "ï¼Œäººå£ " << final_pop;
     EventRecord event(turn, format_time(turn),
                       EventType::SOCIAL, k.id, oss.str(), false, best.pos.x, best.pos.y);
     ctx.globalEventLog.push_back(event);
@@ -358,7 +358,7 @@ void generate_ruins(GameContext& ctx, const WorldData& world, int count) {
         if (is_habitable(world, x, y) && world_q.owner_at(x, y) == -1) {
             double danger = prob(ctx.global_rng);
             double wealth = 50.0 + prob(ctx.global_rng) * 200.0;
-            global_ruins.emplace_back(x, y, danger, wealth, "Ô¶¹ÅÒÅ¼£");
+            global_ruins.emplace_back(x, y, danger, wealth, "è¿œå¤é—è¿¹");
         }
     }
 }
@@ -374,7 +374,7 @@ void explore_ruins(GameContext& ctx, Kingdom& k, int turn) {
                 if (prob(ctx.global_rng) < success) {
                     k.economy.gold += r.wealth;
                     std::ostringstream oss;
-                    oss << k.name << " Ì½Ë÷ÒÅ¼££¬»ñµÃ²Æ¸» " << r.wealth << " ½ğ±Ò£¡";
+                    oss << k.name << " æ¢ç´¢é—è¿¹ï¼Œè·å¾—è´¢å¯Œ " << r.wealth << " é‡‘å¸ï¼";
                     EventRecord event(turn, format_time(turn), EventType::CULTURAL, k.id, oss.str(), false, r.x, r.y);
                     ctx.globalEventLog.push_back(event);
                     std::cout << "[" << turn << "] " << oss.str() << std::endl;

@@ -13,19 +13,19 @@
 #include "PoliticsSystem.h"
 
 TEST_CASE(systemcalc_era_factor_is_pure) {
-    // Ô¶¹Å½×¶Î£ºÄ¿±êÊ±´ú 0£¬ÈİÈÌ 0.5
+    // è¿œå¤é˜¶æ®µï¼šç›®æ ‡æ—¶ä»£ 0ï¼Œå®¹å¿ 0.5
     CHECK_EQ(SystemCalc::tech_era_factor(0.0, 0), Balance::ERA_NORMAL_FACTOR);
     CHECK_EQ(SystemCalc::tech_era_factor(0.0, 1), Balance::ERA_AHEAD_FACTOR);
 
-    // ¹Åµä½×¶Î£ºÄ¿±ê 1.0
+    // å¤å…¸é˜¶æ®µï¼šç›®æ ‡ 1.0
     CHECK_EQ(SystemCalc::tech_era_factor(Balance::ERA_LEVEL_CLASSICAL, 1), Balance::ERA_NORMAL_FACTOR);
     CHECK_EQ(SystemCalc::tech_era_factor(Balance::ERA_LEVEL_CLASSICAL, 2), Balance::ERA_AHEAD_FACTOR);
 
-    // ÖĞÊÀ¼Í½×¶Î£ºÄ¿±ê 2.0
+    // ä¸­ä¸–çºªé˜¶æ®µï¼šç›®æ ‡ 2.0
     CHECK_EQ(SystemCalc::tech_era_factor(Balance::ERA_LEVEL_MEDIEVAL, 2), Balance::ERA_NORMAL_FACTOR);
     CHECK_EQ(SystemCalc::tech_era_factor(Balance::ERA_LEVEL_MEDIEVAL, 3), Balance::ERA_AHEAD_FACTOR);
 
-    // ÎÄÒÕ¸´ĞË½×¶Î£ºÄ¿±ê 3.0
+    // æ–‡è‰ºå¤å…´é˜¶æ®µï¼šç›®æ ‡ 3.0
     CHECK_EQ(SystemCalc::tech_era_factor(Balance::ERA_LEVEL_RENAISSANCE, 3), Balance::ERA_NORMAL_FACTOR);
 }
 
@@ -37,13 +37,13 @@ TEST_CASE(systemcalc_research_points_pure) {
     k.tech.level = 0.0;
     CHECK(std::abs(SystemCalc::tech_research_points(k) - Balance::RESEARCH_BASE_POINTS) < 1e-12);
 
-    // Õ½Ê±ÕÛËğ
+    // æˆ˜æ—¶æŠ˜æŸ
     k.war.timer = 1;
     CHECK(std::abs(SystemCalc::tech_research_points(k)
                    - Balance::RESEARCH_BASE_POINTS * Balance::TECH_WAR_RESEARCH_PENALTY) < 1e-12);
     k.war.timer = 0;
 
-    // Æ¿¾±Ë¥¼õ£ºtech_level=6 -> penalty = 1 - 1*0.15 = 0.85
+    // ç“¶é¢ˆè¡°å‡ï¼štech_level=6 -> penalty = 1 - 1*0.15 = 0.85
     k.tech.level = Balance::TECH_BOTTLENECK_START_LEVEL + 1.0;
     double penalty = 1.0 - Balance::TECH_BOTTLENECK_PER_LEVEL;
     CHECK(std::abs(SystemCalc::tech_research_points(k)
@@ -63,7 +63,7 @@ TEST_CASE(systemcalc_candidate_and_discovery) {
     CHECK(std::abs(SystemCalc::tech_discovery_probability(tech, 1.0)
                    - Balance::TECH_DISCOVERY_BASE * Balance::TECH_GLOBAL_DISCOVERY_MULT) < 1e-12);
 
-    // ÉÏÏŞ½Ø¶Ï
+    // ä¸Šé™æˆªæ–­
     TechNode heavy;
     heavy.weight = 1000.0;
     CHECK(std::abs(SystemCalc::tech_discovery_probability(heavy, 1.0) - Balance::TECH_DISCOVERY_MAX_PROB) < 1e-12);

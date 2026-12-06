@@ -1,6 +1,6 @@
 // ============================================================
-// SystemCalc.h - ����ϵͳ�������ӿ�
-// ����ģ����� v2.0.0��C++14��
+// SystemCalc.h - 核心系统纯函数接口
+// 文明模拟程序 v2.0.0（C++14）
 // ============================================================
 #ifndef CIVILIZATION_SYSTEMCALC_H
 #define CIVILIZATION_SYSTEMCALC_H
@@ -17,19 +17,19 @@
 #include "GameContext.h"
 
 // ============================================================
-// ϵͳ�乲���Ĵ������ӿڣ�
-//   - ���޸��κδ������
-//   - ����ȡ�����ƽ��������RNG �ɵ��÷�����
-//   - ��ͬ����ص���ͬ��������ڵ�Ԫ�������ϵͳ����
-// �Ѳ�ѯ�������ѧ�Ӹ�ϵͳ�Ŀɱ�״̬�а������������ϵͳ����ϡ�
+// 系统间共享的纯函数接口：
+//   - 不修改任何传入对象
+//   - 不读取、不推进随机数（RNG 由调用方负责）
+//   - 相同输入必得相同输出，便于单元测试与跨系统复用
+// 把查询与决策数学从各系统的可变状态中剥离出来，降低系统间耦合。
 // ============================================================
 namespace SystemCalc {
 
-// ---------- ͨ�ò�ѯ������������ϵͳ������ ----------
+// ---------- 通用查询（纯读，供多系统共享） ----------
 bool at_war(const GameContext& ctx, const Kingdom& a, const Kingdom& b);
 bool kingdoms_share_border(const GameContext& ctx, const Kingdom& a, const Kingdom& b);
 
-// ---------- �Ƽ�ϵͳ������ѧ ----------
+// ---------- 科技系统决策数学 ----------
 double tech_research_points(const Kingdom& k);
 double tech_threat(const GameContext& ctx, const Kingdom& k);
 bool tech_is_expanding(const Kingdom& k, int turn);

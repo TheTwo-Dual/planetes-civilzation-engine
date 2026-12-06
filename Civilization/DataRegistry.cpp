@@ -27,165 +27,165 @@ static std::vector<BuildingData> create_building_data() {
                           effects, std::vector<std::string> {}, required_flags);
     };
 
-    // Å©Òµ
-    add_common(BuildingType::FARM, "Å©³¡", "agriculture", 30.0, 0.2, 3,
+    // å†œä¸š
+    add_common(BuildingType::FARM, "å†œåœº", "agriculture", 30.0, 0.2, 3,
     { Effect(EffectStat::FOOD, 4.0) });
-    add_common(BuildingType::GRANARY, "¹È²Ö", "agriculture", 40.0, 0.3, 1,
+    add_common(BuildingType::GRANARY, "è°·ä»“", "agriculture", 40.0, 0.3, 1,
     { Effect(EffectStat::FOOD, 3.0), Effect(EffectStat::FOOD_MOD, 0.05) });
-    add_common(BuildingType::IRRIGATION_DITCH, "¹à¸ÈÇş", "agriculture", 50.0, 0.4, 1,
+    add_common(BuildingType::IRRIGATION_DITCH, "çŒæº‰æ¸ ", "agriculture", 50.0, 0.4, 1,
     { Effect(EffectStat::FOOD_MOD, 0.15) });
-    add_common(BuildingType::WINDMILL, "·ç³µÄ¥·»", "agriculture", 60.0, 0.5, 1,
+    add_common(BuildingType::WINDMILL, "é£è½¦ç£¨åŠ", "agriculture", 60.0, 0.5, 1,
     { Effect(EffectStat::FOOD, 4.0), Effect(EffectStat::FOOD_MOD, 0.05) });
-    add_common(BuildingType::GREENHOUSE, "ÎÂÊÒ", "agriculture", 70.0, 0.6, 1,
+    add_common(BuildingType::GREENHOUSE, "æ¸©å®¤", "agriculture", 70.0, 0.6, 1,
     {   Effect(EffectStat::FOOD, 5.0), Effect(EffectStat::FOOD_MOD, 0.05),
         Effect(EffectStat::STABILITY, 1.0)
     });
 
-    // ¾­¼Ã
-    add_common(BuildingType::MARKET, "ÊĞ³¡", "economy", 35.0, 0.3, 2,
+    // ç»æµ
+    add_common(BuildingType::MARKET, "å¸‚åœº", "economy", 35.0, 0.3, 2,
     { Effect(EffectStat::GOLD, 3.0) });
-    add_common(BuildingType::MARKET_SQUARE, "ÊĞ³¡¹ã³¡", "economy", 50.0, 0.5, 1,
+    add_common(BuildingType::MARKET_SQUARE, "å¸‚åœºå¹¿åœº", "economy", 50.0, 0.5, 1,
     { Effect(EffectStat::GOLD, 5.0), Effect(EffectStat::TRADE_MOD, 0.05) });
-    add_common(BuildingType::TRADING_POST, "ÉÌÕ»", "economy", 45.0, 0.4, 1,
+    add_common(BuildingType::TRADING_POST, "å•†æ ˆ", "economy", 45.0, 0.4, 1,
     { Effect(EffectStat::GOLD, 3.0), Effect(EffectStat::TRADE_MOD, 0.10) });
-    add_common(BuildingType::MINT, "Öı±Ò³§", "economy", 60.0, 0.6, 1,
+    add_common(BuildingType::MINT, "é“¸å¸å‚", "economy", 60.0, 0.6, 1,
     { Effect(EffectStat::GOLD, 3.0), Effect(EffectStat::TAX_MOD, 0.10) }, {"banking"});
-    add_common(BuildingType::GUILD_HALL, "ÉÌ»á", "economy", 80.0, 0.8, 1,
+    add_common(BuildingType::GUILD_HALL, "å•†ä¼š", "economy", 80.0, 0.8, 1,
     {   Effect(EffectStat::GOLD, 5.0), Effect(EffectStat::TRADE_MOD, 0.15),
         Effect(EffectStat::STABILITY, 1.0)
     }, {"banking"});
-    add_common(BuildingType::WAREHOUSE, "²Ö¿â", "economy", 30.0, 0.2, 2,
+    add_common(BuildingType::WAREHOUSE, "ä»“åº“", "economy", 30.0, 0.2, 2,
     { Effect(EffectStat::FOOD, 2.0), Effect(EffectStat::GOLD, 1.0) });
-    add_common(BuildingType::TAVERN, "¾Æ¹İ", "economy", 25.0, 0.2, 2,
+    add_common(BuildingType::TAVERN, "é…’é¦†", "economy", 25.0, 0.2, 2,
     { Effect(EffectStat::GOLD, 3.0), Effect(EffectStat::STABILITY, 1.0) });
 
-    // ¾üÊÂ
-    add_common(BuildingType::BARRACKS, "±øÓª", "military", 40.0, 0.4, 2,
+    // å†›äº‹
+    add_common(BuildingType::BARRACKS, "å…µè¥", "military", 40.0, 0.4, 2,
     {   Effect(EffectStat::MILITARY_POWER_MOD, 0.05),
         Effect(EffectStat::ARMY_MAINTENANCE_MOD, -0.05)
     });
-    add_common(BuildingType::TRAINING_GROUND, "ÑµÁ·³¡", "military", 50.0, 0.5, 1,
+    add_common(BuildingType::TRAINING_GROUND, "è®­ç»ƒåœº", "military", 50.0, 0.5, 1,
     { Effect(EffectStat::MILITARY_POWER_MOD, 0.08) });
-    add_common(BuildingType::ARCHERY_RANGE, "°Ğ³¡", "military", 45.0, 0.4, 1,
+    add_common(BuildingType::ARCHERY_RANGE, "é¶åœº", "military", 45.0, 0.4, 1,
     {   Effect(EffectStat::MILITARY_POWER_MOD, 0.05),
         Effect(EffectStat::ATTACK_BONUS, 0.1)
     });
-    add_common(BuildingType::STABLE, "Âí¾Ç", "military", 55.0, 0.5, 1,
+    add_common(BuildingType::STABLE, "é©¬å©", "military", 55.0, 0.5, 1,
     {   Effect(EffectStat::MILITARY_POWER_MOD, 0.05),
         Effect(EffectStat::ROAD_SPEED_MOD, 0.10)
     });
-    add_common(BuildingType::SIEGE_WORKSHOP, "¹¥³Ç¹¤·»", "military", 70.0, 0.7, 1,
+    add_common(BuildingType::SIEGE_WORKSHOP, "æ”»åŸå·¥åŠ", "military", 70.0, 0.7, 1,
     {   Effect(EffectStat::MILITARY_POWER_MOD, 0.10),
         Effect(EffectStat::ATTACK_BONUS, 0.15)
     }, {"gunpowder"});
 
-    // ·ÀÓù
-    add_common(BuildingType::WALL, "³ÇÇ½", "defense", 50.0, 0.5, 1,
+    // é˜²å¾¡
+    add_common(BuildingType::WALL, "åŸå¢™", "defense", 50.0, 0.5, 1,
     { Effect(EffectStat::DEFENSE_BONUS, 0.5) });
-    add_common(BuildingType::FORTRESS, "ÒªÈû", "defense", 80.0, 0.8, 1,
+    add_common(BuildingType::FORTRESS, "è¦å¡", "defense", 80.0, 0.8, 1,
     {   Effect(EffectStat::DEFENSE_BONUS, 1.0),
         Effect(EffectStat::STABILITY, 2.0)
     });
-    add_common(BuildingType::WATCHTOWER, "²tÍûËş", "defense", 20.0, 0.2, 3,
+    add_common(BuildingType::WATCHTOWER, "ç­æœ›å¡”", "defense", 20.0, 0.2, 3,
     { Effect(EffectStat::DEFENSE_BONUS, 0.2) });
-    add_common(BuildingType::MOAT, "»¤³ÇºÓ", "defense", 60.0, 0.6, 1,
+    add_common(BuildingType::MOAT, "æŠ¤åŸæ²³", "defense", 60.0, 0.6, 1,
     {   Effect(EffectStat::DEFENSE_BONUS, 0.4),
         Effect(EffectStat::STABILITY, 1.0)
     });
 
-    // ¿Æ¼¼
-    add_common(BuildingType::ACADEMY, "Ñ§Ôº", "tech", 60.0, 0.6, 2,
+    // ç§‘æŠ€
+    add_common(BuildingType::ACADEMY, "å­¦é™¢", "tech", 60.0, 0.6, 2,
     { Effect(EffectStat::RESEARCH_POINTS, 0.02) });
-    add_common(BuildingType::LIBRARY, "Í¼Êé¹İ", "tech", 50.0, 0.5, 2,
+    add_common(BuildingType::LIBRARY, "å›¾ä¹¦é¦†", "tech", 50.0, 0.5, 2,
     { Effect(EffectStat::RESEARCH_POINTS, 0.03) });
-    add_common(BuildingType::UNIVERSITY, "´óÑ§", "tech", 100.0, 1.0, 1,
+    add_common(BuildingType::UNIVERSITY, "å¤§å­¦", "tech", 100.0, 1.0, 1,
     {   Effect(EffectStat::RESEARCH_POINTS, 0.05),
         Effect(EffectStat::STABILITY, 2.0)
     }, {"printing"});
-    add_common(BuildingType::OBSERVATORY, "ÌìÎÄÌ¨", "tech", 80.0, 0.8, 1,
+    add_common(BuildingType::OBSERVATORY, "å¤©æ–‡å°", "tech", 80.0, 0.8, 1,
     { Effect(EffectStat::RESEARCH_POINTS, 0.03) }, {"astronomy"});
-    add_common(BuildingType::SAGE_HALL, "ÏÍÕßÌü", "tech", 90.0, 0.9, 1,
+    add_common(BuildingType::SAGE_HALL, "è´¤è€…å…", "tech", 90.0, 0.9, 1,
     {   Effect(EffectStat::RESEARCH_POINTS, 0.03),
         Effect(EffectStat::STABILITY, 3.0)
     });
 
-    // ÎÄ»¯
-    add_common(BuildingType::TEMPLE, "ÉñÃí", "culture", 40.0, 0.4, 3,
+    // æ–‡åŒ–
+    add_common(BuildingType::TEMPLE, "ç¥åº™", "culture", 40.0, 0.4, 3,
     { Effect(EffectStat::STABILITY, 3.0) });
-    add_common(BuildingType::CATHEDRAL, "´ó½ÌÌÃ", "culture", 80.0, 0.8, 1,
+    add_common(BuildingType::CATHEDRAL, "å¤§æ•™å ‚", "culture", 80.0, 0.8, 1,
     {   Effect(EffectStat::STABILITY, 5.0),
         Effect(EffectStat::CULTURE_CHANGE_MOD, 0.05)
     });
-    add_common(BuildingType::THEATER, "¾çÔº", "culture", 70.0, 0.7, 1,
+    add_common(BuildingType::THEATER, "å‰§é™¢", "culture", 70.0, 0.7, 1,
     {   Effect(EffectStat::STABILITY, 4.0),
         Effect(EffectStat::CULTURE_CHANGE_MOD, 0.03)
     });
-    add_common(BuildingType::ARENA, "¾º¼¼³¡", "culture", 65.0, 0.6, 1,
+    add_common(BuildingType::ARENA, "ç«æŠ€åœº", "culture", 65.0, 0.6, 1,
     {   Effect(EffectStat::STABILITY, 3.0),
         Effect(EffectStat::GOLD, 5.0)
     });
-    add_common(BuildingType::MONUMENT, "¼ÍÄî±®", "culture", 55.0, 0.5, 2,
+    add_common(BuildingType::MONUMENT, "çºªå¿µç¢‘", "culture", 55.0, 0.5, 2,
     {   Effect(EffectStat::STABILITY, 2.0),
         Effect(EffectStat::CULTURE_CHANGE_MOD, 0.02)
     });
 
-    // ÃñÉú/¸£Àû
-    add_common(BuildingType::HOSPITAL, "Ò½Ôº", "welfare", 70.0, 0.7, 1,
+    // æ°‘ç”Ÿ/ç¦åˆ©
+    add_common(BuildingType::HOSPITAL, "åŒ»é™¢", "welfare", 70.0, 0.7, 1,
     {   Effect(EffectStat::GROWTH_MOD, 0.10),
         Effect(EffectStat::STABILITY, 2.0)
     });
-    add_common(BuildingType::ORPHANAGE, "¹Â¶ùÔº", "welfare", 40.0, 0.4, 1,
+    add_common(BuildingType::ORPHANAGE, "å­¤å„¿é™¢", "welfare", 40.0, 0.4, 1,
     {   Effect(EffectStat::STABILITY, 2.0),
         Effect(EffectStat::GROWTH_MOD, 0.05)
     });
-    add_common(BuildingType::BATHHOUSE, "Ô¡³¡", "welfare", 45.0, 0.4, 1,
+    add_common(BuildingType::BATHHOUSE, "æµ´åœº", "welfare", 45.0, 0.4, 1,
     {   Effect(EffectStat::STABILITY, 2.0),
         Effect(EffectStat::GOLD, 3.0)
     });
-    add_common(BuildingType::AQUEDUCT, "Ë®Çş", "welfare", 60.0, 0.6, 1,
+    add_common(BuildingType::AQUEDUCT, "æ°´æ¸ ", "welfare", 60.0, 0.6, 1,
     {   Effect(EffectStat::FOOD_MOD, 0.05),
         Effect(EffectStat::GROWTH_MOD, 0.05)
     }, {"sanitation"});
-    add_common(BuildingType::WELL, "Ë®¾®", "welfare", 15.0, 0.1, 5,
+    add_common(BuildingType::WELL, "æ°´äº•", "welfare", 15.0, 0.1, 5,
     {   Effect(EffectStat::FOOD_MOD, 0.02),
         Effect(EffectStat::GROWTH_MOD, 0.02)
     });
 
-    // º½º£
-    add_common(BuildingType::HARBOR, "¸Û¿Ú", "naval", 55.0, 0.5, 1,
+    // èˆªæµ·
+    add_common(BuildingType::HARBOR, "æ¸¯å£", "naval", 55.0, 0.5, 1,
     {   Effect(EffectStat::GOLD, 10.0),
         Effect(EffectStat::TRADE_MOD, 0.05)
     });
-    add_common(BuildingType::SHIPYARD, "´¬Îë", "naval", 60.0, 0.6, 1,
+    add_common(BuildingType::SHIPYARD, "èˆ¹å", "naval", 60.0, 0.6, 1,
     {   Effect(EffectStat::GOLD, 5.0),
         Effect(EffectStat::TRADE_MOD, 0.10),
         Effect(EffectStat::ROAD_SPEED_MOD, 0.05)
     });
-    add_common(BuildingType::LIGHTHOUSE, "µÆËş", "naval", 50.0, 0.5, 1,
+    add_common(BuildingType::LIGHTHOUSE, "ç¯å¡”", "naval", 50.0, 0.5, 1,
     {   Effect(EffectStat::GOLD, 4.0),
         Effect(EffectStat::STABILITY, 1.0)
     });
-    add_common(BuildingType::FISHERY, "Óæ³¡", "naval", 30.0, 0.3, 2,
+    add_common(BuildingType::FISHERY, "æ¸”åœº", "naval", 30.0, 0.3, 2,
     { Effect(EffectStat::FOOD, 6.0) });
 
-    // Í¨ÓÃ¿ó³¡
-    add_common(BuildingType::MINE, "¿ó³¡", "economy", 40.0, 0.5, 1,
+    // é€šç”¨çŸ¿åœº
+    add_common(BuildingType::MINE, "çŸ¿åœº", "economy", 40.0, 0.5, 1,
     { Effect(EffectStat::GOLD, 5.0) });
 
-    // Ææ¹Û£¨È«·şÎ¨Ò»£©
+    // å¥‡è§‚ï¼ˆå…¨æœå”¯ä¸€ï¼‰
     auto add_wonder = [&](BuildingType type, const std::string& name, double cost,
                           std::vector<Effect> effects, std::vector<std::string> required_flags = {}) {
         data.emplace_back(type, name, "wonder", cost, 0.0, 1, effects,
                           std::vector<std::string> {}, required_flags);
         data.back().is_wonder = true;
     };
-    add_wonder(BuildingType::GREAT_PYRAMID, "´ó½ğ×ÖËş", Balance::WONDER_PYRAMID_COST,
+    add_wonder(BuildingType::GREAT_PYRAMID, "å¤§é‡‘å­—å¡”", Balance::WONDER_PYRAMID_COST,
     { Effect(EffectStat::STABILITY, Balance::WONDER_PYRAMID_STABILITY_BONUS) }, {"geometry"});
-    add_wonder(BuildingType::GRAND_LIBRARY, "´óÍ¼Êé¹İ", Balance::WONDER_LIBRARY_COST,
+    add_wonder(BuildingType::GRAND_LIBRARY, "å¤§å›¾ä¹¦é¦†", Balance::WONDER_LIBRARY_COST,
     { Effect(EffectStat::RESEARCH_RATE_MOD, Balance::WONDER_LIBRARY_RESEARCH_MOD) }, {"literate"});
-    add_wonder(BuildingType::COLOSSUS, "¾ŞÏñ", Balance::WONDER_COLOSSUS_COST,
+    add_wonder(BuildingType::COLOSSUS, "å·¨åƒ", Balance::WONDER_COLOSSUS_COST,
     { Effect(EffectStat::GOLD, Balance::WONDER_COLOSSUS_GOLD) }, {"lateen_sail"});
-    add_wonder(BuildingType::GREAT_WALL, "³¤³Ç", Balance::WONDER_WALL_COST,
+    add_wonder(BuildingType::GREAT_WALL, "é•¿åŸ", Balance::WONDER_WALL_COST,
     { Effect(EffectStat::DEFENSE_BONUS, Balance::WONDER_WALL_DEFENSE_BONUS) }, {"fortified"});
 
     return data;
@@ -195,60 +195,60 @@ static void init_tech_pool() {
     globalTechPool.clear();
 
     // ========================================================================
-    // Í¨ÓÃ»ù´¡ (General)
+    // é€šç”¨åŸºç¡€ (General)
     // ========================================================================
 
     globalTechPool.emplace_back(
-        TechID::ORAL_TRADITION, "¿ÚÍ·´«Í³", "General",
+        TechID::ORAL_TRADITION, "å£å¤´ä¼ ç»Ÿ", "General",
         std::vector<TechID>{}, TechEra::ANCIENT, 1.2,
         std::vector<Effect>{ Effect(EffectStat::STABILITY, 2.0), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "oral_tradition") },
         std::vector<TechID>{},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::PRIMITIVE_COUNTING, "Ô­Ê¼¼ÆÊı", "General",
+        TechID::PRIMITIVE_COUNTING, "åŸå§‹è®¡æ•°", "General",
         std::vector<TechID>{}, TechEra::ANCIENT, 1.1,
         std::vector<Effect>{ Effect(EffectStat::TAX_MOD, 0.02), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "counting") },
         std::vector<TechID>{},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::WRITING, "ÎÄ×Ö", "General",
+        TechID::WRITING, "æ–‡å­—", "General",
         std::vector<TechID>{TechID::PRIMITIVE_COUNTING}, TechEra::CLASSICAL, 1.5,
         std::vector<Effect>{ Effect(EffectStat::RESEARCH_RATE_MOD, 0.10), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "literate") },
         std::vector<TechID>{},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::MATHEMATICS, "ÊıÑ§", "General",
+        TechID::MATHEMATICS, "æ•°å­¦", "General",
         std::vector<TechID>{TechID::WRITING}, TechEra::CLASSICAL, 1.3,
         std::vector<Effect>{ Effect(EffectStat::BUILDING_COST_MOD, -0.05), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "geometry") },
         std::vector<TechID>{},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::PHILOSOPHY, "ÕÜÑ§", "General",
+        TechID::PHILOSOPHY, "å“²å­¦", "General",
         std::vector<TechID>{TechID::WRITING}, TechEra::CLASSICAL, 1.4,
         std::vector<Effect>{ Effect(EffectStat::RESEARCH_RATE_MOD, 0.08), Effect(EffectStat::STABILITY, 3.0) },
         std::vector<TechID>{},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::LOGIC, "Âß¼­Ñ§", "General",
+        TechID::LOGIC, "é€»è¾‘å­¦", "General",
         std::vector<TechID>{TechID::MATHEMATICS, TechID::PHILOSOPHY}, TechEra::MEDIEVAL, 1.2,
         std::vector<Effect>{ Effect(EffectStat::RESEARCH_RATE_MOD, 0.05), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "logical_reasoning") },
         std::vector<TechID>{},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::RHETORIC, "ĞŞ´ÇÑ§", "General",
+        TechID::RHETORIC, "ä¿®è¾å­¦", "General",
         std::vector<TechID>{TechID::WRITING}, TechEra::CLASSICAL, 1.0,
         std::vector<Effect>{ Effect(EffectStat::DIPLOMACY, 0.10), Effect(EffectStat::STABILITY, 2.0) },
         std::vector<TechID>{},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::EDUCATION, "½ÌÓıÌåÏµ", "General",
+        TechID::EDUCATION, "æ•™è‚²ä½“ç³»", "General",
         std::vector<TechID>{TechID::WRITING, TechID::PHILOSOPHY}, TechEra::MEDIEVAL, 1.3,
         std::vector<Effect>{ Effect(EffectStat::RESEARCH_RATE_MOD, 0.15), Effect(EffectStat::GROWTH_MOD, 0.05) },
         std::vector<TechID>{},
@@ -256,46 +256,46 @@ static void init_tech_pool() {
     );
 
     // ========================================================================
-    // Å©Òµ (Agriculture)
+    // å†œä¸š (Agriculture)
     // ========================================================================
 
     globalTechPool.emplace_back(
-        TechID::SLASH_BURN, "µ¶¸û»ğÖÖ", "Agriculture",
+        TechID::SLASH_BURN, "åˆ€è€•ç«ç§", "Agriculture",
         std::vector<TechID>{}, TechEra::ANCIENT, 1.2,
         std::vector<Effect>{ Effect(EffectStat::FOOD, 2.0) },
         std::vector<TechID>{},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::PLOUGH_AND_DRAUGHT, "ÀçÓëĞóÁ¦", "Agriculture",
+        TechID::PLOUGH_AND_DRAUGHT, "çŠä¸ç•œåŠ›", "Agriculture",
         std::vector<TechID>{TechID::SLASH_BURN}, TechEra::CLASSICAL, 1.4,
         std::vector<Effect>{ Effect(EffectStat::FOOD_MOD, 0.15), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "heavy_plow") },
         std::vector<TechID>{},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::TERRACE_FARMING, "ÌİÌï", "Agriculture",
+        TechID::TERRACE_FARMING, "æ¢¯ç”°", "Agriculture",
         std::vector<TechID>{TechID::PLOUGH_AND_DRAUGHT}, TechEra::CLASSICAL, 1.2,
         std::vector<Effect>{ Effect(EffectStat::FOOD_MOD, 0.08), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "terrace_farming") },
         std::vector<TechID>{},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::THREE_FIELD_SYSTEM, "ÈıÆÔÂÖ×÷", "Agriculture",
+        TechID::THREE_FIELD_SYSTEM, "ä¸‰åœƒè½®ä½œ", "Agriculture",
         std::vector<TechID>{TechID::TERRACE_FARMING}, TechEra::MEDIEVAL, 1.5,
         std::vector<Effect>{ Effect(EffectStat::FOOD_MOD, 0.20), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "crop_rotation") },
         std::vector<TechID>{},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::FERTILIZER_APPLICATION, "·ÊÁÏÓ¦ÓÃ", "Agriculture",
+        TechID::FERTILIZER_APPLICATION, "è‚¥æ–™åº”ç”¨", "Agriculture",
         std::vector<TechID>{TechID::THREE_FIELD_SYSTEM}, TechEra::RENAISSANCE, 1.3,
         std::vector<Effect>{ Effect(EffectStat::FOOD_MOD, 0.15), Effect(EffectStat::SOIL_DEGRADE_PROB, -0.5) },
         std::vector<TechID>{},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::AGRICULTURAL_REVOLUTION, "Å©Òµ¸ïÃü", "Agriculture",
+        TechID::AGRICULTURAL_REVOLUTION, "å†œä¸šé©å‘½", "Agriculture",
         std::vector<TechID>{TechID::FERTILIZER_APPLICATION, TechID::WATER_MILL}, TechEra::RENAISSANCE, 1.6,
         std::vector<Effect>{ Effect(EffectStat::FOOD_MOD, 0.25), Effect(EffectStat::POPULATION_CAP_MOD, 0.30), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "agrarian") },
         std::vector<TechID>{},
@@ -303,14 +303,14 @@ static void init_tech_pool() {
         std::vector<std::string>{"crop_rotation"}
     );
     globalTechPool.emplace_back(
-        TechID::VINEYARD_CULTIVATION, "ÆÏÌÑÔÔÅà", "Agriculture",
+        TechID::VINEYARD_CULTIVATION, "è‘¡è„æ ½åŸ¹", "Agriculture",
         std::vector<TechID>{TechID::PLOUGH_AND_DRAUGHT}, TechEra::CLASSICAL, 0.9,
         std::vector<Effect>{ Effect(EffectStat::FOOD, 3.0), Effect(EffectStat::GOLD, 2.0) },
         std::vector<TechID>{},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::OLIVE_CULTIVATION, "éÏé­ÔÔÅà", "Agriculture",
+        TechID::OLIVE_CULTIVATION, "æ©„æ¦„æ ½åŸ¹", "Agriculture",
         std::vector<TechID>{TechID::PLOUGH_AND_DRAUGHT}, TechEra::CLASSICAL, 0.9,
         std::vector<Effect>{ Effect(EffectStat::FOOD, 2.0), Effect(EffectStat::GOLD, 3.0) },
         std::vector<TechID>{},
@@ -318,60 +318,60 @@ static void init_tech_pool() {
     );
 
     // ========================================================================
-    // ¹¤ÒµÓë¹¤³Ì (Industry)
+    // å·¥ä¸šä¸å·¥ç¨‹ (Industry)
     // ========================================================================
 
     globalTechPool.emplace_back(
-        TechID::STONEWORKING, "Ê¯¹¤¼¼Êõ", "Industry",
+        TechID::STONEWORKING, "çŸ³å·¥æŠ€æœ¯", "Industry",
         std::vector<TechID>{}, TechEra::CLASSICAL, 1.2,
         std::vector<Effect>{ Effect(EffectStat::BUILDING_COST_MOD, -0.05) },
         std::vector<TechID>{},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::ARCH_STRUCTURE, "¹°È¯½á¹¹", "Industry",
+        TechID::ARCH_STRUCTURE, "æ‹±åˆ¸ç»“æ„", "Industry",
         std::vector<TechID>{TechID::STONEWORKING}, TechEra::CLASSICAL, 1.3,
         std::vector<Effect>{ Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "arches") },
         std::vector<TechID>{},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::WATER_MILL, "Ë®Á¦»úĞµ", "Industry",
+        TechID::WATER_MILL, "æ°´åŠ›æœºæ¢°", "Industry",
         std::vector<TechID>{TechID::ARCH_STRUCTURE, TechID::MATHEMATICS}, TechEra::MEDIEVAL, 1.4,
         std::vector<Effect>{ Effect(EffectStat::FOOD_MOD, 0.10), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "water_mill") },
         std::vector<TechID>{},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::BLAST_FURNACE, "Ò±Ìú¸ßÂ¯", "Industry",
+        TechID::BLAST_FURNACE, "å†¶é“é«˜ç‚‰", "Industry",
         std::vector<TechID>{TechID::IRON_WEAPONS, TechID::ARCH_STRUCTURE}, TechEra::MEDIEVAL, 1.5,
         std::vector<Effect>{ Effect(EffectStat::GOLD_MOD, 0.08), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "bloomery") },
         std::vector<TechID>{},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::PRECISION_CLOCKWORK, "¾«ÃÜÖÓ±í", "Industry",
+        TechID::PRECISION_CLOCKWORK, "ç²¾å¯†é’Ÿè¡¨", "Industry",
         std::vector<TechID>{TechID::MACHINERY, TechID::MATHEMATICS}, TechEra::RENAISSANCE, 1.3,
         std::vector<Effect>{ Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "precision") },
         std::vector<TechID>{},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::MINING_TECHNIQUES, "²É¿ó¼¼Êõ", "Industry",
+        TechID::MINING_TECHNIQUES, "é‡‡çŸ¿æŠ€æœ¯", "Industry",
         std::vector<TechID>{TechID::STONEWORKING}, TechEra::CLASSICAL, 1.1,
         std::vector<Effect>{ Effect(EffectStat::GOLD_MOD, 0.05) },
         std::vector<TechID>{},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::METALLURGY, "Ò±½ğÊõ", "Industry",
+        TechID::METALLURGY, "å†¶é‡‘æœ¯", "Industry",
         std::vector<TechID>{TechID::MINING_TECHNIQUES, TechID::BRONZE_WEAPONS}, TechEra::CLASSICAL, 1.3,
         std::vector<Effect>{ Effect(EffectStat::GOLD_MOD, 0.05), Effect(EffectStat::MILITARY_POWER_MOD, 0.05) },
         std::vector<TechID>{},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::MACHINERY, "»úĞµ", "Industry",
+        TechID::MACHINERY, "æœºæ¢°", "Industry",
         std::vector<TechID>{TechID::METALLURGY, TechID::MATHEMATICS}, TechEra::MEDIEVAL, 1.4,
         std::vector<Effect>{ Effect(EffectStat::BUILDING_COST_MOD, -0.08), Effect(EffectStat::FOOD_MOD, 0.03) },
         std::vector<TechID>{},
@@ -379,53 +379,53 @@ static void init_tech_pool() {
     );
 
     // ========================================================================
-    // ¾üÊÂ (Military)
+    // å†›äº‹ (Military)
     // ========================================================================
 
     globalTechPool.emplace_back(
-        TechID::TRIBAL_WARRIORS, "²¿ÂäÓÂÊ¿", "Military",
+        TechID::TRIBAL_WARRIORS, "éƒ¨è½å‹‡å£«", "Military",
         std::vector<TechID>{}, TechEra::ANCIENT, 1.3,
         std::vector<Effect>{ Effect(EffectStat::ARMY, 5.0) },
         std::vector<TechID>{},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::BRONZE_WEAPONS, "ÇàÍ­±øÆ÷", "Military",
+        TechID::BRONZE_WEAPONS, "é’é“œå…µå™¨", "Military",
         std::vector<TechID>{TechID::MINING_TECHNIQUES}, TechEra::CLASSICAL, 1.4,
         std::vector<Effect>{ Effect(EffectStat::ATTACK_BONUS, 0.10) },
         std::vector<TechID>{},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::MILITARY_DRILL, "¾üÊÂÑµÁ·", "Military",
+        TechID::MILITARY_DRILL, "å†›äº‹è®­ç»ƒ", "Military",
         std::vector<TechID>{TechID::BRONZE_WEAPONS}, TechEra::CLASSICAL, 1.3,
         std::vector<Effect>{ Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "drilled") },
         std::vector<TechID>{},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::IRON_WEAPONS, "ÌúÆ÷±øÆ÷", "Military",
+        TechID::IRON_WEAPONS, "é“å™¨å…µå™¨", "Military",
         std::vector<TechID>{TechID::BRONZE_WEAPONS, TechID::METALLURGY}, TechEra::CLASSICAL, 1.5,
         std::vector<Effect>{ Effect(EffectStat::ATTACK_BONUS, 0.15), Effect(EffectStat::DEFENSE_BONUS, 0.05) },
         std::vector<TechID>{},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::CAVALRY_TAMING, "Æï±øÑ±»¯", "Military",
+        TechID::CAVALRY_TAMING, "éª‘å…µé©¯åŒ–", "Military",
         std::vector<TechID>{TechID::PLOUGH_AND_DRAUGHT, TechID::MILITARY_DRILL}, TechEra::CLASSICAL, 1.4,
         std::vector<Effect>{ Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "cavalry") },
         std::vector<TechID>{},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::SIEGE_ENGINEERING, "¹¥³Ç¹¤³Ì", "Military",
+        TechID::SIEGE_ENGINEERING, "æ”»åŸå·¥ç¨‹", "Military",
         std::vector<TechID>{TechID::MATHEMATICS, TechID::IRON_WEAPONS}, TechEra::MEDIEVAL, 1.5,
         std::vector<Effect>{ Effect(EffectStat::ATTACK_BONUS, 0.10), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "siege_engineering") },
         std::vector<TechID>{},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::GUNPOWDER, "»ğÒ©", "Military",
+        TechID::GUNPOWDER, "ç«è¯", "Military",
         std::vector<TechID>{TechID::ALCHEMY, TechID::BLAST_FURNACE}, TechEra::RENAISSANCE, 1.8,
         std::vector<Effect>{ Effect(EffectStat::ATTACK_BONUS, 0.25), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "gunpowder") },
         std::vector<TechID>{},
@@ -433,7 +433,7 @@ static void init_tech_pool() {
         std::vector<std::string>{"alchemy"}
     );
     globalTechPool.emplace_back(
-        TechID::PROFESSIONAL_ARMY, "¾üÊÂÖ°Òµ»¯", "Military",
+        TechID::PROFESSIONAL_ARMY, "å†›äº‹èŒä¸šåŒ–", "Military",
         std::vector<TechID>{TechID::GUNPOWDER, TechID::CENTRALIZATION}, TechEra::RENAISSANCE, 1.6,
         std::vector<Effect>{ Effect(EffectStat::MILITARY_POWER_MOD, 0.30), Effect(EffectStat::ARMY_MAINTENANCE_MOD, 0.20), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "professional_army") },
         std::vector<TechID>{TechID::FEUDALISM},
@@ -441,14 +441,14 @@ static void init_tech_pool() {
         std::vector<std::string>{"drilled"}
     );
     globalTechPool.emplace_back(
-        TechID::FORTIFICATION_TECHNIQUE, "·ÀÓù¹¤ÊÂ¼¼Êõ", "Military",
+        TechID::FORTIFICATION_TECHNIQUE, "é˜²å¾¡å·¥äº‹æŠ€æœ¯", "Military",
         std::vector<TechID>{TechID::ARCH_STRUCTURE}, TechEra::MEDIEVAL, 1.2,
         std::vector<Effect>{ Effect(EffectStat::DEFENSE_BONUS, 0.15), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "fortified") },
         std::vector<TechID>{},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::NAVAL_WARFARE, "º£Õ½Õ½Êõ", "Military",
+        TechID::NAVAL_WARFARE, "æµ·æˆ˜æˆ˜æœ¯", "Military",
         std::vector<TechID>{TechID::LATEEN_SAIL, TechID::BRONZE_WEAPONS}, TechEra::CLASSICAL, 1.2,
         std::vector<Effect>{ Effect(EffectStat::ATTACK_BONUS, 0.05), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "naval_warfare") },
         std::vector<TechID>{},
@@ -457,24 +457,24 @@ static void init_tech_pool() {
 
 
     // ========================================================================
-    // º½º£ÓëÌ½Ë÷ (Naval)
+    // èˆªæµ·ä¸æ¢ç´¢ (Naval)
     // ========================================================================
     globalTechPool.emplace_back(
-        TechID::CANOE, "¶ÀÄ¾ÖÛ", "Naval",
+        TechID::CANOE, "ç‹¬æœ¨èˆŸ", "Naval",
         std::vector<TechID>{}, TechEra::ANCIENT, 1.1,
         std::vector<Effect>{ Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "canoe") },
         std::vector<TechID>{},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::LATEEN_SAIL, "Èı½Ç·«", "Naval",
+        TechID::LATEEN_SAIL, "ä¸‰è§’å¸†", "Naval",
         std::vector<TechID>{TechID::CANOE}, TechEra::CLASSICAL, 1.3,
         std::vector<Effect>{ Effect(EffectStat::TRADE_MOD, 0.05), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "lateen_sail") },
         std::vector<TechID>{},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::ASTRONOMICAL_NAVIGATION, "ÌìÎÄµ¼º½", "Naval",
+        TechID::ASTRONOMICAL_NAVIGATION, "å¤©æ–‡å¯¼èˆª", "Naval",
         std::vector<TechID>{TechID::LATEEN_SAIL, TechID::MATHEMATICS}, TechEra::MEDIEVAL, 1.5,
         std::vector<Effect>{ Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "astronomy") },
         std::vector<TechID>{},
@@ -482,21 +482,21 @@ static void init_tech_pool() {
         std::vector<std::string>{"lateen_sail"}
     );
     globalTechPool.emplace_back(
-        TechID::CARAVEL, "Ô¶Ñó´ó·«´¬", "Naval",
+        TechID::CARAVEL, "è¿œæ´‹å¤§å¸†èˆ¹", "Naval",
         std::vector<TechID>{TechID::ASTRONOMICAL_NAVIGATION, TechID::PORT_HARBOR_TECH}, TechEra::RENAISSANCE, 1.6,
         std::vector<Effect>{ Effect(EffectStat::TRADE_MOD, 0.15), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "caravel") },
         std::vector<TechID>{},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::PORT_HARBOR_TECH, "¸Û¿Ú¼¼Êõ", "Naval",
+        TechID::PORT_HARBOR_TECH, "æ¸¯å£æŠ€æœ¯", "Naval",
         std::vector<TechID>{TechID::LATEEN_SAIL}, TechEra::CLASSICAL, 1.2,
         std::vector<Effect>{ Effect(EffectStat::GOLD_MOD, 0.05), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "harbor_tech") },
         std::vector<TechID>{},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::DEEP_SEA_FISHING, "Ô¶ÑóÓæÒµ", "Naval",
+        TechID::DEEP_SEA_FISHING, "è¿œæ´‹æ¸”ä¸š", "Naval",
         std::vector<TechID>{TechID::CARAVEL}, TechEra::RENAISSANCE, 1.1,
         std::vector<Effect>{ Effect(EffectStat::FOOD_MOD, 0.10) },
         std::vector<TechID>{},
@@ -504,7 +504,7 @@ static void init_tech_pool() {
         std::vector<std::string>{"caravel"}
     );
     globalTechPool.emplace_back(
-        TechID::COMPASS, "Ö¸ÄÏÕë", "Naval",
+        TechID::COMPASS, "æŒ‡å—é’ˆ", "Naval",
         std::vector<TechID>{TechID::ASTRONOMICAL_NAVIGATION}, TechEra::MEDIEVAL, 1.3,
         std::vector<Effect>{ Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "compass") },
         std::vector<TechID>{},
@@ -512,45 +512,45 @@ static void init_tech_pool() {
     );
 
     // ========================================================================
-    // ¾­¼ÃÓëÉÌÒµ (Economy)
+    // ç»æµä¸å•†ä¸š (Economy)
     // ========================================================================
     globalTechPool.emplace_back(
-        TechID::BARTER, "ÎïÎï½»»»", "Economy",
+        TechID::BARTER, "ç‰©ç‰©äº¤æ¢", "Economy",
         std::vector<TechID>{}, TechEra::ANCIENT, 1.0,
         std::vector<Effect>{ Effect(EffectStat::TRADE_MOD, 0.02) },
         std::vector<TechID>{},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::WEIGHTED_CURRENCY, "³ÆÁ¿»õ±Ò", "Economy",
+        TechID::WEIGHTED_CURRENCY, "ç§°é‡è´§å¸", "Economy",
         std::vector<TechID>{TechID::PRIMITIVE_COUNTING}, TechEra::CLASSICAL, 1.2,
         std::vector<Effect>{ Effect(EffectStat::TAX_MOD, 0.05) },
         std::vector<TechID>{},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::COINAGE, "Öı±Ò", "Economy",
+        TechID::COINAGE, "é“¸å¸", "Economy",
         std::vector<TechID>{TechID::WEIGHTED_CURRENCY, TechID::METALLURGY}, TechEra::CLASSICAL, 1.4,
         std::vector<Effect>{ Effect(EffectStat::TAX_MOD, 0.05), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "coinage") },
         std::vector<TechID>{},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::EARLY_BANKING, "ÔçÆÚÒøĞĞÒµ", "Economy",
+        TechID::EARLY_BANKING, "æ—©æœŸé“¶è¡Œä¸š", "Economy",
         std::vector<TechID>{TechID::COINAGE, TechID::WRITING}, TechEra::MEDIEVAL, 1.5,
         std::vector<Effect>{ Effect(EffectStat::GOLD_MOD, 0.05), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "banking") },
         std::vector<TechID>{},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::GUILD_SYSTEM, "ĞĞ»áÖÆ¶È", "Economy",
+        TechID::GUILD_SYSTEM, "è¡Œä¼šåˆ¶åº¦", "Economy",
         std::vector<TechID>{TechID::COINAGE}, TechEra::MEDIEVAL, 1.3,
         std::vector<Effect>{ Effect(EffectStat::BUILDING_COST_MOD, -0.05), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "guilds") },
         std::vector<TechID>{TechID::MERCANTILISM},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::CHARTER_COMPANY, "¹«Ë¾ÌØĞí×´", "Economy",
+        TechID::CHARTER_COMPANY, "å…¬å¸ç‰¹è®¸çŠ¶", "Economy",
         std::vector<TechID>{TechID::GUILD_SYSTEM, TechID::CARAVEL}, TechEra::RENAISSANCE, 1.6,
         std::vector<Effect>{ Effect(EffectStat::TRADE_MOD, 0.20), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "capitalism") },
         std::vector<TechID>{TechID::MERCANTILISM},
@@ -558,14 +558,14 @@ static void init_tech_pool() {
         std::vector<std::string>{"banking"}
     );
     globalTechPool.emplace_back(
-        TechID::MERCANTILISM, "ÖØÉÌÖ÷Òå", "Economy",
+        TechID::MERCANTILISM, "é‡å•†ä¸»ä¹‰", "Economy",
         std::vector<TechID>{TechID::CARAVEL, TechID::COINAGE}, TechEra::RENAISSANCE, 1.5,
         std::vector<Effect>{ Effect(EffectStat::TRADE_MOD, 0.10), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "mercantilism") },
         std::vector<TechID>{TechID::CHARTER_COMPANY, TechID::FREE_TRADE, TechID::GUILD_SYSTEM},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::FREE_TRADE, "×ÔÓÉÃ³Ò×", "Economy",
+        TechID::FREE_TRADE, "è‡ªç”±è´¸æ˜“", "Economy",
         std::vector<TechID>{TechID::CHARTER_COMPANY}, TechEra::RENAISSANCE, 1.5,
         std::vector<Effect>{ Effect(EffectStat::TRADE_MOD, 0.25), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "free_trade") },
         std::vector<TechID>{TechID::MERCANTILISM},
@@ -573,7 +573,7 @@ static void init_tech_pool() {
         std::vector<std::string>{"banking"}
     );
     globalTechPool.emplace_back(
-        TechID::ACCOUNTING, "»á¼ÆÑ§", "Economy",
+        TechID::ACCOUNTING, "ä¼šè®¡å­¦", "Economy",
         std::vector<TechID>{TechID::WRITING, TechID::MATHEMATICS}, TechEra::MEDIEVAL, 1.2,
         std::vector<Effect>{ Effect(EffectStat::TAX_MOD, 0.05), Effect(EffectStat::GOLD_MOD, 0.03) },
         std::vector<TechID>{},
@@ -581,52 +581,52 @@ static void init_tech_pool() {
     );
 
     // ========================================================================
-    // ÎÄ»¯Óë×Ú½Ì (Culture)
+    // æ–‡åŒ–ä¸å®—æ•™ (Culture)
     // ========================================================================
     globalTechPool.emplace_back(
-        TechID::TOTEMISM, "Í¼ÌÚ³ç°İ", "Culture",
+        TechID::TOTEMISM, "å›¾è…¾å´‡æ‹œ", "Culture",
         std::vector<TechID>{}, TechEra::ANCIENT, 1.1,
         std::vector<Effect>{ Effect(EffectStat::STABILITY, 2.0), Effect(EffectStat::CULTURE_CHANGE_MOD, 0.02) },
         std::vector<TechID>{},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::POLYTHEISM, "¶àÉñ½Ì", "Culture",
+        TechID::POLYTHEISM, "å¤šç¥æ•™", "Culture",
         std::vector<TechID>{TechID::PHILOSOPHY}, TechEra::CLASSICAL, 1.3,
         std::vector<Effect>{ Effect(EffectStat::CULTURE_CHANGE_MOD, 0.05), Effect(EffectStat::STABILITY, 2.0) },
         std::vector<TechID>{},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::MONOTHEISM, "Ò»Éñ½Ì", "Culture",
+        TechID::MONOTHEISM, "ä¸€ç¥æ•™", "Culture",
         std::vector<TechID>{TechID::POLYTHEISM}, TechEra::CLASSICAL, 1.4,
         std::vector<Effect>{ Effect(EffectStat::STABILITY, 5.0), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "organized_religion") },
         std::vector<TechID>{},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::SCRIPTURE, "×Ú½Ì¾­µä", "Culture",
+        TechID::SCRIPTURE, "å®—æ•™ç»å…¸", "Culture",
         std::vector<TechID>{TechID::MONOTHEISM, TechID::WRITING}, TechEra::MEDIEVAL, 1.3,
         std::vector<Effect>{ Effect(EffectStat::CULTURE_CHANGE_MOD, 0.05), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "scripture") },
         std::vector<TechID>{TechID::RENAISSANCE_HUMANISM},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::RENAISSANCE_HUMANISM, "ÎÄÒÕ¸´ĞËÈËÎÄÖ÷Òå", "Culture",
+        TechID::RENAISSANCE_HUMANISM, "æ–‡è‰ºå¤å…´äººæ–‡ä¸»ä¹‰", "Culture",
         std::vector<TechID>{TechID::PHILOSOPHY, TechID::ART_PATRONAGE}, TechEra::RENAISSANCE, 1.7,
         std::vector<Effect>{ Effect(EffectStat::RESEARCH_RATE_MOD, 0.20), Effect(EffectStat::STABILITY, 5.0), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "humanism") },
         std::vector<TechID>{TechID::SCRIPTURE},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::ART_PATRONAGE, "ÒÕÊõÔŞÖú", "Culture",
+        TechID::ART_PATRONAGE, "è‰ºæœ¯èµåŠ©", "Culture",
         std::vector<TechID>{TechID::COINAGE, TechID::EPIC_POETRY}, TechEra::MEDIEVAL, 1.2,
         std::vector<Effect>{ Effect(EffectStat::STABILITY, 3.0), Effect(EffectStat::CULTURE_CHANGE_MOD, 0.03) },
         std::vector<TechID>{},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::EPIC_POETRY, "Ê·Ê«Ê«¸è", "Culture",
+        TechID::EPIC_POETRY, "å²è¯—è¯—æ­Œ", "Culture",
         std::vector<TechID>{TechID::ORAL_TRADITION, TechID::WRITING}, TechEra::CLASSICAL, 1.1,
         std::vector<Effect>{ Effect(EffectStat::STABILITY, 2.0), Effect(EffectStat::CULTURE_CHANGE_MOD, 0.02) },
         std::vector<TechID>{},
@@ -634,66 +634,66 @@ static void init_tech_pool() {
     );
 
     // ========================================================================
-    // ÕşÖÎÓëÖÎÀí (Politics)
+    // æ”¿æ²»ä¸æ²»ç† (Politics)
     // ========================================================================
     globalTechPool.emplace_back(
-        TechID::TRIBAL_COUNCIL, "²¿ÂäÒéÊÂ", "Politics",
+        TechID::TRIBAL_COUNCIL, "éƒ¨è½è®®äº‹", "Politics",
         std::vector<TechID>{}, TechEra::ANCIENT, 1.1,
         std::vector<Effect>{ Effect(EffectStat::STABILITY, 2.0) },
         std::vector<TechID>{},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::CUSTOMARY_LAW, "Ï°¹ß·¨", "Politics",
+        TechID::CUSTOMARY_LAW, "ä¹ æƒ¯æ³•", "Politics",
         std::vector<TechID>{TechID::ORAL_TRADITION}, TechEra::CLASSICAL, 1.2,
         std::vector<Effect>{ Effect(EffectStat::STABILITY, 3.0) },
         std::vector<TechID>{},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::STATUTORY_LAW, "³ÉÎÄ·¨", "Politics",
+        TechID::STATUTORY_LAW, "æˆæ–‡æ³•", "Politics",
         std::vector<TechID>{TechID::CUSTOMARY_LAW, TechID::WRITING}, TechEra::CLASSICAL, 1.4,
         std::vector<Effect>{ Effect(EffectStat::STABILITY, 5.0), Effect(EffectStat::REBELLION_RISK_MOD, -0.05) },
         std::vector<TechID>{},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::BUREAUCRACY, "¹ÙÁÅÖÆ", "Politics",
+        TechID::BUREAUCRACY, "å®˜åƒšåˆ¶", "Politics",
         std::vector<TechID>{TechID::STATUTORY_LAW, TechID::EDUCATION}, TechEra::MEDIEVAL, 1.5,
         std::vector<Effect>{ Effect(EffectStat::TAX_MOD, 0.05), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "bureaucracy") },
         std::vector<TechID>{TechID::FEUDALISM},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::CENTRALIZATION, "ÖĞÑë¼¯È¨", "Politics",
+        TechID::CENTRALIZATION, "ä¸­å¤®é›†æƒ", "Politics",
         std::vector<TechID>{TechID::BUREAUCRACY}, TechEra::MEDIEVAL, 1.6,
         std::vector<Effect>{ Effect(EffectStat::TAX_MOD, 0.10), Effect(EffectStat::REBELLION_RISK_MOD, -0.05), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "centralized") },
         std::vector<TechID>{TechID::FEUDALISM},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::FEUDALISM, "·â½¨ÖÆ", "Politics",
+        TechID::FEUDALISM, "å°å»ºåˆ¶", "Politics",
         std::vector<TechID>{TechID::CAVALRY_TAMING, TechID::CUSTOMARY_LAW}, TechEra::MEDIEVAL, 1.5,
         std::vector<Effect>{ Effect(EffectStat::ARMY_MAINTENANCE_MOD, -0.20), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "feudal") },
         std::vector<TechID>{TechID::CENTRALIZATION, TechID::PROFESSIONAL_ARMY, TechID::BUREAUCRACY, TechID::IMPERIAL_ADMINISTRATION},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::REPUBLICANISM, "¹²ºÍÖ÷Òå", "Politics",
+        TechID::REPUBLICANISM, "å…±å’Œä¸»ä¹‰", "Politics",
         std::vector<TechID>{TechID::PHILOSOPHY, TechID::STATUTORY_LAW}, TechEra::RENAISSANCE, 1.6,
         std::vector<Effect>{ Effect(EffectStat::RESEARCH_RATE_MOD, 0.15), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "republic") },
         std::vector<TechID>{TechID::ABSOLUTISM, TechID::IMPERIAL_ADMINISTRATION},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::ABSOLUTISM, "¾ıÖ÷×¨ÖÆ", "Politics",
+        TechID::ABSOLUTISM, "å›ä¸»ä¸“åˆ¶", "Politics",
         std::vector<TechID>{TechID::CENTRALIZATION}, TechEra::RENAISSANCE, 1.5,
         std::vector<Effect>{ Effect(EffectStat::STABILITY, 5.0), Effect(EffectStat::MILITARY_POWER_MOD, 0.10), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "absolutism") },
         std::vector<TechID>{TechID::REPUBLICANISM, TechID::CONSTITUTIONALISM, TechID::DEMOCRACY},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::NATIONALISM, "Ãñ×åÖ÷Òå", "Politics",
+        TechID::NATIONALISM, "æ°‘æ—ä¸»ä¹‰", "Politics",
         std::vector<TechID>{TechID::EPIC_POETRY, TechID::STATUTORY_LAW}, TechEra::RENAISSANCE, 1.7,
         std::vector<Effect>{ Effect(EffectStat::STABILITY, 5.0), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "nationalism") },
         std::vector<TechID>{},
@@ -701,14 +701,14 @@ static void init_tech_pool() {
         std::vector<std::string>{"literate"}
     );
     globalTechPool.emplace_back(
-        TechID::CONSTITUTIONALISM, "ÏÜÕşÖ÷Òå", "Politics",
+        TechID::CONSTITUTIONALISM, "å®ªæ”¿ä¸»ä¹‰", "Politics",
         std::vector<TechID>{TechID::STATUTORY_LAW, TechID::PHILOSOPHY}, TechEra::RENAISSANCE, 1.6,
         std::vector<Effect>{ Effect(EffectStat::REBELLION_RISK_MOD, -0.10), Effect(EffectStat::STABILITY_REGEN_MOD, 0.20), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "constitutional") },
         std::vector<TechID>{TechID::ABSOLUTISM},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::DEMOCRACY, "ÃñÖ÷ÖÆ¶È", "Politics",
+        TechID::DEMOCRACY, "æ°‘ä¸»åˆ¶åº¦", "Politics",
         std::vector<TechID>{TechID::CONSTITUTIONALISM, TechID::REPUBLICANISM}, TechEra::RENAISSANCE, 1.8,
         std::vector<Effect>{ Effect(EffectStat::STABILITY_REGEN_MOD, 0.30), Effect(EffectStat::REBELLION_RISK_MOD, -0.15), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "democracy") },
         std::vector<TechID>{TechID::ABSOLUTISM},
@@ -716,7 +716,7 @@ static void init_tech_pool() {
         std::vector<std::string>{"humanism"}
     );
     globalTechPool.emplace_back(
-        TechID::IMPERIAL_ADMINISTRATION, "µÛ¹úĞĞÕş", "Politics",
+        TechID::IMPERIAL_ADMINISTRATION, "å¸å›½è¡Œæ”¿", "Politics",
         std::vector<TechID>{TechID::CENTRALIZATION, TechID::BUREAUCRACY}, TechEra::RENAISSANCE, 1.5,
         std::vector<Effect>{ Effect(EffectStat::TAX_MOD, 0.08), Effect(EffectStat::EXPANSION_COST_MOD, -0.15), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "imperial") },
         std::vector<TechID>{TechID::REPUBLICANISM, TechID::FEUDALISM},
@@ -725,24 +725,24 @@ static void init_tech_pool() {
     );
 
     // ========================================================================
-    // Ò½Ñ§ÓëÎÀÉú (Medicine)
+    // åŒ»å­¦ä¸å«ç”Ÿ (Medicine)
     // ========================================================================
     globalTechPool.emplace_back(
-        TechID::HERBALISM, "²İÒ©Ñ§", "Medicine",
+        TechID::HERBALISM, "è‰è¯å­¦", "Medicine",
         std::vector<TechID>{}, TechEra::CLASSICAL, 1.2,
         std::vector<Effect>{ Effect(EffectStat::GROWTH_MOD, 0.03), Effect(EffectStat::STABILITY, 1.0) },
         std::vector<TechID>{},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::PUBLIC_SANITATION, "¹«¹²ÎÀÉú", "Medicine",
+        TechID::PUBLIC_SANITATION, "å…¬å…±å«ç”Ÿ", "Medicine",
         std::vector<TechID>{TechID::HERBALISM, TechID::ARCH_STRUCTURE}, TechEra::MEDIEVAL, 1.4,
         std::vector<Effect>{ Effect(EffectStat::GROWTH_MOD, 0.08), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "sanitation") },
         std::vector<TechID>{},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::ANATOMY, "½âÆÊÑ§", "Medicine",
+        TechID::ANATOMY, "è§£å‰–å­¦", "Medicine",
         std::vector<TechID>{TechID::HERBALISM, TechID::RENAISSANCE_HUMANISM}, TechEra::RENAISSANCE, 1.5,
         std::vector<Effect>{ Effect(EffectStat::GROWTH_MOD, 0.10), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "anatomy") },
         std::vector<TechID>{},
@@ -750,21 +750,21 @@ static void init_tech_pool() {
         std::vector<std::string>{"sanitation"}
     );
     globalTechPool.emplace_back(
-        TechID::SURGERY, "Íâ¿ÆÊÖÊõ", "Medicine",
+        TechID::SURGERY, "å¤–ç§‘æ‰‹æœ¯", "Medicine",
         std::vector<TechID>{TechID::ANATOMY}, TechEra::RENAISSANCE, 1.4,
         std::vector<Effect>{ Effect(EffectStat::GROWTH_MOD, 0.05), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "surgery") },
         std::vector<TechID>{},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::EPIDEMIOLOGY, "Á÷ĞĞ²¡Ñ§", "Medicine",
+        TechID::EPIDEMIOLOGY, "æµè¡Œç—…å­¦", "Medicine",
         std::vector<TechID>{TechID::PUBLIC_SANITATION}, TechEra::RENAISSANCE, 1.3,
         std::vector<Effect>{ Effect(EffectStat::GROWTH_MOD, 0.05), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "epidemiology") },
         std::vector<TechID>{},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::PHARMACOPOEIA, "Ò©µä", "Medicine",
+        TechID::PHARMACOPOEIA, "è¯å…¸", "Medicine",
         std::vector<TechID>{TechID::HERBALISM, TechID::WRITING}, TechEra::MEDIEVAL, 1.2,
         std::vector<Effect>{ Effect(EffectStat::STABILITY, 2.0), Effect(EffectStat::GROWTH_MOD, 0.03) },
         std::vector<TechID>{},
@@ -772,17 +772,17 @@ static void init_tech_pool() {
     );
 
     // ========================================================================
-    // ²¹³äÓë½»²æ (Cross)
+    // è¡¥å……ä¸äº¤å‰ (Cross)
     // ========================================================================
     globalTechPool.emplace_back(
-        TechID::ALCHEMY, "Á¶½ğÊõ", "Industry",
+        TechID::ALCHEMY, "ç‚¼é‡‘æœ¯", "Industry",
         std::vector<TechID>{TechID::METALLURGY, TechID::PHILOSOPHY}, TechEra::MEDIEVAL, 1.3,
         std::vector<Effect>{ Effect(EffectStat::RESEARCH_RATE_MOD, 0.03), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "alchemy") },
         std::vector<TechID>{},
         false, -1
     );
     globalTechPool.emplace_back(
-        TechID::PRINTING_PRESS, "Ó¡Ë¢Êõ", "Culture",
+        TechID::PRINTING_PRESS, "å°åˆ·æœ¯", "Culture",
         std::vector<TechID>{TechID::WRITING, TechID::MACHINERY}, TechEra::RENAISSANCE, 1.6,
         std::vector<Effect>{ Effect(EffectStat::RESEARCH_RATE_MOD, 0.20), Effect(EffectStat::UNLOCK_FLAG, 0.0, 0, "self", 1.0, "printing") },
         std::vector<TechID>{},
@@ -790,199 +790,199 @@ static void init_tech_pool() {
         std::vector<std::string>{"logical_reasoning"}
     );
 
-    std::cout << "[INFO] ¿Æ¼¼Ê÷³õÊ¼»¯Íê³É£¬¹² " << globalTechPool.size() << " ¸ö¿Æ¼¼½Úµã¡£" << std::endl;
+    std::cout << "[INFO] ç§‘æŠ€æ ‘åˆå§‹åŒ–å®Œæˆï¼Œå…± " << globalTechPool.size() << " ä¸ªç§‘æŠ€èŠ‚ç‚¹ã€‚" << std::endl;
 }
 
 static void init_event_templates() {
     globalEventTemplates.clear();
 
-    // ==================== ¹úÄÚÏÔĞÔÊÂ¼ş ====================
-    // ÕşÖÎÀà
-    globalEventTemplates.emplace_back(1, "¹ó×åÄÚ¶·", EventType::POLITICAL, 0.008, "domestic",
+    // ==================== å›½å†…æ˜¾æ€§äº‹ä»¶ ====================
+    // æ”¿æ²»ç±»
+    globalEventTemplates.emplace_back(1, "è´µæ—å†…æ–—", EventType::POLITICAL, 0.008, "domestic",
                                       std::vector<Condition> {},
     std::vector<Effect> { {EffectStat::STABILITY, -8.0}, {EffectStat::GOLD, -30.0} },
-    true, false, "{kingdom} ±¬·¢¹ó×åÄÚ¶·£¬³¯ÌÃÏİÈë»ìÂÒ¡£");
-    globalEventTemplates.emplace_back(2, "¹úÍõ¸Ä¸ï", EventType::POLITICAL, 0.005, "domestic",
+    true, false, "{kingdom} çˆ†å‘è´µæ—å†…æ–—ï¼Œæœå ‚é™·å…¥æ··ä¹±ã€‚");
+    globalEventTemplates.emplace_back(2, "å›½ç‹æ”¹é©", EventType::POLITICAL, 0.005, "domestic",
     std::vector<Condition> { {ConditionStat::STABILITY, ">", 60.0} },
     std::vector<Effect> { {EffectStat::STABILITY, 5.0}, {EffectStat::TAX_MOD, 0.05} },
-    true, false, "{kingdom} µÄ¹úÍõÍÆĞĞ¸Ä¸ï£¬¹úÁ¦ÓĞËùÔöÇ¿¡£");
-    globalEventTemplates.emplace_back(3, "¹¬Í¢Õş±ä", EventType::POLITICAL, 0.003, "domestic",
+    true, false, "{kingdom} çš„å›½ç‹æ¨è¡Œæ”¹é©ï¼Œå›½åŠ›æœ‰æ‰€å¢å¼ºã€‚");
+    globalEventTemplates.emplace_back(3, "å®«å»·æ”¿å˜", EventType::POLITICAL, 0.003, "domestic",
     std::vector<Condition> { {ConditionStat::STABILITY, "<", 40.0} },
     std::vector<Effect> { {EffectStat::STABILITY, -15.0}, {EffectStat::ARMY, -10.0} },
-    true, false, "{kingdom} ·¢Éú¹¬Í¢Õş±ä£¬ÍõÎ»Ò×Ö÷¡£");
-    globalEventTemplates.emplace_back(4, "µØ·½×ÔÖÎ", EventType::POLITICAL, 0.006, "domestic",
+    true, false, "{kingdom} å‘ç”Ÿå®«å»·æ”¿å˜ï¼Œç‹ä½æ˜“ä¸»ã€‚");
+    globalEventTemplates.emplace_back(4, "åœ°æ–¹è‡ªæ²»", EventType::POLITICAL, 0.006, "domestic",
     std::vector<Condition> { {ConditionStat::STABILITY, "<", 50.0} },
     std::vector<Effect> { {EffectStat::STABILITY, -5.0}, {EffectStat::REBELLION_RISK_MOD, 0.1} },
-    true, false, "{kingdom} µÄµØ·½¹ó×åÒªÇó¸ü¶à×ÔÖÎÈ¨¡£");
+    true, false, "{kingdom} çš„åœ°æ–¹è´µæ—è¦æ±‚æ›´å¤šè‡ªæ²»æƒã€‚");
 
-    // ¾­¼ÃÀà
-    globalEventTemplates.emplace_back(5, "Ã³Ò×·±ÈÙ", EventType::ECONOMIC, 0.01, "domestic",
+    // ç»æµç±»
+    globalEventTemplates.emplace_back(5, "è´¸æ˜“ç¹è£", EventType::ECONOMIC, 0.01, "domestic",
     std::vector<Condition> { {ConditionStat::GOLD, ">", 100.0} },
     std::vector<Effect> { {EffectStat::GOLD, 80.0} },
-    true, false, "{kingdom} Ã³Ò×·±ÈÙ£¬¹ú¿â³äÓ¯¡£");
-    globalEventTemplates.emplace_back(6, "ÉÌÈË¾èÏ×", EventType::ECONOMIC, 0.008, "domestic",
+    true, false, "{kingdom} è´¸æ˜“ç¹è£ï¼Œå›½åº“å……ç›ˆã€‚");
+    globalEventTemplates.emplace_back(6, "å•†äººæçŒ®", EventType::ECONOMIC, 0.008, "domestic",
                                       std::vector<Condition> {},
     std::vector<Effect> { {EffectStat::GOLD, 40.0}, {EffectStat::STABILITY, 2.0} },
-    true, false, "{kingdom} µÄÉÌÈËÏòÍõ¹ú¾èÏ×¾Ş¿î¡£");
-    globalEventTemplates.emplace_back(7, "³æº¦", EventType::ECONOMIC, 0.006, "domestic",
+    true, false, "{kingdom} çš„å•†äººå‘ç‹å›½æçŒ®å·¨æ¬¾ã€‚");
+    globalEventTemplates.emplace_back(7, "è™«å®³", EventType::ECONOMIC, 0.006, "domestic",
     std::vector<Condition> { {ConditionStat::FOOD_PER_POP, "<", 1.2} },
     std::vector<Effect> { {EffectStat::FOOD, -60.0} },
-    true, false, "{kingdom} ÔâÓö´ó¹æÄ£³æº¦£¬Á¸Ê³Ç¸ÊÕ¡£");
-    globalEventTemplates.emplace_back(8, "¾­¼ÃÎ£»ú", EventType::ECONOMIC, 0.004, "domestic",
+    true, false, "{kingdom} é­é‡å¤§è§„æ¨¡è™«å®³ï¼Œç²®é£Ÿæ­‰æ”¶ã€‚");
+    globalEventTemplates.emplace_back(8, "ç»æµå±æœº", EventType::ECONOMIC, 0.004, "domestic",
     std::vector<Condition> { {ConditionStat::GOLD, "<", 200.0} },
     std::vector<Effect> { {EffectStat::GOLD, -100.0}, {EffectStat::STABILITY, -10.0} },
-    true, false, "{kingdom} ÏİÈë¾­¼ÃÎ£»ú£¬ÃñÉúµò±Ö¡£");
-    globalEventTemplates.emplace_back(9, "´ó·áÊÕ", EventType::ECONOMIC, 0.012, "domestic",
+    true, false, "{kingdom} é™·å…¥ç»æµå±æœºï¼Œæ°‘ç”Ÿå‡‹æ•ã€‚");
+    globalEventTemplates.emplace_back(9, "å¤§ä¸°æ”¶", EventType::ECONOMIC, 0.012, "domestic",
                                       std::vector<Condition> {},
     std::vector<Effect> { {EffectStat::FOOD, 100.0}, {EffectStat::STABILITY, 5.0} },
-    true, false, "{kingdom} Ó­À´Ç°ËùÎ´ÓĞµÄ´ó·áÊÕ¡£");
+    true, false, "{kingdom} è¿æ¥å‰æ‰€æœªæœ‰çš„å¤§ä¸°æ”¶ã€‚");
 
-    // Éç»áÀà
-    globalEventTemplates.emplace_back(10, "Å©ÃñÇëÔ¸", EventType::SOCIAL, 0.01, "domestic",
+    // ç¤¾ä¼šç±»
+    globalEventTemplates.emplace_back(10, "å†œæ°‘è¯·æ„¿", EventType::SOCIAL, 0.01, "domestic",
     std::vector<Condition> { {ConditionStat::TAX_RATE, ">", 0.3} },
     std::vector<Effect> { {EffectStat::STABILITY, -5.0} },
-    true, false, "{kingdom} Å©ÃñÇëÔ¸¼õË°£¬·ñÔò½«±©¶¯¡£");
-    globalEventTemplates.emplace_back(11, "ÉÌÈËÇëÔ¸¼õË°", EventType::SOCIAL, 0.008, "domestic",
+    true, false, "{kingdom} å†œæ°‘è¯·æ„¿å‡ç¨ï¼Œå¦åˆ™å°†æš´åŠ¨ã€‚");
+    globalEventTemplates.emplace_back(11, "å•†äººè¯·æ„¿å‡ç¨", EventType::SOCIAL, 0.008, "domestic",
     std::vector<Condition> { {ConditionStat::TAX_RATE, ">", 0.25} },
     std::vector<Effect> { {EffectStat::STABILITY, -3.0} },
-    true, false, "{kingdom} ÉÌÈËÍÅÌåÇëÇó½µµÍË°ÂÊ¡£");
-    globalEventTemplates.emplace_back(12, "Ãñ¼ä½¨ÉñÃí", EventType::SOCIAL, 0.006, "domestic",
+    true, false, "{kingdom} å•†äººå›¢ä½“è¯·æ±‚é™ä½ç¨ç‡ã€‚");
+    globalEventTemplates.emplace_back(12, "æ°‘é—´å»ºç¥åº™", EventType::SOCIAL, 0.006, "domestic",
     std::vector<Condition> { {ConditionStat::STABILITY, ">", 50.0} },
     std::vector<Effect> { {EffectStat::STABILITY, 3.0} },
-    true, false, "{kingdom} Ãñ¼ä×Ô·¢ĞŞ½¨ÉñÃí£¬ĞÅÑö¸ü¼Óò¯³Ï¡£");
-    globalEventTemplates.emplace_back(13, "Ò½Ôº¾ÈÖÎ", EventType::SOCIAL, 0.005, "domestic",
+    true, false, "{kingdom} æ°‘é—´è‡ªå‘ä¿®å»ºç¥åº™ï¼Œä¿¡ä»°æ›´åŠ è™”è¯šã€‚");
+    globalEventTemplates.emplace_back(13, "åŒ»é™¢æ•‘æ²»", EventType::SOCIAL, 0.005, "domestic",
     std::vector<Condition> { {ConditionStat::POPULATION, ">", 500.0} },
     std::vector<Effect> { {EffectStat::POPULATION, 0.01}, {EffectStat::STABILITY, 2.0} },
-    true, false, "{kingdom} Ò½Ôº¾ÈÖÎÁËĞí¶à²¡»¼£¬ÈË¿ÚÔö³¤¡£");
+    true, false, "{kingdom} åŒ»é™¢æ•‘æ²»äº†è®¸å¤šç—…æ‚£ï¼Œäººå£å¢é•¿ã€‚");
 
-    // ==================== ÒşĞÔÊÂ¼ş£¨²»¼ÇÂ¼£© ====================
-    // Å©Òµ
-    globalEventTemplates.emplace_back(100, "ÍÁÈÀ×ÔÈ»¸ÄÁ¼", EventType::ECONOMIC, 0.02, "hidden",
+    // ==================== éšæ€§äº‹ä»¶ï¼ˆä¸è®°å½•ï¼‰ ====================
+    // å†œä¸š
+    globalEventTemplates.emplace_back(100, "åœŸå£¤è‡ªç„¶æ”¹è‰¯", EventType::ECONOMIC, 0.02, "hidden",
                                       std::vector<Condition> {},
     std::vector<Effect> { {EffectStat::FOOD_MOD, 0.02} },
     false, false, "");
-    globalEventTemplates.emplace_back(101, "ÃØÃÜ¹à¸È", EventType::ECONOMIC, 0.015, "hidden",
+    globalEventTemplates.emplace_back(101, "ç§˜å¯†çŒæº‰", EventType::ECONOMIC, 0.015, "hidden",
                                       std::vector<Condition> {},
     std::vector<Effect> { {EffectStat::FOOD_MOD, 0.05} },
     false, false, "");
-    globalEventTemplates.emplace_back(102, "ÁÔÈË·áÊÕ", EventType::ECONOMIC, 0.02, "hidden",
+    globalEventTemplates.emplace_back(102, "çŒäººä¸°æ”¶", EventType::ECONOMIC, 0.02, "hidden",
                                       std::vector<Condition> {},
     std::vector<Effect> { {EffectStat::FOOD, 20.0} },
     false, false, "");
-    globalEventTemplates.emplace_back(103, "×÷Îï²¡º¦", EventType::ECONOMIC, 0.01, "hidden",
+    globalEventTemplates.emplace_back(103, "ä½œç‰©ç—…å®³", EventType::ECONOMIC, 0.01, "hidden",
                                       std::vector<Condition> {},
     std::vector<Effect> { {EffectStat::FOOD, -30.0} },
     false, false, "");
 
-    // ¾­¼Ã
-    globalEventTemplates.emplace_back(104, "ºÚÊĞ½»Ò×", EventType::ECONOMIC, 0.02, "hidden",
+    // ç»æµ
+    globalEventTemplates.emplace_back(104, "é»‘å¸‚äº¤æ˜“", EventType::ECONOMIC, 0.02, "hidden",
                                       std::vector<Condition> {},
     std::vector<Effect> { {EffectStat::GOLD, 15.0}, {EffectStat::STABILITY, -2.0} },
     false, false, "");
-    globalEventTemplates.emplace_back(105, "×ÊÔ´ÀË·Ñ", EventType::ECONOMIC, 0.015, "hidden",
+    globalEventTemplates.emplace_back(105, "èµ„æºæµªè´¹", EventType::ECONOMIC, 0.015, "hidden",
                                       std::vector<Condition> {},
     std::vector<Effect> { {EffectStat::GOLD, -20.0} },
     false, false, "");
-    globalEventTemplates.emplace_back(106, "Ë°ÊÕµ÷Õû", EventType::ECONOMIC, 0.02, "hidden",
+    globalEventTemplates.emplace_back(106, "ç¨æ”¶è°ƒæ•´", EventType::ECONOMIC, 0.02, "hidden",
                                       std::vector<Condition> {},
     std::vector<Effect> { {EffectStat::TAX_MOD, 0.02} },
     false, false, "");
 
-    // ¾üÊÂ
-    globalEventTemplates.emplace_back(107, "±ß¾³Ñ²Âß¼ÓÇ¿", EventType::WAR, 0.02, "hidden",
+    // å†›äº‹
+    globalEventTemplates.emplace_back(107, "è¾¹å¢ƒå·¡é€»åŠ å¼º", EventType::WAR, 0.02, "hidden",
                                       std::vector<Condition> {},
     std::vector<Effect> { {EffectStat::DEFENSE_BONUS, 0.05} },
     false, false, "");
-    globalEventTemplates.emplace_back(108, "Ê¿±øÌÓÒÛ", EventType::WAR, 0.015, "hidden",
+    globalEventTemplates.emplace_back(108, "å£«å…µé€ƒå½¹", EventType::WAR, 0.015, "hidden",
                                       std::vector<Condition> {},
     std::vector<Effect> { {EffectStat::ARMY, -5.0} },
     false, false, "");
-    globalEventTemplates.emplace_back(109, "ÎäÆ÷¸Ä½ø", EventType::WAR, 0.01, "hidden",
+    globalEventTemplates.emplace_back(109, "æ­¦å™¨æ”¹è¿›", EventType::WAR, 0.01, "hidden",
                                       std::vector<Condition> {},
     std::vector<Effect> { {EffectStat::MILITARY_POWER_MOD, 0.03} },
     false, false, "");
 
-    // ¿Æ¼¼
-    globalEventTemplates.emplace_back(110, "ÒâÍâ·¢ÏÖ", EventType::TECHNOLOGICAL, 0.02, "hidden",
+    // ç§‘æŠ€
+    globalEventTemplates.emplace_back(110, "æ„å¤–å‘ç°", EventType::TECHNOLOGICAL, 0.02, "hidden",
                                       std::vector<Condition> {},
     std::vector<Effect> { {EffectStat::RESEARCH_POINTS, 0.02} },
     false, false, "");
-    globalEventTemplates.emplace_back(111, "Ñ§ÕßÕùÂÛ", EventType::TECHNOLOGICAL, 0.015, "hidden",
+    globalEventTemplates.emplace_back(111, "å­¦è€…äº‰è®º", EventType::TECHNOLOGICAL, 0.015, "hidden",
                                       std::vector<Condition> {},
     std::vector<Effect> { {EffectStat::RESEARCH_POINTS, -0.01} },
     false, false, "");
 
-    // ÎÄ»¯
-    globalEventTemplates.emplace_back(112, "Ãñ¼äÒÕÊõ·±ÈÙ", EventType::CULTURAL, 0.02, "hidden",
+    // æ–‡åŒ–
+    globalEventTemplates.emplace_back(112, "æ°‘é—´è‰ºæœ¯ç¹è£", EventType::CULTURAL, 0.02, "hidden",
                                       std::vector<Condition> {},
     std::vector<Effect> { {EffectStat::STABILITY, 2.0} },
     false, false, "");
-    globalEventTemplates.emplace_back(113, "´«Í³½ÚÈÕ", EventType::CULTURAL, 0.03, "hidden",
+    globalEventTemplates.emplace_back(113, "ä¼ ç»ŸèŠ‚æ—¥", EventType::CULTURAL, 0.03, "hidden",
                                       std::vector<Condition> {},
     std::vector<Effect> { {EffectStat::STABILITY, 3.0} },
     false, false, "");
 
-    // ÈË¿Ú
-    globalEventTemplates.emplace_back(114, "Ó¤¶ù³±", EventType::SOCIAL, 0.02, "hidden",
+    // äººå£
+    globalEventTemplates.emplace_back(114, "å©´å„¿æ½®", EventType::SOCIAL, 0.02, "hidden",
                                       std::vector<Condition> {},
     std::vector<Effect> { {EffectStat::POPULATION, 0.03} },
     false, false, "");
-    globalEventTemplates.emplace_back(115, "ÎÁÒßÃçÍ·", EventType::SOCIAL, 0.01, "hidden",
+    globalEventTemplates.emplace_back(115, "ç˜Ÿç–«è‹—å¤´", EventType::SOCIAL, 0.01, "hidden",
                                       std::vector<Condition> {},
     std::vector<Effect> { {EffectStat::POPULATION, -0.02} },
     false, false, "");
 
-    // »·¾³
-    globalEventTemplates.emplace_back(116, "ºÓÁ÷¸ÄµÀ", EventType::DISASTER, 0.005, "hidden",
+    // ç¯å¢ƒ
+    globalEventTemplates.emplace_back(116, "æ²³æµæ”¹é“", EventType::DISASTER, 0.005, "hidden",
                                       std::vector<Condition> {},
     std::vector<Effect> { {EffectStat::FOOD, -20.0} },
     false, false, "");
-    globalEventTemplates.emplace_back(117, "É­ÁÖ»Ö¸´", EventType::DISASTER, 0.01, "hidden",
+    globalEventTemplates.emplace_back(117, "æ£®æ—æ¢å¤", EventType::DISASTER, 0.01, "hidden",
                                       std::vector<Condition> {},
     std::vector<Effect> { {EffectStat::FOOD_MOD, 0.02} },
     false, false, "");
 
-    // ==================== ×ÔÈ»ÔÖº¦£¨ÏÔĞÔ£© ====================
-    globalEventTemplates.emplace_back(200, "»ğÉ½±¬·¢", EventType::DISASTER, 0.001, "domestic",
+    // ==================== è‡ªç„¶ç¾å®³ï¼ˆæ˜¾æ€§ï¼‰ ====================
+    globalEventTemplates.emplace_back(200, "ç«å±±çˆ†å‘", EventType::DISASTER, 0.001, "domestic",
                                       std::vector<Condition> {},
     std::vector<Effect> { {EffectStat::STABILITY, -20.0}, {EffectStat::ARMY, -15.0},
         {EffectStat::POPULATION, -0.1}, {EffectStat::GOLD, -100.0}
     },
-    true, false, "{kingdom} ·¢Éú»ğÉ½±¬·¢£¬Ôì³É¾Ş´óÔÖÄÑ£¡");
-    globalEventTemplates.emplace_back(201, "µØÕğ", EventType::DISASTER, 0.002, "domestic",
+    true, false, "{kingdom} å‘ç”Ÿç«å±±çˆ†å‘ï¼Œé€ æˆå·¨å¤§ç¾éš¾ï¼");
+    globalEventTemplates.emplace_back(201, "åœ°éœ‡", EventType::DISASTER, 0.002, "domestic",
                                       std::vector<Condition> {},
     std::vector<Effect> { {EffectStat::STABILITY, -15.0}, {EffectStat::GOLD, -80.0},
         {EffectStat::POPULATION, -0.05}
     },
-    true, false, "{kingdom} ÔâÓöÇ¿ÁÒµØÕğ£¬·¿Îİµ¹Ëú¡£");
-    globalEventTemplates.emplace_back(202, "ºéË®", EventType::DISASTER, 0.003, "domestic",
+    true, false, "{kingdom} é­é‡å¼ºçƒˆåœ°éœ‡ï¼Œæˆ¿å±‹å€’å¡Œã€‚");
+    globalEventTemplates.emplace_back(202, "æ´ªæ°´", EventType::DISASTER, 0.003, "domestic",
                                       std::vector<Condition> {},
     std::vector<Effect> { {EffectStat::FOOD, -50.0}, {EffectStat::STABILITY, -10.0},
         {EffectStat::POPULATION, -0.03}
     },
-    true, false, "{kingdom} ºéË®·ºÀÄ£¬Å©Ìï±»ÑÍ¡£");
-    globalEventTemplates.emplace_back(203, "¸Éºµ", EventType::DISASTER, 0.004, "domestic",
+    true, false, "{kingdom} æ´ªæ°´æ³›æ»¥ï¼Œå†œç”°è¢«æ·¹ã€‚");
+    globalEventTemplates.emplace_back(203, "å¹²æ—±", EventType::DISASTER, 0.004, "domestic",
                                       std::vector<Condition> {},
     std::vector<Effect> { {EffectStat::FOOD, -80.0}, {EffectStat::STABILITY, -12.0} },
-    true, false, "{kingdom} ³¤ÆÚ¸Éºµ£¬×¯¼Ú¿İËÀ¡£");
-    globalEventTemplates.emplace_back(204, "ÎÁÒß", EventType::DISASTER, 0.002, "domestic",
+    true, false, "{kingdom} é•¿æœŸå¹²æ—±ï¼Œåº„ç¨¼æ¯æ­»ã€‚");
+    globalEventTemplates.emplace_back(204, "ç˜Ÿç–«", EventType::DISASTER, 0.002, "domestic",
                                       std::vector<Condition> {},
     std::vector<Effect> { {EffectStat::POPULATION, -0.15}, {EffectStat::STABILITY, -15.0} },
-    true, false, "{kingdom} ±¬·¢ÎÁÒß£¬ÈË¿ÚÈñ¼õ¡£");
-    globalEventTemplates.emplace_back(205, "±©·çÑ©", EventType::DISASTER, 0.002, "domestic",
+    true, false, "{kingdom} çˆ†å‘ç˜Ÿç–«ï¼Œäººå£é”å‡ã€‚");
+    globalEventTemplates.emplace_back(205, "æš´é£é›ª", EventType::DISASTER, 0.002, "domestic",
                                       std::vector<Condition> {},
     std::vector<Effect> { {EffectStat::FOOD, -30.0}, {EffectStat::STABILITY, -8.0} },
-    true, false, "{kingdom} ÔâÓöº±¼û±©·çÑ©£¬½»Í¨ÖĞ¶Ï¡£");
+    true, false, "{kingdom} é­é‡ç½•è§æš´é£é›ªï¼Œäº¤é€šä¸­æ–­ã€‚");
 }
 
 void init_global_events(GameContext& ctx) {
     globalGlobalEvents.clear();
 
-    // 1. ºÚËÀ²¡´óÎÁÒß
-    // Ìõ¼ş£ºÖÁÉÙ´æÔÚ 5 ¸öÍõ¹ú£¬È«ÇòÆ½¾ùÈË¿Ú > 200£¬ÊÀ½ç×Ü»ØºÏ > 100£¬ÇÒÖÁÉÙÒ»¸öÍõ¹úÎÈ¶¨¶È < 40
+    // 1. é»‘æ­»ç—…å¤§ç˜Ÿç–«
+    // æ¡ä»¶ï¼šè‡³å°‘å­˜åœ¨ 5 ä¸ªç‹å›½ï¼Œå…¨çƒå¹³å‡äººå£ > 200ï¼Œä¸–ç•Œæ€»å›åˆ > 100ï¼Œä¸”è‡³å°‘ä¸€ä¸ªç‹å›½ç¨³å®šåº¦ < 40
     globalGlobalEvents.emplace_back(
-        1001, "ºÚËÀ²¡´óÎÁÒß",
-        "Ò»³¡ÖÂÃüµÄÎÁÒßÏ¯¾íÈ«Çò£¬¸÷¹úÈË¿ÚÈñ¼õ£¬¾­¼Ã±ÀÀ£¡£",
+        1001, "é»‘æ­»ç—…å¤§ç˜Ÿç–«",
+        "ä¸€åœºè‡´å‘½çš„ç˜Ÿç–«å¸­å·å…¨çƒï¼Œå„å›½äººå£é”å‡ï¼Œç»æµå´©æºƒã€‚",
         [&](const std::vector<Kingdom>& kingdoms, const WorldData& world, int turn) -> bool {
             if (turn < 100) return false;
             int alive = 0;
@@ -1001,20 +1001,20 @@ void init_global_events(GameContext& ctx) {
             return true;
         },
         std::vector<Effect>{
-            {EffectStat::POPULATION, -0.15},   // ÈË¿Ú¼õÉÙ15%
+            {EffectStat::POPULATION, -0.15},   // äººå£å‡å°‘15%
             {EffectStat::GOLD, -200.0},
             {EffectStat::STABILITY, -15.0},
             {EffectStat::FOOD, -100.0}
         },
-        100,   // È«¾ÖÀäÈ´100»ØºÏ
-        true  // ½ö´¥·¢Ò»´Î
+        100,   // å…¨å±€å†·å´100å›åˆ
+        true  // ä»…è§¦å‘ä¸€æ¬¡
     );
 
-    // 2. »Æ½ğÊ±´ú
-    // Ìõ¼ş£º´æÔÚÖÁÉÙ3¸öÍõ¹ú£¬È«ÇòÆ½¾ù¿Æ¼¼ > 5£¬Æ½¾ùÎÈ¶¨¶È > 70£¬ÇÒÖÁÉÙÒ»¸öÍõ¹úÎÄÃ÷µÈ¼¶ >= 5
+    // 2. é»„é‡‘æ—¶ä»£
+    // æ¡ä»¶ï¼šå­˜åœ¨è‡³å°‘3ä¸ªç‹å›½ï¼Œå…¨çƒå¹³å‡ç§‘æŠ€ > 5ï¼Œå¹³å‡ç¨³å®šåº¦ > 70ï¼Œä¸”è‡³å°‘ä¸€ä¸ªç‹å›½æ–‡æ˜ç­‰çº§ >= 5
     globalGlobalEvents.emplace_back(
-        1002, "È«Çò»Æ½ğÊ±´ú",
-        "ÊÀ½ç½øÈëÇ°ËùÎ´ÓĞµÄ·±ÈÙÊ±ÆÚ£¬¿Æ¼¼¡¢ÎÄ»¯¡¢¾­¼ÃÈ«ÃæÌÚ·É¡£",
+        1002, "å…¨çƒé»„é‡‘æ—¶ä»£",
+        "ä¸–ç•Œè¿›å…¥å‰æ‰€æœªæœ‰çš„ç¹è£æ—¶æœŸï¼Œç§‘æŠ€ã€æ–‡åŒ–ã€ç»æµå…¨é¢è…¾é£ã€‚",
         [&](const std::vector<Kingdom>& kingdoms, const WorldData& world, int turn) -> bool {
             if (turn < 50) return false;
             int alive = 0;
@@ -1044,11 +1044,11 @@ void init_global_events(GameContext& ctx) {
         true
     );
 
-    // 3. ÊÀ½çÕ½ÕùÀË³±
-    // Ìõ¼ş£º´æÔÚÖÁÉÙ4¸öÍõ¹ú£¬ÖÁÉÙÓĞÁ½¶ÔÕ½Õù£¬ÇÒ×ÜÕ½ÕùÊı >= 3£¬Æ½¾ùÎÈ¶¨¶È < 50
+    // 3. ä¸–ç•Œæˆ˜äº‰æµªæ½®
+    // æ¡ä»¶ï¼šå­˜åœ¨è‡³å°‘4ä¸ªç‹å›½ï¼Œè‡³å°‘æœ‰ä¸¤å¯¹æˆ˜äº‰ï¼Œä¸”æ€»æˆ˜äº‰æ•° >= 3ï¼Œå¹³å‡ç¨³å®šåº¦ < 50
     globalGlobalEvents.emplace_back(
-        1003, "ÊÀ½çÕ½ÕùÀË³±",
-        "¶à¹úÏİÈëÕ½ÕùÄàÌ¶£¬È«ÇòÏİÈë¶¯µ´¡£",
+        1003, "ä¸–ç•Œæˆ˜äº‰æµªæ½®",
+        "å¤šå›½é™·å…¥æˆ˜äº‰æ³¥æ½­ï¼Œå…¨çƒé™·å…¥åŠ¨è¡ã€‚",
         [&](const std::vector<Kingdom>& kingdoms, const WorldData& world, int turn) -> bool {
             if (turn < 30) return false;
             WarQueryAdapter war(ctx);
@@ -1079,11 +1079,11 @@ void init_global_events(GameContext& ctx) {
         true
     );
 
-    // 4. ´ó¹æÄ£ÒÆÃñ³±
-    // Ìõ¼ş£ºÖÁÉÙÓĞ 3 ¸öÍõ¹ú£¬ÆäÖĞÒ»¸öÁìÍÁ¹ı´ó£¨>300¸ñ£©ÇÒÈË¿ÚÃÜ¶ÈµÍ£¨<0.5ÈË/¸ñ£©£¬ÁíÒ»¸öÈË¿ÚÃÜ¶È¸ß£¨>2ÈË/¸ñ£©
+    // 4. å¤§è§„æ¨¡ç§»æ°‘æ½®
+    // æ¡ä»¶ï¼šè‡³å°‘æœ‰ 3 ä¸ªç‹å›½ï¼Œå…¶ä¸­ä¸€ä¸ªé¢†åœŸè¿‡å¤§ï¼ˆ>300æ ¼ï¼‰ä¸”äººå£å¯†åº¦ä½ï¼ˆ<0.5äºº/æ ¼ï¼‰ï¼Œå¦ä¸€ä¸ªäººå£å¯†åº¦é«˜ï¼ˆ>2äºº/æ ¼ï¼‰
     globalGlobalEvents.emplace_back(
-        1005, "´ó¹æÄ£ÒÆÃñ³±",
-        "ÈË¿Ú´ÓÓµ¼·µØÇøÓ¿ÏòµØ¹ãÈËÏ¡Ö®µØ£¬¸Ä±äÊÀ½çÈË¿Ú·Ö²¼¡£",
+        1005, "å¤§è§„æ¨¡ç§»æ°‘æ½®",
+        "äººå£ä»æ‹¥æŒ¤åœ°åŒºæ¶Œå‘åœ°å¹¿äººç¨€ä¹‹åœ°ï¼Œæ”¹å˜ä¸–ç•Œäººå£åˆ†å¸ƒã€‚",
         [&](const std::vector<Kingdom>& kingdoms, const WorldData& world, int turn) -> bool {
             if (turn < 60) return false;
             int alive = 0;
@@ -1103,7 +1103,7 @@ void init_global_events(GameContext& ctx) {
             return true;
         },
         std::vector<Effect>{
-            {EffectStat::POPULATION, 0.05},   // Ã¿¸öÍõ¹úÈË¿ÚÔö³¤5%
+            {EffectStat::POPULATION, 0.05},   // æ¯ä¸ªç‹å›½äººå£å¢é•¿5%
             {EffectStat::STABILITY, -5.0},
             {EffectStat::FOOD, -30.0}
         },
@@ -1113,21 +1113,21 @@ void init_global_events(GameContext& ctx) {
 }
 
 extern const std::vector<std::string> HUMAN_NAMES = {
-    "°¢¶û¸¥À×µÂ", "°®µÂ»ª", "ÍşÁ®", "ºàÀû", "Àí²éµÂ", "ÂŞ²®ÌØ", "ÍşÁ®Ã÷ÄÈ", "ÒÁÉ¯±´À­",
-    "ÇÇÖÎ", "²éÀí", "·ÆÀûÆÕ", "Â·Ò×", "¸¥ÀÊÎ÷Ë¹", "Ô¼º²", "ÍĞÂíË¹", "Õ²Ä·Ë¹",
-    "ÂêÀö", "°²Äİ", "¿­ÉªÁÕ", "ÒÁÀöÉ¯°×", "Î¬¶àÀûÑÇ", "ÑÇÉª", "°£µÂÃÉ", "°ÂÀû¸¥"
+    "é˜¿å°”å¼—é›·å¾·", "çˆ±å¾·å", "å¨å»‰", "äº¨åˆ©", "ç†æŸ¥å¾·", "ç½—ä¼¯ç‰¹", "å¨å»‰æ˜å¨œ", "ä¼Šèè´æ‹‰",
+    "ä¹”æ²»", "æŸ¥ç†", "è²åˆ©æ™®", "è·¯æ˜“", "å¼—æœ—è¥¿æ–¯", "çº¦ç¿°", "æ‰˜é©¬æ–¯", "è©¹å§†æ–¯",
+    "ç›ä¸½", "å®‰å¦®", "å‡¯ç‘Ÿç³", "ä¼Šä¸½èç™½", "ç»´å¤šåˆ©äºš", "äºšç‘Ÿ", "åŸƒå¾·è’™", "å¥¥åˆ©å¼—"
 };
 
-// ³ÆºÅ/ĞÕÊÏ£¨ÓÃÓÚ×éºÏ£©
+// ç§°å·/å§“æ°ï¼ˆç”¨äºç»„åˆï¼‰
 extern const std::vector<std::string> KING_TITLES = {
-    "´óµÛ", "Õ÷·şÕß", "ÖÇÕß", "¹«ÕıÕß", "ÓÂÕß", "ÌúÍó", "ÈÊÍõ", "ĞÛÊ¨",
-    "Ó¥ÑÛ", "Ê¥Íõ", "´ó¹«", "ÔªË§", "Á¶½ğÊõÊ¦", "ÁúÒá", "ĞÇĞĞÕß", "°µÓ°",
-    "ÒøÊÖ", "½ğ××", "ËªÀÇ", "Ñ×ĞÄ", "·çĞĞÕß", "É½ÁëÖ®Íõ"
+    "å¤§å¸", "å¾æœè€…", "æ™ºè€…", "å…¬æ­£è€…", "å‹‡è€…", "é“è…•", "ä»ç‹", "é›„ç‹®",
+    "é¹°çœ¼", "åœ£ç‹", "å¤§å…¬", "å…ƒå¸…", "ç‚¼é‡‘æœ¯å¸ˆ", "é¾™è£”", "æ˜Ÿè¡Œè€…", "æš—å½±",
+    "é“¶æ‰‹", "é‡‘é¬ƒ", "éœœç‹¼", "ç‚å¿ƒ", "é£è¡Œè€…", "å±±å²­ä¹‹ç‹"
 };
 
 extern const std::vector<std::string> COMMANDER_TITLES = {
-    "½«¾ü", "Í³Áì", "ÓÂÊ¿", "ÁìÖ÷", "¶Ó³¤", "ÌúÎÀ", "ÏÈ·æ", "Í³Ë§",
-    "ÔªË§", "ÆïÊ¿", "½£Ê¥", "åóÊÖ", "Æï±ø", "ÉäÊÖ", "ÆìÊÖ", "Õ½¸è"
+    "å°†å†›", "ç»Ÿé¢†", "å‹‡å£«", "é¢†ä¸»", "é˜Ÿé•¿", "é“å«", "å…ˆé”‹", "ç»Ÿå¸…",
+    "å…ƒå¸…", "éª‘å£«", "å‰‘åœ£", "å¼©æ‰‹", "éª‘å…µ", "å°„æ‰‹", "æ——æ‰‹", "æˆ˜æ­Œ"
 };
 
 void init_data_registry() {

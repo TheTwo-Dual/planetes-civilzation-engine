@@ -1,6 +1,6 @@
 // ============================================================
-// WorldData.h - 世界地图数据
-// 拆分自文明模拟器 2.0.0（C++14），零逻辑变更
+// WorldData.h - 涓栫晫鍦板浘鏁版嵁
+// 鎷嗗垎鑷枃鏄庢ā鎷熷櫒 2.0.0锛圕++14锛夛紝闆堕�昏緫鍙樻洿
 // ============================================================
 #ifndef CIVILIZATION_WORLDDATA_H
 #define CIVILIZATION_WORLDDATA_H
@@ -15,8 +15,8 @@ extern const char* const all_layer_names[TOTAL_LAYERS];
 
 struct WorldData {
     int width, height;
-    // 一维连续存储：索引 = (layer * height + y) * width + x
-    // 相比三层 vector 显著降低内存占用并提升缓存命中率
+    // 涓�缁磋繛缁瓨鍌細绱㈠紩 = (layer * height + y) * width + x
+    // 鐩告瘮涓夊眰 vector 鏄捐憲闄嶄綆鍐呭瓨鍗犵敤骞舵彁鍗囩紦瀛樺懡涓巼
     std::vector<float> data;
     WorldData() : width(0), height(0) {}
     WorldData(int w, int h) : width(w), height(h),

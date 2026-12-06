@@ -48,7 +48,7 @@ void update_diplomacy(GameContext& ctx, std::vector<Kingdom>& kingdoms, const Wo
 
     std::uniform_real_distribution<double> prob(0.0, 1.0);
 
-	// Ô¤ÏÈÆÀ¹À¸÷¹ú´¦¾³£¬¹©ĞûÕ½/ºÍÆ½¾ö²ß¸´ÓÃ£¨´¿º¯Êı£¬È·¶¨ĞÔ£©
+	// é¢„å…ˆè¯„ä¼°å„å›½å¤„å¢ƒï¼Œä¾›å®£æˆ˜/å’Œå¹³å†³ç­–å¤ç”¨ï¼ˆçº¯å‡½æ•°ï¼Œç¡®å®šæ€§ï¼‰
 	std::vector<AIDecision::Assessment> ai(n);
 	for (size_t i = 0; i < n; ++i) if (kingdoms[i].alive) ai[i] = AIDecision::assess(ctx, kingdoms[i]);
 
@@ -65,7 +65,7 @@ void update_diplomacy(GameContext& ctx, std::vector<Kingdom>& kingdoms, const Wo
                 if (a.war.peace_timer > 0 || b.war.peace_timer > 0) continue;
                 if (FeatureToggle::ALLIANCES && ctx.allianceMatrix[i][j]) continue;
 
-				// Ğ§ÓÃÄ£ĞÍ£ºÓÉ¸üÏë¿ªÕ½µÄÒ»·½Ö÷µ¼£¬È¡Ë«·½ÒâÔ¸½Ï´óÖµ
+				// æ•ˆç”¨æ¨¡å‹ï¼šç”±æ›´æƒ³å¼€æˆ˜çš„ä¸€æ–¹ä¸»å¯¼ï¼Œå–åŒæ–¹æ„æ„¿è¾ƒå¤§å€¼
 				double ua = AIDecision::war_utility(ai[i], a, b);
 				double ub = AIDecision::war_utility(ai[j], b, a);
 				const Kingdom& eager = (ua >= ub) ? a : b;
@@ -93,17 +93,17 @@ void update_diplomacy(GameContext& ctx, std::vector<Kingdom>& kingdoms, const Wo
                     a.war.total_wars++;
                     b.war.total_wars++;
 
-                    // ===== ĞÂÔö£ºĞûÕ½³õÆÚ×ÊÔ´ËğºÄ =====
+                    // ===== æ–°å¢ï¼šå®£æˆ˜åˆæœŸèµ„æºæŸè€— =====
                     a.economy.gold = std::max(0.0, a.economy.gold - 50.0);
                     b.economy.gold = std::max(0.0, b.economy.gold - 50.0);
                     a.population.food = std::max(0.0, a.population.food - 30.0);
                     b.population.food = std::max(0.0, b.population.food - 30.0);
 
-                    // U2: ±»ĞûÕ½·½¶ÔÇÖÂÔ·½²úÉú -10 µÄ³ğºŞ£¨ÎŞÔµÎŞ¹Ê±»ÇÖ·¸£©
+                    // U2: è¢«å®£æˆ˜æ–¹å¯¹ä¾µç•¥æ–¹äº§ç”Ÿ -10 çš„ä»‡æ¨ï¼ˆæ— ç¼˜æ— æ•…è¢«ä¾µçŠ¯ï¼‰
                     {
                         Kingdom& victim = (ua >= ub) ? b : a;
                         const Kingdom& aggr = (ua >= ub) ? a : b;
-                        MemoryEvent decl_mem(turn, aggr.id, aggr.name + " ÎŞÔµÎŞ¹ÊÇÖ·¸ÁËÎÒÃÇ", Balance::MEMORY_HATRED_DECLARED);
+                        MemoryEvent decl_mem(turn, aggr.id, aggr.name + " æ— ç¼˜æ— æ•…ä¾µçŠ¯äº†æˆ‘ä»¬", Balance::MEMORY_HATRED_DECLARED);
                         decl_mem.target_name = aggr.name;
                         victim.ruler.memories.push_back(decl_mem);
                         for (auto& vc : victim.military.commanders) {
@@ -112,7 +112,7 @@ void update_diplomacy(GameContext& ctx, std::vector<Kingdom>& kingdoms, const Wo
                     }
 
                     std::ostringstream oss;
-                    oss << a.name << " Ïò " << b.name << " ĞûÕ½£¡";
+                    oss << a.name << " å‘ " << b.name << " å®£æˆ˜ï¼";
                     EventRecord event(turn, format_time(turn),
                                       EventType::WAR, a.id, oss.str(), true);
                     event.involved_kingdom_ids = {a.id, b.id};
@@ -188,20 +188,20 @@ void update_diplomacy(GameContext& ctx, std::vector<Kingdom>& kingdoms, const Wo
                     }
                 }
             } else {
-                // ºÍÆ½ÅĞ¶¨
+                // å’Œå¹³åˆ¤å®š
                 /*double p_peace = Balance::PEACE_BASE_PROB;
                 p_peace += (a.personality.diplomacy + b.personality.diplomacy) * 0.2;
                 int max_war_timer = std::max(a.war.timer, b.war.timer);
                 p_peace += std::min(0.5, max_war_timer * Balance::WAR_EXHAUSTION_FACTOR);
                 p_peace = std::max(0.0, std::min(0.9, p_peace));*/
 
-                // ===== Ö»ÓĞÕ½Õù³ÖĞøÖÁÉÙ 5 »ØºÏ²ÅÄÜ¿¼ÂÇºÍÆ½ =====
+                // ===== åªæœ‰æˆ˜äº‰æŒç»­è‡³å°‘ 5 å›åˆæ‰èƒ½è€ƒè™‘å’Œå¹³ =====
 				if (turn - war.war_state(i, j).start_turn >= 5) {
-    				// ¼ÆËãË«·½ÑáÕ½Öµ¡¢¾üÁ¦±È¡¢ÎÈ¶¨¶ÈµÈ
+    				// è®¡ç®—åŒæ–¹åŒæˆ˜å€¼ã€å†›åŠ›æ¯”ã€ç¨³å®šåº¦ç­‰
 			    	double exhaustion_avg = (war.war_state(i, j).exhaustion + war.war_state(j, i).exhaustion) / 2.0;
-			    	// ÓÉĞ§ÓÃÄ£ĞÍÈ·¶¨ĞÔ¼ÆËãºÍÆ½ÒâÔ¸£¨¾üÁ¦ÁÓÊÆ/ÎÈ¶¨¶È/ÑáÕ½/ĞÔ¸ñ£©
+			    	// ç”±æ•ˆç”¨æ¨¡å‹ç¡®å®šæ€§è®¡ç®—å’Œå¹³æ„æ„¿ï¼ˆå†›åŠ›åŠ£åŠ¿/ç¨³å®šåº¦/åŒæˆ˜/æ€§æ ¼ï¼‰
 			    	double peace_willingness = AIDecision::peace_willingness(a, b, exhaustion_avg);
-	    			// ===== ¼ì²é²¢ÖØÖÃ¹ıÆÚµÄºÍÌ¸±ê¼Ç£¨³¬¹ı5»ØºÏ×Ô¶¯Ê§Ğ§£© =====
+	    			// ===== æ£€æŸ¥å¹¶é‡ç½®è¿‡æœŸçš„å’Œè°ˆæ ‡è®°ï¼ˆè¶…è¿‡5å›åˆè‡ªåŠ¨å¤±æ•ˆï¼‰ =====
 	    			if (war.war_state(i, j).offered_peace && (turn - war.war_state(i, j).peace_offer_turn > 5)) {
 	    			    ctx.warStateMatrix[i][j].offered_peace = false;
 	    			    ctx.warStateMatrix[i][j].peace_offer_turn = -1;
@@ -211,27 +211,27 @@ void update_diplomacy(GameContext& ctx, std::vector<Kingdom>& kingdoms, const Wo
 	    			    ctx.warStateMatrix[j][i].peace_offer_turn = -1;
 	    			}
 
-			    	// ÈôÒ»·½ÒÑÌá³öºÍÌ¸£¬Ôö¼ÓÁíÒ»·½½ÓÊÜ¸ÅÂÊ
+			    	// è‹¥ä¸€æ–¹å·²æå‡ºå’Œè°ˆï¼Œå¢åŠ å¦ä¸€æ–¹æ¥å—æ¦‚ç‡
 			    	if (war.war_state(i, j).offered_peace) peace_willingness += 0.2;
 			    	if (war.war_state(j, i).offered_peace) peace_willingness += 0.2;
 
-				    // ºÍÆ½ÒâÔ¸ÍêÈ«ÓÉĞ§ÓÃÄ£ĞÍ¾ö¶¨£¬ÎŞËæ»ú¶¶¶¯
+				    // å’Œå¹³æ„æ„¿å®Œå…¨ç”±æ•ˆç”¨æ¨¡å‹å†³å®šï¼Œæ— éšæœºæŠ–åŠ¨
 	
 	    			if (prob(ctx.global_rng) < peace_willingness) {
-	    			    // ´ï³ÉºÍÆ½
+	    			    // è¾¾æˆå’Œå¹³
 	   				    ctx.warMatrix[i][j] = 0;
 	    			    ctx.warMatrix[j][i] = 0;
 	    			    a.war.timer = 0;
 	    			    b.war.timer = 0;
 	    			    a.war.peace_timer = 40;
 	    			    b.war.peace_timer = 40;
-	    			    // Çå³ıÕ½Õù×´Ì¬
+	    			    // æ¸…é™¤æˆ˜äº‰çŠ¶æ€
 	    			    ctx.warStateMatrix[i][j] = WarState();
 	    			    ctx.warStateMatrix[j][i] = WarState();
-	    			    // Ô­ÎÈ¶¨¶È³Í·£µÈ±£Áô
+	    			    // åŸç¨³å®šåº¦æƒ©ç½šç­‰ä¿ç•™
 	    			    // ...
 	    			} else {
-	    			    // Î´´ï³ÉºÍÆ½£¬´¦Àí¡°Ìá³öºÍÌ¸¡±Âß¼­£ºÈôÒâÔ¸½Ï¸ßµ«Î´´ï³É£¬±ê¼ÇÌá³öºÍÌ¸£¨ÏÂ´Î¶Ô·½¸üÈİÒ×½ÓÊÜ£©
+	    			    // æœªè¾¾æˆå’Œå¹³ï¼Œå¤„ç†â€œæå‡ºå’Œè°ˆâ€é€»è¾‘ï¼šè‹¥æ„æ„¿è¾ƒé«˜ä½†æœªè¾¾æˆï¼Œæ ‡è®°æå‡ºå’Œè°ˆï¼ˆä¸‹æ¬¡å¯¹æ–¹æ›´å®¹æ˜“æ¥å—ï¼‰
 	    			    if (peace_willingness > 0.6 && !war.war_state(i, j).offered_peace) {
     			        	ctx.warStateMatrix[i][j].offered_peace = true;
     			        	ctx.warStateMatrix[i][j].peace_offer_turn = turn;
@@ -245,7 +245,7 @@ void update_diplomacy(GameContext& ctx, std::vector<Kingdom>& kingdoms, const Wo
             }
         }
     }
-    // ===== [ĞÂÔö] ¼ì²éÍ¶½µÌõ¼ş =====
+    // ===== [æ–°å¢] æ£€æŸ¥æŠ•é™æ¡ä»¶ =====
 	for (size_t i = 0; i < n; ++i) {
 	    for (size_t j = i + 1; j < n; ++j) {
 	        if (war.is_at_war(static_cast<int>(i), static_cast<int>(j))) {
@@ -274,7 +274,7 @@ void update_alliances(GameContext& ctx, std::vector<Kingdom>& kingdoms, const Wo
 
     std::uniform_real_distribution<double> prob(0.0, 1.0);
 
-    // ÏÈ¸ù¾İ ctx.allianceMatrix Í¬²½ÃËÓÑÁĞ±í
+    // å…ˆæ ¹æ® ctx.allianceMatrix åŒæ­¥ç›Ÿå‹åˆ—è¡¨
     for (auto& k : kingdoms) {
         k.diplomacy.allies.clear();
         for (size_t j = 0; j < n; ++j) {
@@ -285,7 +285,7 @@ void update_alliances(GameContext& ctx, std::vector<Kingdom>& kingdoms, const Wo
         }
     }
 
-    // ±éÀúËùÓĞÍõ¹ú¶Ô
+    // éå†æ‰€æœ‰ç‹å›½å¯¹
     for (size_t i = 0; i < n; ++i) {
         for (size_t j = i + 1; j < n; ++j) {
             Kingdom& a = kingdoms[i];
@@ -294,13 +294,13 @@ void update_alliances(GameContext& ctx, std::vector<Kingdom>& kingdoms, const Wo
 
             bool currently_allied = ctx.allianceMatrix[i][j];
 
-            // Èô´¦ÓÚÕ½Õù×´Ì¬£¬Ç¿ÖÆ½â³ıÁªÃË
+            // è‹¥å¤„äºæˆ˜äº‰çŠ¶æ€ï¼Œå¼ºåˆ¶è§£é™¤è”ç›Ÿ
             if (war.is_at_war(static_cast<int>(i), static_cast<int>(j))) {
                 if (currently_allied) {
                     ctx.allianceMatrix[i][j] = false;
                     ctx.allianceMatrix[j][i] = false;
                     std::ostringstream oss;
-                    oss << a.name << " Óë " << b.name << " ÒòÕ½ÕùÁªÃËÆÆÁÑ¡£";
+                    oss << a.name << " ä¸ " << b.name << " å› æˆ˜äº‰è”ç›Ÿç ´è£‚ã€‚";
                     EventRecord event(turn, format_time(turn),
                                       EventType::INTERNATIONAL, a.id, oss.str(), true);
                     event.involved_kingdom_ids = {a.id, b.id};
@@ -311,7 +311,7 @@ void update_alliances(GameContext& ctx, std::vector<Kingdom>& kingdoms, const Wo
             }
 
             if (currently_allied) {
-                // ÁªÃËÆÆÁÑÅĞ¶¨
+                // è”ç›Ÿç ´è£‚åˆ¤å®š
                 double break_prob = Balance::ALLIANCE_BREAK_PROB;
                 if (!has_common_enemy(ctx, a, b)) {
                     break_prob += 0.01;
@@ -325,7 +325,7 @@ void update_alliances(GameContext& ctx, std::vector<Kingdom>& kingdoms, const Wo
                     a.diplomacy.allies.erase(std::remove(a.diplomacy.allies.begin(), a.diplomacy.allies.end(), static_cast<int>(j)), a.diplomacy.allies.end());
                     b.diplomacy.allies.erase(std::remove(b.diplomacy.allies.begin(), b.diplomacy.allies.end(), static_cast<int>(i)), b.diplomacy.allies.end());
                     std::ostringstream oss;
-                    oss << a.name << " Óë " << b.name << " µÄÁªÃËÆÆÁÑ¡£";
+                    oss << a.name << " ä¸ " << b.name << " çš„è”ç›Ÿç ´è£‚ã€‚";
                     EventRecord event(turn, format_time(turn),
                                       EventType::INTERNATIONAL, a.id, oss.str(), true);
                     event.involved_kingdom_ids = {a.id, b.id};
@@ -333,22 +333,22 @@ void update_alliances(GameContext& ctx, std::vector<Kingdom>& kingdoms, const Wo
                     std::cout << "[" << turn << "] " << oss.str() << std::endl;
                 }
             } else {
-                    // ¼ì²éÒâÊ¶ĞÎÌ¬ºÍµØÔµ¹ØÏµ
+                    // æ£€æŸ¥æ„è¯†å½¢æ€å’Œåœ°ç¼˜å…³ç³»
                     bool same_ideology = (a.politics.religion_type == b.politics.religion_type &&
                                           (a.politics.religion_type == ReligionType::MONOTHEIST ||
                                            a.politics.religion_type == ReligionType::HUMANIST));
-                    // ²»½ÓÈÀÇÒ²»Í¬ÒâÊ¶ĞÎÌ¬£¬Ìø¹ı
+                    // ä¸æ¥å£¤ä¸”ä¸åŒæ„è¯†å½¢æ€ï¼Œè·³è¿‡
                     if (!SystemCalc::kingdoms_share_border(ctx, a, b) && !same_ideology) {
                         continue;
                     }
-                    // ÒâÊ¶ĞÎÌ¬Ò»ÖÂÇÒÍâ½»Öµ´ï±ê£¬Ö±½Ó½áÃË
+                    // æ„è¯†å½¢æ€ä¸€è‡´ä¸”å¤–äº¤å€¼è¾¾æ ‡ï¼Œç›´æ¥ç»“ç›Ÿ
                     if (same_ideology && ctx.diplomacyMatrix[i][j] > Balance::IDEOLOGICAL_ALLIANCE_DIPLO_THRESHOLD) {
                         ctx.allianceMatrix[i][j] = true;
                         ctx.allianceMatrix[j][i] = true;
                         a.diplomacy.allies.push_back(static_cast<int>(j));
                         b.diplomacy.allies.push_back(static_cast<int>(i));
                         std::ostringstream oss;
-                        oss << a.name << " Óë " << b.name << " µŞ½áÒâÊ¶ĞÎÌ¬Í¬ÃË¡£";
+                        oss << a.name << " ä¸ " << b.name << " ç¼”ç»“æ„è¯†å½¢æ€åŒç›Ÿã€‚";
                         EventRecord event(turn, format_time(turn),
                                           EventType::INTERNATIONAL, a.id, oss.str(), true);
                         event.involved_kingdom_ids = {a.id, b.id};
@@ -356,7 +356,7 @@ void update_alliances(GameContext& ctx, std::vector<Kingdom>& kingdoms, const Wo
                         std::cout << "[" << turn << "] " << oss.str() << std::endl;
                         continue;
                     }
-                    // ÆÕÍ¨½áÃËÂß¼­£¨½ÓÈÀ»òÒâÊ¶ĞÎÌ¬µ«Íâ½»Öµ²»×ã£©
+                    // æ™®é€šç»“ç›Ÿé€»è¾‘ï¼ˆæ¥å£¤æˆ–æ„è¯†å½¢æ€ä½†å¤–äº¤å€¼ä¸è¶³ï¼‰
                     double sim = cosine_similarity(a.culture.values, b.culture.values);
                     double culture_score = sim * 0.6;
                     double enemy_score = has_common_enemy(ctx, a, b) ? 0.3 : 0.0;
@@ -373,7 +373,7 @@ void update_alliances(GameContext& ctx, std::vector<Kingdom>& kingdoms, const Wo
                             a.diplomacy.allies.push_back(static_cast<int>(j));
                             b.diplomacy.allies.push_back(static_cast<int>(i));
                             std::ostringstream oss;
-                            oss << a.name << " Óë " << b.name << " µŞ½áÍ¬ÃË¡£";
+                            oss << a.name << " ä¸ " << b.name << " ç¼”ç»“åŒç›Ÿã€‚";
                             EventRecord event(turn, format_time(turn),
                                               EventType::INTERNATIONAL, a.id, oss.str(), true);
                             event.involved_kingdom_ids = {a.id, b.id};
@@ -447,7 +447,7 @@ void process_international_events(GameContext& ctx, std::vector<Kingdom>& kingdo
     if (n < 2) return;
 
     std::uniform_real_distribution<double> prob(0.0, 1.0);
-    global_international_event_counter = 0; // Ã¿»ØºÏÖØÖÃ
+    global_international_event_counter = 0; // æ¯å›åˆé‡ç½®
 
     for (size_t i = 0; i < n; ++i) {
         for (size_t j = i + 1; j < n; ++j) {
@@ -481,7 +481,7 @@ void process_international_events(GameContext& ctx, std::vector<Kingdom>& kingdo
                     }
                 }
 
-                // ---------- Ö´ĞĞÊÂ¼ş ----------
+                // ---------- æ‰§è¡Œäº‹ä»¶ ----------
                 if (chosen == "heqin") {
                     a.politics.stability = std::min(MAX_STABILITY, a.politics.stability + 10.0);
                     b.politics.stability = std::min(MAX_STABILITY, b.politics.stability + 10.0);
@@ -492,7 +492,7 @@ void process_international_events(GameContext& ctx, std::vector<Kingdom>& kingdo
                     a.war.peace_timer = 20;
                     b.war.peace_timer = 20;
                     std::ostringstream oss;
-                    oss << a.name << " Óë " << b.name << " Í¨¹ıºÍÇ×´ï³ÉºÍÆ½¡£";
+                    oss << a.name << " ä¸ " << b.name << " é€šè¿‡å’Œäº²è¾¾æˆå’Œå¹³ã€‚";
                     EventRecord event(turn, format_time(turn),
                                       EventType::INTERNATIONAL, a.id, oss.str(), true);
                     event.involved_kingdom_ids = std::vector<int>{a.id, b.id};
@@ -509,7 +509,7 @@ void process_international_events(GameContext& ctx, std::vector<Kingdom>& kingdo
                     a.politics.stability += 5.0;
                     b.politics.stability += 5.0;
                     std::ostringstream oss;
-                    oss << a.name << " Óë " << b.name << " »áÃË£¬»¥²»ÇÖ·¸¡£";
+                    oss << a.name << " ä¸ " << b.name << " ä¼šç›Ÿï¼Œäº’ä¸ä¾µçŠ¯ã€‚";
                     EventRecord event(turn, format_time(turn),
                                       EventType::INTERNATIONAL, a.id, oss.str(), true);
                     event.involved_kingdom_ids = std::vector<int>{a.id, b.id};
@@ -520,7 +520,7 @@ void process_international_events(GameContext& ctx, std::vector<Kingdom>& kingdo
                     a.economy.gold += 20.0;
                     b.economy.gold += 20.0;
                     std::ostringstream oss;
-                    oss << a.name << " Óë " << b.name << " Ç©¶©Ã³Ò×Ğ­¶¨¡£";
+                    oss << a.name << " ä¸ " << b.name << " ç­¾è®¢è´¸æ˜“åå®šã€‚";
                     EventRecord event(turn, format_time(turn),
                                       EventType::INTERNATIONAL, a.id, oss.str(), true);
                     event.involved_kingdom_ids = std::vector<int>{a.id, b.id};
@@ -536,7 +536,7 @@ void process_international_events(GameContext& ctx, std::vector<Kingdom>& kingdo
                         b.culture.values[c] = b.culture.values[c] * 0.95 + avg * 0.05;
                     }
                     std::ostringstream oss;
-                    oss << a.name << " Óë " << b.name << " ½øĞĞÎÄ»¯½»Á÷¡£";
+                    oss << a.name << " ä¸ " << b.name << " è¿›è¡Œæ–‡åŒ–äº¤æµã€‚";
                     EventRecord event(turn, format_time(turn),
                                       EventType::INTERNATIONAL, a.id, oss.str(), true);
                     event.involved_kingdom_ids = std::vector<int>{a.id, b.id};
@@ -559,7 +559,7 @@ void process_international_events(GameContext& ctx, std::vector<Kingdom>& kingdo
                         a.war.timer = 0;
                         b.war.timer = 0;
                         std::ostringstream oss;
-                        oss << a.name << " Óë " << b.name << " ±ß¾³Ä¦²ÁÉı¼¶ÎªÕ½Õù£¡";
+                        oss << a.name << " ä¸ " << b.name << " è¾¹å¢ƒæ‘©æ“¦å‡çº§ä¸ºæˆ˜äº‰ï¼";
                         EventRecord event(turn, format_time(turn),
                                           EventType::WAR, a.id, oss.str(), true);
                         event.involved_kingdom_ids = std::vector<int>{a.id, b.id};
@@ -567,7 +567,7 @@ void process_international_events(GameContext& ctx, std::vector<Kingdom>& kingdo
                         std::cout << "[" << turn << "] " << oss.str() << std::endl;
                     } else {
                         std::ostringstream oss;
-                        oss << a.name << " Óë " << b.name << " ·¢Éú±ß¾³Ä¦²Á¡£";
+                        oss << a.name << " ä¸ " << b.name << " å‘ç”Ÿè¾¹å¢ƒæ‘©æ“¦ã€‚";
                         EventRecord event(turn, format_time(turn),
                                           EventType::INTERNATIONAL, a.id, oss.str(), true);
                         event.involved_kingdom_ids = std::vector<int>{a.id, b.id};
@@ -575,7 +575,7 @@ void process_international_events(GameContext& ctx, std::vector<Kingdom>& kingdo
                         std::cout << "[" << turn << "] " << oss.str() << std::endl;
                     }
                 }
-                // ===== ĞÂÔöÊÂ¼ş =====
+                // ===== æ–°å¢äº‹ä»¶ =====
                 else if (chosen == "religious_revival") {
                     a.politics.stability = std::min(MAX_STABILITY, a.politics.stability + 15.0);
                     b.politics.stability = std::min(MAX_STABILITY, b.politics.stability + 15.0);
@@ -585,7 +585,7 @@ void process_international_events(GameContext& ctx, std::vector<Kingdom>& kingdo
                         b.culture.values[c] = b.culture.values[c] * 0.8 + avg * 0.2;
                     }
                     std::ostringstream oss;
-                    oss << a.name << " Óë " << b.name << " µØÇø×Ú½Ì¸´ĞË£¬ÃñĞÄÄı¾Û¡£";
+                    oss << a.name << " ä¸ " << b.name << " åœ°åŒºå®—æ•™å¤å…´ï¼Œæ°‘å¿ƒå‡èšã€‚";
                     EventRecord event(turn, format_time(turn),
                                       EventType::RELIGIOUS, a.id, oss.str(), true);
                     event.involved_kingdom_ids = std::vector<int>{a.id, b.id};
@@ -606,7 +606,7 @@ void process_international_events(GameContext& ctx, std::vector<Kingdom>& kingdo
                     a.economy.gold = std::max(0.0, a.economy.gold - 50.0);
                     b.economy.gold = std::max(0.0, b.economy.gold - 50.0);
                     std::ostringstream oss;
-                    oss << "´óÎÁÒßÏ¯¾í " << a.name << " Óë " << b.name << "£¬ÈË¿ÚÈñ¼õ¡£";
+                    oss << "å¤§ç˜Ÿç–«å¸­å· " << a.name << " ä¸ " << b.name << "ï¼Œäººå£é”å‡ã€‚";
                     EventRecord event(turn, format_time(turn),
                                       EventType::DISASTER, -1, oss.str(), true);
                     event.involved_kingdom_ids = std::vector<int>{a.id, b.id};
@@ -621,7 +621,7 @@ void process_international_events(GameContext& ctx, std::vector<Kingdom>& kingdo
                     a.politics.stability = std::min(MAX_STABILITY, a.politics.stability + 10.0);
                     b.politics.stability = std::min(MAX_STABILITY, b.politics.stability + 10.0);
                     std::ostringstream oss;
-                    oss << a.name << " Óë " << b.name << " Ó­À´»Æ½ğÊ±´ú£¬·±ÈÙ²ıÊ¢¡£";
+                    oss << a.name << " ä¸ " << b.name << " è¿æ¥é»„é‡‘æ—¶ä»£ï¼Œç¹è£æ˜Œç››ã€‚";
                     EventRecord event(turn, format_time(turn),
                                       EventType::ECONOMIC, a.id, oss.str(), true);
                     event.involved_kingdom_ids = std::vector<int>{a.id, b.id};
@@ -642,7 +642,7 @@ void process_international_events(GameContext& ctx, std::vector<Kingdom>& kingdo
                     a.politics.stability = std::max(MIN_STABILITY, a.politics.stability - 5.0);
                     b.politics.stability = std::max(MIN_STABILITY, b.politics.stability - 5.0);
                     std::ostringstream oss;
-                    oss << "ÒÆÃñ³±Ó¿Èë " << a.name << " Óë " << b.name << "£¬ÈË¿ÚÔö¼Óµ«Éç»á¶¯µ´¡£";
+                    oss << "ç§»æ°‘æ½®æ¶Œå…¥ " << a.name << " ä¸ " << b.name << "ï¼Œäººå£å¢åŠ ä½†ç¤¾ä¼šåŠ¨è¡ã€‚";
                     EventRecord event(turn, format_time(turn),
                                       EventType::MIGRATION, a.id, oss.str(), true);
                     event.involved_kingdom_ids = std::vector<int>{a.id, b.id};
@@ -656,7 +656,7 @@ void process_international_events(GameContext& ctx, std::vector<Kingdom>& kingdo
                         a.diplomacy.allies.push_back(b.id);
                         b.diplomacy.allies.push_back(a.id);
                         std::ostringstream oss;
-                        oss << a.name << " Óë " << b.name << " ÏìÓ¦¹ú¼Ê³«Òé£¬µŞ½áÍ¬ÃË¡£";
+                        oss << a.name << " ä¸ " << b.name << " å“åº”å›½é™…å€¡è®®ï¼Œç¼”ç»“åŒç›Ÿã€‚";
                         EventRecord event(turn, format_time(turn),
                                           EventType::INTERNATIONAL, a.id, oss.str(), true);
                         event.involved_kingdom_ids = std::vector<int>{a.id, b.id};
@@ -674,7 +674,7 @@ void process_international_events(GameContext& ctx, std::vector<Kingdom>& kingdo
                         b.war.peace_timer = 30;
                     }
                     std::ostringstream oss;
-                    oss << a.name << " Óë " << b.name << " Í¨¹ıÕşÖÎÁªÒö¹®¹Ì¹ØÏµ¡£";
+                    oss << a.name << " ä¸ " << b.name << " é€šè¿‡æ”¿æ²»è”å§»å·©å›ºå…³ç³»ã€‚";
                     EventRecord event(turn, format_time(turn),
                                       EventType::POLITICAL, a.id, oss.str(), true);
                     event.involved_kingdom_ids = std::vector<int>{a.id, b.id};
@@ -691,10 +691,10 @@ void process_strong_aid(GameContext& ctx, std::vector<Kingdom>& kingdoms, const 
     const size_t n = kingdoms.size();
     if (n < 2) return;
 
-    // Ã¿Íõ¹úÃ¿»ØºÏ×î¶àÔ®ÖúÒ»´Î
+    // æ¯ç‹å›½æ¯å›åˆæœ€å¤šæ´åŠ©ä¸€æ¬¡
     std::unordered_set<int> aided_this_turn;
 
-    // Ëæ»ú´òÂÒË³Ğò£¬ÈÃ²»Í¬µÄÍõ¹úÓĞ»ú»áÏÈĞĞ¶¯
+    // éšæœºæ‰“ä¹±é¡ºåºï¼Œè®©ä¸åŒçš„ç‹å›½æœ‰æœºä¼šå…ˆè¡ŒåŠ¨
     std::vector<int> indices;
     for (size_t i = 0; i < n; ++i) {
         if (kingdoms[i].alive) indices.push_back(static_cast<int>(i));
@@ -704,39 +704,39 @@ void process_strong_aid(GameContext& ctx, std::vector<Kingdom>& kingdoms, const 
     for (int aid_id : indices) {
         Kingdom& donor = kingdoms[aid_id];
         if (!donor.alive) continue;
-        // Ìõ¼ş£ºÓĞĞ§Íâ½»ÊôĞÔ > 0.7£¬ÇÒ×ÊÔ´³ä×ã
+        // æ¡ä»¶ï¼šæœ‰æ•ˆå¤–äº¤å±æ€§ > 0.7ï¼Œä¸”èµ„æºå……è¶³
         if (donor.effective_diplomacy() <= 0.7) continue;
         if (donor.economy.gold < 2000.0 || donor.population.food < 2000.0) continue;
-        // ±¾»ØºÏÒÑÔ®Öú¹ı£¿Ìø¹ı
+        // æœ¬å›åˆå·²æ´åŠ©è¿‡ï¼Ÿè·³è¿‡
         if (aided_this_turn.count(donor.id)) continue;
 
-        // Ñ°ÕÒºÏÊÊµÄÊÜÔ®¹ú£ºÎÈ¶¨¶È < 40 »ò´¦ÓÚÕ½Õù×´Ì¬£¬ÇÒÓë¾èÖú¹ú½ÓÈÀ»òÎÄ»¯ÏàËÆ
+        // å¯»æ‰¾åˆé€‚çš„å—æ´å›½ï¼šç¨³å®šåº¦ < 40 æˆ–å¤„äºæˆ˜äº‰çŠ¶æ€ï¼Œä¸”ä¸æåŠ©å›½æ¥å£¤æˆ–æ–‡åŒ–ç›¸ä¼¼
         std::vector<int> candidates;
         for (size_t j = 0; j < n; ++j) {
             if (j == static_cast<size_t>(donor.id)) continue;
             Kingdom& recipient = kingdoms[j];
             if (!recipient.alive) continue;
-            // ÊÜÔ®¹ú±ØĞëÂú×ãÌõ¼ş£ºÎÈ¶¨¶ÈµÍ»òÕıÔÚÕ½Õù
+            // å—æ´å›½å¿…é¡»æ»¡è¶³æ¡ä»¶ï¼šç¨³å®šåº¦ä½æˆ–æ­£åœ¨æˆ˜äº‰
             if (recipient.politics.stability >= 40.0 && recipient.war.timer == 0) continue;
-            // ¼ì²éÊÇ·ñ½ÓÈÀ£¨¼òµ¥±ß½ç¼ì²é£©
+            // æ£€æŸ¥æ˜¯å¦æ¥å£¤ï¼ˆç®€å•è¾¹ç•Œæ£€æŸ¥ï¼‰
             if (!SystemCalc::kingdoms_share_border(ctx, donor, recipient)) continue;
-            // ÎÄ»¯ÏàËÆ¶È£¨¿É·Å¿í£©
+            // æ–‡åŒ–ç›¸ä¼¼åº¦ï¼ˆå¯æ”¾å®½ï¼‰
             double sim = cosine_similarity(donor.culture.values, recipient.culture.values);
-            if (sim < 0.3) continue; // ÎÄ»¯²îÒìÌ«´ó£¬²»Ô®Öú
+            if (sim < 0.3) continue; // æ–‡åŒ–å·®å¼‚å¤ªå¤§ï¼Œä¸æ´åŠ©
             candidates.push_back(static_cast<int>(j));
         }
 
         if (candidates.empty()) continue;
 
-        // Ëæ»úÑ¡ÔñÒ»¸öÊÜÔ®¹ú
+        // éšæœºé€‰æ‹©ä¸€ä¸ªå—æ´å›½
         std::uniform_int_distribution<size_t> dist(0, candidates.size() - 1);
         int rec_id = candidates[dist(ctx.global_rng)];
         Kingdom& recipient = kingdoms[rec_id];
 
-        // Ö´ĞĞÔ®Öú£º¾èÖú·½Ö§¸¶£¬ÊÜÔ®·½»ñµÃ
+        // æ‰§è¡Œæ´åŠ©ï¼šæåŠ©æ–¹æ”¯ä»˜ï¼Œå—æ´æ–¹è·å¾—
         double gold_give = 200.0;
         double food_give = 100.0;
-        // ¼ì²é¾èÖú·½ÊÇ·ñÄÜÖ§¸¶£¨¿ÉÄÜÓĞÆäËûÏûºÄ£¬ÔÙ¼ì²éÒ»´Î£©
+        // æ£€æŸ¥æåŠ©æ–¹æ˜¯å¦èƒ½æ”¯ä»˜ï¼ˆå¯èƒ½æœ‰å…¶ä»–æ¶ˆè€—ï¼Œå†æ£€æŸ¥ä¸€æ¬¡ï¼‰
         if (donor.economy.gold < gold_give || donor.population.food < food_give) continue;
 
         donor.economy.gold -= gold_give;
@@ -751,17 +751,17 @@ void process_strong_aid(GameContext& ctx, std::vector<Kingdom>& kingdoms, const 
             recipient.ruler.memories.push_back(aid_mem);
         }
 
-        // ¼ÇÂ¼ÊÂ¼ş
+        // è®°å½•äº‹ä»¶
         std::ostringstream oss;
-        oss << donor.name << " Ïò " << recipient.name << " Ìá¹©Ô®Öú£¨½ğ±Ò" << gold_give
-            << "£¬Ê³Îï" << food_give << "£©£¬" << recipient.name << " ÎÈ¶¨¶ÈÌáÉı¡£";
+        oss << donor.name << " å‘ " << recipient.name << " æä¾›æ´åŠ©ï¼ˆé‡‘å¸" << gold_give
+            << "ï¼Œé£Ÿç‰©" << food_give << "ï¼‰ï¼Œ" << recipient.name << " ç¨³å®šåº¦æå‡ã€‚";
         EventRecord event(turn, format_time(turn), EventType::INTERNATIONAL,
                           donor.id, oss.str(), true);
         event.involved_kingdom_ids = {donor.id, rec_id};
         ctx.globalEventLog.push_back(event);
         std::cout << "[" << turn << "] " << oss.str() << std::endl;
 
-        // ±ê¼Ç±¾»ØºÏÒÑÔ®Öú
+        // æ ‡è®°æœ¬å›åˆå·²æ´åŠ©
         aided_this_turn.insert(donor.id);
     }
 }
@@ -800,7 +800,7 @@ void update_diplomacy_values(GameContext& ctx, std::vector<Kingdom>& kingdoms, i
             double new_val = ctx.diplomacyMatrix[i][j] + delta;
             new_val = std::max(Balance::DIPLOMACY_MIN, std::min(Balance::DIPLOMACY_MAX, new_val));
             ctx.diplomacyMatrix[i][j] = new_val;
-            ctx.diplomacyMatrix[j][i] = new_val;                    // ÒâÊ¶ĞÎÌ¬³åÍ»´¦Àí
+            ctx.diplomacyMatrix[j][i] = new_val;                    // æ„è¯†å½¢æ€å†²çªå¤„ç†
                     bool mono_humanist = (ra == ReligionType::MONOTHEIST && rb == ReligionType::HUMANIST) ||
                                          (ra == ReligionType::HUMANIST && rb == ReligionType::MONOTHEIST);
                     if (mono_humanist && new_val < Balance::IDEOLOGY_WAR_DECL_THRESHOLD && !ctx.warMatrix[i][j]) {
@@ -809,7 +809,7 @@ void update_diplomacy_values(GameContext& ctx, std::vector<Kingdom>& kingdoms, i
                         kingdoms[i].war.timer = 0;
                         kingdoms[j].war.timer = 0;
                         std::ostringstream oss;
-                        oss << kingdoms[i].name << " ÒÔº´ÎÀ´«Í³ÖÈĞòÎªÓÉ£¬¶Ô " << kingdoms[j].name << " ·¢ÆğÁËµØÔµÖÆ²Ã¡£";
+                        oss << kingdoms[i].name << " ä»¥æå«ä¼ ç»Ÿç§©åºä¸ºç”±ï¼Œå¯¹ " << kingdoms[j].name << " å‘èµ·äº†åœ°ç¼˜åˆ¶è£ã€‚";
                         EventRecord event(turn, format_time(turn),
                                           EventType::WAR, i, oss.str(), true);
                         event.involved_kingdom_ids.clear();

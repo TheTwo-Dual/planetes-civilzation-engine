@@ -86,7 +86,7 @@ void apply_effects(GameContext& ctx, Kingdom& k, const std::vector<Effect>& effe
         if (!target_override.empty() && target_override != "self" && target_override != eff.target) continue;
         if (!target_override.empty() && target_override == "self" && eff.target != "self" && eff.target != "all") continue;
 
-        // »º´æĞŞÕıÀàĞ§¹ûÍ³Ò»×ß apply_one_effect£¬±ÜÃâÓë»º´æÖØËãÂß¼­ÖØ¸´
+        // ç¼“å­˜ä¿®æ­£ç±»æ•ˆæœç»Ÿä¸€èµ° apply_one_effectï¼Œé¿å…ä¸ç¼“å­˜é‡ç®—é€»è¾‘é‡å¤
         if (apply_one_effect(k, eff)) continue;
 
         switch (eff.stat) {
@@ -143,7 +143,7 @@ void apply_effects(GameContext& ctx, Kingdom& k, const std::vector<Effect>& effe
                 ev.kingdom_id = k.id;
                 ev.target_id = -1;
                 ev.value = 0.0;
-                ev.turn = 0; // ÓÉµ÷ÓÃÕßÌî³ä
+                ev.turn = 0; // ç”±è°ƒç”¨è€…å¡«å……
                 ev.sub_type = 0;
                 ev.extra_data = "triggered_by_tech";
                 ctx.eventQueue.push(ev);
@@ -220,7 +220,7 @@ bool evaluate_condition(const Kingdom& k, const Condition& cond, int turn) {
         break;
     }
     case ConditionStat::CULTURE_SIMILARITY:
-        return false; // ĞèÒªÉÏÏÂÎÄ
+        return false; // éœ€è¦ä¸Šä¸‹æ–‡
     case ConditionStat::CIVILIZATION_LEVEL:
         actual_value = static_cast<double>(k.civilization.level);
         break;
@@ -231,7 +231,7 @@ bool evaluate_condition(const Kingdom& k, const Condition& cond, int turn) {
         actual_value = static_cast<double>(turn);
         break;
     case ConditionStat::HAS_FLAG: {
-        // ¼ì²éÍõ¹úÊÇ·ñÓĞ¸Ã±êÇ©
+        // æ£€æŸ¥ç‹å›½æ˜¯å¦æœ‰è¯¥æ ‡ç­¾
         if (!cond.value_str.empty()) {
             actual_bool = (k.unlocked_flags.find(cond.value_str) != k.unlocked_flags.end());
         } else {
@@ -266,12 +266,12 @@ std::string format_time(int turn) {
     int month = total_months % 12 + 1;
     int day = (turn * 3) % 3 * 10 + 1;
     std::ostringstream oss;
-    oss << "µÚ" << year << "Äê" << month << "ÔÂ" << day << "ÈÕ";
+    oss << "ç¬¬" << year << "å¹´" << month << "æœˆ" << day << "æ—¥";
     return oss.str();
 }
 std::string building_name(BuildingType type) {
     for (const auto& bd : globalBuildingData) {
         if (bd.type == type) return bd.name;
     }
-    return "Î´Öª½¨Öş";
+    return "æœªçŸ¥å»ºç­‘";
 }
