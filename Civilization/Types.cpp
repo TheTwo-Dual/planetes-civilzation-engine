@@ -3,6 +3,7 @@
 // ============================================================
 #include <random>
 #include <algorithm>
+#include <cmath>
 
 #include "Types.h"
 #include "Constants.h"
@@ -43,13 +44,73 @@ void Settlement::sync_age_groups_to_population(GameContext& ctx) {
         age_groups[0] = target;
         return;
     }
-    int assigned = 0;
-    for (size_t g = 0; g < age_groups.size(); ++g) {
-        int v = static_cast<int>(static_cast<double>(age_groups[g]) * target / sum);
-        age_groups[g] = v;
-        assigned += v;
+    if (target > sum) {
+        int assigned = 0;
+        for (size_t g = 0; g < age_groups.size(); ++g) {
+            int v = static_cast<int>(static_cast<double>(age_groups[g]) * target / sum);
+            age_groups[g] = v;
+            assigned += v;
+        }
+        age_groups[0] += target - assigned;
+        return;
     }
-    age_groups[0] += target - assigned;
+
+    // Population shrank: children (0-19) and elders (60+) absorb 70% of the
+    // losses, working-age cohorts only 30%, so wars and plagues spare the
+    // manpower and scholarship base.
+    const int n = static_cast<int>(age_groups.size());
+    const int deaths = sum - target;
+    auto vulnerable = [](int g) { return g <= 1 || g >= 6; };
+    int vulnerable_pop = 0, working_pop = 0;
+    for (int g = 0; g < n; ++g) {
+        (vulnerable(g) ? vulnerable_pop : working_pop) += age_groups[g];
+    }
+    std::vector<double> weight(n, 0.0);
+    if (vulnerable_pop > 0 && working_pop > 0) {
+        for (int g = 0; g < n; ++g) {
+            weight[g] = vulnerable(g)
+                ? 0.70 * age_groups[g] / vulnerable_pop
+                : 0.30 * age_groups[g] / working_pop;
+        }
+    } else if (vulnerable_pop > 0) {
+        for (int g = 0; g < n; ++g) {
+            if (vulnerable(g)) weight[g] = static_cast<double>(age_groups[g]) / vulnerable_pop;
+        }
+    } else {
+        for (int g = 0; g < n; ++g) {
+            if (!vulnerable(g)) weight[g] = static_cast<double>(age_groups[g]) / working_pop;
+        }
+    }
+
+    std::vector<int> removed(n, 0);
+    std::vector<std::pair<double, int>> remainders;
+    int used = 0;
+    for (int g = 0; g < n; ++g) {
+        double exact = static_cast<double>(deaths) * weight[g];
+        int take = std::min(age_groups[g], static_cast<int>(std::floor(exact)));
+        removed[g] = take;
+        used += take;
+        remainders.emplace_back(exact - std::floor(exact), g);
+    }
+    std::sort(remainders.begin(), remainders.end(),
+              [](const std::pair<double, int>& a, const std::pair<double, int>& b) {
+                  return a.first > b.first;
+              });
+    int left = deaths - used;
+    while (left > 0) {
+        bool progressed = false;
+        for (const auto& r : remainders) {
+            if (left == 0) break;
+            const int g = r.second;
+            if (removed[g] < age_groups[g]) {
+                removed[g]++;
+                left--;
+                progressed = true;
+            }
+        }
+        if (!progressed) break;
+    }
+    for (int g = 0; g < n; ++g) age_groups[g] -= removed[g];
 }
 
 int Settlement::get_total_pop() const {
@@ -89,6 +150,7 @@ void Settlement::update_total_workers() {
 }
 
 #include <algorithm>
+#include <cmath>
 
 int Settlement::get_build_turns_for_type(BuildingType bt) const {
     int turns = Balance::BASE_BUILD_TURNS;

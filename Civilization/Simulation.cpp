@@ -123,7 +123,7 @@ static void process_climate_refugees(GameContext& ctx, std::vector<Kingdom>& kin
         dst_k->politics.stability = std::max(MIN_STABILITY, dst_k->politics.stability - 2.0);
 
         std::ostringstream ross;
-        ross << src.name << " �����򼢻ı������񳱣�����ӿ�� " << dst_k->name << "��";
+        ross << src.name << " 因气候饥荒爆发难民潮，灾民涌入 " << dst_k->name << "。";
         EventRecord rev(turn, format_time(turn), EventType::MIGRATION, dst_k->id, ross.str(), true);
         rev.involved_kingdom_ids = {src.id, dst_k->id};
         ctx.globalEventLog.push_back(rev);
@@ -156,6 +156,21 @@ static void drain_internal_event_queue(GameContext& ctx, std::vector<Kingdom>& k
             case InternalEventType::CIVILIZATION_DOWNGRADE:
                 apply_civilization_downgrade(ctx, k, turn);
                 break;
+            case InternalEventType::KING_DEATH:
+                // extra_data 保存死亡时的国王名，防止本回合先革命再执行旧王的死亡。
+                if (ev.extra_data.empty() || k.ruler.name == ev.extra_data) {
+                    apply_king_death(ctx, k, turn);
+                }
+                break;
+            case InternalEventType::SURRENDER:
+                if (ev.target_id >= 0 && ev.target_id < static_cast<int>(kingdoms.size()) &&
+                    ev.target_id != ev.kingdom_id) {
+                    Kingdom& winner = kingdoms[ev.target_id];
+                    if (winner.alive && ctx.warMatrix[ev.kingdom_id][ev.target_id] != 0) {
+                        apply_surrender(ctx, k, winner, turn);
+                    }
+                }
+                break;
             default:
                 break;
         }
@@ -167,7 +182,7 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
     // ---------- 1. ��ʼ��������ȫ������ ----------
     WorldData world;
     if (!load_world(world_file, world)) {
-        std::cerr << "�������ʧ�ܣ�ģ����ֹ��" << std::endl;
+        std::cerr << "世界加载失败，模拟终止。" << std::endl;
         return;
     }
     ctx.init_maps(WORLD_WIDTH, WORLD_HEIGHT);
@@ -208,9 +223,9 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
             ctx.climate_epoch = static_cast<ClimateEpoch>(roll);
             std::ostringstream coss;
             switch (ctx.climate_epoch) {
-                case ClimateEpoch::LITTLE_ICE_AGE: coss << "����񻯣�С���ڽ��٣�ȫ����ʳ������"; break;
-                case ClimateEpoch::GLOBAL_WARMING: coss << "ȫ���ů�������������ֺ�Ƶ����"; break;
-                default: coss << "�����ů���ĺ���ƽ��ȫ��ũ�¸��ա�"; break;
+                case ClimateEpoch::LITTLE_ICE_AGE: coss << "气候恶化，小冰期降临，全球粮食减产！"; break;
+                case ClimateEpoch::GLOBAL_WARMING: coss << "全球变暖，极端天气与灾害频发！"; break;
+                default: coss << "气候回暖，四海升平，全球农事复苏。"; break;
             }
             EventRecord cev(turn, format_time(turn), EventType::DISASTER, -1, coss.str(), true);
             ctx.globalEventLog.push_back(cev);
@@ -221,7 +236,7 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
             if (k.alive) { any_alive = true; break; }
         }
         if (!any_alive) {
-            std::cout << "����������������ģ����ǰ��ֹ�ڻغ� " << turn << std::endl;
+            std::cout << "所有王国已灭亡，模拟提前终止于回合 " << turn << std::endl;
             break;
         }
         // ���㵱ǰ�·ݣ�0~11��
@@ -474,7 +489,7 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
     } // end for turn
 
     // ---------- 4. ģ�����������ļ� ----------
-    std::cout << "\nģ���������ʼ����ļ�...\n";
+    std::cout << "\n模拟结束，开始输出文件...\n";
     for (const auto& k : kingdoms) if (k.alive) write_kingdom_file(ctx, k, output_dir);
     write_fallen_kingdoms_file(kingdoms, output_dir);
     write_international_events_file(ctx, ctx.globalEventLog, output_dir);
@@ -488,7 +503,7 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
         std::ofstream csv_out(output_dir + "/timeline.csv");
         for (const auto& line : csv_lines) csv_out << line << "\n";
     }
-    std::cout << "��������ļ������ɡ�" << std::endl;
+    std::cout << "所有输出文件已生成。" << std::endl;
 }
 int main(int argc, char** argv) {
     bool console_log = FeatureToggle::ENABLE_CONSOLE_LOG;

@@ -326,7 +326,7 @@ void grow_population(GameContext& ctx, Kingdom& k, int turn) {
         if (plague_roll(ctx.global_rng) < plague_prob) {
             k.population.plague_timer = 5;
             EventRecord ev(turn, format_time(turn), EventType::DISASTER, k.id,
-                           k.name + "�����������ߣ�����ϵͳ������", false);
+                           k.name + "爆发严重瘟疫，卫生系统崩溃！", false);
             ev.involved_kingdom_ids.push_back(k.id);
             ctx.globalEventLog.push_back(ev);
         }
@@ -352,7 +352,7 @@ void grow_population(GameContext& ctx, Kingdom& k, int turn) {
         k.population.plague_timer--;
         if (k.population.plague_timer == 0) {
             EventRecord ev(turn, format_time(turn), EventType::DISASTER, k.id,
-                           k.name + "����������ƽϢ���˿������", false);
+                           k.name + "的瘟疫终于平息，人口锐减。", false);
             ev.involved_kingdom_ids.push_back(k.id);
             ctx.globalEventLog.push_back(ev);
         }
@@ -594,7 +594,7 @@ for (const auto& s : k.territory.settlements) {
         s.construction_progress.push_back(0);
         k.territory.wonders_built.push_back(bd.type);
         EventRecord event(turn, format_time(turn), EventType::CULTURAL, k.id,
-                          k.name + " �㾡���������ڽ����˺�ΰ�� " + building_name(bd.type) + "��", false);
+                          k.name + " 倾尽国力，终于建成了宏伟的 " + building_name(bd.type) + "！", false);
         event.involved_kingdom_ids.push_back(k.id);
         ctx.globalEventLog.push_back(event);
     }

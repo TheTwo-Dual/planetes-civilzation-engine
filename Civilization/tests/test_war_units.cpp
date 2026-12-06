@@ -259,6 +259,11 @@ TEST_CASE(surrender_clears_settlements_on_ceded_tiles) {
         }
 
         check_surrender(ctx, ks[0], ks[1], 3);
+        CHECK_EQ(ctx.eventQueue.size(), static_cast<size_t>(1));
+        GameContext::InternalEvent ev = ctx.eventQueue.front();
+        ctx.eventQueue.pop();
+        CHECK(ev.type == InternalEventType::SURRENDER);
+        apply_surrender(ctx, ks[ev.kingdom_id], ks[ev.target_id], 3);
 
         CHECK_EQ(loser.territory.tiles.size(), static_cast<size_t>(9));
         CHECK_EQ(loser.territory.settlements.size(), static_cast<size_t>(9));

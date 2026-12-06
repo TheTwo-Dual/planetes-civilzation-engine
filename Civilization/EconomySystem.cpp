@@ -134,7 +134,7 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
     if (k.politics.merchant_power > 60.0) {
         tax_income *= (1.0 - 0.2);
         std::ostringstream oss;
-        oss << k.name << " ���˽׼����ܾ�������˰���������������";
+        oss << k.name << " 商人阶级议会拒绝缴纳重税，国库收入锐减。";
         EventRecord event(turn, format_time(turn), EventType::ECONOMIC, k.id, oss.str(), false);
         ctx.globalEventLog.push_back(event);
         std::cout << "[" << turn << "] " << oss.str() << std::endl;
@@ -279,8 +279,8 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
         k.population.food += 80.0;
         if (tax_reduction > 0.005) {
             std::ostringstream oss;
-            oss << k.name << " ���ȶ��ȹ����Զ���˰�� " << std::fixed << std::setprecision(2) << k.politics.tax_rate
-                << "����������������";
+            oss << k.name << " 因稳定度过低自动减税至 " << std::fixed << std::setprecision(2) << k.politics.tax_rate
+                << "，并发放赈灾粮。";
             EventRecord event(turn, format_time(turn), EventType::ECONOMIC, k.id, oss.str(), false);
             ctx.globalEventLog.push_back(event);
             std::cout << "[" << turn << "] " << oss.str() << std::endl;
@@ -321,7 +321,7 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
         k.military.archers *= Balance::DESERTION_RATE;
         k.politics.stability = std::max(MIN_STABILITY, k.politics.stability - 2.0);
         std::ostringstream oss;
-        oss << k.name << " ����Ƿ���ã�ǰ��ʿ���������������ڰ���ӿ����";
+        oss << k.name << " 因拖欠军饷，前线士兵大量逃亡，国内暗流涌动！";
         EventRecord event(turn, format_time(turn), EventType::ECONOMIC, k.id, oss.str(), false);
         ctx.globalEventLog.push_back(event);
         std::cout << "[" << turn << "] " << oss.str() << std::endl;
@@ -342,7 +342,7 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
         k.economy.gold -= Balance::FESTIVAL_GOLD_COST;
         k.politics.stability = std::min(MAX_STABILITY, k.politics.stability + 15.0);
         std::ostringstream oss;
-        oss << k.name << " ��������ٰ�ʢ����䣬����ͬ�죬���Ĵ��á�";
+        oss << k.name << " 国王下令举办盛大庆典，普天同庆，民心大悦。";
         EventRecord event(turn, format_time(turn), EventType::SOCIAL, k.id, oss.str(), false);
         ctx.globalEventLog.push_back(event);
         std::cout << "[" << turn << "] " << oss.str() << std::endl;

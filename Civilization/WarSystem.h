@@ -15,6 +15,7 @@ std::vector<int> get_enemy_border_tiles(GameContext& ctx, const Kingdom& attacke
 void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldData& world, int turn);
 void process_support_arrivals(GameContext& ctx, Kingdom& k, int turn);
 void check_surrender(GameContext& ctx, Kingdom& a, Kingdom& b, int turn);
+void apply_surrender(GameContext& ctx, Kingdom& loser, Kingdom& winner, int turn);
 void apply_surrender_diplomatic_penalty(GameContext& ctx, Kingdom& loser, Kingdom& winner, int turn);
 void ally_join_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn);
 void check_world_war(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn);

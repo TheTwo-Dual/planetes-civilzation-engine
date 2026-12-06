@@ -93,121 +93,88 @@ static bool kingdom_has_wonder(const Kingdom& k) {
 
 
 
-void check_surrender(GameContext& ctx, Kingdom& a, Kingdom& b, int turn) {
-    WorldQueryAdapter world(ctx);
-    WarQueryAdapter war(ctx);
-    // ---- ��� a �Ƿ��� b Ͷ�� ----
-    bool a_surrender = false;
-    // ����1�����Ӽ������ȶ��ȼ���
-    if (a.military.army() < 5.0 && a.politics.stability < 20.0) a_surrender = true;
-    // ����2���׶����ݣ��׶��� b ռ�죩
-    Position cap_a = a.get_capital_position();
-    if (cap_a.x != -1 && world.owner_at(cap_a.x, cap_a.y) == b.id) a_surrender = true;
-    // ����3����սֵ���� 90
-    if (war.war_state(a.id, b.id).exhaustion > 90.0) a_surrender = true;
-    // ��ս���ˣ���Ѫ�ԵĹ������׶�ӵ����ۣ��ܾ�Ͷ��
-    if (a.personality.caution < 0.4 || capital_has_wonder(a)) {
-        a_surrender = false;
-    }
+void apply_surrender(GameContext& ctx, Kingdom& loser, Kingdom& winner, int turn) {
+    ctx.warMatrix[loser.id][winner.id] = 0;
+    ctx.warMatrix[winner.id][loser.id] = 0;
+    ctx.warStateMatrix[loser.id][winner.id] = WarState();
+    ctx.warStateMatrix[winner.id][loser.id] = WarState();
 
-    if (a_surrender) {
-        // ---- ִ��Ͷ�� ----
-        ctx.warMatrix[a.id][b.id] = 0;
-        ctx.warMatrix[b.id][a.id] = 0;
-        ctx.warStateMatrix[a.id][b.id] = WarState();
-        ctx.warStateMatrix[b.id][a.id] = WarState();
-
-        // ���� 10% ������ʤ���������ѡȡ��
-        int tiles_to_lose = static_cast<int>(a.territory.tiles.size() * 0.1);
-        if (tiles_to_lose > 0) {
-            std::vector<int> tiles(a.territory.tiles.begin(), a.territory.tiles.end());
-            std::shuffle(tiles.begin(), tiles.end(), ctx.global_rng);
-            for (int i = 0; i < tiles_to_lose && i < (int)tiles.size(); ++i) {
-                int idx = tiles[i];
-                int x = idx % WORLD_WIDTH, y = idx / WORLD_WIDTH;
-                ctx.ownerMap[y][x] = b.id;
-                ctx.controlMap[y][x] = 0.5;
-                ctx.cultureMap[y][x] = b.culture.values;
-                a.territory.tiles.erase(idx);
-                b.territory.tiles.insert(idx);
-                for (int si = 0; si < (int)a.territory.settlements.size(); ++si) {
-                    if (a.territory.settlements[si].pos.x == x && a.territory.settlements[si].pos.y == y) {
-                        a.territory.settlements.erase(a.territory.settlements.begin() + si);
-                        a.update_cached_effects(ctx);
-                        break;
-                    }
+    // 战败方割让 10% 领土，由胜方随机挑选。
+    int tiles_to_lose = static_cast<int>(loser.territory.tiles.size() * 0.1);
+    if (tiles_to_lose > 0) {
+        std::vector<int> tiles(loser.territory.tiles.begin(), loser.territory.tiles.end());
+        std::shuffle(tiles.begin(), tiles.end(), ctx.global_rng);
+        for (int i = 0; i < tiles_to_lose && i < (int)tiles.size(); ++i) {
+            int idx = tiles[i];
+            int x = idx % WORLD_WIDTH, y = idx / WORLD_WIDTH;
+            ctx.ownerMap[y][x] = winner.id;
+            ctx.controlMap[y][x] = 0.5;
+            ctx.cultureMap[y][x] = winner.culture.values;
+            loser.territory.tiles.erase(idx);
+            winner.territory.tiles.insert(idx);
+            for (int si = 0; si < (int)loser.territory.settlements.size(); ++si) {
+                if (loser.territory.settlements[si].pos.x == x && loser.territory.settlements[si].pos.y == y) {
+                    loser.territory.settlements.erase(loser.territory.settlements.begin() + si);
+                    loser.update_cached_effects(ctx);
+                    break;
                 }
             }
         }
-        // ���� a ת�� 100 ��Ҹ� b����������ȫ��ת�ƣ�
-        double transfer_gold = std::min(100.0, a.economy.gold);
-        a.economy.gold -= transfer_gold;
-        b.economy.gold += transfer_gold;
+    }
+    double transfer_gold = std::min(100.0, loser.economy.gold);
+    loser.economy.gold -= transfer_gold;
+    winner.economy.gold += transfer_gold;
+    loser.politics.stability = std::min(MAX_STABILITY, loser.politics.stability + 15.0);
 
-        // �ȶ��Ȼָ���Ͷ�����ȶ��Ȼ�����
-        a.politics.stability = std::min(MAX_STABILITY, a.politics.stability + 15.0);
+    std::ostringstream oss;
+    oss << loser.name << " 向 " << winner.name << " 投降！割让 " << tiles_to_lose << " 格领土，赔款 " << transfer_gold << " 金币。";
+    EventRecord event(turn, format_time(turn), EventType::WAR, loser.id, oss.str(), true);
+    event.involved_kingdom_ids = {loser.id, winner.id};
+    ctx.globalEventLog.push_back(event);
+    apply_surrender_diplomatic_penalty(ctx, loser, winner, turn);
+    std::cout << "[" << turn << "] " << oss.str() << std::endl;
+}
 
-        // ��¼�¼�
-        std::ostringstream oss;
-        oss << a.name << " �� " << b.name << " Ͷ�������� " << tiles_to_lose << " ����������� " << transfer_gold << " ��ҡ�";
-        EventRecord event(turn, format_time(turn), EventType::WAR, a.id, oss.str(), true);
-        event.involved_kingdom_ids = {a.id, b.id};
-        ctx.globalEventLog.push_back(event);
-        apply_surrender_diplomatic_penalty(ctx, a, b, turn);
-        std::cout << "[" << turn << "] " << oss.str() << std::endl;
-        return;  // ����ս���ѽ��������ټ�鷴��
+void check_surrender(GameContext& ctx, Kingdom& a, Kingdom& b, int turn) {
+    WorldQueryAdapter world(ctx);
+    WarQueryAdapter war(ctx);
+
+    bool a_surrender = false;
+    if (a.military.army() < 5.0 && a.politics.stability < 20.0) a_surrender = true;
+    Position cap_a = a.get_capital_position();
+    if (cap_a.x != -1 && world.owner_at(cap_a.x, cap_a.y) == b.id) a_surrender = true;
+    if (war.war_state(a.id, b.id).exhaustion > 90.0) a_surrender = true;
+    // 好战/谨慎度低或首都拥有奇观的王国拒绝投降。
+    if (a.personality.caution < 0.4 || capital_has_wonder(a)) a_surrender = false;
+
+    if (a_surrender) {
+        GameContext::InternalEvent ev;
+        ev.type = InternalEventType::SURRENDER;
+        ev.kingdom_id = a.id;
+        ev.target_id = b.id;
+        ev.value = 0.0;
+        ev.turn = turn;
+        ev.sub_type = 0;
+        ctx.eventQueue.push(ev);
+        return;
     }
 
-    // ---- ��� b �Ƿ��� a Ͷ�����Գ��߼��� ----
     bool b_surrender = false;
     if (b.military.army() < 5.0 && b.politics.stability < 20.0) b_surrender = true;
     Position cap_b = b.get_capital_position();
     if (cap_b.x != -1 && world.owner_at(cap_b.x, cap_b.y) == a.id) b_surrender = true;
     if (war.war_state(b.id, a.id).exhaustion > 90.0) b_surrender = true;
-    // ��ս���ˣ���Ѫ�ԵĹ������׶�ӵ����ۣ��ܾ�Ͷ��
-    if (b.personality.caution < 0.4 || capital_has_wonder(b)) {
-        b_surrender = false;
-    }
+    if (b.personality.caution < 0.4 || capital_has_wonder(b)) b_surrender = false;
 
     if (b_surrender) {
-        ctx.warMatrix[a.id][b.id] = 0;
-        ctx.warMatrix[b.id][a.id] = 0;
-        ctx.warStateMatrix[a.id][b.id] = WarState();
-        ctx.warStateMatrix[b.id][a.id] = WarState();
-
-        int tiles_to_lose = static_cast<int>(b.territory.tiles.size() * 0.1);
-        if (tiles_to_lose > 0) {
-            std::vector<int> tiles(b.territory.tiles.begin(), b.territory.tiles.end());
-            std::shuffle(tiles.begin(), tiles.end(), ctx.global_rng);
-            for (int i = 0; i < tiles_to_lose && i < (int)tiles.size(); ++i) {
-                int idx = tiles[i];
-                int x = idx % WORLD_WIDTH, y = idx / WORLD_WIDTH;
-                ctx.ownerMap[y][x] = a.id;
-                ctx.controlMap[y][x] = 0.5;
-                ctx.cultureMap[y][x] = a.culture.values;
-                b.territory.tiles.erase(idx);
-                a.territory.tiles.insert(idx);
-                for (int si = 0; si < (int)b.territory.settlements.size(); ++si) {
-                    if (b.territory.settlements[si].pos.x == x && b.territory.settlements[si].pos.y == y) {
-                        b.territory.settlements.erase(b.territory.settlements.begin() + si);
-                        b.update_cached_effects(ctx);
-                        break;
-                    }
-                }
-            }
-        }
-        double transfer_gold = std::min(100.0, b.economy.gold);
-        b.economy.gold -= transfer_gold;
-        a.economy.gold += transfer_gold;
-        b.politics.stability = std::min(MAX_STABILITY, b.politics.stability + 15.0);
-
-        std::ostringstream oss;
-        oss << b.name << " �� " << a.name << " Ͷ�������� " << tiles_to_lose << " ����������� " << transfer_gold << " ��ҡ�";
-        EventRecord event(turn, format_time(turn), EventType::WAR, b.id, oss.str(), true);
-        event.involved_kingdom_ids = {a.id, b.id};
-        ctx.globalEventLog.push_back(event);
-        apply_surrender_diplomatic_penalty(ctx, b, a, turn);
-        std::cout << "[" << turn << "] " << oss.str() << std::endl;
+        GameContext::InternalEvent ev;
+        ev.type = InternalEventType::SURRENDER;
+        ev.kingdom_id = b.id;
+        ev.target_id = a.id;
+        ev.value = 0.0;
+        ev.turn = turn;
+        ev.sub_type = 0;
+        ctx.eventQueue.push(ev);
     }
 }
 void process_support_arrivals(GameContext& ctx, Kingdom& k, int turn) {
@@ -227,9 +194,9 @@ void process_support_arrivals(GameContext& ctx, Kingdom& k, int turn) {
                     s.garrison += transfer;
                     // ��¼�¼�����ѡ��
                     std::ostringstream oss;
-                    oss << k.name << " �Ķ��ӵ� " << s.name 
-                        << " �յ����� " << src.name << " ��֧Ԯ��" 
-                        << std::fixed << std::setprecision(0) << transfer << " ��������";
+                    oss << k.name << " 的定居点 " << s.name 
+                        << " 收到来自 " << src.name << " 的支援（" 
+                        << std::fixed << std::setprecision(0) << transfer << " 兵力）。";
                     EventRecord event(turn, format_time(turn), EventType::WAR, 
                                       k.id, oss.str(), false, s.pos.x, s.pos.y);
                     ctx.globalEventLog.push_back(event);
@@ -249,10 +216,10 @@ static const char* dominant_troop_name(double inf, double cav, double arc) {
 }
 static const char* religion_display_name(ReligionType t) {
     switch (t) {
-        case ReligionType::POLYTHEIST: return "�����";
-        case ReligionType::MONOTHEIST: return "һ���";
-        case ReligionType::HUMANIST: return "��������";
-        default: return "������";
+        case ReligionType::POLYTHEIST: return "多神教";
+        case ReligionType::MONOTHEIST: return "一神教";
+        case ReligionType::HUMANIST: return "人文主义";
+        default: return "泛灵论";
     }
 }
 
@@ -458,8 +425,8 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                             def_w.erase(std::remove(def_w.begin(), def_w.end(), wt), def_w.end());
                             attacker.territory.wonders_built.push_back(wt);
                             std::ostringstream woss;
-                            woss << attacker.name << " ���� " << captured_settlement
-                                 << "������� " << building_name(wt) << " ��Ϊ���У�";
+                            woss << attacker.name << " 攻陷 " << captured_settlement
+                                 << "，将奇观 " << building_name(wt) << " 掠为己有！";
                             EventRecord wev(turn, format_time(turn), EventType::WAR, attacker.id, woss.str(), true);
                             wev.involved_kingdom_ids = {attacker.id, defender.id};
                             wev.x = tx;
@@ -524,11 +491,11 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                                 double stability_loss = cultural_asylum ? -3.0 : -2.0;
                                 refuge_target->politics.stability = std::max(MIN_STABILITY, refuge_target->politics.stability + stability_loss);
                                 std::ostringstream ross;
-                                ross << defender.name << " �����������񳱣�";
+                                ross << defender.name << " 陷落引发难民潮，";
                                 if (cultural_asylum) {
-                                    ross << "���񲻹�ս��ӿ�� " << refuge_target->name << "��";
+                                    ross << "难民不顾战火涌入 " << refuge_target->name << "。";
                                 } else {
-                                    ross << "��������ӿ�� " << refuge_target->name << "��";
+                                    ross << "大量难民涌入 " << refuge_target->name << "。";
                                 }
                                 EventRecord rev(turn, format_time(turn), EventType::POLITICAL, refuge_target->id, ross.str(), true);
                                 rev.involved_kingdom_ids = {defender.id, refuge_target->id};
@@ -557,7 +524,7 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                                         }
                                     }
                                     std::ostringstream doss;
-                                    doss << defender.name << " �����������񳱣��������������������С�";
+                                    doss << defender.name << " 陷落引发难民潮，难民滞留国内其他城市。";
                                     EventRecord dev(turn, format_time(turn), EventType::POLITICAL, defender.id, doss.str(), true);
                                     dev.involved_kingdom_ids = {defender.id};
                                     dev.x = tx;
@@ -571,8 +538,8 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                         if (attacker.politics.religion_type != defender.politics.religion_type) {
                             attacker.politics.stability = std::max(MIN_STABILITY, attacker.politics.stability - 5.0);
                             std::ostringstream poss;
-                            poss << attacker.name << " �� " << captured_settlement << " ǿ������ "
-                                 << religion_display_name(attacker.politics.religion_type) << "��������Ѫ��ͻ��";
+                            poss << attacker.name << " 在 " << captured_settlement << " 强行推行 "
+                                 << religion_display_name(attacker.politics.religion_type) << "，引发流血冲突。";
                             EventRecord pev(turn, format_time(turn), EventType::POLITICAL, attacker.id, poss.str(), true);
                             pev.involved_kingdom_ids = {attacker.id, defender.id};
                             pev.x = tx;
@@ -799,8 +766,8 @@ void ally_join_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn) 
                         kingdoms[ally_id].war.timer = 0;
                         kingdoms[attacker_id].war.timer = 0;
                         std::ostringstream oss;
-                        oss << kingdoms[ally_id].name << " ����ʶ��̬��ͻԮ�� "
-                            << kingdoms[defender_id].name << " �Կ� " << kingdoms[attacker_id].name << " ��";
+                        oss << kingdoms[ally_id].name << " 因意识形态冲突援救 "
+                            << kingdoms[defender_id].name << " 对抗 " << kingdoms[attacker_id].name << " 。";
                         EventRecord event(turn, format_time(turn),
                                           EventType::WAR, ally_id, oss.str(), true);
                         event.involved_kingdom_ids.clear();
@@ -817,8 +784,8 @@ void ally_join_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn) 
                         kingdoms[ally_id].war.timer = 0;
                         kingdoms[attacker_id].war.timer = 0;
                         std::ostringstream oss;
-                        oss << kingdoms[ally_id].name << " ��Ϊ���Ѽ���ս����֧�� "
-                            << kingdoms[defender_id].name << " �Կ� " << kingdoms[attacker_id].name << " ��";
+                        oss << kingdoms[ally_id].name << " 作为盟友加入战争，支持 "
+                            << kingdoms[defender_id].name << " 对抗 " << kingdoms[attacker_id].name << " 。";
                         EventRecord event(turn, format_time(turn),
                                           EventType::WAR, ally_id, oss.str(), true);
                         event.involved_kingdom_ids.clear();
@@ -844,8 +811,8 @@ void ally_join_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn) 
                     kingdoms[ally_id].war.timer = 0;
                     kingdoms[defender_id].war.timer = 0;
                     std::ostringstream oss;
-                    oss << kingdoms[ally_id].name << " ��Ϊ���Ѽ���ս������ "
-                        << kingdoms[defender_id].name << " ��ս��";
+                    oss << kingdoms[ally_id].name << " 作为盟友加入战争，向 "
+                        << kingdoms[defender_id].name << " 宣战！";
                     EventRecord event(turn, format_time(turn),
                                       EventType::WAR, ally_id, oss.str(), true);
                     event.involved_kingdom_ids = {ally_id, attacker_id, defender_id};
@@ -896,7 +863,7 @@ void apply_surrender_diplomatic_penalty(GameContext& ctx, Kingdom& loser, Kingdo
     diplomacy[loser_id][winner_id] = new_val;
     diplomacy[winner_id][loser_id] = new_val;
     std::ostringstream oss;
-    oss << loser.name << " �� " << winner.name << " Ͷ����˫���⽻��ϵ���ض񻯡�";
+    oss << loser.name << " 向 " << winner.name << " 投降后，双方外交关系严重恶化。";
     EventRecord event(turn, format_time(turn), EventType::INTERNATIONAL, loser_id, oss.str(), true);
     event.involved_kingdom_ids = {loser_id, winner_id};
     ctx.globalEventLog.push_back(event);

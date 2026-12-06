@@ -120,7 +120,7 @@ bool build_supply_station(GameContext& ctx, Kingdom& k, const WorldData& world, 
 
     // ��¼�¼�
     std::ostringstream oss;
-    oss << k.name << " �� (" << x << ", " << y << ") �����˲���վ��";
+    oss << k.name << " 在 (" << x << ", " << y << ") 建造了补给站。";
     EventRecord event(turn, format_time(turn), EventType::ROAD, k.id, oss.str(), false, x, y);
     ctx.globalEventLog.push_back(event);
     std::cout << "[" << turn << "] " << oss.str() << std::endl;
@@ -134,7 +134,7 @@ void destroy_supply_station_if_occupied(GameContext& ctx, Kingdom& k, const Worl
     if (world_q.owner_at(x, y) != k.id) {
         k.supply_stations.erase(idx);
         std::ostringstream oss;
-        oss << k.name << " �� (" << x << ", " << y << ") �Ĳ���վ���ݻ١�";
+        oss << k.name << " 在 (" << x << ", " << y << ") 的补给站被摧毁。";
         EventRecord event(turn, format_time(turn), EventType::WAR, k.id, oss.str(), false, x, y);
         ctx.globalEventLog.push_back(event);
         std::cout << "[" << turn << "] " << oss.str() << std::endl;
@@ -153,7 +153,7 @@ void maintain_supply_stations(GameContext& ctx, Kingdom& k, int turn) {
         k.supply_stations.erase(idx);
         total_maintenance = k.supply_stations.size() * Balance::SUPPLY_STATION_MAINTENANCE;
         std::ostringstream oss;
-        oss << k.name << " ���ʽ������� (" << x << ", " << y << ") �Ĳ���վ��";
+        oss << k.name << " 因资金不足拆除了 (" << x << ", " << y << ") 的补给站。";
         EventRecord event(turn, format_time(turn), EventType::ECONOMIC, k.id, oss.str(), false, x, y);
         ctx.globalEventLog.push_back(event);
         std::cout << "[" << turn << "] " << oss.str() << std::endl;
@@ -369,7 +369,7 @@ void build_roads(GameContext& ctx, Kingdom& k, const WorldData& world, int turn)
         k.road_tiles.insert(linear_index(build_pos.x, build_pos.y, WORLD_WIDTH));
 
         std::ostringstream oss;
-        oss << k.name << " �� (" << build_pos.x << ", " << build_pos.y << ") �޽��˹ٵ���";
+        oss << k.name << " 在 (" << build_pos.x << ", " << build_pos.y << ") 修建了官道。";
         EventRecord event(turn, format_time(turn),
                           EventType::ROAD, k.id, oss.str(), false,
                           build_pos.x, build_pos.y);

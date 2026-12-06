@@ -6,6 +6,8 @@
 #include "Common.h"
 #include "Constants.h"
 #include "DiplomacySystem.h"
+#include "DataRegistry.h"
+#include "PoliticsSystem.h"
 #include "Enums.h"
 #include "GameContext.h"
 #include "Kingdom.h"
@@ -59,4 +61,51 @@ TEST_CASE(diplomacy_values_are_symmetric) {
     ctx.ownerMap[5][6] = 1;
     update_diplomacy_values(ctx, kingdoms, 0);
     CHECK(std::abs(ctx.diplomacyMatrix[0][1] - ctx.diplomacyMatrix[1][0]) < 1e-9);
+}
+
+TEST_CASE(age_losses_spare_working_age_groups) {
+    GameContext ctx;
+    Settlement s(0, 0, 120, false, "s", 0.5, 0.5);
+    // 0-9, 10-19, 20-29, 30-39, 40-49, 50-59, 60-69, 70-79, 80+
+    s.age_groups = {10, 10, 20, 20, 20, 20, 10, 5, 5};
+    s.population = 100;  // 20 deaths
+    s.sync_age_groups_to_population(ctx);
+
+    CHECK_EQ(s.get_total_pop(), 100);
+    int vulnerable = s.age_groups[0] + s.age_groups[1] + s.age_groups[6] +
+                     s.age_groups[7] + s.age_groups[8];
+    int working = s.age_groups[2] + s.age_groups[3] + s.age_groups[4] + s.age_groups[5];
+    int vulnerable_lost = 40 - vulnerable;
+    int working_lost = 80 - working;
+    CHECK_EQ(vulnerable_lost + working_lost, 20);
+    CHECK(vulnerable_lost >= 13);
+    CHECK(working_lost <= 7);
+}
+
+TEST_CASE(king_death_event_triggers_succession) {
+    init_data_registry();
+    GameContext ctx;
+    ctx.init_maps(WORLD_WIDTH, WORLD_HEIGHT);
+    std::vector<Kingdom> kingdoms(1);
+    kingdoms[0].id = 0;
+    kingdoms[0].alive = true;
+    kingdoms[0].ruler.name = "老王";
+    kingdoms[0].ruler.age = 200;
+    kingdoms[0].ruler.history.push_back(KingRecord("老王", 0));
+    kingdoms[0].politics.stability = 100.0;
+    kingdoms[0].territory.tiles.insert(linear_index(5, 5, WORLD_WIDTH));
+
+    for (int i = 0; i < 200 && ctx.eventQueue.empty(); ++i) {
+        check_king_death(ctx, kingdoms[0], i);
+    }
+    CHECK_EQ(ctx.eventQueue.size(), static_cast<size_t>(1));
+    GameContext::InternalEvent ev = ctx.eventQueue.front();
+    ctx.eventQueue.pop();
+    CHECK(ev.type == InternalEventType::KING_DEATH);
+    CHECK(ev.extra_data == "老王");
+
+    int old_age = kingdoms[0].ruler.age;
+    apply_king_death(ctx, kingdoms[0], 200);
+    CHECK(kingdoms[0].ruler.age < old_age);
+    CHECK(kingdoms[0].ruler.history.size() >= 2);
 }

@@ -108,7 +108,7 @@ void update_religion(GameContext& ctx, Kingdom& k, int turn) {
             k.politics.has_heresy = true;
             k.politics.stability = std::max(MIN_STABILITY, k.politics.stability - 10.0);
             std::ostringstream oss;
-            oss << k.name << " �ڲ������ڽ�����˶���������붯����";
+            oss << k.name << " 内部爆发宗教异端运动，社会陷入动荡！";
             EventRecord event(turn, format_time(turn), EventType::RELIGIOUS, k.id, oss.str(), false);
             ctx.globalEventLog.push_back(event);
         }
@@ -177,9 +177,9 @@ void update_classes(GameContext& ctx, Kingdom& k, int turn) {
 
     struct Cand { SocialClass cls; double* power; const char* name; };
     Cand cands[3] = {
-        {SocialClass::NOBLES, &k.politics.noble_power, "����"},
-        {SocialClass::MERCHANTS, &k.politics.merchant_power, "����"},
-        {SocialClass::CLERGY, &k.politics.clergy_power, "��ʿ"},
+        {SocialClass::NOBLES, &k.politics.noble_power, "贵族"},
+        {SocialClass::MERCHANTS, &k.politics.merchant_power, "商人"},
+        {SocialClass::CLERGY, &k.politics.clergy_power, "教士"},
     };
     for (int i = 0; i < 3; ++i) {
         if (*cands[i].power <= 80.0) continue;
@@ -199,7 +199,7 @@ void update_classes(GameContext& ctx, Kingdom& k, int turn) {
         ctx.eventQueue.push(ev);
 
         std::ostringstream oss;
-        oss << k.name << " �����׼���ͻ��" << cands[i].name << "��������������ᶯ����";
+        oss << k.name << " 发生阶级冲突，" << cands[i].name << "势力过大，引发社会动荡！";
         EventRecord event(turn, format_time(turn), EventType::POLITICAL, k.id, oss.str(), false);
         ctx.globalEventLog.push_back(event);
 
@@ -400,7 +400,7 @@ void handle_rebellion(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdo
 
     // ��¼�¼�
     std::ostringstream oss;
-    oss << mother.name << " �� " << rebel_name << " �������������������� " << rebel_kingdom.name << "��";
+    oss << mother.name << " 的 " << rebel_name << " 宣布独立，军阀建立了 " << rebel_kingdom.name << "！";
     EventRecord event(turn, format_time(turn),
                       EventType::POLITICAL, mother.id, oss.str(), false,
                       rebel_pos.x, rebel_pos.y);
@@ -416,7 +416,7 @@ void check_revolution(GameContext& ctx, Kingdom& k, int turn, bool forced) {
     }
 
     // ===== ����һ������ȫ�µĹ��������ã� =====
-    k.name = generate_settlement_name(ctx, true) + "���͹�";
+    k.name = generate_settlement_name(ctx, true) + "共和国";
 
     // �ɹ�����λ
     if (!k.ruler.history.empty()) {
@@ -450,7 +450,7 @@ void check_revolution(GameContext& ctx, Kingdom& k, int turn, bool forced) {
 
     // ��¼�¼�
     std::ostringstream oss;
-    oss << k.name << " �����������������Ʒ������� " << k.ruler.name << " ��λ��";
+    oss << k.name << " 爆发革命！旧王被推翻，新王 " << k.ruler.name << " 即位。";
     EventRecord event(turn, format_time(turn),
                       EventType::POLITICAL, k.id, oss.str(), false);
     ctx.globalEventLog.push_back(event);
@@ -487,6 +487,18 @@ void check_king_death(GameContext& ctx, Kingdom& k, int turn) {
     std::uniform_real_distribution<double> prob(0.0, 1.0);
     if (prob(ctx.global_rng) >= death_prob) return;
 
+    GameContext::InternalEvent ev;
+    ev.type = InternalEventType::KING_DEATH;
+    ev.kingdom_id = k.id;
+    ev.target_id = -1;
+    ev.value = k.ruler.age;
+    ev.turn = turn;
+    ev.sub_type = 0;
+    ev.extra_data = k.ruler.name;
+    ctx.eventQueue.push(ev);
+}
+
+void apply_king_death(GameContext& ctx, Kingdom& k, int turn) {
     int old_age = k.ruler.age;
     std::string old_name = k.ruler.name;
 
@@ -535,8 +547,8 @@ void check_king_death(GameContext& ctx, Kingdom& k, int turn) {
 
     // ��¼�����ݱ�����
     std::ostringstream oss;
-    oss << k.name << " ���� " << old_name << "��" << old_age << "�꣩�ݱ���"
-        << k.ruler.name << " ��λ��";
+    oss << k.name << " 国王 " << old_name << "（" << old_age << "岁）驾崩，"
+        << k.ruler.name << " 继位。";
     EventRecord event(turn, format_time(turn),
                       EventType::POLITICAL, k.id, oss.str(), false);
     ctx.globalEventLog.push_back(event);
@@ -729,13 +741,13 @@ void check_extinction(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdo
     }
 
     if (k.territory.tiles.empty()) {
-        k.death_reason = "����ɥʧ����";
+        k.death_reason = "领土丧失殆尽";
     } else if (k.total_population() <= 0) {
-        k.death_reason = "�˿����";
+        k.death_reason = "人口灭绝";
     } else if (k.politics.stability <= 0.0 && k.military.army() <= 0.0) {
-        k.death_reason = "�ȶ�������ӹ���";
+        k.death_reason = "稳定度与军队归零";
     } else {
-        k.death_reason = "δ֪ԭ��";
+        k.death_reason = "未知原因";
     }
     k.alive = false;
     k.death_turn = turn;
@@ -777,7 +789,7 @@ void check_extinction(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdo
         }
     }
     std::ostringstream oss;
-    oss << k.name << " ������(" << k.death_reason << ")";
+    oss << k.name << " 灭亡！(" << k.death_reason << ")";
     EventRecord event(turn, format_time(turn), EventType::EXTINCTION, k.id, oss.str(), false);
     ctx.globalEventLog.push_back(event);
     std::cout << "[" << turn << "] " << oss.str() << std::endl;
@@ -841,16 +853,16 @@ void update_cohesion(GameContext& ctx, Kingdom& k, const std::vector<Kingdom>& k
 }
 void apply_civilization_upgrade(GameContext& ctx, Kingdom& k, int turn) {
     std::ostringstream oss;
-    oss << k.name << " ������������ʱ���������ȼ������� " << k.civilization.level
-        << "���Ļ������ȣ�" << std::fixed << std::setprecision(2) << k.civilization.health << "��";
+    oss << k.name << " 的文明进入新时代！文明等级提升至 " << k.civilization.level
+        << "（文化健康度：" << std::fixed << std::setprecision(2) << k.civilization.health << "）";
     EventRecord event(turn, format_time(turn), EventType::CULTURAL, k.id, oss.str(), false);
     ctx.globalEventLog.push_back(event);
     std::cout << "[" << turn << "] " << oss.str() << std::endl;
 }
 void apply_civilization_downgrade(GameContext& ctx, Kingdom& k, int turn) {
     std::ostringstream oss;
-    oss << k.name << " ����������˥�ˣ������ȼ��½��� " << k.civilization.level
-        << "���Ļ������ȣ�" << std::fixed << std::setprecision(2) << k.civilization.health << "��";
+    oss << k.name << " 的文明陷入衰退！文明等级下降至 " << k.civilization.level
+        << "（文化健康度：" << std::fixed << std::setprecision(2) << k.civilization.health << "）";
     EventRecord event(turn, format_time(turn), EventType::POLITICAL, k.id, oss.str(), false);
     ctx.globalEventLog.push_back(event);
     std::cout << "[" << turn << "] " << oss.str() << std::endl;

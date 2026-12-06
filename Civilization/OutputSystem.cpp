@@ -143,91 +143,91 @@ void write_kingdom_file(GameContext& ctx, const Kingdom& k, const std::string& d
     std::string filename = dir + "/kingdom_" + std::to_string(k.id) + ".txt";
     MultiFileStream out(dir, "kingdom_" + std::to_string(k.id));
     if (!out.ok()) {
-        std::cerr << "�޷������ļ�: " << filename << std::endl;
+        std::cerr << "无法创建文件: " << filename << std::endl;
         return;
     }
     WarQueryAdapter war(ctx);
 
     out << "========================================\n";
-    out << "���� ID: " << k.id << "\n";
-    out << "��������: " << k.name << "\n";
+    out << "王国 ID: " << k.id << "\n";
+    out << "王国名称: " << k.name << "\n";
     {
-        const char* tendency = "����Ϊ��";
+        const char* tendency = "步兵为主";
         if (k.military.cavalry > k.military.infantry && k.military.cavalry >= k.military.archers) {
-            tendency = "������";
+            tendency = "骑兵大国";
         } else if (k.military.archers > k.military.infantry && k.military.archers > k.military.cavalry) {
-            tendency = "��������";
+            tendency = "弓兵见长";
         }
-        out << "��������: " << tendency << "\n";
+        out << "军事倾向: " << tendency << "\n";
     }
     {
-        const char* gov_name = "����";
+        const char* gov_name = "部落";
         switch (k.politics.gov_type) {
-        case GovernmentType::FEUDAL: gov_name = "�⽨��"; break;
-        case GovernmentType::ABSOLUTISM: gov_name = "ר������"; break;
-        case GovernmentType::REPUBLICAN: gov_name = "������"; break;
-        case GovernmentType::DEMOCRACY: gov_name = "������"; break;
+        case GovernmentType::FEUDAL: gov_name = "封建制"; break;
+        case GovernmentType::ABSOLUTISM: gov_name = "专制主义"; break;
+        case GovernmentType::REPUBLICAN: gov_name = "共和制"; break;
+        case GovernmentType::DEMOCRACY: gov_name = "民主制"; break;
         default: break;
         }
-        out << "����: " << gov_name << "\n";
+        out << "政体: " << gov_name << "\n";
     }
     {
-        const char* rel_name = "������";
+        const char* rel_name = "泛灵论";
         switch (k.politics.religion_type) {
-        case ReligionType::POLYTHEIST: rel_name = "�����"; break;
-        case ReligionType::MONOTHEIST: rel_name = "һ���"; break;
-        case ReligionType::HUMANIST: rel_name = "��������"; break;
+        case ReligionType::POLYTHEIST: rel_name = "多神教"; break;
+        case ReligionType::MONOTHEIST: rel_name = "一神教"; break;
+        case ReligionType::HUMANIST: rel_name = "人文主义"; break;
         default: break;
         }
-        out << "����: " << rel_name;
-        if (k.politics.has_heresy) out << "���ڲ�������ˣ�";
+        out << "国教: " << rel_name;
+        if (k.politics.has_heresy) out << "（内部爆发异端）";
         out << "\n";
     }
-    out << "�׼�: ���� " << static_cast<int>(k.politics.noble_power + 0.5)
-        << "% | ���� " << static_cast<int>(k.politics.merchant_power + 0.5)
-        << "% | ��ʿ " << static_cast<int>(k.politics.clergy_power + 0.5)
+    out << "阶级: 贵族 " << static_cast<int>(k.politics.noble_power + 0.5)
+        << "% | 商人 " << static_cast<int>(k.politics.merchant_power + 0.5)
+        << "% | 教士 " << static_cast<int>(k.politics.clergy_power + 0.5)
         << "\n";
-    out << "�鱨����: ���� " << static_cast<int>(k.diplomacy.espionage_points + 0.5)
-        << " | ��������� " << static_cast<int>(k.politics.counter_intel + 0.5)
+    out << "情报网络: 点数 " << static_cast<int>(k.diplomacy.espionage_points + 0.5)
+        << " | 反间谍能力 " << static_cast<int>(k.politics.counter_intel + 0.5)
         << "\n";
-    out << "����: " << k.ruler.name << " (���� " << k.ruler.age << ")\n";
-    out << "�����غ�: " << k.establish_turn << " (" << format_time(k.establish_turn) << ")\n";
-    if (!k.alive) out << "�����غ�: " << k.death_turn << " (" << format_time(k.death_turn) << ")\n";
+    out << "国王: " << k.ruler.name << " (年龄 " << k.ruler.age << ")\n";
+    out << "建立回合: " << k.establish_turn << " (" << format_time(k.establish_turn) << ")\n";
+    if (!k.alive) out << "灭亡回合: " << k.death_turn << " (" << format_time(k.death_turn) << ")\n";
     out << "----------------------------------------\n";
-    out << "�����Ը�: ������=" << k.personality.aggression << ", ̰��=" << k.personality.greed
-        << ", ����=" << k.personality.caution << ", ����=" << k.personality.industriousness
-        << ", �⽻=" << k.personality.diplomacy << "\n";
+    out << "国王性格: 侵略性=" << k.personality.aggression << ", 贪婪=" << k.personality.greed
+        << ", 谨慎=" << k.personality.caution << ", 勤劳=" << k.personality.industriousness
+        << ", 外交=" << k.personality.diplomacy << "\n";
     double best_tendency = k.personality.aggression;
-    const char* tendency_label = "���Ⱥ�ս";
-    if (k.personality.greed > best_tendency) { best_tendency = k.personality.greed; tendency_label = "̰���޶�"; }
-    if (k.personality.caution > best_tendency) { best_tendency = k.personality.caution; tendency_label = "��������"; }
-    if (k.personality.industriousness > best_tendency) { best_tendency = k.personality.industriousness; tendency_label = "����ͼ��"; }
-    if (k.personality.diplomacy > best_tendency) { best_tendency = k.personality.diplomacy; tendency_label = "�⽻��ʦ"; }
-    out << "��������: " << tendency_label << "\n";
-    out << "�Ļ�����: [";
+    const char* tendency_label = "极度好战";
+    if (k.personality.greed > best_tendency) { best_tendency = k.personality.greed; tendency_label = "贪婪无度"; }
+    if (k.personality.caution > best_tendency) { best_tendency = k.personality.caution; tendency_label = "谨慎多疑"; }
+    if (k.personality.industriousness > best_tendency) { best_tendency = k.personality.industriousness; tendency_label = "励精图治"; }
+    if (k.personality.diplomacy > best_tendency) { best_tendency = k.personality.diplomacy; tendency_label = "外交大师"; }
+    out << "君主倾向: " << tendency_label << "\n";
+    out << "文化向量: [";
     for (int c = 0; c < CULTURE_DIM; ++c) {
         if (c) out << ", ";
         out << k.culture.values[c];
     }
     out << "]\n";
-    out << "�Ƽ�����: " << std::fixed << std::setprecision(2) << tech_rating(k) << "\n";
-    out << "��������: " << economy_rating(k) << "\n";
-    out << "��������: " << political_rating(k) << "\n";
-    out << "��������: " << military_rating(k) << "\n";
-    out << "�����ȼ�: " << k.civilization.level << "\n";
-    out << "��Դ: ���=" << k.economy.gold << ", ʳ��=" << k.population.food << ", ����=" << k.military.army() << " (��:" << (int)k.military.infantry << ", ��:" << (int)k.military.cavalry << ", ��:" << (int)k.military.archers << ")"
-        << ", �ȶ���=" << k.politics.stability << ", ˰��=" << k.politics.tax_rate
-        << ", �Ƽ��ȼ�=" << k.tech.level << "\n";
+    out << "科技评定: " << std::fixed << std::setprecision(2) << tech_rating(k) << "\n";
+    out << "经济评定: " << economy_rating(k) << "\n";
+    out << "政治评定: " << political_rating(k) << "\n";
+    out << "军事评定: " << military_rating(k) << "\n";
+    out << "文明等级: " << k.civilization.level << "\n";
+    out << "资源: 金币=" << k.economy.gold << ", 食物=" << k.population.food << ", 军队=" << k.military.army() << " (步:" << (int)k.military.infantry << ", 骑:" << (int)k.military.cavalry << ", 弓:" << (int)k.military.archers << ")"
+        << ", 稳定度=" << k.politics.stability << ", 税率=" << k.politics.tax_rate
+        << ", 科技等级=" << k.tech.level << "\n";
     if (k.economy.gold < 0) {
-        out << "����״��: ��ծ " << static_cast<int>(-k.economy.gold + 0.5) << " ��ң��������֣���\n";
+        out << "财政状况: 负债 " << static_cast<int>(-k.economy.gold + 0.5) << " 金币（财政赤字！）\n";
     }
-    out << "����״��: ������ " << static_cast<int>(k.population.sanitation + 0.5)
+    out << "卫生状况: 卫生度 " << static_cast<int>(k.population.sanitation + 0.5)
         << " (״̬: "
-        << (k.population.plague_timer > 0 ? "������Ű" : "����")
+        << (k.population.plague_timer > 0 ? "瘟疫肆虐" : "健康")
         << ")\n";
-    out << "���������: " << k.politics.cohesion << "\n";
+    out << "社会凝聚力: " << k.politics.cohesion << "\n";
     out << "----------------------------------------\n";
-    out << "�������: " << k.territory.tiles.size() << " �� ("
+    out << "领土面积: " << k.territory.tiles.size() << " 格 ("
         << k.territory.tiles.size() * AREA_PER_TILE_KM2 << " km2)\n";
     out << "人口总数: " << k.total_population() << "\n";
     auto it = ctx.kingdom_policies.find(k.id);
@@ -270,34 +270,34 @@ void write_kingdom_file(GameContext& ctx, const Kingdom& k, const std::string& d
             first = false;
         }
     }
-    if (first) out << "��";
-    out << "\n����: ";
+    if (first) out << "无";
+    out << "\n盟友: ";
     first = true;
     for (int ally : k.diplomacy.allies) {
         if (!first) out << ", ";
         out << ally;
         first = false;
     }
-    if (first) out << "��";
-    out << "\n��ʷս������: " << k.war.total_wars << "\n";
+    if (first) out << "无";
+    out << "\n历史战争总数: " << k.war.total_wars << "\n";
     out << "----------------------------------------\n";
-    out << "��ס������: " << k.territory.settlements.size() << "\n";
+    out << "居住区数量: " << k.territory.settlements.size() << "\n";
     for (const auto& s : k.territory.settlements) {
         out << "  " << s.name << " (" << s.pos.x << ", " << s.pos.y << ")";
-        if (s.is_capital) out << " [�׶�]";
-        out << "\n    �˿�: " << s.population << ", �Ҹ���: " << s.happiness << ", ����Ȩ��: " << s.political_weight << ", ����Ȩ��: " << s.military_weight << "\n";
+        if (s.is_capital) out << " [首都]";
+        out << "\n    人口: " << s.population << ", 幸福度: " << s.happiness << ", 政治权重: " << s.political_weight << ", 军事权重: " << s.military_weight << "\n";
         std::map<BuildingType, int> bcount;
         for (BuildingType bt : s.buildings) bcount[bt]++;
         if (!bcount.empty()) {
-            out << "    ����: ";
+            out << "    建筑: ";
             first = true;
             for (const auto& e : bcount) {
                 if (!first) out << ", ";
-                out << building_name(e.first) << "��" << e.second;
+                out << building_name(e.first) << "×" << e.second;
                 first = false;
             }
             out << "\n";
-        } else out << "    ����: ��\n";
+        } else out << "    建筑: 无\n";
     }
     out << "----------------------------------------\n";
     out << "名家兵种:\n";
@@ -348,38 +348,38 @@ void write_fallen_kingdoms_file(const std::vector<Kingdom>& all_kingdoms, const 
     std::string filename = dir + "/fallen_kingdoms.txt";
     MultiFileStream out(dir, "fallen_kingdoms");
     if (!out.ok()) {
-        std::cerr << "�޷������ļ�: " << filename << std::endl;
+        std::cerr << "无法创建文件: " << filename << std::endl;
         return;
     }
 
-    out << "========================================\n[�������һ���]\n========================================\n";
+    out << "========================================\n[灭亡国家汇总]\n========================================\n";
     int count = 0;
     for (const auto& k : all_kingdoms) {
         if (k.alive) continue;
         count++;
-        out << count << ". ��������: " << k.name << "\n";
-        out << "   �����غ�: " << k.establish_turn << " (" << format_time(k.establish_turn) << ")\n";
-        out << "   �����غ�: " << k.death_turn << " (" << format_time(k.death_turn) << ")\n";
-        out << "   ����ԭ��: " << k.death_reason << "\n";
-        out << "   ������ֵ: " << k.territory.max_territory_size << " �� ("
+        out << count << ". 王国名称: " << k.name << "\n";
+        out << "   建立回合: " << k.establish_turn << " (" << format_time(k.establish_turn) << ")\n";
+        out << "   灭亡回合: " << k.death_turn << " (" << format_time(k.death_turn) << ")\n";
+        out << "   灭亡原因: " << k.death_reason << "\n";
+        out << "   领土峰值: " << k.territory.max_territory_size << " 格 ("
             << k.territory.max_territory_size * AREA_PER_TILE_KM2 << " km2)\n";
-        out << "   �˿ڷ�ֵ: " << k.population.max_population << "\n";
-        out << "   ��������:\n";
+        out << "   人口峰值: " << k.population.max_population << "\n";
+        out << "   国王序列:\n";
         for (const auto& r : k.ruler.history) {
             out << "       " << r.name << " (" << r.reign_start_turn;
             if (r.reign_end_turn != -1) out << "-" << r.reign_end_turn;
-            else out << "-����";
+            else out << "-灭亡";
             out << ")\n";
         }
-        out << "   ��ע: ";
+        out << "   备注: ";
         if (!k.diplomacy.allies.empty()) {
-            out << "�������� ";
+            out << "曾与王国 ";
             for (int a : k.diplomacy.allies) out << a << " ";
-            out << "���ˡ�";
-        } else out << "�����˼�¼��";
+            out << "结盟。";
+        } else out << "无联盟记录。";
         out << "\n----------------------------------------\n";
     }
-    if (count == 0) out << "��������������\n";
+    if (count == 0) out << "暂无灭亡王国。\n";
     out << "========================================\n";
     out.close();
 }
@@ -399,26 +399,26 @@ void write_international_events_file(GameContext& ctx, const std::vector<EventRe
     out << "\n";
     for (const auto& ev : events) {
         if (!ev.is_international) continue;
-        out << "[" << ev.turn << "] " << ev.timestamp << " ����: ";
+        out << "[" << ev.turn << "] " << ev.timestamp << " 类型: ";
         switch (ev.type) {
         case EventType::WAR:
-            out << "ս��";
+            out << "战争";
             break;
         case EventType::INTERNATIONAL:
-            out << "�⽻";
+            out << "外交";
             break;
         default:
-            out << "����";
+            out << "其他";
         }
-        out << "\n  ��������: ";
+        out << "\n  参与王国: ";
         for (size_t i = 0; i < ev.involved_kingdom_ids.size(); ++i) {
             if (i) out << ", ";
             out << ev.involved_kingdom_ids[i];
         }
-        out << "\n  ����: " << ev.description << "\n----------------------------------------\n";
+        out << "\n  描述: " << ev.description << "\n----------------------------------------\n";
     }
-    out << "\n[�����ȶ�������]\n";
-    out << "������ļ�ĩβ��\n";
+    out << "\n[世界稳定度评估]\n";
+    out << "（详见文件末尾）\n";
     out << "========================================\n";
     out.close();
 }
@@ -426,10 +426,10 @@ void write_roads_file(GameContext& ctx, const std::vector<Kingdom>& kingdoms, co
     std::string filename = dir + "/roads.txt";
     MultiFileStream out(dir, "roads");
     if (!out.ok()) {
-        std::cerr << "�޷������ļ�: " << filename << std::endl;
+        std::cerr << "无法创建文件: " << filename << std::endl;
         return;
     }
-    out << "========================================\n[��·ϵͳ]\n========================================\n";
+    out << "========================================\n[道路系统]\n========================================\n";
     WorldQueryAdapter world(ctx);
     int total = 0;
     std::vector<int> cnt(kingdoms.size(), 0);
@@ -437,10 +437,10 @@ void write_roads_file(GameContext& ctx, const std::vector<Kingdom>& kingdoms, co
         for (int x = 0; x < WORLD_WIDTH; ++x) {
             if (world.road_at(x, y) != 0) {
                 total++;
-                out << "��·��: (" << x << ", " << y << ") ����: ";
-                if (world.road_at(x, y) == -1) out << "�������\n";
+                out << "道路格: (" << x << ", " << y << ") 归属: ";
+                if (world.road_at(x, y) == -1) out << "跨国共有\n";
                 else {
-                    out << "���� " << world.road_at(x, y);
+                    out << "王国 " << world.road_at(x, y);
                     if (world.road_at(x, y) >= 0 && world.road_at(x, y) < static_cast<int>(kingdoms.size()))
                         cnt[world.road_at(x, y)]++;
                     out << "\n";
@@ -448,11 +448,11 @@ void write_roads_file(GameContext& ctx, const std::vector<Kingdom>& kingdoms, co
             }
         }
     }
-    out << "�ܵ�·���: " << total << " ��\n";
+    out << "总道路里程: " << total << " 格\n";
     for (size_t i = 0; i < kingdoms.size(); ++i) {
         if (kingdoms[i].alive)
-            out << "  ���� " << i << " (" << kingdoms[i].name << "): "
-                << cnt[i] << " ��ά���� " << cnt[i] * ROAD_MAINTENANCE_PER_TILE << " ���/�غ�\n";
+            out << "  王国 " << i << " (" << kingdoms[i].name << "): "
+                << cnt[i] << " 格，维护费 " << cnt[i] * ROAD_MAINTENANCE_PER_TILE << " 金币/回合\n";
     }
     out << "========================================\n";
     out.close();
@@ -461,14 +461,14 @@ void write_territory_file(const std::vector<Kingdom>& kingdoms, const std::strin
     std::string filename = dir + "/territory.txt";
     MultiFileStream out(dir, "territory");
     if (!out.ok()) {
-        std::cerr << "�޷������ļ�: " << filename << std::endl;
+        std::cerr << "无法创建文件: " << filename << std::endl;
         return;
     }
-    out << "========================================\n[�����ֲ�]\n========================================\n";
+    out << "========================================\n[领土分布]\n========================================\n";
     for (const auto& k : kingdoms) {
         if (!k.alive) continue;
-        out << "���� " << k.id << " (" << k.name << "):\n";
-        out << "  ��������: " << k.territory.tiles.size() << "\n  ��������: ";
+        out << "王国 " << k.id << " (" << k.name << "):\n";
+        out << "  领土格数: " << k.territory.tiles.size() << "\n  领土坐标: ";
         bool first = true;
         for (int idx : k.territory.tiles) {
             int x = idx % WORLD_WIDTH, y = idx / WORLD_WIDTH;
@@ -476,15 +476,15 @@ void write_territory_file(const std::vector<Kingdom>& kingdoms, const std::strin
             out << "(" << x << "," << y << ")";
             first = false;
         }
-        out << "\n  ��ס��:\n";
+        out << "\n  居住区:\n";
         for (const auto& s : k.territory.settlements) {
             out << "    " << s.name << " (" << s.pos.x << ", " << s.pos.y << ")";
-            if (s.is_capital) out << " [�׶�]";
+            if (s.is_capital) out << " [首都]";
             out << "\n";
         }
         out << "----------------------------------------\n";
     }
-    out << "\n[������������]\n��������㷨ʶ�𣬴˰汾ʡ�ԣ�\n";
+    out << "\n[命名地理区域]\n（需额外算法识别，此版本省略）\n";
     out << "========================================\n";
     out.close();
 }
@@ -492,65 +492,65 @@ void write_history_file(const std::vector<EventRecord>& events, const std::strin
     std::string filename = dir + "/history.txt";
     MultiFileStream out(dir, "history");
     if (!out.ok()) {
-        std::cerr << "�޷������ļ�: " << filename << std::endl;
+        std::cerr << "无法创建文件: " << filename << std::endl;
         return;
     }
-    out << "========================================\n[������ʷ�¼���־]\n========================================\n";
+    out << "========================================\n[完整历史事件日志]\n========================================\n";
     for (const auto& ev : events) {
-        out << "[" << ev.turn << "] " << ev.timestamp << " ����: ";
+        out << "[" << ev.turn << "] " << ev.timestamp << " 类型: ";
         switch (ev.type) {
         case EventType::POLITICAL:
-            out << "����";
+            out << "政治";
             break;
         case EventType::ECONOMIC:
-            out << "����";
+            out << "经济";
             break;
         case EventType::SOCIAL:
-            out << "���";
+            out << "社会";
             break;
         case EventType::DISASTER:
-            out << "�ֺ�";
+            out << "灾害";
             break;
         case EventType::INTERNATIONAL:
-            out << "����";
+            out << "国际";
             break;
         case EventType::WAR:
-            out << "ս��";
+            out << "战争";
             break;
         case EventType::FOUNDATION:
-            out << "����";
+            out << "建国";
             break;
         case EventType::EXTINCTION:
-            out << "����";
+            out << "灭亡";
             break;
         case EventType::ROAD:
-            out << "��·";
+            out << "道路";
             break;
         case EventType::CULTURAL:
-            out << "�Ļ�";
+            out << "文化";
             break;
         case EventType::TECHNOLOGICAL:
-            out << "�Ƽ�";
+            out << "科技";
             break;
         case EventType::RELIGIOUS:
-            out << "�ڽ�";
+            out << "宗教";
             break;
         case EventType::MIGRATION:
-            out << "����";
+            out << "迁徙";
             break;
         default:
-            out << "����";
+            out << "其他";
         }
-        out << "\n  ��Ҫ����: " << ev.primary_kingdom_id << "\n";
+        out << "\n  主要王国: " << ev.primary_kingdom_id << "\n";
         if (!ev.involved_kingdom_ids.empty()) {
-            out << "  �漰����: ";
+            out << "  涉及王国: ";
             for (size_t i = 0; i < ev.involved_kingdom_ids.size(); ++i) {
                 if (i) out << ", ";
                 out << ev.involved_kingdom_ids[i];
             }
             out << "\n";
         }
-        out << "  ����: " << ev.description << "\n----------------------------------------\n";
+        out << "  描述: " << ev.description << "\n----------------------------------------\n";
     }
     out << "========================================\n";
     out.close();
@@ -560,7 +560,7 @@ void append_world_stability_assessment(GameContext& ctx, const std::vector<Kingd
     std::string filename = dir + "/international.txt";
     MultiFileStream out(dir, "international", true);
     if (!out.ok()) {
-        std::cerr << "�޷����ļ�: " << filename << std::endl;
+        std::cerr << "无法打开文件: " << filename << std::endl;
         return;
     }
 
@@ -591,27 +591,27 @@ void append_world_stability_assessment(GameContext& ctx, const std::vector<Kingd
         }
         var /= alive;
     }
-    out << "\n[�����ȶ�������]\n";
-    out << "���������: " << alive << "\n";
-    out << "ƽ���ȶ���: " << std::fixed << std::setprecision(2) << avg_stab << "\n";
-    out << "ս���ܶ�: " << war_density << "\n";
-    out << "�����ȼ�����: " << var << "\n";
-    if (avg_stab >= 70.0 && war_density < 0.2) out << "��������: ��ƽ����\n";
-    else if (avg_stab < 40.0 || war_density > 0.8) out << "��������: ��������\n";
-    else out << "��������: ���ƽ��\n";
+    out << "\n[世界稳定度评估]\n";
+    out << "存活王国数: " << alive << "\n";
+    out << "平均稳定度: " << std::fixed << std::setprecision(2) << avg_stab << "\n";
+    out << "战争密度: " << war_density << "\n";
+    out << "文明等级方差: " << var << "\n";
+    if (avg_stab >= 70.0 && war_density < 0.2) out << "整体评价: 和平繁荣\n";
+    else if (avg_stab < 40.0 || war_density > 0.8) out << "整体评价: 动荡不安\n";
+    else out << "整体评价: 相对平衡\n";
     int high_intel = 0;
     for (const auto& k : kingdoms) {
         if (k.alive && k.diplomacy.espionage_points >= 30.0) high_intel++;
     }
-    if (high_intel >= 2) out << "����ӿ��\n";
-    if (ctx.trade.price_food > TradeBalance::kFoodPriceWarn) out << "�������۸�����������\n";
+    if (high_intel >= 2) out << "暗流涌动\n";
+    if (ctx.trade.price_food > TradeBalance::kFoodPriceWarn) out << "国际粮价高企，民生艰难\n";
     {
-        const char* climate_name = "����";
-        if (ctx.climate_epoch == ClimateEpoch::LITTLE_ICE_AGE) climate_name = "С���� (��ʳ�������)";
-        else if (ctx.climate_epoch == ClimateEpoch::GLOBAL_WARMING) climate_name = "ȫ���ů (��������Ƶ��)";
-        out << "��ǰ����: " << climate_name << "\n";
+        const char* climate_name = "正常";
+        if (ctx.climate_epoch == ClimateEpoch::LITTLE_ICE_AGE) climate_name = "小冰期 (粮食产出锐减)";
+        else if (ctx.climate_epoch == ClimateEpoch::GLOBAL_WARMING) climate_name = "全球变暖 (极端天气频发)";
+        out << "当前气候: " << climate_name << "\n";
     }
-    if (ctx.trade.price_wood > TradeBalance::kWoodPriceWarn) out << "ľ�Ķ�ȱ���촬ҵ����\n";
+    if (ctx.trade.price_wood > TradeBalance::kWoodPriceWarn) out << "木材短缺，造船业受阻\n";
     // S2: 道路基础设施称赞
     int total_road_miles = 0;
     for (const auto& k : kingdoms) {
@@ -676,17 +676,17 @@ void write_chronicle_file(const std::vector<EventRecord>& events, const std::str
         bool major = (ev.type == EventType::WAR || ev.type == EventType::EXTINCTION ||
                       ev.type == EventType::DISASTER || ev.type == EventType::CULTURAL);
         if (!major && ev.type == EventType::POLITICAL) {
-            const char* political_keys[] = {"��������", "����", "����", "���", "��ϴ", "�׼�", "����", "˥��"};
+            const char* political_keys[] = {"宣布独立", "政体", "革命", "异端", "清洗", "阶级", "建国", "衰退"};
             for (const char* kw : political_keys) {
                 if (ev.description.find(kw) != std::string::npos) { major = true; break; }
             }
         }
         if (!major && ev.type == EventType::TECHNOLOGICAL &&
-            ev.description.find("����") != std::string::npos) {
+            ev.description.find("发现") != std::string::npos) {
             major = true;
         }
         if (!major && ev.type == EventType::RELIGIOUS &&
-            ev.description.find("���") != std::string::npos) {
+            ev.description.find("异端") != std::string::npos) {
             major = true;
         }
         if (!major) continue;
