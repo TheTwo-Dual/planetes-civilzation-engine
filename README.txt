@@ -14,7 +14,7 @@ C++14 程序化文明模拟器，为文字 RPG「Planetes」提供世界史引�
 # 构建 civsim
 make -C Civilization app
 
-# 运行测试（当前 1313 checks / 0 failures）
+# 运行测试（当前 1341 checks / 0 failures）
 make -C Civilization test
 
 # 校验黄金基线
@@ -34,13 +34,13 @@ Civilization/build/civsim 12345 500 --no-log
 
 ## 当前状态
 
-- 测试：1313 checks / 0 failures
-- 金标准：15 文件（含 `timeline.csv`），指纹
-  `turns=500 sim_seed=12345 map_seed=12345 files=15 hash=9e9610e5c44baa71`
+- 测试：1341 checks / 0 failures
+- 金标准：22 文件（含 `timeline.csv`），指纹
+  `turns=500 sim_seed=12345 map_seed=12345 files=22 hash=a7d5dc14683152af`
 
 ## 改动前必读（硬约束）
 
-1. `Civilization/` 下绝大多数 `.h` `.cpp` 是 **GBK**。用会转码的编辑器改中文注释/字符串会把基线打成乱码；ASCII 标识符可安全改。
+1. `Civilization/` 下 `.h` `.cpp` 已统一为 **UTF-8（无 BOM）+ LF**。直接用 UTF-8 编辑器修改即可；不要写回 GBK，否则运行输出会出现 U+FFFD/乱码并使 golden 全部失配。
 2. 改动 `Kingdom.h` 字段顺序等于改 ABI，必须 `make clean` 后全量重编译。
 3. 所有随机数必须走 `GameContext.global_rng`；插入/删除/重排任何 `rand` 调用都会改变 golden。
 4. 跨系统只读走 Query Adapter，跨系统写入走 Command，禁止直接翻别的系统内部容器。
@@ -57,5 +57,5 @@ Civilization/build/civsim 12345 500 --no-log
 ## 状态
 
 - 最后更新：J1 时间序列导出（`timeline.csv`，每王国每 10 回合快照）
-- 生成状态：1313 tests / 0 failures
-- 黄金指纹：`turns=500 sim_seed=12345 map_seed=12345 files=15 hash=9e9610e5c44baa71`
+- 生成状态：1341 tests / 0 failures
+- 黄金指纹：`turns=500 sim_seed=12345 map_seed=12345 files=22 hash=a7d5dc14683152af`

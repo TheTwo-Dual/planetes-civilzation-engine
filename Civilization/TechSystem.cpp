@@ -33,7 +33,7 @@
 #include "DataRegistry.h"
 #include "contracts/ContractAdapters.h"
 
-void update_technology(GameContext& ctx, Kingdom& k, int turn) {
+void update_technology(GameContext& ctx, Kingdom& k, const WorldData& world, int turn) {
     // ---------- 1. 计算基础研究点 ----------
     double research_points = SystemCalc::tech_research_points(k);
     k.tech.level += research_points;
@@ -44,7 +44,7 @@ void update_technology(GameContext& ctx, Kingdom& k, int turn) {
     bool expanding = SystemCalc::tech_is_expanding(k, turn);
     double threat = SystemCalc::tech_threat(ctx, k);
     std::unordered_map<std::string, double> U =
-        SystemCalc::tech_domain_urgency(k, threat, at_war, expanding);
+        SystemCalc::tech_domain_urgency(k, threat, at_war, expanding, world);
     k.domain_urgency = U;
     k.domain_progress.clear();
 

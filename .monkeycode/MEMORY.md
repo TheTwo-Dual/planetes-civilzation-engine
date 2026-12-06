@@ -46,7 +46,7 @@ Entries discovered by the Agent during task execution should follow this format:
 - Context: Discovered by Agent while establishing the Phase 0 golden baseline for the Civilization refactor
 - Category: Environment Configuration
 - Instructions:
-  - Civilization 源码为 GBK 编码，读取前需用 `iconv -f GBK -t UTF-8` 转码（切勿改回写原文件）；`所需的其他文件/Weather-Terrain.cpp` 为 UTF-8。
+  - （历史，2026-12 已废止）源码当时为 GBK，需 iconv 转码后只读；现全部源码为 UTF-8（无 BOM）+ LF，详见文末 2026-12-06 条目。
   - `所需的其他文件` 目录名在磁盘上是 GBK 字节，脚本中用 glob `../*/Weather-Terrain.cpp` 引用，避免直接写 UTF-8 中文路径。
   - 模拟器运行契约：`worldmap.bin` 必须与可执行文件同运行目录，且同目录需存在 `output/`；运行方式 `cd <run_dir> && build/civsim <sim_seed> <max_turns> [--no-log]`。
   - 世界尺寸约定：模拟器要求地图 600x600、`BUFFER_SIZE=0`（`Constants.h`）；生成器原始参数为 1200/BUFFER=150，两者不匹配，需以模拟器为准适配生成器。
@@ -219,3 +219,16 @@ Entries discovered by the Agent during task execution should follow this format:
   - 道路系统：更新 `RoadSystem::build_roads` AI，优先连接首都与城镇，边境建造军事道路，金币不足时建造要塞道路。
   - 输出系统：在 `write_kingdom_file` 中增加道路里程和维护费输出；在 `append_world_stability_assessment` 中添加高道路网络评价。
   - 当前 golden：29 文件（基准）待更新；`make test` 目前因测试环境问题出现段错误（与 S2 逻辑无关），已通过模拟 500 回合 baseline 验证功能正确性。
+
+
+[Project Knowledge Summary]
+- Date: 2026-12-06
+- Context: 用户要求 git 检查点 -> 源码转 UTF-8 -> 修复已识别问题 -> 更新文档差异
+- Category: Encoding / Simulation Correctness
+- Instructions:
+  - Civilization/*.h *.cpp 共 105 个文件已全部 UTF-8（无 BOM）+ LF；不要再按 GBK 读写或做字节补丁。
+  - eventQueue 已由 Simulation.cpp 的 drain_internal_event_queue 每回合末消费：REBELLION / REVOLUTION / CIVILIZATION_UPGRADE / DOWNGRADE。
+  - has_coastal_settlement(world) 改为八邻域海洋（海拔<=0）判定；SystemCalc::tech_domain_urgency 与 update_technology 均新增 WorldData 参数。
+  - 其他修复：外交矩阵 [j][i] 对称写入、道路边界 owner != -1、市场周期稳定度 clamp 到 MIN_STABILITY、年龄组按人口比例同步、删除 Simulation 空跑间歇事件循环、删除重复的复仇宣战叙事。
+  - 当前测试 checks=1341 failures=0；golden 22 文件 hash=a7d5dc14683152af。
+  - 遗留：源码仍含 8000+ U+FFFD（历史有损转码导致），无法从仓库自动恢复；只影响中文显示，不影响确定性。

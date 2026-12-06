@@ -130,6 +130,37 @@ static void process_climate_refugees(GameContext& ctx, std::vector<Kingdom>& kin
         std::cout << "[" << format_time(turn) << "] " << ross.str() << std::endl;
     }
 }
+// 消费王国/系统产生的内部事件队列。历史上这些事件只被 push 而从未被处理，
+// 导致 REBELLION / REVOLUTION / 文明升降级等延迟事件不产生任何效果。
+static void drain_internal_event_queue(GameContext& ctx, std::vector<Kingdom>& kingdoms,
+                                       const WorldData& world, int turn) {
+    while (!ctx.eventQueue.empty()) {
+        GameContext::InternalEvent ev = ctx.eventQueue.front();
+        ctx.eventQueue.pop();
+        if (ev.kingdom_id < 0 || ev.kingdom_id >= static_cast<int>(kingdoms.size())) continue;
+        Kingdom& k = kingdoms[ev.kingdom_id];
+        if (!k.alive) continue;
+        switch (ev.type) {
+            case InternalEventType::REBELLION:
+                // create_kingdom 会扩容 kingdoms；reserve + 上限守卫保证引用不失效。
+                if (static_cast<int>(kingdoms.size()) < MAX_KINGDOM_COUNT) {
+                    handle_rebellion(ctx, k, kingdoms, world, turn);
+                }
+                break;
+            case InternalEventType::REVOLUTION:
+                check_revolution(ctx, k, turn, true);
+                break;
+            case InternalEventType::CIVILIZATION_UPGRADE:
+                apply_civilization_upgrade(ctx, k, turn);
+                break;
+            case InternalEventType::CIVILIZATION_DOWNGRADE:
+                apply_civilization_downgrade(ctx, k, turn);
+                break;
+            default:
+                break;
+        }
+    }
+}
 void run_simulation(GameContext& ctx, const std::string& world_file, const std::string& output_dir, int max_turns) {
     std::vector<std::string> csv_lines;
     csv_lines.push_back("turn,kingdom_id,name,pop,gold,army,stability,tech_level");
@@ -274,7 +305,7 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
             expand_territory(ctx, k, world, turn);
             build_new_settlement(ctx, k, world, turn);
             recruit_army(ctx, k, turn);
-            update_technology(ctx, k, turn);
+            update_technology(ctx, k, world, turn);
             update_stability(ctx, k, world, turn);
             update_cohesion(ctx, k, kingdoms);
             if (turn > 20) {
@@ -397,6 +428,7 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
         check_for_new_kingdoms(ctx, turn, world, kingdoms);
         update_trade(ctx, kingdoms, world, turn);
         process_climate_refugees(ctx, kingdoms, turn, climate_refugee_cooldown);
+        drain_internal_event_queue(ctx, kingdoms, world, turn);
 
         // ---------- 3.3 ������Ե�����ÿ��1�£��� current_month == 0�� ----------
         if (current_month == 0) {
@@ -431,41 +463,12 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
         }
         months_until_next_event -= 3;  // ���غϼ���3���£�
 
-        // ����������Ҳ������δ�����¼�ʱ�������¼�
+        // 间歇事件调度：当前没有需要延迟结算的逐国事件，仅保留节奏提示。
         if (months_until_next_event <= 0 && !event_this_cycle) {
             event_this_cycle = true;
             global_events_this_year++;
-
-            // ȫ�����¼��ж���15%���ʣ��ұ�����¼���������2��
-            bool year_has_events = true;
             if (global_events_this_year <= 2 && prob(ctx.global_rng) < 0.15) {
-                year_has_events = false;
-                std::cout << "[" << format_time(turn) << "] ��һ��ƽ�����£������˳��" << std::endl;
-            }
-
-            if (year_has_events) {
-                // ����������գ����ھ�ȷ���ڵ��¼���
-                std::string event_date = format_time(turn);
-
-                // ���������������¼����ʵ�����
-                int season = get_season(current_month);
-                double season_mod = 1.0;
-                switch (season) {
-                    case 0: season_mod = 1.2; break;  // ��
-                    case 1: season_mod = 1.5; break;  // ��
-                    case 2: season_mod = 1.3; break;  // ��
-                    case 3: season_mod = 1.1; break;  // ��
-                }
-
-                // ---------- ���������������ɡ������¼�����ԭ run_simulation �е��¼��� ----------
-                for (auto& k : kingdoms) {
-                    if (!k.alive) continue;
-                    if (prob(ctx.global_rng) > 0.3) continue;   // ÿ����Լ30%���ʴ���
-                    // ���µĺ��ýṹ
-                    // ���ϼ���� устанавливать
-                    // ���µĺĸ���Դ
-                    // ���ղ����ĸ����Α��������
-                }
+                std::cout << "[" << format_time(turn) << "] 和平的年代……" << std::endl;
             }
         }
     } // end for turn

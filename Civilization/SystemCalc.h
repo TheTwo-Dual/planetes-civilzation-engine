@@ -15,6 +15,7 @@
 #include "TechData.h"
 #include "Kingdom.h"
 #include "GameContext.h"
+#include "WorldData.h"
 
 // ============================================================
 // 系统间共享的纯函数接口：
@@ -34,7 +35,7 @@ double tech_research_points(const Kingdom& k);
 double tech_threat(const GameContext& ctx, const Kingdom& k);
 bool tech_is_expanding(const Kingdom& k, int turn);
 std::unordered_map<std::string, double> tech_domain_urgency(
-    const Kingdom& k, double threat, bool at_war, bool expanding);
+    const Kingdom& k, double threat, bool at_war, bool expanding, const WorldData& world);
 double tech_era_factor(double tech_level, int tech_era);
 double tech_candidate_score(double weight, double urgency, double era_factor);
 double tech_discovery_probability(const TechNode& tech, double industriousness);

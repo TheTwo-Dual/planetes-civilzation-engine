@@ -237,7 +237,12 @@ void grow_population(GameContext& ctx, Kingdom& k, int turn) {
     carrying_capacity = std::max(10.0, carrying_capacity);
 
     int total_pop = k.total_population();
-    for (auto& s : k.territory.settlements) s.age_population();
+    // 外部系统会直接修改 Settlement::population；先按人口比例校正年龄组，
+    // 避免下一步用 age_groups 求和回写 population 时丢掉战争/灾害等减员。
+    for (auto& s : k.territory.settlements) {
+        s.sync_age_groups_to_population(ctx);
+        s.age_population();
+    }
     for (auto& s : k.territory.settlements) s.update_happiness(k, ctx);
     int total_pop_for_food = k.total_population();
     for (auto& s : k.territory.settlements) {

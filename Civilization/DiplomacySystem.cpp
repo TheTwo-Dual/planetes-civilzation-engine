@@ -164,28 +164,6 @@ void update_diplomacy(GameContext& ctx, std::vector<Kingdom>& kingdoms, const Wo
                     if (b.has_flag("faction_doves")) {
                         b.politics.stability = std::max(0.0, b.politics.stability - Balance::FACTION_DOVE_STABILITY_PENALTY);
                     }
-                    // U1: revenge-driven war declaration causal narrative
-                    {
-                        double hatred_ab = AIDecision::king_memory_hatred(a, b.id);
-                        double hatred_ba = AIDecision::king_memory_hatred(b, a.id);
-                        const Kingdom* rev_atk = nullptr;
-                        const Kingdom* rev_def = nullptr;
-                        if (hatred_ab < Balance::MEMORY_REVENGE_HATRED_THRESHOLD) {
-                            rev_atk = &a;
-                            rev_def = &b;
-                        } else if (hatred_ba < Balance::MEMORY_REVENGE_HATRED_THRESHOLD) {
-                            rev_atk = &b;
-                            rev_def = &a;
-                        }
-                        if (rev_atk != nullptr) {
-                            std::string narr = AIDecision::revenge_war_narrative(*rev_atk, *rev_def);
-                            EventRecord rev_event(turn, format_time(turn), EventType::WAR,
-                                                  rev_atk->id, narr, true);
-                            rev_event.involved_kingdom_ids = { static_cast<int>(i), static_cast<int>(j) };
-                            ctx.globalEventLog.push_back(rev_event);
-                            std::cout << "[" << turn << "] " << narr << std::endl;
-                        }
-                    }
                 }
             } else {
                 // 和平判定
@@ -784,9 +762,10 @@ void update_diplomacy_values(GameContext& ctx, std::vector<Kingdom>& kingdoms, i
             ReligionType rb = kingdoms[j].politics.religion_type;
             if (ra == rb) delta += 0.5;
             bool a_mono = (ra == ReligionType::MONOTHEIST);
-            bool b_mono = (rb == ReligionType::MONOTHEIST);                    bool a_human = (ra == ReligionType::HUMANIST);
-                    bool b_human = (rb == ReligionType::HUMANIST);
-                    if ((a_mono && b_human) || (b_mono && a_human)) delta -= 1.0;
+            bool b_mono = (rb == ReligionType::MONOTHEIST);
+            bool a_human = (ra == ReligionType::HUMANIST);
+            bool b_human = (rb == ReligionType::HUMANIST);
+            if ((a_mono && b_human) || (b_mono && a_human)) delta -= 1.0;
 
             bool a_pagan_poly = (ra == ReligionType::PAGAN || ra == ReligionType::POLYTHEIST);
             bool b_pagan_poly = (rb == ReligionType::PAGAN || rb == ReligionType::POLYTHEIST);
@@ -800,24 +779,25 @@ void update_diplomacy_values(GameContext& ctx, std::vector<Kingdom>& kingdoms, i
             double new_val = ctx.diplomacyMatrix[i][j] + delta;
             new_val = std::max(Balance::DIPLOMACY_MIN, std::min(Balance::DIPLOMACY_MAX, new_val));
             ctx.diplomacyMatrix[i][j] = new_val;
-            ctx.diplomacyMatrix[j][i] = new_val;                    // 意识形态冲突处理
-                    bool mono_humanist = (ra == ReligionType::MONOTHEIST && rb == ReligionType::HUMANIST) ||
-                                         (ra == ReligionType::HUMANIST && rb == ReligionType::MONOTHEIST);
-                    if (mono_humanist && new_val < Balance::IDEOLOGY_WAR_DECL_THRESHOLD && !ctx.warMatrix[i][j]) {
-                        ctx.warMatrix[i][j] = 1;
-                        ctx.warMatrix[j][i] = 1;
-                        kingdoms[i].war.timer = 0;
-                        kingdoms[j].war.timer = 0;
-                        std::ostringstream oss;
-                        oss << kingdoms[i].name << " 以捍卫传统秩序为由，对 " << kingdoms[j].name << " 发起了地缘制裁。";
-                        EventRecord event(turn, format_time(turn),
-                                          EventType::WAR, i, oss.str(), true);
-                        event.involved_kingdom_ids.clear();
-                        event.involved_kingdom_ids.push_back(i);
-                        event.involved_kingdom_ids.push_back(j);
-                        ctx.globalEventLog.push_back(event);
-                        std::cout << "[" << turn << "] " << oss.str() << std::endl;
-                    }
+            ctx.diplomacyMatrix[j][i] = new_val;  // 外交矩阵保持对称
+
+            bool mono_humanist = (ra == ReligionType::MONOTHEIST && rb == ReligionType::HUMANIST) ||
+                                 (ra == ReligionType::HUMANIST && rb == ReligionType::MONOTHEIST);
+            if (mono_humanist && new_val < Balance::IDEOLOGY_WAR_DECL_THRESHOLD && !ctx.warMatrix[i][j]) {
+                ctx.warMatrix[i][j] = 1;
+                ctx.warMatrix[j][i] = 1;
+                kingdoms[i].war.timer = 0;
+                kingdoms[j].war.timer = 0;
+                std::ostringstream oss;
+                oss << kingdoms[i].name << " 以捍卫传统秩序为由，对 " << kingdoms[j].name << " 发起了地缘制裁。";
+                EventRecord event(turn, format_time(turn),
+                                  EventType::WAR, i, oss.str(), true);
+                event.involved_kingdom_ids.clear();
+                event.involved_kingdom_ids.push_back(i);
+                event.involved_kingdom_ids.push_back(j);
+                ctx.globalEventLog.push_back(event);
+                std::cout << "[" << turn << "] " << oss.str() << std::endl;
+            }
 
         }
     }

@@ -29,7 +29,31 @@ void Settlement::age_population() {
     new_groups[Balance::AGE_GROUP_COUNT - 1] += age_groups[Balance::AGE_GROUP_COUNT - 1];
     age_groups = new_groups;
 }
+void Settlement::sync_age_groups_to_population(GameContext& ctx) {
+    int target = std::max(0, population);
+    if (age_groups.empty()) {
+        if (target > 0) init_age_groups(target, ctx);
+        else age_groups.assign(Balance::AGE_GROUP_COUNT, 0);
+        return;
+    }
+    int sum = get_total_pop();
+    if (sum == target) return;
+    if (sum <= 0) {
+        age_groups.assign(Balance::AGE_GROUP_COUNT, 0);
+        age_groups[0] = target;
+        return;
+    }
+    int assigned = 0;
+    for (size_t g = 0; g < age_groups.size(); ++g) {
+        int v = static_cast<int>(static_cast<double>(age_groups[g]) * target / sum);
+        age_groups[g] = v;
+        assigned += v;
+    }
+    age_groups[0] += target - assigned;
+}
+
 int Settlement::get_total_pop() const {
+    if (age_groups.empty()) return population;
     int sum = 0; for (int v : age_groups) sum += v; return sum;
 }
 

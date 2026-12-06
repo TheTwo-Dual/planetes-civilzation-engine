@@ -103,7 +103,7 @@ double tech_threat(const GameContext& ctx, const Kingdom& k) {
 }
 
 std::unordered_map<std::string, double> tech_domain_urgency(
-        const Kingdom& k, double threat, bool at_war, bool expanding) {
+        const Kingdom& k, double threat, bool at_war, bool expanding, const WorldData& world) {
     int total_pop = k.total_population();
     double food_per_pop = (total_pop > 0) ? (k.population.food / total_pop) : Balance::DEFAULT_FOOD_PER_POP;
     double gold_per_pop = (total_pop > 0) ? (k.economy.gold / total_pop) : Balance::DEFAULT_GOLD_PER_POP;
@@ -114,7 +114,7 @@ std::unordered_map<std::string, double> tech_domain_urgency(
     U["Agriculture"] = Balance::URGENCY_BASE + std::max(0.0, Balance::URGENCY_FOOD_TARGET - food_per_pop) * Balance::URGENCY_FOOD_SCALE;
     U["Industry"]    = Balance::URGENCY_INDUSTRY_BASE + (k.economy.gold > Balance::URGENCY_GOLD_RICH_THRESHOLD ? Balance::URGENCY_GOLD_RICH_BONUS : 0.0) + (expanding ? Balance::URGENCY_EXPANDING_BONUS : 0.0);
     U["Military"]    = Balance::URGENCY_BASE + threat * Balance::URGENCY_THREAT_SCALE + (at_war ? Balance::URGENCY_WAR_BONUS : 0.0);
-    U["Naval"]       = k.has_coastal_settlement() ? (Balance::URGENCY_NAVAL_BASE + std::max(0.0, Balance::URGENCY_NAVAL_GOLD_TARGET - gold_per_pop) * Balance::URGENCY_NAVAL_SCALE) : Balance::URGENCY_NAVAL_LAND;
+    U["Naval"]       = k.has_coastal_settlement(world) ? (Balance::URGENCY_NAVAL_BASE + std::max(0.0, Balance::URGENCY_NAVAL_GOLD_TARGET - gold_per_pop) * Balance::URGENCY_NAVAL_SCALE) : Balance::URGENCY_NAVAL_LAND;
     U["Economy"]     = Balance::URGENCY_BASE + std::max(0.0, Balance::URGENCY_ECONOMY_GOLD_TARGET - gold_per_pop) * Balance::URGENCY_ECONOMY_SCALE;
     U["Culture"]     = Balance::URGENCY_BASE + std::max(0.0, Balance::URGENCY_CULTURE_TARGET - k.politics.cohesion) * Balance::URGENCY_CULTURE_SCALE;
     U["Politics"]    = Balance::URGENCY_BASE + std::max(0.0, Balance::URGENCY_POLITICS_TARGET - k.politics.stability) * Balance::URGENCY_POLITICS_SCALE + threat * Balance::URGENCY_POLITICS_THREAT;

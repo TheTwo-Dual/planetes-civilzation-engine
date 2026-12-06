@@ -15,12 +15,12 @@ planetes-civilzation-engine 全源码状况�明�
 - 不�盖：世界地图生成器内部算法的每�行（生成器在「所�的其他文件�目录，GBK �径；模拟器只消费 600x600、BUFFER=0 � worldmap.bin�
 
 0.2 �改代码前必�的�约束
-1. 绝大多数 Civilization/*.h *.cpp � GBK。用会转码的编辑器直接改�文注�/字�串会把基线打成乱码。ASCII 标识符可安全改�新 UTF-8 文件（TradeState.h、TradeSystem.*、contracts/*、war/*、tests/test_trade*.cpp）可� UTF-8 编辑�
+1. Civilization/*.h *.cpp 已统一为 UTF-8（无 BOM）+ LF，可直接用 UTF-8 编辑器修改；不要写回 GBK，否则输出与 golden 会全部失配。
 2. � Kingdom.h 字�顺序等于改 ABI，必� make clean 后全量重编译�
 3. �有随机数必须� GameContext.global_rng。插�/删除/重排任何 rand 调用都会改变 golden�
 4. 跨系统只读必须走 Query Adapter；跨系统写入� Command 或本系统�己的 State。��直接翻�的系统内部�器，除非本文明�写了「遗留直写点」�
 5. �发在 main；每� commit � push origin�
-6. 回归：make -C Civilization test；Civilization/tools/baseline.sh check。当前金标准 29 文件，hash=4393b3d5394ef600�
+6. 回归：make -C Civilization test；Civilization/tools/baseline.sh check。当前金标准 22 文件，hash=a7d5dc14683152af。
 
 0.3 ��与单�
 - �回合 = 3 �月（MONTHS_PER_TURN=3）�
@@ -28,6 +28,12 @@ planetes-civilzation-engine 全源码状况�明�
 - 线�地块下� = y * WORLD_WIDTH + x，WORLD_WIDTH=600�
 - 地图数组下标�� [y][x]�
 - 外交矩阵 0..100，默� 50；�格 diplomacy � 0..1。两者不�同一量纲�
+
+0.4 2026-12 编码与修复状态（覆盖下文旧 GBK 说明）
+- 全部 Civilization/*.h *.cpp：UTF-8（无 BOM）+ LF，共 105 个文件；检查后无 GBK 文件。
+- 修复：事件队列现被消费；has_coastal_settlement 真实判定海岸；删除 Simulation 中的空跑间歇事件循环；外交矩阵对称写入；道路边界 owner 判断修正；市场周期稳定度下限；年龄组与人口同步；去重重复的复仇宣战叙事。
+- 测试：checks=1341 failures=0 failed_cases=0；golden 22 文件 hash=a7d5dc14683152af。
+- 已知遗留：源码中 8000+ 个 U+FFFD 是历史上有损转码留下的，无法从仓库自动恢复；它们只影响中文显示，不影响确定性。
 
 ==============================================================================
 1. 项目定位与当前完成状�
@@ -50,9 +56,9 @@ C++14 单进程程序化文明模拟�，给文字 RPG「Planetes」提供世�
 - H：卫生与瘟疫；H1 �生度计算与瘟�爆发/持续伤�
 - J：时间序列；J1 timeline.csv 每王国每 10 回合��
 - N：财政；N1 赤字欠饷、贸易税与阶级�税、庆典蓄水池，金库允许为负（下限 -5000�
-- 当前 make test：checks=1322 failures=0
-- 当前 golden�29 文件（含 timeline.csv / chronicle.txt），指纹
-  turns=500 sim_seed=12345 map_seed=12345 files=29 hash=e21b4c6c87b02fe3
+- 当前 make test：checks=1341 failures=0
+- 当前 golden：22 文件（含 timeline.csv / chronicle.txt），指纹
+  turns=500 sim_seed=12345 map_seed=12345 files=22 hash=a7d5dc14683152af
 - 远程：https://github.com/TheTwo-Dual/planetes-civilzation-engine.git ，分� main
 - kSnapshotSchemaVersion = 7（G1 �� TRADE v1 文本，不� schema�
 
@@ -132,7 +138,7 @@ TechData.h      科技表�
 DataRegistry.h/.cpp 全局建筑/科技/事件模板/名字池，init_data_registry()
 Common.h/.cpp   线�下标�余弦�apply_one_effect/apply_effects、evaluate_condition、format_time、building_name
 KingdomFactory.h/.cpp 创国、�国、动态建国�人�/国名
-Simulation.h/.cpp 回合�� + main（GBK�
+Simulation.h/.cpp 回合循环 + main（UTF-8）
 Logger.h/.cpp   控制台日志开关与捕获
 AIDecision.h/.cpp �定� AI 效用
 SystemCalc.h/.cpp 科技/战争�函数
@@ -147,7 +153,7 @@ WarSystem.* 战争编排、支援�投降�世界大战��
 RoadSystem.* A*、道�、补给站
 CultureSystem.* 文化扩散、控制度恢�
 EventSystem.* 事件模板、灾害�恢�
-OutputSystem.* 王国/道路/领土/历史输出（GBK �文）
+OutputSystem.* 王国/道路/领土/历史输出（UTF-8 中文）
 
 worldmap.bin / worldmap_rivers.bin：运行输入，gitignored。基线脚�在缺失时� tools/gen_worldmap.sh 生成�
 
@@ -178,7 +184,7 @@ test_main.cpp     运�全部用�
 2.6 tools/
 baseline.sh       capture|update|check
 gen_worldmap.sh   生成 600x600 BUFFER=0 � worldmap.bin
-dump_trade.py     解析 TRADE v1（latin-1，因为城名是 GBK 字节；含 M 物价行）
+dump_trade.py     解析 TRADE v1（latin-1 按字节读取；城名实际为 UTF-8 字节；含 M 物价行）
 civsim-view.py    贸易�照消费：summary / routes / ruins；按 M 行市价估利润
 baseline/golden/  15 �金标准文�
 
@@ -216,7 +222,7 @@ baseline/golden/  15 �金标准文�
 3.5 查看贸易��
   python3 Civilization/tools/dump_trade.py Civilization/tools/baseline/golden/trade.bin
   python3 Civilization/tools/civsim-view.py summary Civilization/tools/baseline/golden/trade.bin
-  � latin-1 读，因为 S 行的 name � GBK 城名原字节�
+  用 latin-1 读，因为 S 行的 name 是 UTF-8 城名原字节（latin-1 可逐字节无损保留）
 
 ==============================================================================
 4. 架构原则（改任何代码都�遵守）
@@ -426,7 +432,7 @@ disaster                npp_penalty / soil_penalty，key=线�下�
 方法�
   get_capital_position() ��� is_capital，否� (-1,-1)
   total_population() 各城 population 之和
-  has_coastal_settlement() 当前实现� !settlements.empty()（不�真的查海岸）
+  has_coastal_settlement(world) 任一定居点八邻域内世界海拔 <= 0 的海洋格即判为沿海
   get_mortality_rate() clamp(0.010 * mods.mortality_mod, 0, 0.5)
   has_flag(string)
   effective_tech() = tech.level * (1 + civ.level * 0.2)
@@ -789,9 +795,9 @@ total_months=t*3，current_month=total_months%12
 每存活国：文化向 0.5 漂移 0.01*(1+culture_change_mod)；人口按稳定� 50 的偏� ±0.5%；稳定向 60 � 0.5% 靠拢�
 然后 check_global_events（每年最多触发一�全球事件）�
 
-14.3.4 间歇事件与队�
-RNG 间隔 1�12 月，每回合减 3。触发时：年事件<=2 � 15%「和平年」；否则� 30%/国�节事件 + 20% 邻国外溢�
-排空 eventQueue：REBELLION / REVOLUTION / KING_DEATH / CIVILIZATION_UPGRADE / DOWNGRADE�
+14.3.4 间歇事件与队列
+RNG 间隔 112 月，每回合减 3。months_until_next_event 归零时只重置节奏并可能输出一次「和平的年代」日志；旧的空跑循环已删除。
+每回合末（process_climate_refugees 之后）排空 eventQueue：REBELLION / REVOLUTION / CIVILIZATION_UPGRADE / DOWNGRADE。enum 里还有 KING_DEATH 等类型，但当前生产者只 push 这四种，其余类型会被安全丢弃。
 
 � 20 回合 checkpoint 日志；每 5 回合金币下限与状态转储�
 
@@ -865,7 +871,7 @@ id = kingdoms.size()，不复用�
 性格：抖� ±0.15 再与 0.5 � 0.7/0.3 混合�
 首都：found_settlement + 认�自�及四邻宜居无主格（control 1.0 / 0.8）�
 动�建国：p = 0.03/(1+0.1*n)，距现有首都 >=20 格，资源 NEW_KINGDOM_*�
-人名�/国名池在 DataRegistry，GBK �文�改名字必须字节补丁�
+人名池/国名池在 DataRegistry，UTF-8 中文，可直接编辑；不再需要字节补丁
 
 15.11 AIDecision（纯函数，确定�）
 assess / mobilization / war_utility / peace_willingness / supply_value
@@ -880,8 +886,8 @@ tech_rating = min(1, effective_tech/10)
 military_rating = min(1, (army/pop)/0.1)
 political_rating = stability/100
 王国文件�性格、文化向量�四维评分�资源（军队行带 �/�/� 分项）�国名下军事倾向（�兵为主/骑兵大国/弓兵见长）�政体�国教（泛灵�/多�教/�神教/人文主义，异�时追加�（内部爆发异�）�）、阶级（贵族/商人/教士百分比）、情报网络（点数/反间谍能力）、�土、人口�战争�同盟�定居点建筑、国王史�
-international �尾追加世界评估：平均稳定、战争密度�文明方� -> 和平繁荣 / 动荡不安 / 相�平衡（�� GBK）�两国以上情报点�>=30 再追加�暗流涌动��粮�>4.0 追加「国际粮价高企，民生艰难」；木价>4.0 追加「木材短缺，造船业受阻��
-这些�文字符串�基线字节的一部分。改任何�文输出必须保� GBK�
+international 结尾追加世界评估：平均稳定、战争密度、文明方向 -> 和平繁荣 / 动荡不安 / 相对平衡（全 UTF-8）；两国以上情报点>=30 再追加「暗流涌动」；粮价>4.0 追加「国际粮价高企，民生艰难」；木价>4.0 追加「木材短缺，造船业受阻」
+这些中文字符串是基线字节的一部分。改任何中文输出必须保持 UTF-8，并重新 capture golden
 
 ==============================================================================
 16. 贸易系统（T0–T5 + G1 完整规格�
@@ -1000,7 +1006,7 @@ WarSystem 派支援必� find_settlement_by_id，源 id 存在 Settlement.suppo
 
 16.8 TRADE v1 文本协�（trade.bin�
 首�：TRADE v1
-随后四类行，空格分隔，城名原样写出（GBK 字节）�空名写� -
+随后四类行，空格分隔，城名原样写出（UTF-8 字节）；空名写作 -
 协�仍叫 v1；G1 在��后追加 M 行，� bump 版本、不� schema�
 
 M 行（恰好�行，全球市价）：
@@ -1031,7 +1037,7 @@ E route_id turn type reason
 17. 输出文件字典
 ==============================================================================
 
-DEBUG_MODE=0 时下列�文�」写� *.bin，编码随源码：王�/历史/国际� GBK，trade.bin � ASCII � + GBK 名�
+DEBUG_MODE=0 时下列「中文文件」写成 *.bin，编码随源码：王国/历史/国际/trade 均为 UTF-8（trade.bin 为 ASCII 标识 + UTF-8 城名）
 
 kingdom_N.bin     存活王国 N 的档案（�军队分项、军事�向、政体与国教�
 fallen_kingdoms.bin �亡列�（当前窗� 11 存活：kingdom_0..10�
@@ -1086,7 +1092,7 @@ test_espionage (4)：情报�长封顶、反间谍科技/政体、破坏后勤�
 
 19.2 加建�
 1. BuildingType � NUM 前追�
-2. DataRegistry.cpp � BuildingData（GBK �文名用字节补丁）
+2. DataRegistry.cpp 与 BuildingData（UTF-8 中文名直接编辑）
 3. 效果�用已�持的 EffectStat
 4. 若�新效果：加 EffectStat + apply_one_effect 分支 + �能的 CachedModifiers 字�（字�追加在 CachedModifiers �尾，然后 clean 编译�
 5. 单测：给�座城塞�建筑，update_cached_effects，断�对应 mod
@@ -1099,7 +1105,7 @@ test_espionage (4)：情报�长封顶、反间谍科技/政体、破坏后勤�
 1. 放进正确� *State，给默��
 2. 若需�照：� StateSerializers.h 对应 Serializer，补 roundtrip
 3. make clean && make test
-4. 输出文件若打印�字段，OutputSystem � GBK，用字节补丁
+4. 输出文件若打印新中文字段，OutputSystem 也是 UTF-8，直接编辑
 
 19.5 加跨系统读取
 写或扩展 I*Query + Adapter，调用方�拿接口�不� #include 对方的内部�器�
@@ -1117,7 +1123,7 @@ IGameCommand 加纯虚函数，GameCommandAdapter 实现，校验失败零�作
 �� TradeBalance。G1 后利润走市价 * kPriceScale，单�� cap 2.0。kMaxProfitPerKingdomTurn �防��胀的闸。拿掉它会在 500 回合把�国金币顶到 100000，征兵膨�，历史改写幅度极大�
 
 19.10 改中文文�
-GBK 源码禁� UTF-8 写回。流程：iconv 到临� UTF-8 -> � -> iconv � GBK 写源文件；或 Python 按字节替�。TradeSystem �己的 snapshot � UTF-8 源码写出 ASCII 标�，城名透传原字节，不�在 snapshot 里转码�
+源码已统一 UTF-8（无 BOM）+ LF，直接用 UTF-8 编辑器修改即可。切勿写回 GBK：g++ 仍可能编译通过，但运行输出会出现 U+FFFD/乱码并使 golden 全 DIFF。TradeSystem 的 snapshot 仍是 ASCII 标识 + 原样城名。
 
 19.11 提交
 git add . && git commit -m "..." && git push origin main
@@ -1141,11 +1147,11 @@ Bug 9/10/13 Batch A，�提� 662689f / a920654 / 0906931
 缺陷 3 rebellion_risk_mod 与文明系数相� c8af945
 缺陷 4 building_cost_mod /= effect_mod clamp [0.3,3.0] ff6bf07
 
-GBK � UTF-8 污染会�致 golden � DIFF。一旦发生，� git checkout 恢� GBK 文件，不要在 DIFF 上继�堆�
+源码已统一 UTF-8 + LF；若再次混入 GBK 字节，g++ 仍可能编译，但运行输出会出现 U+FFFD/乱码并使 golden 全 DIFF。用 git checkout 恢复，不要在 DIFF 上继续堆。
 
 Trade T4 故意不做 RoadBroken�
 
-has_coastal_settlement 名不�实，�前是「有没有城��若要真海岸判定，改这个函数并�期基线变化�
+has_coastal_settlement(world) 已改为真实八邻域海岸判定；签名随之传入 WorldData（SystemCalc::tech_domain_urgency / update_technology 调用点）。
 
 Command::declare_war 不扣金；AI 宣战扣金。两条路径经济后果不同，改��战代价」�两边一起看�
 
@@ -1166,9 +1172,9 @@ shuffle_kingdoms 每回合抽 RNG。在它之前插入抽签会平移整个王�
 战斗��                           war/*.cpp
 宣战�和征兵研究税率贸易命�       contracts/GameCommandAdapter.cpp
 �读�配                           contracts/ContractAdapters.cpp
-建筑科技事件内�                   DataRegistry.cpp（GBK�
-回合顺序                           Simulation.cpp（GBK�
-输出格式                           OutputSystem.cpp（GBK）或 TradeSystem.cpp（trade.bin）；timeline.csv � Simulation.cpp
+建筑科技事件内容                   DataRegistry.cpp（UTF-8）
+回合顺序                           Simulation.cpp（UTF-8）
+输出格式                           OutputSystem.cpp（UTF-8）或 TradeSystem.cpp（trade.bin）；timeline.csv 在 Simulation.cpp
 金标�                             tools/baseline/golden/ � baseline.sh
 
 ==============================================================================

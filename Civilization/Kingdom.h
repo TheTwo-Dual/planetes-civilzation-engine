@@ -195,7 +195,7 @@ struct Kingdom {
         return total;
     }
 
-    bool has_coastal_settlement() const;
+    bool has_coastal_settlement(const WorldData& world) const;
     double get_mortality_rate() const; // ��ǰƽ�������ʣ���ҽ�ƿƼ�Ӱ�죩
     bool has_flag(const std::string& flag) const; // �Ƿ��ѽ���ĳ�ؼ���ǩ
 

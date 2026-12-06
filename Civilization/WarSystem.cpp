@@ -73,7 +73,8 @@ static bool capital_has_wonder(const Kingdom& k) {
         }
     }
     return false;
-}
+}
+
 static bool kingdom_has_wonder(const Kingdom& k) {
     for (const auto& s : k.territory.settlements) {
         for (BuildingType bt : s.buildings) {

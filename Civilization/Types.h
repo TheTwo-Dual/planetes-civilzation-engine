@@ -114,6 +114,7 @@ struct Settlement {
     std::vector<int> age_groups;
     void init_age_groups(int total_pop, GameContext& ctx);
     void age_population();
+    void sync_age_groups_to_population(GameContext& ctx);
     int get_total_pop() const;
     std::unordered_map<BuildingType, int> assigned_workers;
     int total_workers = 0;

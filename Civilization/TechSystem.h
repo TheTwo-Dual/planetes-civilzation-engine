@@ -11,7 +11,7 @@
 #include "WorldData.h"
 #include "GameContext.h"
 
-void update_technology(GameContext& ctx, Kingdom& k, int turn);
+void update_technology(GameContext& ctx, Kingdom& k, const WorldData& world, int turn);
 void transfer_tech(GameContext& ctx, Kingdom& from, Kingdom& to, int turn);
 void propagate_tech_globally(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn);
 

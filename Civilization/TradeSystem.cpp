@@ -529,7 +529,7 @@ static void apply_market_cycle_effects(GameContext& ctx, std::vector<Kingdom>& k
             double food_needed = pop * 0.5;
             if (k.population.food < food_needed) {
                 k.population.food = 0;
-                k.politics.stability -= 5.0;
+                k.politics.stability = std::max(MIN_STABILITY, k.politics.stability - 5.0);
                 EventRecord event(turn, format_time(turn), EventType::DISASTER, k.id,
                                  k.name + "因卖方市场导致饥荒!", false);
                 ctx.globalEventLog.push_back(event);
@@ -539,7 +539,7 @@ static void apply_market_cycle_effects(GameContext& ctx, std::vector<Kingdom>& k
         for (auto& k : kingdoms) {
             if (!k.alive) continue;
             if (k.economy.gold < 100.0 && k.politics.stability > 40.0) {
-                k.politics.stability -= 5.0;
+                k.politics.stability = std::max(MIN_STABILITY, k.politics.stability - 5.0);
                 EventRecord event(turn, format_time(turn), EventType::ECONOMIC, k.id,
                                  k.name + "因买方市场导致贸易收入锐减!", false);
                 ctx.globalEventLog.push_back(event);

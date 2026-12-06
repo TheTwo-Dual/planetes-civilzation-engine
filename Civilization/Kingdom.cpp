@@ -237,9 +237,19 @@ void Kingdom::update_cached_effects(GameContext& ctx) {
     }
 }
 
-bool Kingdom::has_coastal_settlement() const {
-    // 简化：存在定居点即视为具备沿海条件，精确地形判断由世界数据补充
-    return !territory.settlements.empty();
+bool Kingdom::has_coastal_settlement(const WorldData& world) const {
+    // 任一定居点八邻域内存在海洋格（海拔 <= 0）即视为沿海。
+    const int dx[8] = {1, 1, 0, -1, -1, -1, 0, 1};
+    const int dy[8] = {0, 1, 1, 1, 0, -1, -1, -1};
+    for (const auto& s : territory.settlements) {
+        for (int d = 0; d < 8; ++d) {
+            int nx = s.pos.x + dx[d];
+            int ny = s.pos.y + dy[d];
+            if (!world.inside(nx, ny)) continue;
+            if (world.get(LAYER_ELEVATION, nx, ny) <= 0.0) return true;
+        }
+    }
+    return false;
 }
 
 double Kingdom::get_mortality_rate() const {

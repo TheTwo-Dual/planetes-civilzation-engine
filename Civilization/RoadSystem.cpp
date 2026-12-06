@@ -421,7 +421,7 @@ void build_roads(GameContext& ctx, Kingdom& k, const WorldData& world, int turn)
                 int ny = y + dy[d];
                 if (nx < 0 || nx >= WORLD_WIDTH || ny < 0 || ny >= WORLD_HEIGHT) continue;
                 int owner = world_q.owner_at(nx, ny);
-                if (owner != 0 && owner != k.id) {
+                if (owner != -1 && owner != k.id) {
                     is_border = true;
                     break;
                 }
