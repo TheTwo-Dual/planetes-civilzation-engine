@@ -94,7 +94,8 @@ void Settlement::sync_age_groups_to_population(GameContext& ctx) {
     }
     std::sort(remainders.begin(), remainders.end(),
               [](const std::pair<double, int>& a, const std::pair<double, int>& b) {
-                  return a.first > b.first;
+                  if (a.first != b.first) return a.first > b.first;
+                  return a.second < b.second;
               });
     int left = deaths - used;
     while (left > 0) {
