@@ -656,7 +656,7 @@ void update_factions(Kingdom& k) {
             per_target[m.target_kingdom_id] += m.emotion;
         }
         for (const auto& kv : per_target) {
-            if (kv.second < Balance::MEMORY_REVENGE_HATRED_THRESHOLD) {
+            if (kv.second < Balance::FACTION_WARHAWK_COMMANDER_THRESHOLD) {
                 hawk_votes[kv.first]++;
             }
         }

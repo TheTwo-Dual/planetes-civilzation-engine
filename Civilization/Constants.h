@@ -425,6 +425,8 @@ namespace Balance {
     constexpr double AI_WAR_REVENGE_BONUS            = 0.6;
     constexpr int    MEMORY_DECAY_INTERVAL           = 20;
     constexpr double MEMORY_DECAY_AMOUNT             = 5.0;
+    constexpr int    COMMANDER_MEMORY_DECAY_INTERVAL  = 50;  // 将领记忆衰减更慢，50回合才衰减5点
+    constexpr double FACTION_WARHAWK_COMMANDER_THRESHOLD = -20.0;  // 降为-20触发主战派
     // U2: hatred accumulation (blood feud)
     constexpr double MEMORY_HATRED_CONQUEST          = -20.0;
     constexpr double MEMORY_HATRED_CAPITAL           = -50.0;

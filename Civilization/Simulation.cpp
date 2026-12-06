@@ -224,6 +224,23 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
                 for (auto& c : k.military.commanders) decay(c.memories);
             }
         }
+        // U2: commander memory decay - every 50 turns (slower than king, commanders hold grudges longer)
+        if (turn > 0 && turn % Balance::COMMANDER_MEMORY_DECAY_INTERVAL == 0) {
+            WarQueryAdapter war(ctx);
+            for (auto& k : kingdoms) {
+                if (!k.alive) continue;
+                for (auto& c : k.military.commanders) {
+                    for (auto& m : c.memories) {
+                        if (war.is_at_war(k.id, m.target_kingdom_id)) continue;
+                        if (m.emotion > 0.0) m.emotion = std::max(0.0, m.emotion - Balance::MEMORY_DECAY_AMOUNT);
+                        else if (m.emotion < 0.0) m.emotion = std::min(0.0, m.emotion + Balance::MEMORY_DECAY_AMOUNT);
+                    }
+                    c.memories.erase(std::remove_if(c.memories.begin(), c.memories.end(),
+                        [](const MemoryEvent& m) { return std::abs(m.emotion) < 0.25; }),
+                        c.memories.end());
+                }
+            }
+        }
 
         int total_months = turn * 3;
         int current_month = total_months % 12;
@@ -289,6 +306,86 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
         propagate_tech_globally(ctx, kingdoms, turn);
         ally_join_wars(ctx, kingdoms, turn);
         process_wars(ctx, kingdoms, world, turn);
+        // U2: 复仇之战逼宫（不依赖主战派标签，直接检查将领仇恨极深时强制宣战）
+        for (auto& k : kingdoms) {
+            if (!k.alive) continue;
+            WarQueryAdapter war(ctx);
+            for (auto& c : k.military.commanders) {
+                if (!c.active) continue;
+                // 累加该将领对每个目标的总仇恨
+                std::map<int, double> per_target;
+                for (const auto& mem : c.memories) {
+                    per_target[mem.target_kingdom_id] += mem.emotion;
+                }
+                int deepest_target = -1;
+                double deepest_val = 0.0;
+                for (const auto& kv : per_target) {
+                    if (kv.second < deepest_val) {
+                        deepest_val = kv.second;
+                        deepest_target = kv.first;
+                    }
+                }
+                if (deepest_target < 0 || deepest_target >= static_cast<int>(kingdoms.size())) continue;
+                Kingdom& enemy = kingdoms[deepest_target];
+                // 仇恨极深 (<-15) 且未交战：逼宫强行宣战
+                if (deepest_val < -15.0 && !war.is_at_war(k.id, deepest_target)) {
+                    if (!ctx.warMatrix[k.id][deepest_target]) {
+                        ctx.warMatrix[k.id][deepest_target] = 1;
+                        ctx.warMatrix[deepest_target][k.id] = 1;
+                        ctx.warStateMatrix[k.id][deepest_target].start_turn = turn;
+                        ctx.warStateMatrix[deepest_target][k.id].start_turn = turn;
+                        ctx.warStateMatrix[k.id][deepest_target].exhaustion = 0.0;
+                        ctx.warStateMatrix[deepest_target][k.id].exhaustion = 0.0;
+                        ctx.warStateMatrix[k.id][deepest_target].offered_peace = false;
+                        ctx.warStateMatrix[deepest_target][k.id].offered_peace = false;
+                        k.war.timer = 0;
+                        enemy.war.timer = 0;
+                        k.war.total_wars++;
+                        enemy.war.total_wars++;
+                        std::ostringstream rev_oss;
+                        rev_oss << "在主战派将领 " << c.name << " 的铁血逼宫下，" << k.name
+                                << " 正式向 " << enemy.name << " 发起复仇之战！";
+                        EventRecord rev_ev(turn, format_time(turn), EventType::WAR, k.id, rev_oss.str(), true);
+                        rev_ev.involved_kingdom_ids = { k.id, deepest_target };
+                        ctx.globalEventLog.push_back(rev_ev);
+                        std::cout << "[" << turn << "] " << rev_oss.str() << std::endl;
+                    }
+                }
+            }
+        }
+        // U2: 军阀干政 - 主战派截留国库扩充军备（需要主战派标签）
+        for (auto& k : kingdoms) {
+            if (!k.alive) continue;
+            if (!k.has_flag("faction_war_hawks")) continue;
+            std::cout << "[" << turn << "] DEBUG: 军阀干政触发 for " << k.name << " (主战派执政)" << std::endl;
+            WarQueryAdapter war(ctx);
+            for (auto& c : k.military.commanders) {
+                if (!c.active) continue;
+                int deepest_target = -1;
+                double deepest_val = 0.0;
+                for (const auto& mem : c.memories) {
+                    if (mem.emotion < deepest_val) {
+                        deepest_val = mem.emotion;
+                        deepest_target = mem.target_kingdom_id;
+                    }
+                }
+                if (deepest_target < 0 || deepest_target >= static_cast<int>(kingdoms.size())) continue;
+                // 国库截留：每回合扣5% gold扩充私兵（仅当未与宿敌交战时）
+                if (!war.is_at_war(k.id, deepest_target)) {
+                    double stolen = k.economy.gold * 0.05;
+                    k.economy.gold = std::max(0.0, k.economy.gold - stolen);
+                    k.military.infantry += stolen * 0.1;
+                    if (stolen > 0.1) {
+                        std::ostringstream oss;
+                        oss << c.name << " 煽动主战派克扣国库，暗中扩充军备，战争阴云密布";
+                        EventRecord ev(turn, format_time(turn), EventType::POLITICAL, k.id, oss.str(), true);
+                        ev.involved_kingdom_ids = { k.id, deepest_target };
+                        ctx.globalEventLog.push_back(ev);
+                        std::cout << "[" << turn << "] " << oss.str() << std::endl;
+                    }
+                }
+            }
+        }
         // U2: recompute domestic factions before war decisions
         if (turn % Balance::FACTION_CHECK_INTERVAL == 0) {
             for (auto& k : kingdoms) if (k.alive) update_factions(k);
