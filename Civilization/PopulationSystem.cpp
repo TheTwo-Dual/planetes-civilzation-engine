@@ -214,6 +214,12 @@ void distribute_garrison(Kingdom& k) {
     }
 }
 void grow_population(GameContext& ctx, Kingdom& k, int turn) {
+    // 人口系统主循环，顺序不能随意调整：
+    // 1) 先用外部系统（战争/灾害/难民）写入的 population 校正年龄组，再执行 10% 年龄迁移；
+    // 2) 更新幸福度，按年龄组死亡率扣减（受稳定度、粮食、医疗、战争影响）；
+    // 3) 用领土承载力与 logistic 曲线计算增长，新增人口全部进入 0-9 岁组；
+    // 4) 粮食不足时触发饥荒减员；
+    // 5) 重算工人、推进建筑，并处理瘟疫爆发/持续掉血。
     double base_rate = kBalanceDefinitions.at(BalanceKey::BASE_POP_GROWTH_RATE);
     double effective_growth_mod = std::max(0.6, k.mods.growth_mod);
     double total_rate_factor = k.personality.industriousness * effective_growth_mod;

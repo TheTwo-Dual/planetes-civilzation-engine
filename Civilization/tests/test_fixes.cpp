@@ -102,10 +102,11 @@ TEST_CASE(king_death_event_triggers_succession) {
     GameContext::InternalEvent ev = ctx.eventQueue.front();
     ctx.eventQueue.pop();
     CHECK(ev.type == InternalEventType::KING_DEATH);
-    CHECK(ev.extra_data == "老王");
+    CHECK_EQ(ev.sub_type, 1);
+    CHECK(ev.extra_data.find("老王") != std::string::npos);
 
-    int old_age = kingdoms[0].ruler.age;
-    apply_king_death(ctx, kingdoms[0], 200);
-    CHECK(kingdoms[0].ruler.age < old_age);
+    // 状态必须在 check_king_death 返回前完成，而不是等到回合末。
+    CHECK(kingdoms[0].ruler.age < 200);
+    CHECK(kingdoms[0].ruler.name != "老王");
     CHECK(kingdoms[0].ruler.history.size() >= 2);
 }

@@ -263,8 +263,9 @@ TEST_CASE(surrender_clears_settlements_on_ceded_tiles) {
         GameContext::InternalEvent ev = ctx.eventQueue.front();
         ctx.eventQueue.pop();
         CHECK(ev.type == InternalEventType::SURRENDER);
-        apply_surrender(ctx, ks[ev.kingdom_id], ks[ev.target_id], 3);
+        CHECK_EQ(ev.sub_type, 2);
 
+        // 割地/赔款必须在 check_surrender 返回前完成，队列只留日志。
         CHECK_EQ(loser.territory.tiles.size(), static_cast<size_t>(9));
         CHECK_EQ(loser.territory.settlements.size(), static_cast<size_t>(9));
         CHECK_EQ(winner.territory.tiles.size(), static_cast<size_t>(1));

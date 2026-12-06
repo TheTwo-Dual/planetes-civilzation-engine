@@ -37,6 +37,15 @@
 #include "contracts/ContractAdapters.h"
 
 void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn) {
+    // 经济系统主入口：先更新缓存加成，再结算收入与支出。
+    // 收入侧：
+    // - 逐领土格读取 NPP 折算粮食，叠加气候纪元、灾害和领土控制度修正；
+    // - 矿产与野生动物提供金币；
+    // - 建筑按工人到位比例为食物/金币加成；
+    // - 人口 × 税率形成税收，再乘腐败、稳定度、识字率、城市化等级修正。
+    // 支出侧：
+    // - 建筑维护、道路维护、军队食物/金币、战争额外倍率、行政成本；
+    // - 国库允许为负，但不得低于 GOLD_DEBT_FLOOR。
     k.update_cached_effects(ctx);
 
     WorldQueryAdapter world_q(ctx);

@@ -94,12 +94,14 @@ static bool kingdom_has_wonder(const Kingdom& k) {
 
 
 void apply_surrender(GameContext& ctx, Kingdom& loser, Kingdom& winner, int turn) {
+    // 立即结束战争并完成割地/赔款，避免双方在回合剩余阶段继续按“交战”处理。
     ctx.warMatrix[loser.id][winner.id] = 0;
     ctx.warMatrix[winner.id][loser.id] = 0;
     ctx.warStateMatrix[loser.id][winner.id] = WarState();
     ctx.warStateMatrix[winner.id][loser.id] = WarState();
 
-    // 战败方割让 10% 领土，由胜方随机挑选。
+    // 战败方割让 10% 领土，由胜方随机挑选；这里的 shuffle 必须在判定当场消耗，
+    // 不能推迟到回合末，否则后续所有 RNG 序列都会偏移。
     int tiles_to_lose = static_cast<int>(loser.territory.tiles.size() * 0.1);
     if (tiles_to_lose > 0) {
         std::vector<int> tiles(loser.territory.tiles.begin(), loser.territory.tiles.end());
@@ -127,35 +129,43 @@ void apply_surrender(GameContext& ctx, Kingdom& loser, Kingdom& winner, int turn
     loser.politics.stability = std::min(MAX_STABILITY, loser.politics.stability + 15.0);
 
     std::ostringstream oss;
-    oss << loser.name << " 向 " << winner.name << " 投降！割让 " << tiles_to_lose << " 格领土，赔款 " << transfer_gold << " 金币。";
-    EventRecord event(turn, format_time(turn), EventType::WAR, loser.id, oss.str(), true);
-    event.involved_kingdom_ids = {loser.id, winner.id};
-    ctx.globalEventLog.push_back(event);
-    apply_surrender_diplomatic_penalty(ctx, loser, winner, turn);
-    std::cout << "[" << turn << "] " << oss.str() << std::endl;
+    oss << loser.name << " 向 " << winner.name << " 投降！割让 " << tiles_to_lose
+        << " 格领土，赔款 " << transfer_gold << " 金币。";
+    std::string penalty = apply_surrender_diplomatic_penalty(ctx, loser, winner, turn);
+
+    // 投降已经生效；队列事件只携带两条日志，由回合末统一输出。
+    GameContext::InternalEvent ev;
+    ev.type = InternalEventType::SURRENDER;
+    ev.kingdom_id = loser.id;
+    ev.target_id = winner.id;
+    ev.value = tiles_to_lose;
+    ev.turn = turn;
+    ev.sub_type = 2;  // 2 = 状态已执行，仅打印投降日志
+    ev.extra_data = oss.str();
+    if (!penalty.empty()) {
+        ev.extra_data += '\x1f';
+        ev.extra_data += penalty;
+    }
+    ctx.eventQueue.push(ev);
 }
 
 void check_surrender(GameContext& ctx, Kingdom& a, Kingdom& b, int turn) {
     WorldQueryAdapter world(ctx);
     WarQueryAdapter war(ctx);
 
+    // 任一方满足以下任一条件即考虑投降：
+    // 1) 军队 < 5 且稳定度 < 20；2) 首都已被对方占领；
+    // 3) 战争疲惫 > 90。谨慎度低或首都拥有奇观的一方拒绝投降。
     bool a_surrender = false;
     if (a.military.army() < 5.0 && a.politics.stability < 20.0) a_surrender = true;
     Position cap_a = a.get_capital_position();
     if (cap_a.x != -1 && world.owner_at(cap_a.x, cap_a.y) == b.id) a_surrender = true;
     if (war.war_state(a.id, b.id).exhaustion > 90.0) a_surrender = true;
-    // 好战/谨慎度低或首都拥有奇观的王国拒绝投降。
     if (a.personality.caution < 0.4 || capital_has_wonder(a)) a_surrender = false;
 
     if (a_surrender) {
-        GameContext::InternalEvent ev;
-        ev.type = InternalEventType::SURRENDER;
-        ev.kingdom_id = a.id;
-        ev.target_id = b.id;
-        ev.value = 0.0;
-        ev.turn = turn;
-        ev.sub_type = 0;
-        ctx.eventQueue.push(ev);
+        // 立即执行，避免 b 在 a 已经投降后仍按战争状态行动。
+        apply_surrender(ctx, a, b, turn);
         return;
     }
 
@@ -167,14 +177,7 @@ void check_surrender(GameContext& ctx, Kingdom& a, Kingdom& b, int turn) {
     if (b.personality.caution < 0.4 || capital_has_wonder(b)) b_surrender = false;
 
     if (b_surrender) {
-        GameContext::InternalEvent ev;
-        ev.type = InternalEventType::SURRENDER;
-        ev.kingdom_id = b.id;
-        ev.target_id = a.id;
-        ev.value = 0.0;
-        ev.turn = turn;
-        ev.sub_type = 0;
-        ctx.eventQueue.push(ev);
+        apply_surrender(ctx, b, a, turn);
     }
 }
 void process_support_arrivals(GameContext& ctx, Kingdom& k, int turn) {
@@ -219,6 +222,14 @@ static const char* religion_display_name(ReligionType t) {
 }
 
 void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldData& world, int turn) {
+    // 战争系统主循环。流程固定为：
+    // 1) 收集本回合所有交战对，避免在遍历中修改战争矩阵；
+    // 2) 每对用一次 RNG 随机交换攻守（50%），消除固定先手优势；
+    // 3) 只从防守方边境地块中选目标，最多 5 次，目标顺序用 RNG 打乱；
+    // 4) 每次攻击读取地形/海岸/道路/兵种/指挥官，计算攻击力并结算战损；
+    // 5) 目标有定居点时处理支援、驻军、城防、陷落、掠夺、难民与改宗；
+    // 6) 每对战斗结束后检查投降；投降会立即结束战争并割地赔款；
+    // 7) 最后清理已灭亡或无效的战争状态。
     size_t n = kingdoms.size();
     if (n < 2) return;
 
@@ -796,11 +807,12 @@ void check_world_war(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn)
         }
     }
 }
-void apply_surrender_diplomatic_penalty(GameContext& ctx, Kingdom& loser, Kingdom& winner, int turn) {
+std::string apply_surrender_diplomatic_penalty(GameContext& ctx, Kingdom& loser, Kingdom& winner, int turn) {
+    (void)turn;
     auto& diplomacy = ctx.diplomacyMatrix;
     DiplomacyQueryAdapter diplo(ctx);
     int loser_id = loser.id, winner_id = winner.id;
-    if (loser_id < 0 || loser_id >= (int)diplomacy.size() || winner_id < 0 || winner_id >= (int)diplomacy.size()) return;
+    if (loser_id < 0 || loser_id >= (int)diplomacy.size() || winner_id < 0 || winner_id >= (int)diplomacy.size()) return "";
     double penalty = -30.0;
     double new_val = diplo.relation(loser_id, winner_id) + penalty;
     new_val = std::max(kBalanceDefinitions.at(BalanceKey::DIPLOMACY_MIN), std::min(kBalanceDefinitions.at(BalanceKey::DIPLOMACY_MAX), new_val));
@@ -808,7 +820,5 @@ void apply_surrender_diplomatic_penalty(GameContext& ctx, Kingdom& loser, Kingdo
     diplomacy[winner_id][loser_id] = new_val;
     std::ostringstream oss;
     oss << loser.name << " 向 " << winner.name << " 投降后，双方外交关系严重恶化。";
-    EventRecord event(turn, format_time(turn), EventType::INTERNATIONAL, loser_id, oss.str(), true);
-    event.involved_kingdom_ids = {loser_id, winner_id};
-    ctx.globalEventLog.push_back(event);
+    return oss.str();
 }

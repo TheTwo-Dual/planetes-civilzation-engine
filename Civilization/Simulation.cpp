@@ -131,6 +131,30 @@ static void process_climate_refugees(GameContext& ctx, std::vector<Kingdom>& kin
 }
 // 消费王国/系统产生的内部事件队列。历史上这些事件只被 push 而从未被处理，
 // 导致 REBELLION / REVOLUTION / 文明升降级等延迟事件不产生任何效果。
+static void log_internal_event(GameContext& ctx, int turn, EventType type, int primary_id,
+                               const std::string& text, bool international = false,
+                               int other_id = -1) {
+    EventRecord event(turn, format_time(turn), type, primary_id, text, international);
+    if (other_id >= 0) event.involved_kingdom_ids = {primary_id, other_id};
+    ctx.globalEventLog.push_back(event);
+    std::cout << "[" << turn << "] " << text << std::endl;
+}
+
+static std::vector<std::string> split_event_payload(const std::string& payload) {
+    std::vector<std::string> lines;
+    size_t start = 0;
+    while (true) {
+        size_t pos = payload.find('\x1f', start);
+        if (pos == std::string::npos) {
+            lines.push_back(payload.substr(start));
+            break;
+        }
+        lines.push_back(payload.substr(start, pos - start));
+        start = pos + 1;
+    }
+    return lines;
+}
+
 static void drain_internal_event_queue(GameContext& ctx, std::vector<Kingdom>& kingdoms,
                                        const WorldData& world, int turn) {
     while (!ctx.eventQueue.empty()) {
@@ -138,34 +162,52 @@ static void drain_internal_event_queue(GameContext& ctx, std::vector<Kingdom>& k
         ctx.eventQueue.pop();
         if (ev.kingdom_id < 0 || ev.kingdom_id >= static_cast<int>(kingdoms.size())) continue;
         Kingdom& k = kingdoms[ev.kingdom_id];
-        if (!k.alive) continue;
         switch (ev.type) {
             case InternalEventType::REBELLION:
                 // create_kingdom 会扩容 kingdoms；reserve + 上限守卫保证引用不失效。
-                if (static_cast<int>(kingdoms.size()) < MAX_KINGDOM_COUNT) {
+                if (k.alive && static_cast<int>(kingdoms.size()) < MAX_KINGDOM_COUNT) {
                     handle_rebellion(ctx, k, kingdoms, world, turn);
                 }
                 break;
             case InternalEventType::REVOLUTION:
-                check_revolution(ctx, k, turn, true);
+                if (k.alive) check_revolution(ctx, k, turn, true);
                 break;
             case InternalEventType::CIVILIZATION_UPGRADE:
-                apply_civilization_upgrade(ctx, k, turn);
+                if (k.alive) apply_civilization_upgrade(ctx, k, turn);
                 break;
             case InternalEventType::CIVILIZATION_DOWNGRADE:
-                apply_civilization_downgrade(ctx, k, turn);
+                if (k.alive) apply_civilization_downgrade(ctx, k, turn);
                 break;
             case InternalEventType::KING_DEATH:
-                // extra_data 保存死亡时的国王名，防止本回合先革命再执行旧王的死亡。
-                if (ev.extra_data.empty() || k.ruler.name == ev.extra_data) {
+                if (ev.sub_type == 1) {
+                    // 状态（新王登基）已在判定当场完成，这里只补日志。
+                    for (const auto& line : split_event_payload(ev.extra_data)) {
+                        if (!line.empty()) {
+                            log_internal_event(ctx, turn, EventType::POLITICAL, ev.kingdom_id, line);
+                        }
+                    }
+                } else if (k.alive && (ev.extra_data.empty() || k.ruler.name == ev.extra_data)) {
+                    // 兼容旧的延迟事件：立即执行，随后会入队日志事件。
                     apply_king_death(ctx, k, turn);
                 }
                 break;
             case InternalEventType::SURRENDER:
-                if (ev.target_id >= 0 && ev.target_id < static_cast<int>(kingdoms.size()) &&
-                    ev.target_id != ev.kingdom_id) {
+                if (ev.sub_type == 2) {
+                    // 割地与赔款已在判定当场完成，这里只补两条日志：投降 + 外交恶化。
+                    std::vector<std::string> lines = split_event_payload(ev.extra_data);
+                    if (!lines.empty() && !lines[0].empty()) {
+                        log_internal_event(ctx, turn, EventType::WAR, ev.kingdom_id,
+                                           lines[0], true, ev.target_id);
+                    }
+                    if (lines.size() > 1 && !lines[1].empty()) {
+                        log_internal_event(ctx, turn, EventType::INTERNATIONAL, ev.kingdom_id,
+                                           lines[1], true, ev.target_id);
+                    }
+                } else if (ev.target_id >= 0 && ev.target_id < static_cast<int>(kingdoms.size()) &&
+                           ev.target_id != ev.kingdom_id) {
                     Kingdom& winner = kingdoms[ev.target_id];
-                    if (winner.alive && ctx.warMatrix[ev.kingdom_id][ev.target_id] != 0) {
+                    if (k.alive && winner.alive && ctx.warMatrix[ev.kingdom_id][ev.target_id] != 0) {
+                        // 兼容旧的延迟事件：立即执行，随后会入队日志事件。
                         apply_surrender(ctx, k, winner, turn);
                     }
                 }

@@ -55,9 +55,13 @@ void Settlement::sync_age_groups_to_population(GameContext& ctx) {
         return;
     }
 
-    // Population shrank: children (0-19) and elders (60+) absorb 70% of the
-    // losses, working-age cohorts only 30%, so wars and plagues spare the
-    // manpower and scholarship base.
+    // 外部系统（战争/灾害/难民）直接修改 population 时，年龄组会与总人口脱节。
+    // 这里把年龄组校正到 population：
+    // - 人口增加：按现有年龄结构同比例放大，余数给 0-9 岁；
+    // - 人口减少：儿童(0-19)与老人(60+)承担 70% 的死亡，青壮年(20-59)只承担 30%；
+    //   某一类人口不足时，剩余死亡自动转给另一类；
+    // - 用最大余数法保证整数死亡数精确等于目标差额，避免总人口漂移；
+    // - 余数相同时按年龄组索引排序，保证跨平台确定性。
     const int n = static_cast<int>(age_groups.size());
     const int deaths = sum - target;
     auto vulnerable = [](int g) { return g <= 1 || g >= 6; };

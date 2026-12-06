@@ -209,6 +209,13 @@ void update_classes(GameContext& ctx, Kingdom& k, int turn) {
 }
 
 void update_stability(GameContext& ctx, Kingdom& k, const WorldData& world, int turn) {
+    // 稳定度是政治系统的核心状态量，本函数按“先算净调整、再统一应用”的顺序处理：
+    // 1) 粮食：人均粮食高于 GOOD 阈值 +10，低于 BAD 阈值 -20，中间线性插值；
+    // 2) 战争：每场战争扣 STABILITY_WAR_PENALTY，民主制翻倍；war.timer 越高厌战扣分越多；
+    // 3) 税率：超过 STABILITY_TAX_THRESHOLD 后按超出部分扣分；
+    // 4) 人口规模、文明等级、道路连通、建筑/科技效果、叛乱风险修正；
+    // 5) 再按平均战争疲惫扣分，并用凝聚力修正正向/负向恢复速度；
+    // 最后 clamp 到 [MIN_STABILITY, MAX_STABILITY]，异端会额外 -2。
     double adjustment = 0.0;
     WarQueryAdapter war(ctx);
     if (k.personality.greed > 0.7 && k.personality.diplomacy < 0.3) {
@@ -432,78 +439,73 @@ void check_revolution(GameContext& ctx, Kingdom& k, int turn, bool forced) {
     std::cout << "[" << turn << "] " << oss.str() << std::endl;
 }
 void check_king_death(GameContext& ctx, Kingdom& k, int turn) {
+    // 国王死亡概率 = 基础衰老 + 高龄惩罚 + 战争压力 + 低稳定度压力。
+    // 50 岁后每多 1 岁增加 KING_DEATH_AGE_PER_YEAR；80 岁后再叠加高龄项；
+    // 战争期间和稳定度低于 30 都会额外提高死亡概率。
     double death_prob = 0.0;
-    
     if (k.ruler.age > kBalanceDefinitions.at(BalanceKey::KING_DEATH_AGE_BASE)) {
         int age_over = k.ruler.age - kBalanceDefinitions.at(BalanceKey::KING_DEATH_AGE_BASE);
         death_prob += age_over * kBalanceDefinitions.at(BalanceKey::KING_DEATH_AGE_PER_YEAR);
     }
-    
     if (k.ruler.age > 80) {
         death_prob += (k.ruler.age - 80) * 0.01;
     }
-    
     if (k.war.timer > 0) {
         death_prob += kBalanceDefinitions.at(BalanceKey::KING_DEATH_WAR_BONUS);
     }
-    
     if (k.politics.stability < 30.0) {
         death_prob += (30.0 - k.politics.stability) / 100.0 * 0.1;
     }
-    
     death_prob = std::min(0.95, death_prob);
-    
+
     std::uniform_real_distribution<double> prob(0.0, 1.0);
     if (prob(ctx.global_rng) >= death_prob) return;
 
-    GameContext::InternalEvent ev;
-    ev.type = InternalEventType::KING_DEATH;
-    ev.kingdom_id = k.id;
-    ev.target_id = -1;
-    ev.value = k.ruler.age;
-    ev.turn = turn;
-    ev.sub_type = 0;
-    ev.extra_data = k.ruler.name;
-    ctx.eventQueue.push(ev);
+    // 判定死亡后立刻切换状态：本回合后续的战争、外交、经济读取的必须是新王。
+    // 讣告和继位文案只入队，由回合末 drain_internal_event_queue 统一打印。
+    apply_king_death(ctx, k, turn);
 }
 
 void apply_king_death(GameContext& ctx, Kingdom& k, int turn) {
     int old_age = k.ruler.age;
     std::string old_name = k.ruler.name;
 
-    // 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9
-    // T2: 生成国王的讣告与传记
-    // 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9
+    std::vector<std::string> log_lines;
+
+    // 讣告要在新王覆盖 ruler 之前生成，用的是老王在位期间的统计。
     if (!k.ruler.history.empty()) {
         int reign_start = k.ruler.history.back().reign_start_turn;
         int reign_length = turn - reign_start;
-        int wars_during = k.war.total_wars; // 选值：王国总战争次数
+        int wars_during = k.war.total_wars;
         int max_territory = k.territory.max_territory_size;
         double gold_reserve = k.economy.gold;
-        
+
         std::ostringstream obit;
-        obit << "第 " << turn << " 年，" << old_name << " 崩。在位 " << reign_length << " 年，历经战火 " << wars_during << " 场。国境线最广达 " << max_territory << " 格，国库留存 " << std::fixed << gold_reserve << " 金。举国哀悼。";
-        EventRecord obit_event(turn, format_time(turn), EventType::POLITICAL, k.id, obit.str(), false);
-        ctx.globalEventLog.push_back(obit_event);
-        std::cout << "[" << turn << "] " << obit.str() << std::endl;
+        obit << "第 " << turn << " 年，" << old_name << " 崩。在位 " << reign_length
+             << " 年，历经战火 " << wars_during << " 场。国境线最广达 " << max_territory
+             << " 格，国库留存 " << std::fixed << gold_reserve << " 金。举国哀悼。";
+        log_lines.push_back(obit.str());
     }
-    
+
     if (!k.ruler.history.empty()) {
         k.ruler.history.back().reign_end_turn = turn;
     }
 
+    // 新王继承老王的性格基线，再由 generate_new_king 做随机扰动；
+    // 这里的 RNG 消耗必须发生在死亡判定当场，不能拖到回合末。
     std::array<double,5> old_personality = {{
         k.personality.aggression, k.personality.greed, k.personality.caution,
         k.personality.industriousness, k.personality.diplomacy
     }};
     generate_new_king(ctx, k, old_personality, false);
-    
+
     std::uniform_int_distribution<int> age_dist(18, 40);
     k.ruler.age = age_dist(ctx.global_rng);
-    
+
     KingRecord new_record(k.ruler.name, turn);
     k.ruler.history.push_back(new_record);
 
+    // 新王登基有 30% 概率带来一名新指挥官，和旧版行为保持一致。
     std::uniform_real_distribution<double> cmd_prob(0.0, 1.0);
     if (cmd_prob(ctx.global_rng) < 0.3) {
         Commander new_cmd(generate_commander_name(ctx), 0.5, 0.5);
@@ -513,12 +515,28 @@ void apply_king_death(GameContext& ctx, Kingdom& k, int turn) {
     std::ostringstream oss;
     oss << k.name << " 国王 " << old_name << "（" << old_age << "岁）驾崩，"
         << k.ruler.name << " 继位。";
-    EventRecord event(turn, format_time(turn),
-                      EventType::POLITICAL, k.id, oss.str(), false);
-    ctx.globalEventLog.push_back(event);
-    std::cout << "[" << turn << "] " << oss.str() << std::endl;
+    log_lines.push_back(oss.str());
+
+    // 日志延迟到回合末输出，保证本回合所有即时状态已经生效。
+    GameContext::InternalEvent ev;
+    ev.type = InternalEventType::KING_DEATH;
+    ev.kingdom_id = k.id;
+    ev.target_id = -1;
+    ev.value = old_age;
+    ev.turn = turn;
+    ev.sub_type = 1;  // 1 = 状态已执行，仅打印日志
+    for (size_t i = 0; i < log_lines.size(); ++i) {
+        if (i) ev.extra_data += '\x1f';
+        ev.extra_data += log_lines[i];
+    }
+    ctx.eventQueue.push(ev);
 }
 void update_civilization_level(GameContext& ctx, Kingdom& k, int turn) {
+    // 文明等级由“文化健康度 + 科技 + 稳定度 + 人口 + 领土”综合评分驱动：
+    // - 文化健康度目标值由文化建筑、稳定度、科技共同决定，并按 5% 平滑逼近；
+    // - 评分超过升级阈值且不在降级冷却时升级，进入稳定期；
+    // - 评分低于降级阈值并持续若干回合后降级；
+    // - 具体阈值和冷却回合来自 BalanceTable，便于调参。
     int cultural_buildings = 0;
     for (const auto& s : k.territory.settlements) {
         for (BuildingType bt : s.buildings) {
