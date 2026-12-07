@@ -256,4 +256,16 @@ Entries discovered by the Agent during task execution should follow this format:
   - `mark_person_dead` 统一死亡：子嗣 loyalty-5，继承 30% 负面 kingdom_relations，并写“继承...遗志/未竟的仇恨”。
   - `update_personality_dynamics` 读取每回合 war flags；忠诚受税率/胜负影响，野心受战胜统帅与 >20 回合闲置影响。
   - 叛乱成功后 `purge_rebel_family` 处决原国父母/子嗣（不处决当前国王），首领对原国关系 -100。
-  - 当前 `checks=1488 failures=0`，golden 27 文件 `hash=1bf4d220f6fd2a5a`。
+  - V2 阶段 `checks=1488 failures=0`，golden 27 文件 `hash=1bf4d220f6fd2a5a`。
+
+[Project Knowledge Summary]
+- Date: 2026-12-06
+- Context: V3 阶段 —— 需求效用驱动的行为决策引擎
+- Category: Simulation / Person-driven Narrative
+- Instructions:
+  - `Person` 不再有 ambition/loyalty；使用 `satisfaction[NeedType]`（0~100）与 `preference[NeedType]`（1.0 基准），schema 10。
+  - `PersonDecisionSystem` 计算 `utility_loyal`、`utility_rebellion`、`utility_defect`；`evaluate` 选择最高效用，行为选择不消耗 RNG。
+  - 叛乱效用 = 权力/财富缺口按偏好归一化；阈值 `kActionThreshold=0.75`；`handle_rebellion` 不再读取 loyalty。
+  - `update_person_satisfaction`：赤字/高税 -2 财富，闲置 -1 权力，战争劣势/瘟疫 -3 安全，和平 +0.5 安全。
+  - `handle_defection` 使用叛逃效用；`defect_person` 移动人物并清理原王国指挥官槽位。
+  - 当前 `checks=1513 failures=0`，golden 27 文件 `hash=cad5dfc35ca9ce1e`。

@@ -54,8 +54,22 @@ WarLeader prepare_war(GameContext& ctx, Kingdom& aggressor, Kingdom& target, int
 std::string war_declaration_text(const Kingdom& aggressor, const Kingdom& target,
                                  const WarLeader& leader);
 
-// 寻找 ambition > 80 且 loyalty < 20 的叛变发起者；没有则返回 -1。
+// 从需求偏好推导旧 Commander 字段使用的进攻性/谨慎度（0~1）。
+double derive_aggression(const Person& person);
+double derive_caution(const Person& person);
+
+// 基于效用选择叛乱发起者；没有超过阈值的候选则返回 -1。
 int find_rebel_candidate(GameContext& ctx, Kingdom& k);
+int find_rebel_candidate(GameContext& ctx, Kingdom& k,
+                         const std::vector<Kingdom>& kingdoms);
+
+// 把人物从 from 转移到 to，并清理原王国指挥官槽位。
+bool defect_person(GameContext& ctx, Kingdom& from, Kingdom& to,
+                   int person_id, int turn);
+
+// 若本回合有人的叛逃效用最高且超过阈值，执行一次叛逃。
+void handle_defection(GameContext& ctx, Kingdom& k,
+                      std::vector<Kingdom>& kingdoms, int turn);
 
 // 把人物从母国转入叛军新国，并让其成为新国国王。
 bool promote_rebel(GameContext& ctx, Kingdom& mother, Kingdom& rebel, int person_id, int turn);

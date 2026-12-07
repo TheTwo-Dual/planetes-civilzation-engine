@@ -318,7 +318,7 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
             in.attacker_aggression = 0.5;
             const Person* atk_person = ctx.find_person(atk_ws.commander_person_id);
             if (atk_person != nullptr) {
-                in.attacker_aggression = atk_person->ambition / 100.0;
+                in.attacker_aggression = PersonSystem::derive_aggression(*atk_person);
             } else if (!attacker.military.commanders.empty() && attacker.active_cmd_index >= 0 &&
                        attacker.active_cmd_index < static_cast<int>(attacker.military.commanders.size())) {
                 in.attacker_aggression = attacker.military.commanders[attacker.active_cmd_index].aggression;
@@ -374,7 +374,7 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
             in.defender_caution = 0.5;
             const Person* def_person = ctx.find_person(def_ws.commander_person_id);
             if (def_person != nullptr) {
-                in.defender_caution = std::max(0.0, std::min(1.0, 1.0 - def_person->loyalty / 100.0));
+                in.defender_caution = PersonSystem::derive_caution(*def_person);
             } else if (!defender.military.commanders.empty() && defender.active_cmd_index >= 0 &&
                        defender.active_cmd_index < static_cast<int>(defender.military.commanders.size())) {
                 in.defender_caution = defender.military.commanders[defender.active_cmd_index].caution;

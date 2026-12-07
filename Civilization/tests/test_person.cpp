@@ -6,6 +6,7 @@
 #include "GameContext.h"
 #include "Kingdom.h"
 #include "PersonSystem.h"
+#include "PersonDecisionSystem.h"
 #include "PoliticsSystem.h"
 #include "Types.h"
 
@@ -43,8 +44,10 @@ TEST_CASE(person_registry_links_ruler_and_commander) {
     CHECK(commander->name == "Bran");
     CHECK_EQ(commander->kingdom_id, 3);
     CHECK_EQ(commander->age, 30);
-    CHECK(std::abs(commander->ambition - 60.0) < 1e-12);
-    CHECK(std::abs(commander->loyalty - 80.0) < 1e-12);
+    CHECK(commander->preference.at(NeedType::POWER) > 1.0);
+    CHECK(commander->preference.at(NeedType::SECURITY) > 0.5);
+    CHECK(commander->satisfaction.at(NeedType::POWER) >= 0.0);
+    CHECK(commander->satisfaction.at(NeedType::POWER) <= 100.0);
     CHECK(std::abs(commander->martial - 70.0) < 1e-12);
 
     // 幂等：重复同步不能复制人物记录。
@@ -110,8 +113,10 @@ TEST_CASE(person_founding_seeds_king_two_nobles_and_general) {
     int ambitious = 0;
     int loyal = 0;
     for (const Person& p : k.notable_people) {
-        if (p.ambition > 80.0 && p.loyalty < 20.0) ambitious++;
-        if (p.ambition < 50.0 && p.loyalty > 60.0) loyal++;
+        if (p.preference.at(NeedType::POWER) > 1.5 &&
+            p.satisfaction.at(NeedType::POWER) < 50.0) ambitious++;
+        if (p.preference.at(NeedType::SECURITY) > 1.2 &&
+            p.satisfaction.at(NeedType::SECURITY) > 60.0) loyal++;
     }
     CHECK_EQ(ambitious, 1);
     CHECK(loyal >= 1);
@@ -173,8 +178,8 @@ TEST_CASE(person_rebel_candidate_promotes_to_new_kingdom) {
     CHECK(rebel_id >= 0);
     const Person* before = ctx.find_person(rebel_id);
     CHECK(before != nullptr);
-    CHECK(before->ambition > 80.0);
-    CHECK(before->loyalty < 20.0);
+    CHECK(PersonDecision::utility_rebellion(*before, mother) >=
+          PersonDecision::kActionThreshold);
 
     Kingdom rebel;
     rebel.id = 1;
@@ -220,7 +225,7 @@ TEST_CASE(person_kingdom_death_retires_all_notable_people) {
     }
 }
 
-TEST_CASE(person_personality_dynamics_crosses_thresholds) {
+TEST_CASE(person_satisfaction_update_reacts_to_deficit_and_war) {
     GameContext ctx;
     Kingdom k;
     k.id = 0;
@@ -230,32 +235,26 @@ TEST_CASE(person_personality_dynamics_crosses_thresholds) {
     k.lost_battle_this_turn = true;
     k.turn_start_settlements = 1;
     k.territory.settlements.resize(1);
+    k.war.timer = 1;
 
     Person p;
     p.name = "Aster";
     p.kingdom_id = 0;
     p.age = 30;
-    p.loyalty = 21.4;
-    p.ambition = 79.9;
-    p.last_idle_turn = 0;
+    p.satisfaction[NeedType::WEALTH] = 50.0;
+    p.satisfaction[NeedType::POWER] = 50.0;
+    p.satisfaction[NeedType::SECURITY] = 50.0;
     int pid = ctx.add_person(p);
     PersonSystem::refresh_notable_people(ctx, k);
 
     ctx.current_turn = 30;
-    update_personality_dynamics(ctx, k);
+    update_person_satisfaction(ctx, k);
 
     const Person* after = ctx.find_person(pid);
     CHECK(after != nullptr);
-    CHECK(std::abs(after->loyalty - 19.9) < 1e-9);
-    CHECK(std::abs(after->ambition - 80.4) < 1e-9);
-    bool disloyal = false;
-    bool ambitious = false;
-    for (const std::string& event : after->life_events) {
-        if (event.find("逐渐对朝廷心生反意") != std::string::npos) disloyal = true;
-        if (event.find("野心也开始膨胀") != std::string::npos) ambitious = true;
-    }
-    CHECK(disloyal);
-    CHECK(ambitious);
+    CHECK(std::abs(after->satisfaction.at(NeedType::WEALTH) - 48.0) < 1e-9);
+    CHECK(std::abs(after->satisfaction.at(NeedType::POWER) - 49.0) < 1e-9);
+    CHECK(std::abs(after->satisfaction.at(NeedType::SECURITY) - 47.0) < 1e-9);
 }
 
 TEST_CASE(person_annual_reproduction_creates_child_with_family_links) {
@@ -270,8 +269,12 @@ TEST_CASE(person_annual_reproduction_creates_child_with_family_links) {
     father.name = "Father";
     father.kingdom_id = 0;
     father.age = 30;
-    father.ambition = 60.0;
-    father.loyalty = 70.0;
+    father.satisfaction[NeedType::WEALTH] = 60.0;
+    father.satisfaction[NeedType::POWER] = 70.0;
+    father.satisfaction[NeedType::SECURITY] = 80.0;
+    father.preference[NeedType::WEALTH] = 1.0;
+    father.preference[NeedType::POWER] = 1.2;
+    father.preference[NeedType::SECURITY] = 0.8;
     father.martial = 80.0;
     int father_id = ctx.add_person(father);
 
@@ -279,8 +282,12 @@ TEST_CASE(person_annual_reproduction_creates_child_with_family_links) {
     mother.name = "Mother";
     mother.kingdom_id = 0;
     mother.age = 30;
-    mother.ambition = 40.0;
-    mother.loyalty = 60.0;
+    mother.satisfaction[NeedType::WEALTH] = 40.0;
+    mother.satisfaction[NeedType::POWER] = 30.0;
+    mother.satisfaction[NeedType::SECURITY] = 60.0;
+    mother.preference[NeedType::WEALTH] = 1.2;
+    mother.preference[NeedType::POWER] = 0.8;
+    mother.preference[NeedType::SECURITY] = 1.0;
     mother.martial = 50.0;
     int mother_id = ctx.add_person(mother);
     PersonSystem::refresh_notable_people(ctx, k);
@@ -302,8 +309,12 @@ TEST_CASE(person_annual_reproduction_creates_child_with_family_links) {
     CHECK_EQ(child->kingdom_id, 0);
     CHECK_EQ(child->age, 0);
     CHECK(child->is_alive);
-    CHECK(child->ambition >= 0.0 && child->ambition <= 100.0);
-    CHECK(child->loyalty >= 0.0 && child->loyalty <= 100.0);
+    for (NeedType need : {NeedType::WEALTH, NeedType::POWER, NeedType::SECURITY}) {
+        CHECK(child->satisfaction.at(need) >= 0.0);
+        CHECK(child->satisfaction.at(need) <= 100.0);
+        CHECK(child->preference.at(need) > 0.0);
+        CHECK(child->preference.at(need) <= 3.0);
+    }
     CHECK(child->martial >= 0.0 && child->martial <= 100.0);
 
     const Person* f = ctx.find_person(father_id);
@@ -349,7 +360,7 @@ TEST_CASE(person_adulthood_and_death_inherit_hatred) {
     child.age = 16;
     child.father_id = father_id;
     child.mother_id = mother_id;
-    child.loyalty = 80.0;
+    child.satisfaction[NeedType::SECURITY] = 80.0;
     int child_id = ctx.add_person(child);
 
     std::vector<Kingdom> kingdoms(8);
@@ -370,7 +381,7 @@ TEST_CASE(person_adulthood_and_death_inherit_hatred) {
     PersonSystem::mark_person_dead(ctx, father_id, 30, "病逝。");
     c = ctx.find_person(child_id);
     CHECK(c != nullptr);
-    CHECK(std::abs(c->loyalty - 75.0) < 1e-9);
+    CHECK(std::abs(c->satisfaction.at(NeedType::SECURITY) - 75.0) < 1e-9);
     CHECK(std::abs(c->kingdom_relations.at(7) + 64.0) < 1e-9);
 }
 
@@ -415,4 +426,76 @@ TEST_CASE(person_rebel_family_purge_sets_blood_feud) {
         if (event.find("血洗王都") != std::string::npos) vengeance = true;
     }
     CHECK(vengeance);
+}
+
+TEST_CASE(test_utility_rebellion_trigger) {
+    GameContext ctx;
+    Kingdom k;
+    k.id = 0;
+    k.name = "K";
+    k.alive = true;
+    k.politics.stability = 50.0;
+    k.economy.gold = 100.0;
+
+    Person p;
+    p.name = "PowerHungry";
+    p.kingdom_id = 0;
+    p.age = 30;
+    p.martial = 80.0;
+    p.preference[NeedType::POWER] = 2.0;
+    p.preference[NeedType::WEALTH] = 1.0;
+    p.preference[NeedType::SECURITY] = 1.0;
+    p.satisfaction[NeedType::POWER] = 10.0;
+    p.satisfaction[NeedType::WEALTH] = 50.0;
+    p.satisfaction[NeedType::SECURITY] = 50.0;
+    int pid = ctx.add_person(p);
+    PersonSystem::refresh_notable_people(ctx, k);
+
+    const Person* person = ctx.find_person(pid);
+    CHECK(person != nullptr);
+    CHECK(PersonDecision::utility_rebellion(*person, k) > 0.75);
+    CHECK(PersonDecision::rebellion_reason(*person).find("权力") != std::string::npos);
+    CHECK_EQ(PersonSystem::find_rebel_candidate(ctx, k), pid);
+    CHECK_EQ(PersonSystem::find_rebel_candidate(ctx, k, std::vector<Kingdom>(1, k)), pid);
+}
+
+TEST_CASE(test_utility_loyal_and_defect) {
+    Kingdom current;
+    current.id = 0;
+    current.name = "Current";
+    current.alive = true;
+    current.politics.stability = 100.0;
+    current.economy.gold = 100.0;
+
+    Kingdom target;
+    target.id = 1;
+    target.name = "RichEnemy";
+    target.alive = true;
+    target.economy.gold = 2000.0;
+
+    Person loyal;
+    loyal.id = 1;
+    loyal.kingdom_id = 0;
+    loyal.satisfaction[NeedType::WEALTH] = 90.0;
+    loyal.satisfaction[NeedType::POWER] = 90.0;
+    loyal.satisfaction[NeedType::SECURITY] = 90.0;
+    CHECK(PersonDecision::utility_loyal(loyal, current) > 0.75);
+
+    Person defector;
+    defector.id = 2;
+    defector.kingdom_id = 0;
+    defector.preference[NeedType::SECURITY] = 2.0;
+    defector.preference[NeedType::WEALTH] = 1.0;
+    defector.satisfaction[NeedType::SECURITY] = 0.0;
+    defector.satisfaction[NeedType::WEALTH] = 50.0;
+    defector.kingdom_relations[current.id] = -100.0;
+
+    std::vector<Kingdom> kingdoms;
+    kingdoms.push_back(current);
+    kingdoms.push_back(target);
+    PersonDecision::Evaluation evaluation =
+        PersonDecision::evaluate(defector, current, kingdoms);
+    CHECK(PersonDecision::utility_defect(defector, current, target) > 0.75);
+    CHECK(evaluation.best == PersonDecision::Action::DEFECT);
+    CHECK_EQ(evaluation.defect_target, 1);
 }

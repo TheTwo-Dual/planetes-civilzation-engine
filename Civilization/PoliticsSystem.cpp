@@ -28,6 +28,7 @@
 #include "WorldData.h"
 #include "PoliticsSystem.h"
 #include "PersonSystem.h"
+#include "PersonDecisionSystem.h"
 #include "GlobalState.h"
 #include "TechData.h"
 #include "BuildingData.h"
@@ -328,15 +329,15 @@ void update_stability(GameContext& ctx, Kingdom& k, const WorldData& world, int 
     
 
 }
-void update_personality_dynamics(GameContext& ctx, Kingdom& k) {
+void update_person_satisfaction(GameContext& ctx, Kingdom& k) {
     if (!k.alive) return;
     PersonSystem::refresh_notable_people(ctx, k);
 
-    const bool high_tax = k.politics.tax_rate > 0.3;
-    const bool lost = k.lost_battle_this_turn ||
-                      static_cast<int>(k.territory.settlements.size()) < k.turn_start_settlements;
-    const bool won = k.won_battle_this_turn;
     const int turn = ctx.current_turn;
+    const bool at_war = k.war.in_world_war || k.war.timer > 0;
+    const bool disadvantage = k.lost_battle_this_turn ||
+                              static_cast<int>(k.territory.settlements.size()) <
+                                  k.turn_start_settlements;
 
     std::vector<int> ids;
     for (const Person& p : k.notable_people) {
@@ -347,59 +348,51 @@ void update_personality_dynamics(GameContext& ctx, Kingdom& k) {
         Person* p = ctx.find_person(id);
         if (p == nullptr || !p->is_alive) continue;
 
-        double old_loyalty = p->loyalty;
-        double old_ambition = p->ambition;
-
-        if (high_tax) p->loyalty -= 0.5;
-        if (lost) p->loyalty -= 1.0;
-        if (won) p->loyalty += 1.0;
-        if (won && p->id == k.last_battle_commander_person_id) p->ambition += 2.0;
-        if (turn - p->last_idle_turn > 20) p->ambition += 0.5;
-
-        p->loyalty = std::max(0.0, std::min(100.0, p->loyalty));
-        p->ambition = std::max(0.0, std::min(100.0, p->ambition));
-
-        if (old_loyalty >= 20.0 && p->loyalty < 20.0) {
-            PersonSystem::append_life_event(
-                ctx, p->id,
-                "第 " + std::to_string(turn) + " 年，因国王横征暴敛/战乱不断，" +
-                p->name + " 逐渐对朝廷心生反意。");
+        const bool is_ruler = p->id == k.ruler.person_id;
+        bool is_commander = false;
+        for (const Commander& c : k.military.commanders) {
+            if (c.active && c.person_id == p->id) {
+                is_commander = true;
+                break;
+            }
         }
-        if (old_ambition <= 80.0 && p->ambition > 80.0) {
-            PersonSystem::append_life_event(
-                ctx, p->id,
-                "第 " + std::to_string(turn) + " 年，" + p->name +
-                " 的功勋与日俱增，野心也开始膨胀。");
+
+        double& wealth = p->satisfaction[NeedType::WEALTH];
+        if (k.economy.gold < 0.0 || k.politics.tax_rate > 0.3) {
+            wealth -= 2.0;
+        } else if (k.economy.gold > 0.0 && k.won_battle_this_turn) {
+            wealth += 1.0;
         }
+        wealth = std::max(0.0, std::min(100.0, wealth));
+
+        double& power = p->satisfaction[NeedType::POWER];
+        if (is_ruler || is_commander) {
+            power += 0.5;
+        } else {
+            power -= 1.0;
+        }
+        power = std::max(0.0, std::min(100.0, power));
+
+        double& security = p->satisfaction[NeedType::SECURITY];
+        if ((at_war && disadvantage) || k.population.plague_timer > 0) {
+            security -= 3.0;
+        } else if (!at_war) {
+            security += 0.5;
+        }
+        security = std::max(0.0, std::min(100.0, security));
     }
 
+    (void)turn;
     PersonSystem::refresh_notable_people(ctx, k);
 }
 
 void handle_rebellion(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdoms, const WorldData& world, int turn) {
+    if (k.territory.settlements.empty()) return;
+    // 稳定度是外部触发条件；是否行动仍由人物效用决定。
     if (k.politics.stability >= kBalanceDefinitions.at(BalanceKey::REBELLION_STABILITY_THRESHOLD)) return;
 
-    if (k.territory.settlements.empty()) return;
-
-    std::uniform_real_distribution<double> prob(0.0, 1.0);
-    double base_prob = kBalanceDefinitions.at(BalanceKey::REBELLION_PROB);
-    double avg_happy = 0.0;
-    for (const auto& s : k.territory.settlements) avg_happy += s.happiness;
-    avg_happy /= k.territory.settlements.size();
-    if (avg_happy < kBalanceDefinitions.at(BalanceKey::HAPPINESS_REBELLION_TRIGGER)) {
-        base_prob *= kBalanceDefinitions.at(BalanceKey::HAPPINESS_REBELLION_PROB_MULTIPLIER);
-    }
-    if (k.politics.stability < kBalanceDefinitions.at(BalanceKey::REBELLION_STABILITY_THRESHOLD)) {
-        base_prob *= 1.5;
-    }
-    base_prob = std::min(1.0, base_prob);
-    if (k.politics.cohesion < 50.0) base_prob += (50.0 - k.politics.cohesion) * kBalanceDefinitions.at(BalanceKey::COHESION_REBELLION_PROB_MOD);
-    if (k.politics.cohesion > 70.0) base_prob *= 0.5;
-    base_prob = std::min(0.5, std::max(0.01, base_prob));
-    if (prob(ctx.global_rng) >= base_prob) return;
-
-    // 叛乱必须由具体的人发起：ambition > 80 且 loyalty < 20。
-    int rebel_person_id = PersonSystem::find_rebel_candidate(ctx, k);
+    // 行为完全由人物的效用计算决定：没有超过阈值的叛乱效用就不行动。
+    int rebel_person_id = PersonSystem::find_rebel_candidate(ctx, k, kingdoms);
     if (rebel_person_id < 0) return;
 
     std::vector<int> non_capital_indices;
@@ -429,6 +422,12 @@ void handle_rebellion(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdo
     }
     PersonSystem::purge_rebel_family(ctx, mother, rebel_person_id, turn);
     const Person* rebel_person = ctx.find_person(rebel_person_id);
+    if (rebel_person != nullptr) {
+        PersonSystem::append_life_event(
+            ctx, rebel_person_id,
+            "第 " + std::to_string(turn) + " 年，" +
+            PersonDecision::rebellion_reason(*rebel_person));
+    }
 
     int transferred_pop = std::max(Balance::MIN_SETTLEMENT_POP, rebel_pop * 80 / 100);
     rebel_kingdom.territory.settlements[0].population = transferred_pop;

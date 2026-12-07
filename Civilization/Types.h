@@ -74,6 +74,9 @@ struct MemoryEvent {
         : turn(t), target_kingdom_id(target), description(desc), emotion(e) {}
 };
 
+// 人物抽象需求：所有行为都由需求满足度与个人偏好计算效用。
+enum class NeedType { WEALTH, POWER, SECURITY };
+
 // 微观人物实体：国家意志最终要落到具体的人身上。
 // 王国现有的 ruler/commander 字段暂时保留用于输出与旧逻辑，
 // person_id 指向 GameContext::persons 中的权威记录。
@@ -86,9 +89,20 @@ struct Person {
     int birth_turn = 0;
     int death_turn = -1;
 
-    // 性格特质（0~100）
-    double ambition = 50.0;  // 野心：影响篡位、主动宣战
-    double loyalty = 50.0;   // 忠诚：影响叛变、独立
+    // 当前需求的满足度（0~100，越低越匮乏）
+    std::unordered_map<NeedType, double> satisfaction = {
+        {NeedType::WEALTH, 50.0},
+        {NeedType::POWER, 50.0},
+        {NeedType::SECURITY, 50.0}
+    };
+
+    // 个人偏好权重（天生固定，1.0 为基准）
+    std::unordered_map<NeedType, double> preference = {
+        {NeedType::WEALTH, 1.0},
+        {NeedType::POWER, 1.0},
+        {NeedType::SECURITY, 1.0}
+    };
+
     double martial = 50.0;   // 武勇：影响带兵作战能力
 
     // 家族与血脉

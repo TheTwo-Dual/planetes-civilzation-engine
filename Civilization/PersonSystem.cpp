@@ -1,5 +1,7 @@
 #include "PersonSystem.h"
 
+#include "PersonDecisionSystem.h"
+
 #include <algorithm>
 #include <cmath>
 #include <random>
@@ -45,12 +47,20 @@ Person make_noble(GameContext& ctx, const Kingdom& k, int turn, bool ambitious) 
     p.age = age_dist(ctx.global_rng);
     p.birth_turn = std::max(0, turn - p.age);
     if (ambitious) {
-        p.ambition = 82.0 + jitter(ctx.global_rng) * 12.0;
-        p.loyalty = 8.0 + jitter(ctx.global_rng) * 10.0;
+        p.preference[NeedType::POWER] = 1.8 + jitter(ctx.global_rng) * 0.6;
+        p.preference[NeedType::WEALTH] = 1.2 + jitter(ctx.global_rng) * 0.6;
+        p.preference[NeedType::SECURITY] = 0.6 + jitter(ctx.global_rng) * 0.4;
+        p.satisfaction[NeedType::POWER] = 10.0 + jitter(ctx.global_rng) * 10.0;
+        p.satisfaction[NeedType::WEALTH] = 10.0 + jitter(ctx.global_rng) * 10.0;
+        p.satisfaction[NeedType::SECURITY] = 40.0 + jitter(ctx.global_rng) * 20.0;
         p.martial = 35.0 + jitter(ctx.global_rng) * 20.0;
     } else {
-        p.ambition = 25.0 + jitter(ctx.global_rng) * 20.0;
-        p.loyalty = 70.0 + jitter(ctx.global_rng) * 20.0;
+        p.preference[NeedType::POWER] = 0.5 + jitter(ctx.global_rng) * 0.4;
+        p.preference[NeedType::WEALTH] = 0.8 + jitter(ctx.global_rng) * 0.4;
+        p.preference[NeedType::SECURITY] = 1.3 + jitter(ctx.global_rng) * 0.5;
+        p.satisfaction[NeedType::POWER] = 55.0 + jitter(ctx.global_rng) * 20.0;
+        p.satisfaction[NeedType::WEALTH] = 60.0 + jitter(ctx.global_rng) * 20.0;
+        p.satisfaction[NeedType::SECURITY] = 70.0 + jitter(ctx.global_rng) * 20.0;
         p.martial = 40.0 + jitter(ctx.global_rng) * 20.0;
     }
     p.is_alive = true;
@@ -86,7 +96,8 @@ void mark_person_dead(GameContext& ctx, int person_id, int turn, const std::stri
     for (int child_id : child_ids) {
         Person* child = ctx.find_person(child_id);
         if (child == nullptr || !child->is_alive) continue;
-        child->loyalty = clamp_trait(child->loyalty - 5.0);
+        child->satisfaction[NeedType::SECURITY] =
+            clamp_trait(child->satisfaction[NeedType::SECURITY] - 5.0);
         for (const auto& kv : inherited) {
             double& relation = child->kingdom_relations[kv.first];
             relation = std::max(-100.0, std::min(100.0, relation + kv.second));
@@ -99,6 +110,14 @@ void mark_person_dead(GameContext& ctx, int person_id, int turn, const std::stri
                                          " 的遗志。");
         }
     }
+}
+
+double derive_aggression(const Person& person) {
+    return clamp01(PersonDecision::preference_value(person, NeedType::POWER) / 2.0);
+}
+
+double derive_caution(const Person& person) {
+    return clamp01(PersonDecision::preference_value(person, NeedType::SECURITY) / 2.0);
 }
 
 void refresh_notable_people(GameContext& ctx, Kingdom& k) {
@@ -124,8 +143,15 @@ int sync_ruler_person(GameContext& ctx, Kingdom& k, int turn) {
         person.kingdom_id = k.id;
         person.age = ruler_age(k);
         person.birth_turn = std::max(0, turn - person.age);
-        person.ambition = clamp_trait(k.personality.aggression * 100.0);
-        person.loyalty = clamp_trait((1.0 - k.personality.greed) * 100.0);
+        person.preference[NeedType::POWER] = 0.8 + k.personality.aggression * 0.6;
+        person.preference[NeedType::WEALTH] = 0.8 + k.personality.greed * 0.6;
+        person.preference[NeedType::SECURITY] = 0.8 + k.personality.caution * 0.6;
+        person.satisfaction[NeedType::POWER] =
+            clamp_trait(60.0 + k.personality.aggression * 20.0);
+        person.satisfaction[NeedType::WEALTH] =
+            clamp_trait(60.0 + k.personality.industriousness * 20.0);
+        person.satisfaction[NeedType::SECURITY] =
+            clamp_trait(60.0 + k.personality.caution * 20.0);
         person.martial = clamp_trait(
             (k.personality.aggression * 0.4 +
              (1.0 - k.personality.caution) * 0.4 +
@@ -166,8 +192,12 @@ int sync_commander_person(GameContext& ctx, Kingdom& k, Commander& c, int turn) 
         person.kingdom_id = k.id;
         person.age = commander_age(c, turn);
         person.birth_turn = std::max(0, turn - person.age);
-        person.ambition = clamp_trait(c.aggression * 100.0);
-        person.loyalty = clamp_trait((1.0 - c.caution) * 100.0);
+        person.preference[NeedType::POWER] = 0.8 + c.aggression * 0.8;
+        person.preference[NeedType::WEALTH] = 1.0;
+        person.preference[NeedType::SECURITY] = 0.8 + c.caution * 0.8;
+        person.satisfaction[NeedType::POWER] = clamp_trait(55.0 + c.aggression * 25.0);
+        person.satisfaction[NeedType::WEALTH] = 55.0;
+        person.satisfaction[NeedType::SECURITY] = clamp_trait(55.0 + c.caution * 25.0);
         person.martial = clamp_trait((c.aggression * 0.5 + (1.0 - c.caution) * 0.5) * 100.0);
         person.is_alive = c.active;
         person.death_turn = c.active ? c.death_turn
@@ -183,8 +213,8 @@ int sync_commander_person(GameContext& ctx, Kingdom& k, Commander& c, int turn) 
     // Person 是权威记录，Commander 只是旧代码读取的缓存。
     p->kingdom_id = k.id;
     c.name = p->name;
-    c.aggression = clamp01(p->ambition / 100.0);
-    c.caution = clamp01(1.0 - p->loyalty / 100.0);
+    c.aggression = derive_aggression(*p);
+    c.caution = derive_caution(*p);
     if (c.active) {
         p->is_alive = true;
         p->death_turn = -1;
@@ -222,8 +252,12 @@ void seed_founding_people(GameContext& ctx, Kingdom& k, int turn) {
         Commander& general = k.military.commanders[0];
         Person* gp = ctx.find_person(general.person_id);
         if (gp != nullptr) {
-            gp->ambition = 60.0;
-            gp->loyalty = 70.0;
+            gp->satisfaction[NeedType::POWER] = 70.0;
+            gp->satisfaction[NeedType::WEALTH] = 60.0;
+            gp->satisfaction[NeedType::SECURITY] = 75.0;
+            gp->preference[NeedType::POWER] = 1.2;
+            gp->preference[NeedType::WEALTH] = 0.9;
+            gp->preference[NeedType::SECURITY] = 1.1;
             gp->martial = std::max(gp->martial, 90.0);
             sync_commander_person(ctx, k, general, turn);
         }
@@ -291,8 +325,8 @@ WarLeader choose_warlord(GameContext& ctx, Kingdom& k, int enemy_id, int turn) {
         }
     }
     if (cmd_index < 0) {
-        Commander cmd(person->name, clamp01(person->ambition / 100.0),
-                      clamp01(1.0 - person->loyalty / 100.0));
+        Commander cmd(person->name, derive_aggression(*person),
+                      derive_caution(*person));
         cmd.person_id = person->id;
         cmd.birth_turn = turn;
         k.military.commanders.push_back(cmd);
@@ -336,12 +370,89 @@ std::string war_declaration_text(const Kingdom& aggressor, const Kingdom& target
 
 int find_rebel_candidate(GameContext& ctx, Kingdom& k) {
     refresh_notable_people(ctx, k);
+    int best_id = -1;
+    double best_utility = -1.0;
     for (const Person& p : k.notable_people) {
-        if (!p.is_alive) continue;
-        if (p.id == k.ruler.person_id) continue;
-        if (p.ambition > 80.0 && p.loyalty < 20.0) return p.id;
+        if (!p.is_alive || p.id == k.ruler.person_id) continue;
+        double rebellion = PersonDecision::utility_rebellion(p, k);
+        double loyal = PersonDecision::utility_loyal(p, k);
+        if (rebellion >= PersonDecision::kActionThreshold &&
+            rebellion > loyal && rebellion > best_utility) {
+            best_utility = rebellion;
+            best_id = p.id;
+        }
     }
-    return -1;
+    return best_id;
+}
+
+int find_rebel_candidate(GameContext& ctx, Kingdom& k,
+                         const std::vector<Kingdom>& kingdoms) {
+    refresh_notable_people(ctx, k);
+    int best_id = -1;
+    double best_utility = -1.0;
+    for (const Person& p : k.notable_people) {
+        if (!p.is_alive || p.id == k.ruler.person_id) continue;
+        PersonDecision::Evaluation evaluation = PersonDecision::evaluate(p, k, kingdoms);
+        if (evaluation.best == PersonDecision::Action::REBEL &&
+            evaluation.rebellion >= PersonDecision::kActionThreshold &&
+            evaluation.rebellion > best_utility) {
+            best_utility = evaluation.rebellion;
+            best_id = p.id;
+        }
+    }
+    return best_id;
+}
+
+bool defect_person(GameContext& ctx, Kingdom& from, Kingdom& to,
+                   int person_id, int turn) {
+    Person* p = ctx.find_person(person_id);
+    if (p == nullptr || !p->is_alive || from.id == to.id) return false;
+    if (person_id == from.ruler.person_id) return false;
+
+    for (auto it = from.military.commanders.begin(); it != from.military.commanders.end();) {
+        if (it->person_id == person_id) {
+            it = from.military.commanders.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    if (from.active_cmd_index >= static_cast<int>(from.military.commanders.size())) {
+        from.active_cmd_index = 0;
+    }
+
+    p->kingdom_id = to.id;
+    p->last_idle_turn = turn;
+    p->life_events.push_back(year_prefix(turn) + PersonDecision::defect_reason(*p, to));
+    refresh_notable_people(ctx, from);
+    refresh_notable_people(ctx, to);
+    return true;
+}
+
+void handle_defection(GameContext& ctx, Kingdom& k,
+                      std::vector<Kingdom>& kingdoms, int turn) {
+    if (!k.alive) return;
+    refresh_notable_people(ctx, k);
+
+    int best_id = -1;
+    int target_id = -1;
+    double best_utility = -1.0;
+    for (const Person& p : k.notable_people) {
+        if (!p.is_alive || p.id == k.ruler.person_id) continue;
+        PersonDecision::Evaluation evaluation = PersonDecision::evaluate(p, k, kingdoms);
+        if (evaluation.best == PersonDecision::Action::DEFECT &&
+            evaluation.defect >= PersonDecision::kActionThreshold &&
+            evaluation.defect > best_utility &&
+            evaluation.defect_target >= 0) {
+            best_utility = evaluation.defect;
+            best_id = p.id;
+            target_id = evaluation.defect_target;
+        }
+    }
+    if (best_id < 0 || target_id < 0 ||
+        target_id >= static_cast<int>(kingdoms.size()) || !kingdoms[target_id].alive) {
+        return;
+    }
+    defect_person(ctx, k, kingdoms[target_id], best_id, turn);
 }
 
 bool promote_rebel(GameContext& ctx, Kingdom& mother, Kingdom& rebel, int person_id, int turn) {
@@ -381,11 +492,11 @@ bool promote_rebel(GameContext& ctx, Kingdom& mother, Kingdom& rebel, int person
     rebel.ruler.recent_names.clear();
     rebel.ruler.recent_names.push_back(p->name);
 
-    rebel.personality.aggression = clamp01(p->ambition / 100.0);
-    rebel.personality.greed = clamp01(1.0 - p->loyalty / 100.0);
-    rebel.personality.caution = clamp01(1.0 - p->martial / 100.0);
+    rebel.personality.aggression = derive_aggression(*p);
+    rebel.personality.greed = clamp01(PersonDecision::preference_value(*p, NeedType::WEALTH) / 2.0);
+    rebel.personality.caution = derive_caution(*p);
     rebel.personality.industriousness = 0.5;
-    rebel.personality.diplomacy = clamp01(p->loyalty / 100.0);
+    rebel.personality.diplomacy = clamp01(PersonDecision::preference_value(*p, NeedType::SECURITY) / 2.0);
 
     refresh_notable_people(ctx, mother);
     refresh_notable_people(ctx, rebel);
@@ -462,10 +573,17 @@ void annual_reproduction(GameContext& ctx, Kingdom& k, int turn) {
         child.last_idle_turn = turn;
         child.father_id = father_id;
         child.mother_id = mother_id;
-        child.ambition = clamp_trait((father->ambition + mother->ambition) / 2.0 +
-                                     offset(ctx.global_rng));
-        child.loyalty = clamp_trait((father->loyalty + mother->loyalty) / 2.0 +
-                                    offset(ctx.global_rng));
+        for (NeedType need : {NeedType::WEALTH, NeedType::POWER, NeedType::SECURITY}) {
+            child.satisfaction[need] = clamp_trait(
+                (PersonDecision::need_value(father->satisfaction, need, 50.0) +
+                 PersonDecision::need_value(mother->satisfaction, need, 50.0)) / 2.0 +
+                offset(ctx.global_rng));
+            child.preference[need] = std::max(
+                0.1, std::min(3.0,
+                    (PersonDecision::preference_value(*father, need) +
+                     PersonDecision::preference_value(*mother, need)) / 2.0 +
+                    offset(ctx.global_rng) / 50.0));
+        }
         child.martial = clamp_trait((father->martial + mother->martial) / 2.0 +
                                     offset(ctx.global_rng));
 

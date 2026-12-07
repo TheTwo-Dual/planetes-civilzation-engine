@@ -706,9 +706,26 @@ void write_legends_file(const std::vector<Kingdom>& kingdoms, const std::string&
             if (p.is_alive) out << "至今";
             else out << "第 " << p.death_turn << " 回合";
             out << "\n";
-            out << "性格: 野心" << static_cast<int>(std::lround(p.ambition))
-                << " | 忠诚" << static_cast<int>(std::lround(p.loyalty))
+            auto need_sat = [&](NeedType type) -> double {
+                auto it = p.satisfaction.find(type);
+                return it == p.satisfaction.end() ? 50.0 : it->second;
+            };
+            auto need_pref = [&](NeedType type) -> double {
+                auto it = p.preference.find(type);
+                return it == p.preference.end() ? 1.0 : it->second;
+            };
+            out << "需求: 财富" << static_cast<int>(std::lround(need_sat(NeedType::WEALTH)))
+                << " | 权力" << static_cast<int>(std::lround(need_sat(NeedType::POWER)))
+                << " | 安全" << static_cast<int>(std::lround(need_sat(NeedType::SECURITY)))
                 << " | 武勇" << static_cast<int>(std::lround(p.martial)) << "\n";
+            auto format_pref = [](double value) -> std::string {
+                std::ostringstream ss;
+                ss << std::fixed << std::setprecision(2) << value;
+                return ss.str();
+            };
+            out << "偏好: 财富" << format_pref(need_pref(NeedType::WEALTH))
+                << " | 权力" << format_pref(need_pref(NeedType::POWER))
+                << " | 安全" << format_pref(need_pref(NeedType::SECURITY)) << "\n";
 
             std::vector<std::string> family;
             if (p.father_id >= 0) {

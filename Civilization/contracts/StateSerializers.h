@@ -147,6 +147,34 @@ inline void read_int_double_map(SnapshotReader& in,
     }
 }
 
+inline void write_need_double_map(SnapshotWriter& out,
+                                 const std::unordered_map<NeedType, double>& values) {
+    std::vector<std::pair<int, double>> items;
+    items.reserve(values.size());
+    for (const auto& kv : values) {
+        items.push_back(std::make_pair(static_cast<int>(kv.first), kv.second));
+    }
+    std::sort(items.begin(), items.end(),
+              [](const std::pair<int, double>& a, const std::pair<int, double>& b) {
+                  return a.first < b.first;
+              });
+    out.write_u32(static_cast<uint32_t>(items.size()));
+    for (const auto& item : items) {
+        out.write_i64(item.first);
+        out.write_double(item.second);
+    }
+}
+
+inline void read_need_double_map(SnapshotReader& in,
+                                std::unordered_map<NeedType, double>& values) {
+    values.clear();
+    uint32_t count = in.read_u32();
+    for (uint32_t i = 0; i < count; ++i) {
+        NeedType key = static_cast<NeedType>(static_cast<int>(in.read_i64()));
+        values[key] = in.read_double();
+    }
+}
+
 inline void write_person(SnapshotWriter& out, const Person& p) {
     out.write_i64(p.id);
     out.write_string(p.name);
@@ -155,8 +183,8 @@ inline void write_person(SnapshotWriter& out, const Person& p) {
     out.write_u32(p.is_alive ? 1u : 0u);
     out.write_i64(p.birth_turn);
     out.write_i64(p.death_turn);
-    out.write_double(p.ambition);
-    out.write_double(p.loyalty);
+    write_need_double_map(out, p.satisfaction);
+    write_need_double_map(out, p.preference);
     out.write_double(p.martial);
     write_int_double_map(out, p.relations);
     write_int_double_map(out, p.kingdom_relations);
@@ -179,8 +207,8 @@ inline Person read_person(SnapshotReader& in) {
     p.is_alive = in.read_u32() != 0;
     p.birth_turn = static_cast<int>(in.read_i64());
     p.death_turn = static_cast<int>(in.read_i64());
-    p.ambition = in.read_double();
-    p.loyalty = in.read_double();
+    read_need_double_map(in, p.satisfaction);
+    read_need_double_map(in, p.preference);
     p.martial = in.read_double();
     read_int_double_map(in, p.relations);
     read_int_double_map(in, p.kingdom_relations);

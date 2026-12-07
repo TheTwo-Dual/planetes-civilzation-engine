@@ -4,6 +4,16 @@
 
 ## [Unreleased]
 
+### V3 Added
+
+- `Person` 废除 `ambition` / `loyalty`，改为 `NeedType::WEALTH/POWER/SECURITY` 的 `satisfaction` 与 `preference`；快照 schema 由 9 升至 10。
+- 新增 `PersonDecisionSystem`：`utility_loyal`、`utility_rebellion`、`utility_defect` 与 `evaluate`，行为选择只读状态、不消耗 RNG。
+- `PoliticsSystem::update_person_satisfaction` 每回合按国库/税率、带兵状态、战争劣势与瘟疫更新三项需求满足度。
+- `handle_rebellion` 移除 `ambition > 80 && loyalty < 20` 判定；稳定度只作为外部触发条件，具体人选由叛乱效用最高且超过 0.75 的人物决定。
+- 叛乱传记按最大需求缺口写入“因连年欠饷 / 因受到国王猜忌 / 因战乱与瘟疫交加”等文案。
+- `PersonSystem::handle_defection` / `defect_person` 支持叛逃效用最高的角色转入更富庶的敌国；`legends.txt` 输出需求、偏好与叛逃记录。
+- 当前测试：1513 checks / 0 failures；golden：27 文件，`turns=500 sim_seed=12345 map_seed=12345 files=27 hash=cad5dfc35ca9ce1e`。
+
 ### V2 Added
 
 - `Person` 新增 `father_id`、`mother_id`、`children_ids`、`last_idle_turn` 与 `adulthood_processed`；快照 schema 由 8 升至 9。
@@ -13,7 +23,7 @@
 - `PersonSystem::mark_person_dead`：统一死亡入口；存活子嗣忠诚 -5，并继承父辈 30% 负面王国关系。
 - `PersonSystem::purge_rebel_family`：叛军首领成功建国后，原王国处决其留在国内的父母与子嗣；首领对原王国关系降为 -100，并记录血洗王都的誓言。
 - `legends.txt` 升级为“家族 / 恩怨 / 多行生平”格式；`WarSystem` 记录每回合战斗胜负与最后出战统帅，供性格演化读取。
-- 当前测试：1488 checks / 0 failures；golden：27 文件，`turns=500 sim_seed=12345 map_seed=12345 files=27 hash=1bf4d220f6fd2a5a`。
+- V2 阶段测试：1488 checks / 0 failures；golden：27 文件，`turns=500 sim_seed=12345 map_seed=12345 files=27 hash=1bf4d220f6fd2a5a`。
 
 ### Added
 
