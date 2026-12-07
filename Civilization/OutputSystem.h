@@ -24,6 +24,7 @@ void write_roads_file(GameContext& ctx, const std::vector<Kingdom>& kingdoms, co
 void write_territory_file(const std::vector<Kingdom>& kingdoms, const std::string& dir);
 void write_history_file(const std::vector<EventRecord>& events, const std::string& dir);
 void write_chronicle_file(const std::vector<EventRecord>& events, const std::string& dir);
+void write_legends_file(const std::vector<Kingdom>& kingdoms, const std::string& dir);
 void append_world_stability_assessment(GameContext& ctx, const std::vector<Kingdom>& kingdoms,
                                        const std::string& dir);
 

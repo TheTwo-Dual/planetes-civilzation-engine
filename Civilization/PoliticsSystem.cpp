@@ -350,6 +350,10 @@ void handle_rebellion(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdo
     base_prob = std::min(0.5, std::max(0.01, base_prob));
     if (prob(ctx.global_rng) >= base_prob) return;
 
+    // 叛乱必须由具体的人发起：ambition > 80 且 loyalty < 20。
+    int rebel_person_id = PersonSystem::find_rebel_candidate(ctx, k);
+    if (rebel_person_id < 0) return;
+
     std::vector<int> non_capital_indices;
     for (size_t i = 0; i < k.territory.settlements.size(); ++i) {
         if (!k.territory.settlements[i].is_capital) {
@@ -372,6 +376,8 @@ void handle_rebellion(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdo
 
     Kingdom& mother = kingdoms[old_kingdom_id];
     Kingdom& rebel_kingdom = kingdoms[new_id];
+    PersonSystem::promote_rebel(ctx, mother, rebel_kingdom, rebel_person_id, turn);
+    const Person* rebel_person = ctx.find_person(rebel_person_id);
 
     int transferred_pop = std::max(Balance::MIN_SETTLEMENT_POP, rebel_pop * 80 / 100);
     rebel_kingdom.territory.settlements[0].population = transferred_pop;
@@ -388,7 +394,9 @@ void handle_rebellion(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdo
                                         mother.politics.cohesion - kBalanceDefinitions.at(BalanceKey::COHESION_REBELLION_PENALTY));
 
     std::ostringstream oss;
-    oss << mother.name << " 的 " << rebel_name << " 宣布独立，军阀建立了 " << rebel_kingdom.name << "！";
+    const std::string rebel_leader = rebel_person != nullptr ? rebel_person->name : "无名领袖";
+    oss << mother.name << " 的 " << rebel_name << " 在 " << rebel_leader
+        << " 的煽动下宣布独立，" << rebel_leader << " 建立了 " << rebel_kingdom.name << "！";
     EventRecord event(turn, format_time(turn),
                       EventType::POLITICAL, mother.id, oss.str(), false,
                       rebel_pos.x, rebel_pos.y);

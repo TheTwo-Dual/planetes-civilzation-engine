@@ -334,8 +334,7 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
             Kingdom& k = kingdoms[kid];
             if (!k.alive) continue;
 
-            k.ruler.age++;
-            PersonSystem::sync_kingdom_persons(ctx, k, turn);
+            PersonSystem::advance_kingdom_age(ctx, k, turn);
 
             update_government(ctx, k, turn);
             update_religion(ctx, k, turn);
@@ -386,7 +385,9 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
         for (auto& k : kingdoms) {
             if (!k.alive) continue;
             WarQueryAdapter war(ctx);
-            for (auto& c : k.military.commanders) {
+            // prepare_war 可能为最高武勇人物补一个 Commander；用快照避免迭代器失效。
+            const std::vector<Commander> revenge_commanders = k.military.commanders;
+            for (const Commander& c : revenge_commanders) {
                 if (!c.active) continue;
                 // 累加该将领对每个目标的总仇恨
                 std::map<int, double> per_target;
@@ -418,9 +419,10 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
                         enemy.war.timer = 0;
                         k.war.total_wars++;
                         enemy.war.total_wars++;
+                        PersonSystem::WarLeader war_leader =
+                            PersonSystem::prepare_war(ctx, k, enemy, turn);
                         std::ostringstream rev_oss;
-                        rev_oss << "在主战派将领 " << c.name << " 的铁血逼宫下，" << k.name
-                                << " 正式向 " << enemy.name << " 发起复仇之战！";
+                        rev_oss << PersonSystem::war_declaration_text(k, enemy, war_leader);
                         EventRecord rev_ev(turn, format_time(turn), EventType::WAR, k.id, rev_oss.str(), true);
                         rev_ev.involved_kingdom_ids = { k.id, deepest_target };
                         ctx.globalEventLog.push_back(rev_ev);
@@ -519,6 +521,7 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
     write_history_file(ctx.globalEventLog, output_dir);
     write_trade_file(ctx, output_dir);
     write_chronicle_file(ctx.globalEventLog, output_dir);
+    write_legends_file(kingdoms, output_dir);
     {
         std::ofstream csv_out(output_dir + "/timeline.csv");
         for (const auto& line : csv_lines) csv_out << line << "\n";

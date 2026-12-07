@@ -164,6 +164,9 @@ struct Kingdom {
     CivilizationState civilization;
 
     RulerState ruler;
+    // 本国所有有名字的人物（国王、贵族、将领；含已故者，供 legends 使用）。
+    std::vector<Person> notable_people;
+    bool people_seeded = false;
     DiplomacyState diplomacy;
     std::unordered_set<std::string> unlocked_flags;
 

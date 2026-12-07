@@ -194,6 +194,9 @@ struct WarState {
     double exhaustion;
     bool offered_peace;
     int peace_offer_turn;
+    // 本方向战争由哪位人物统帅，以及他是否因私仇获得攻击加成。
+    int commander_person_id = -1;
+    bool private_grudge = false;
     WarState() : start_turn(-1), exhaustion(0.0), offered_peace(false), peace_offer_turn(-1) {}
 };
 

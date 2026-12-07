@@ -34,6 +34,7 @@
 #include "Common.h"
 #include "SystemCalc.h"
 #include "PoliticsSystem.h"
+#include "PersonSystem.h"
 #include "RoadSystem.h"
 #include "contracts/ContractAdapters.h"
 #include "war/AttackCalc.h"
@@ -264,6 +265,17 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
         Kingdom& defender = *defender_ptr;
         if (!attacker.alive || !defender.alive) continue;
         bool reported_capture = false;
+
+        // 开战时已经选定人物统帅；旧存档/外部命令缺失时在这里补齐。
+        WarState& atk_ws = ctx.warStateMatrix[attacker.id][defender.id];
+        WarState& def_ws = ctx.warStateMatrix[defender.id][attacker.id];
+        const Person* atk_leader = ctx.find_person(atk_ws.commander_person_id);
+        const Person* def_leader = ctx.find_person(def_ws.commander_person_id);
+        if (atk_ws.commander_person_id < 0 || def_ws.commander_person_id < 0 ||
+            atk_leader == nullptr || !atk_leader->is_alive ||
+            def_leader == nullptr || !def_leader->is_alive) {
+            PersonSystem::prepare_war(ctx, attacker, defender, turn);
+        }
         
 		double initial_atk_army = attacker.military.army();
 		double initial_def_army = defender.military.army();
@@ -304,12 +316,17 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
             in.defender_cavalry = defender.military.cavalry;
             in.defender_archers = defender.military.archers;
             in.attacker_aggression = 0.5;
-            if (!attacker.military.commanders.empty() && attacker.active_cmd_index >= 0 &&
-                attacker.active_cmd_index < static_cast<int>(attacker.military.commanders.size())) {
+            const Person* atk_person = ctx.find_person(atk_ws.commander_person_id);
+            if (atk_person != nullptr) {
+                in.attacker_aggression = atk_person->ambition / 100.0;
+            } else if (!attacker.military.commanders.empty() && attacker.active_cmd_index >= 0 &&
+                       attacker.active_cmd_index < static_cast<int>(attacker.military.commanders.size())) {
                 in.attacker_aggression = attacker.military.commanders[attacker.active_cmd_index].aggression;
             }
             in.attacker_military_mod = attacker.mods.military_mod;
-            in.attacker_attack_bonus = attacker.mods.attack_bonus;
+            // 统帅对敌国的私人仇恨 < -30：攻击力 +20%。
+            in.attacker_attack_bonus = attacker.mods.attack_bonus +
+                                       (atk_ws.private_grudge ? 0.2 : 0.0);
             in.attacker_capital_x = atk_cap.x;
             in.attacker_capital_y = atk_cap.y;
             double atk_power = war::compute_attack_power(in);
@@ -355,8 +372,11 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
             in.on_settlement = (settlement_idx != -1);
             in.defender_garrison = garrison_at_target;
             in.defender_caution = 0.5;
-            if (!defender.military.commanders.empty() && defender.active_cmd_index >= 0 &&
-                defender.active_cmd_index < static_cast<int>(defender.military.commanders.size())) {
+            const Person* def_person = ctx.find_person(def_ws.commander_person_id);
+            if (def_person != nullptr) {
+                in.defender_caution = std::max(0.0, std::min(1.0, 1.0 - def_person->loyalty / 100.0));
+            } else if (!defender.military.commanders.empty() && defender.active_cmd_index >= 0 &&
+                       defender.active_cmd_index < static_cast<int>(defender.military.commanders.size())) {
                 in.defender_caution = defender.military.commanders[defender.active_cmd_index].caution;
             }
             in.defender_military_mod = defender.mods.military_mod;
@@ -589,9 +609,11 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                         std::string commander_prefix = "";
                         
                         // T2: 如果进攻方有指挥官，在战报中加入指挥官信息
-                        if (!attacker.military.commanders.empty() && 
-                            attacker.active_cmd_index >= 0 && 
-                            attacker.active_cmd_index < static_cast<int>(attacker.military.commanders.size())) {
+                        if (atk_person != nullptr) {
+                            commander_prefix = "[" + atk_person->name + "] ";
+                        } else if (!attacker.military.commanders.empty() &&
+                                   attacker.active_cmd_index >= 0 &&
+                                   attacker.active_cmd_index < static_cast<int>(attacker.military.commanders.size())) {
                             const Commander& cmd = attacker.military.commanders[attacker.active_cmd_index];
                             commander_prefix = "[" + cmd.name + "] ";
                         }
@@ -729,9 +751,10 @@ void ally_join_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn) 
                         ctx.warMatrix[attacker_id][ally_id] = 1;
                         kingdoms[ally_id].war.timer = 0;
                         kingdoms[attacker_id].war.timer = 0;
+                        PersonSystem::WarLeader war_leader =
+                            PersonSystem::prepare_war(ctx, kingdoms[ally_id], kingdoms[attacker_id], turn);
                         std::ostringstream oss;
-                        oss << kingdoms[ally_id].name << " 因意识形态冲突援救 "
-                            << kingdoms[defender_id].name << " 对抗 " << kingdoms[attacker_id].name << " 。";
+                        oss << PersonSystem::war_declaration_text(kingdoms[ally_id], kingdoms[attacker_id], war_leader);
                         EventRecord event(turn, format_time(turn),
                                           EventType::WAR, ally_id, oss.str(), true);
                         event.involved_kingdom_ids.clear();
@@ -747,9 +770,10 @@ void ally_join_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn) 
                         ctx.warMatrix[attacker_id][ally_id] = 1;
                         kingdoms[ally_id].war.timer = 0;
                         kingdoms[attacker_id].war.timer = 0;
+                        PersonSystem::WarLeader war_leader =
+                            PersonSystem::prepare_war(ctx, kingdoms[ally_id], kingdoms[attacker_id], turn);
                         std::ostringstream oss;
-                        oss << kingdoms[ally_id].name << " 作为盟友加入战争，支持 "
-                            << kingdoms[defender_id].name << " 对抗 " << kingdoms[attacker_id].name << " 。";
+                        oss << PersonSystem::war_declaration_text(kingdoms[ally_id], kingdoms[attacker_id], war_leader);
                         EventRecord event(turn, format_time(turn),
                                           EventType::WAR, ally_id, oss.str(), true);
                         event.involved_kingdom_ids.clear();
@@ -773,9 +797,10 @@ void ally_join_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn) 
                     ctx.warMatrix[defender_id][ally_id] = 1;
                     kingdoms[ally_id].war.timer = 0;
                     kingdoms[defender_id].war.timer = 0;
+                    PersonSystem::WarLeader war_leader =
+                        PersonSystem::prepare_war(ctx, kingdoms[ally_id], kingdoms[defender_id], turn);
                     std::ostringstream oss;
-                    oss << kingdoms[ally_id].name << " 作为盟友加入战争，向 "
-                        << kingdoms[defender_id].name << " 宣战！";
+                    oss << PersonSystem::war_declaration_text(kingdoms[ally_id], kingdoms[defender_id], war_leader);
                     EventRecord event(turn, format_time(turn),
                                       EventType::WAR, ally_id, oss.str(), true);
                     event.involved_kingdom_ids = {ally_id, attacker_id, defender_id};

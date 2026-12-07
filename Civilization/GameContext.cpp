@@ -4,6 +4,7 @@
 // ============================================================
 #include "GameContext.h"
 
+#include <algorithm>
 #include <utility>
 
 GameContext::GameContext() : global_rng(SIMULATION_RANDOM_SEED) {}
@@ -16,6 +17,12 @@ int GameContext::add_person(Person person) {
     }
     persons.push_back(std::move(person));
     return persons.back().id;
+}
+
+void GameContext::remove_person(int id) {
+    persons.erase(std::remove_if(persons.begin(), persons.end(),
+                                 [id](const Person& p) { return p.id == id; }),
+                  persons.end());
 }
 
 Person* GameContext::find_person(int id) {

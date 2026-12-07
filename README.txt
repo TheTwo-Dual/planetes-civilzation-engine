@@ -18,7 +18,7 @@ C++14 程序化文明模拟器，为文字 RPG「Planetes」提供世界史引�
 # 构建 civsim
 make -C Civilization app
 
-# 运行测试（当前 1412 checks / 0 failures）
+# 运行测试（当前 1451 checks / 0 failures）
 make -C Civilization test
 
 # 校验黄金基线
@@ -38,9 +38,9 @@ Civilization/build/civsim 12345 500 --no-log
 
 ## 当前状态
 
-- 测试：1412 checks / 0 failures
-- 金标准：38 文件（含 `timeline.csv`），指纹
-  `turns=500 sim_seed=12345 map_seed=12345 files=38 hash=abc73a943ef65d48`
+- 测试：1451 checks / 0 failures
+- 金标准：35 文件（含 `timeline.csv` / `legends.txt`），指纹
+  `turns=500 sim_seed=12345 map_seed=12345 files=35 hash=6fad84766c86fe19`
 
 ## 改动前必读（硬约束）
 
@@ -60,6 +60,6 @@ Civilization/build/civsim 12345 500 --no-log
 
 ## 状态
 
-- 最后更新：J1 时间序列导出（`timeline.csv`，每王国每 10 回合快照）
-- 生成状态：1412 tests / 0 failures
-- 黄金指纹：`turns=500 sim_seed=12345 map_seed=12345 files=38 hash=abc73a943ef65d48`
+- 最后更新：V1 人物实体（notable_people、人物统帅、人物叛乱、legends.txt）
+- 生成状态：1451 tests / 0 failures
+- 黄金指纹：`turns=500 sim_seed=12345 map_seed=12345 files=35 hash=6fad84766c86fe19`

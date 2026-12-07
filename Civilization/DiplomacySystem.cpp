@@ -26,6 +26,7 @@
 #include "Kingdom.h"
 #include "WorldData.h"
 #include "DiplomacySystem.h"
+#include "PersonSystem.h"
 #include "SystemCalc.h"
 #include "GlobalState.h"
 #include "WarSystem.h"
@@ -68,9 +69,10 @@ void update_diplomacy(GameContext& ctx, std::vector<Kingdom>& kingdoms, const Wo
 				// 效用模型：由更想开战的一方主导，取双方意愿较大值
 				double ua = AIDecision::war_utility(ai[i], a, b);
 				double ub = AIDecision::war_utility(ai[j], b, a);
-				const Kingdom& eager = (ua >= ub) ? a : b;
-				double personality_factor = (eager.personality.aggression * Balance::WAR_AGGRESSION_MULTIPLIER) / (eager.personality.caution + Balance::WAR_AGGRESSION_CAUTION_OFFSET);
-				if (eager.personality.aggression > 0.75) {
+				Kingdom& aggressor = (ua >= ub) ? a : b;
+				Kingdom& victim = (ua >= ub) ? b : a;
+				double personality_factor = (aggressor.personality.aggression * Balance::WAR_AGGRESSION_MULTIPLIER) / (aggressor.personality.caution + Balance::WAR_AGGRESSION_CAUTION_OFFSET);
+				if (aggressor.personality.aggression > 0.75) {
 					personality_factor = std::max(personality_factor, 1.0);
 				}
 				double u = std::max(ua, ub);
@@ -85,6 +87,8 @@ void update_diplomacy(GameContext& ctx, std::vector<Kingdom>& kingdoms, const Wo
     				ctx.warStateMatrix[j][i].exhaustion = 0.0;
     				ctx.warStateMatrix[i][j].offered_peace = false;
     				ctx.warStateMatrix[j][i].offered_peace = false;
+                                PersonSystem::WarLeader war_leader =
+                                    PersonSystem::prepare_war(ctx, aggressor, victim, turn);
                     
                     a.war.timer = 0;
                     b.war.timer = 0;
@@ -101,10 +105,8 @@ void update_diplomacy(GameContext& ctx, std::vector<Kingdom>& kingdoms, const Wo
 
                     // U2: 被宣战方对侵略方产生 -10 的仇恨（无缘无故被侵犯）
                     {
-                        Kingdom& victim = (ua >= ub) ? b : a;
-                        const Kingdom& aggr = (ua >= ub) ? a : b;
-                        MemoryEvent decl_mem(turn, aggr.id, aggr.name + " 无缘无故侵犯了我们", Balance::MEMORY_HATRED_DECLARED);
-                        decl_mem.target_name = aggr.name;
+                        MemoryEvent decl_mem(turn, aggressor.id, aggressor.name + " 无缘无故侵犯了我们", Balance::MEMORY_HATRED_DECLARED);
+                        decl_mem.target_name = aggressor.name;
                         victim.ruler.memories.push_back(decl_mem);
                         for (auto& vc : victim.military.commanders) {
                             if (vc.active) vc.memories.push_back(decl_mem);
@@ -112,10 +114,10 @@ void update_diplomacy(GameContext& ctx, std::vector<Kingdom>& kingdoms, const Wo
                     }
 
                     std::ostringstream oss;
-                    oss << a.name << " 向 " << b.name << " 宣战！";
+                    oss << PersonSystem::war_declaration_text(aggressor, victim, war_leader);
                     EventRecord event(turn, format_time(turn),
-                                      EventType::WAR, a.id, oss.str(), true);
-                    event.involved_kingdom_ids = {a.id, b.id};
+                                      EventType::WAR, aggressor.id, oss.str(), true);
+                    event.involved_kingdom_ids = {aggressor.id, victim.id};
                     ctx.globalEventLog.push_back(event);
                     std::cout << "[" << turn << "] " << oss.str() << std::endl;
                     // U1: revenge-driven war declaration causal narrative
@@ -786,10 +788,16 @@ void update_diplomacy_values(GameContext& ctx, std::vector<Kingdom>& kingdoms, i
             if (mono_humanist && new_val < Balance::IDEOLOGY_WAR_DECL_THRESHOLD && !ctx.warMatrix[i][j]) {
                 ctx.warMatrix[i][j] = 1;
                 ctx.warMatrix[j][i] = 1;
+                ctx.warStateMatrix[i][j].start_turn = turn;
+                ctx.warStateMatrix[j][i].start_turn = turn;
+                ctx.warStateMatrix[i][j].exhaustion = 0.0;
+                ctx.warStateMatrix[j][i].exhaustion = 0.0;
                 kingdoms[i].war.timer = 0;
                 kingdoms[j].war.timer = 0;
+                PersonSystem::WarLeader war_leader =
+                    PersonSystem::prepare_war(ctx, kingdoms[i], kingdoms[j], turn);
                 std::ostringstream oss;
-                oss << kingdoms[i].name << " 以捍卫传统秩序为由，对 " << kingdoms[j].name << " 发起了地缘制裁。";
+                oss << PersonSystem::war_declaration_text(kingdoms[i], kingdoms[j], war_leader);
                 EventRecord event(turn, format_time(turn),
                                   EventType::WAR, i, oss.str(), true);
                 event.involved_kingdom_ids.clear();

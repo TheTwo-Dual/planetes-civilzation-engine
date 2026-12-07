@@ -55,6 +55,7 @@ struct GameContext {
     void resize_matrices(size_t new_size);
 
     int add_person(Person person);
+    void remove_person(int id);
     Person* find_person(int id);
     const Person* find_person(int id) const;
 };

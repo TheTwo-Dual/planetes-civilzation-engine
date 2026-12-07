@@ -8,14 +8,21 @@
 
 - 新增 `Person` 微观人物实体（ID、姓名、所属王国、年龄、生死、出生/死亡回合、野心/忠诚/武勇、人物关系、王国关系、个人传记）。
 - 新增 `GameContext::persons` 与单调递增的 `next_person_id`，人物记录按创建顺序稳定存储。
+- 新增 `Kingdom::notable_people`：每个王国保留国王、2 名贵族、1 名将领及后续历史人物；已故者仍保留供列传使用。
 - `RulerState::person_id` 与 `Commander::person_id` 指向权威人物记录；国王继位、革命、指挥官任命、王国灭亡时同步生死状态。
 - 新增 `PersonSerializer` / `PersonRegistrySerializer`，关系表按 key 排序后写入，保证快照决定论。
+- 新增 `legends.txt`：按人物输出 `姓名 (王国 id)`、生卒、野心/忠诚/武勇与生平事件。
+- 战争统帅改为从 `notable_people` 中选取 `martial` 最高的存活人物；宣战日志统一为“在 [将军] 的煽动下，[国王] 下令对 [敌国] 宣战！”。
+- 统帅对敌国 `kingdom_relations < -30` 时获得 +20% 攻击力（私人恩怨），并在 `WarState` 中记录本方向统帅与私仇标记。
+- 叛乱必须由 `ambition > 80 && loyalty < 20` 的人物发起；成功后该人物转入新国成为国王，并写入“发动叛变，建立新国”。
 
 ### Changed
 
 - 快照 schema 由 7 升至 8：`Commander` 序列化新增 `person_id`。
-- 每回合同步国王年龄到人物记录；不改变任何输出文件。
-- 当前测试：1412 checks / 0 failures（原 1358 + 54 个新增人物/序列化检查）。
+- 每回合通过 `PersonSystem::advance_kingdom_age` 推进人物年龄，再同步 `RulerState` 缓存；`Person` 为权威数据源。
+- 建国时生成 1 名高武勇将领、1 名高野心低忠诚贵族、1 名忠臣贵族；这改变了 500 回合历史走向与 golden。
+- 当前测试：1451 checks / 0 failures（原 1412 + 39 个新增人物/战争/叛乱检查）。
+- 当前 golden：35 文件，`turns=500 sim_seed=12345 map_seed=12345 files=35 hash=6fad84766c86fe19`。
 
 ## [1.0.0.0] - 2026-12-06
 

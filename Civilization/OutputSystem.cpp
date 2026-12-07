@@ -656,6 +656,55 @@ void append_world_stability_assessment(GameContext& ctx, const std::vector<Kingd
     out.close();
 }
 
+void write_legends_file(const std::vector<Kingdom>& kingdoms, const std::string& dir) {
+    std::ofstream out(dir + "/legends.txt");
+    if (!out) {
+        std::cerr << "cannot create legends.txt" << std::endl;
+        return;
+    }
+
+    auto trim_period = [](std::string text) {
+        const std::string marks[] = {"。", "；"};
+        bool changed = true;
+        while (changed) {
+            changed = false;
+            for (const std::string& mark : marks) {
+                if (text.size() >= mark.size() &&
+                    text.compare(text.size() - mark.size(), mark.size(), mark) == 0) {
+                    text.resize(text.size() - mark.size());
+                    changed = true;
+                }
+            }
+        }
+        return text;
+    };
+
+    for (const Kingdom& k : kingdoms) {
+        for (const Person& p : k.notable_people) {
+            out << "=== 人物: " << p.name << " (王国 " << k.id << ") ===\n";
+            out << "生卒: 第 " << p.birth_turn << " 回合 - ";
+            if (p.is_alive) out << "至今";
+            else out << "第 " << p.death_turn << " 回合";
+            out << "\n";
+            out << "性格: 野心" << static_cast<int>(std::lround(p.ambition))
+                << " | 忠诚" << static_cast<int>(std::lround(p.loyalty))
+                << " | 武勇" << static_cast<int>(std::lround(p.martial)) << "\n";
+            out << "生平: ";
+            if (p.life_events.empty()) {
+                out << "（无记载）";
+            } else {
+                for (size_t i = 0; i < p.life_events.size(); ++i) {
+                    if (i) out << "；";
+                    out << trim_period(p.life_events[i]);
+                }
+                out << "。";
+            }
+            out << "\n\n";
+        }
+    }
+    out.close();
+}
+
 void write_chronicle_file(const std::vector<EventRecord>& events, const std::string& dir) {
     std::ofstream out(dir + "/chronicle.txt");
     if (!out) {

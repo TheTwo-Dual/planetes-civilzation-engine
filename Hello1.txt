@@ -20,7 +20,7 @@ planetes-civilzation-engine 全源码状况说明书
 3. 所有随机数必须走 GameContext.global_rng。插入/删除/重排任何 rand 调用都会改变 golden。
 4. 跨系统只读必须走 Query Adapter；跨系统写入走 Command 或本系统自己的 State。禁止直接翻别的系统内部容器，除非本文明确写了「遗留直写点」。
 5. 开发在 main；每次 commit 后 push origin。
-6. 回归：make -C Civilization test；Civilization/tools/baseline.sh check。当前金标准 38 文件，hash=abc73a943ef65d48。
+6. 回归：make -C Civilization test；Civilization/tools/baseline.sh check。当前金标准 35 文件，hash=6fad84766c86fe19。
 
 0.3 语言与单位
 - 一回合 = 3 个月（MONTHS_PER_TURN=3）。
@@ -35,7 +35,7 @@ planetes-civilzation-engine 全源码状况说明书
 - 事件补全：KING_DEATH 在判定当场由 apply_king_death 切换新王，队列只补讣告/继位日志；SURRENDER 在判定当场由 apply_surrender 割地赔款，队列只补投降/外交惩罚日志。500 回合 baseline 实测 243 次驾崩、1 次投降。
 - 年龄组：人口减少时儿童(0-19)与老人(60+)承担 70% 死亡，青壮年(20-59)仅 30%，兵源/学者基础保留更久。
 - 基线 22→38 文件说明：用旧年龄组对照仍为 22 文件/14 王国，新年龄组为 38 文件/30 王国；青壮年存活率提高使人口约 +28%，叛乱/独立更多。已排除“幽灵国王”导致误存活。
-- 测试：checks=1412 failures=0 failed_cases=0；golden 38 文件 hash=abc73a943ef65d48。
+- 测试：checks=1451 failures=0 failed_cases=0；golden 35 文件 hash=6fad84766c86fe19。
 - 乱码已清零：255 个含 U+FFFD 的字符串字面量已从最后一次未损坏的历史提交恢复；无法恢复的损坏注释已删除。源码与全部输出均为 0 U+FFFD。
 
 ==============================================================================
@@ -59,11 +59,11 @@ C++14 单进程程序化文明模拟器，给文字 RPG「Planetes」提供世�
 - H：卫生与瘟疫；H1 卫生度计算与瘟疫爆发/持续伤害
 - J：时间序列；J1 timeline.csv 每王国每 10 回合快照
 - N：财政；N1 赤字欠饷、贸易税与阶级逃税、庆典蓄水池，金库允许为负（下限 -5000）
-- 当前 make test：checks=1412 failures=0
-- 当前 golden：38 文件（含 timeline.csv / chronicle.txt），指纹
-  turns=500 sim_seed=12345 map_seed=12345 files=38 hash=abc73a943ef65d48
+- 当前 make test：checks=1451 failures=0
+- 当前 golden：35 文件（含 timeline.csv / chronicle.txt / legends.txt），指纹
+  turns=500 sim_seed=12345 map_seed=12345 files=35 hash=6fad84766c86fe19
 - 远程：https://github.com/TheTwo-Dual/planetes-civilzation-engine.git ，分支 main
-- kSnapshotSchemaVersion = 8（V1 人物实体为 Commander 增加 person_id）
+- kSnapshotSchemaVersion = 8（V1 人物实体为 Commander 增加 person_id；Kingdom 新增 notable_people，WarState 新增统帅/私仇标记，二者不进入快照）
 
 1.3 Trade System 完成表
 
@@ -189,7 +189,7 @@ baseline.sh       capture|update|check
 gen_worldmap.sh   生成 600x600 BUFFER=0 的 worldmap.bin
 dump_trade.py     解析 TRADE v1（latin-1 按字节读取；城名实际为 UTF-8 字节；含 M 物价行）
 civsim-view.py    贸易快照消费：summary / routes / ruins；按 M 行市价估利润
-baseline/golden/  15 个金标准文件
+baseline/golden/  35 个金标准文件
 
 ==============================================================================
 3. 构建、运行、测试、基线
@@ -208,7 +208,7 @@ baseline/golden/  15 个金标准文件
 
 3.3 测试
   make -C Civilization test
-  当前：checks=1412 failures=0
+  当前：checks=1451 failures=0
   框架是自研的，不是 gtest。CHECK 失败会记 failures 但继续跑完。
 
 3.4 基线
@@ -217,7 +217,7 @@ baseline/golden/  15 个金标准文件
   流程：make app -> 若无 worldmap.bin 则 gen_worldmap.sh -> 在临时目录跑 civsim seed turns --no-log -> 比对 tools/baseline/golden/*
   compare 对每个 golden 文件输出 SAME / DIFF / MISSING；对 run 多出来的文件输出 EXTRA
   指纹：turns/sim_seed/map_seed/files/sha256前16位，对 output/ 下所有文件按 LC_ALL=C 排序后拼接再哈希
-   当前指纹：turns=500 sim_seed=12345 map_seed=12345 files=38 hash=abc73a943ef65d48
+   当前指纹：turns=500 sim_seed=12345 map_seed=12345 files=35 hash=6fad84766c86fe19
    29 个文件：国王王国金、金等，详见 golden 目录
   J1 为 15 文件 hash=9e9610e5c44baa71（新增 timeline.csv）；N1 为 21 文件 hash=6cdf64474f3dbbb9（新增 kingdom_8..12 / chronicle.txt ）。H1 为 14 文件 hash=269ed3fe7e846aab；G2 为 17 文件 hash=6225b55d547b9489；G1 为 19 文件 hash=9d55fd687107fa5d；F2 为 16 文件 hash=26ac9eaa8f42f997
   行为改变并确认可解释后用 update 重捕，不要用 check 的 DIFF 当失败恐慌。
@@ -1046,6 +1046,7 @@ kingdom_N.bin     存活王国 N 的档案（含军队分项、军事倾向、�
 fallen_kingdoms.bin 灭亡列表（当前窗口 11 存活：kingdom_0..10）
 international.bin 国际事件 + 世界稳定评估
 history.bin       全局事件日志
+legends.txt       人物列传（notable_people 的姓名/生卒/性格/生平）
 roads.bin         道路
 territory.bin     领土
 trade.bin         TRADE v1
@@ -1186,7 +1187,7 @@ shuffle_kingdoms 每回合抽 RNG。在它之前插入抽签会平移整个王�
 
 模拟器：C++14，单二进制 civsim。
 测试：1322 checks / 0 failures。
-金标准：38 文件，turns=500 sim_seed=12345 map_seed=12345 hash=abc73a943ef65d48。
+金标准：35 文件，turns=500 sim_seed=12345 map_seed=12345 hash=6fad84766c86fe19。
 Trade System T0–T5 完成。每城 Active 商路上限 5。
 架构 Phase 0–5、Bug 1–8、缺陷 1–4 完成。
 B 阶段科技 Flag 门槛、A 阶段兵种/克制/战报完成。

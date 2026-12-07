@@ -234,3 +234,13 @@ Entries discovered by the Agent during task execution should follow this format:
   - 乱码已清零：255 个字符串字面量从最后一次未损坏的提交恢复，无法恢复的损坏注释已删除；源码和输出均为 0 U+FFFD。
   - 时序修复：KING_DEATH/SURRENDER 判定当场切换状态，队列只补日志，避免回合内“幽灵国王”。
   - 基线 22→38：旧年龄组对照 22 文件，新年龄组 38 文件；人口 +28%、叛乱/独立增多，非幽灵国王 bug。
+[Project Knowledge Summary]
+- Date: 2026-12-06
+- Context: V1 阶段 —— 剥离国家意志，建立微观人物实体库
+- Category: Simulation / Person-driven Narrative
+- Instructions:
+  - `Kingdom::notable_people` 是每国人物名册，由 `PersonSystem::refresh_notable_people` 从 `GameContext::persons` 重建，含已故者。
+  - 建国固定 4 人：国王、1 将领（martial>=90）、2 贵族（其一 ambition>80/loyalty<20）；`people_seeded` 防止重复生成。
+  - 战争由 `PersonSystem::prepare_war` 选 martial 最高者；`WarState::commander_person_id/private_grudge` 记录本方向统帅，私仇 `<-30` 时攻击 +20%。
+  - 叛乱先 `find_rebel_candidate`，没有高野心低忠诚人物就不叛乱；`promote_rebel` 把人物转入新国并写 life_event。
+  - `legends.txt` 由 `write_legends_file` 输出；当前 `checks=1451 failures=0`，golden 35 文件 `hash=6fad84766c86fe19`。
