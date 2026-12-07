@@ -2,6 +2,8 @@
 
 当前版本：v1.0.0.0（2026-12-06）
 
+变更记录见 `CHANGELOG.md`。
+
 C++14 程序化文明模拟器，为文字 RPG「Planetes」提供世界史引擎。本文件是快速上手指南；完整项目介绍见 `PLEASE_README.txt`，实现细节见 `Hello1.txt` / `Hello2.txt`。
 
 ## 环境要求
