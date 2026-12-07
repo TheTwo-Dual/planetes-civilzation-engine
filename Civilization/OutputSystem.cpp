@@ -679,6 +679,26 @@ void write_legends_file(const std::vector<Kingdom>& kingdoms, const std::string&
         return text;
     };
 
+    std::map<int, const Person*> people;
+    std::map<int, std::string> kingdom_names;
+    for (const Kingdom& k : kingdoms) {
+        kingdom_names[k.id] = k.name;
+        for (const Person& p : k.notable_people) people[p.id] = &p;
+    }
+
+    auto person_name = [&](int id) -> std::string {
+        auto it = people.find(id);
+        return it == people.end() ? std::string("未知") : it->second->name;
+    };
+    auto person_dead = [&](int id) -> bool {
+        auto it = people.find(id);
+        return it != people.end() && !it->second->is_alive;
+    };
+    auto kingdom_name = [&](int id) -> std::string {
+        auto it = kingdom_names.find(id);
+        return it == kingdom_names.end() ? ("敌国" + std::to_string(id)) : it->second;
+    };
+
     for (const Kingdom& k : kingdoms) {
         for (const Person& p : k.notable_people) {
             out << "=== 人物: " << p.name << " (王国 " << k.id << ") ===\n";
@@ -689,17 +709,73 @@ void write_legends_file(const std::vector<Kingdom>& kingdoms, const std::string&
             out << "性格: 野心" << static_cast<int>(std::lround(p.ambition))
                 << " | 忠诚" << static_cast<int>(std::lround(p.loyalty))
                 << " | 武勇" << static_cast<int>(std::lround(p.martial)) << "\n";
-            out << "生平: ";
-            if (p.life_events.empty()) {
-                out << "（无记载）";
-            } else {
-                for (size_t i = 0; i < p.life_events.size(); ++i) {
-                    if (i) out << "；";
-                    out << trim_period(p.life_events[i]);
-                }
-                out << "。";
+
+            std::vector<std::string> family;
+            if (p.father_id >= 0) {
+                family.push_back("父亲 " + person_name(p.father_id) +
+                                 (person_dead(p.father_id) ? "(已故)" : ""));
             }
-            out << "\n\n";
+            if (p.mother_id >= 0) {
+                family.push_back("母亲 " + person_name(p.mother_id) +
+                                 (person_dead(p.mother_id) ? "(已故)" : ""));
+            }
+            if (!p.children_ids.empty()) {
+                std::string children;
+                for (size_t i = 0; i < p.children_ids.size(); ++i) {
+                    if (i) children += ", ";
+                    children += person_name(p.children_ids[i]);
+                }
+                family.push_back("子嗣 " + children);
+            }
+            out << "家族: ";
+            if (family.empty()) {
+                out << "无记载";
+            } else {
+                for (size_t i = 0; i < family.size(); ++i) {
+                    if (i) out << " | ";
+                    out << family[i];
+                }
+            }
+            out << "\n";
+
+            std::vector<std::pair<int, double>> enemies;
+            for (const auto& kv : p.kingdom_relations) {
+                if (kv.second < -30.0) enemies.push_back(kv);
+            }
+            std::sort(enemies.begin(), enemies.end(),
+                      [](const std::pair<int, double>& a, const std::pair<int, double>& b) {
+                          if (a.second != b.second) return a.second < b.second;
+                          return a.first < b.first;
+                      });
+            out << "恩怨: ";
+            if (enemies.empty()) {
+                out << "无";
+            } else {
+                for (size_t i = 0; i < enemies.size(); ++i) {
+                    if (i) out << " | ";
+                    out << "宿敌 " << kingdom_name(enemies[i].first)
+                        << "(" << static_cast<int>(std::lround(enemies[i].second)) << ")";
+                }
+            }
+            out << "\n";
+
+            out << "生平:\n";
+            if (p.life_events.empty()) {
+                out << "  - （无记载）\n";
+            } else {
+                for (const std::string& event : p.life_events) {
+                    std::string line = trim_period(event);
+                    out << "  - " << line;
+                    const bool terminal_exclaim =
+                        (line.size() >= 3 &&
+                         (line.compare(line.size() - 3, 3, "！") == 0 ||
+                          line.compare(line.size() - 3, 3, "？") == 0)) ||
+                        (!line.empty() && (line.back() == '!' || line.back() == '?'));
+                    if (!terminal_exclaim) out << "。";
+                    out << "\n";
+                }
+            }
+            out << "\n";
         }
     }
     out.close();

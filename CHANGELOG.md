@@ -4,6 +4,17 @@
 
 ## [Unreleased]
 
+### V2 Added
+
+- `Person` 新增 `father_id`、`mother_id`、`children_ids`、`last_idle_turn` 与 `adulthood_processed`；快照 schema 由 8 升至 9。
+- `PoliticsSystem::update_personality_dynamics`：每回合根据税率、战败/丢城、胜利、闲置回合演化忠诚与野心，并记录跌破 20 忠诚、突破 80 野心的个人传记。
+- `PersonSystem::annual_reproduction`：每年一月让 20~45 岁存活人物按 15% 概率繁衍；子嗣继承父母性格均值并加 [-10,10] 偏移，建立双向亲子链接。
+- `PersonSystem::process_adulthood`：子嗣 16 岁时继承父母对敌国的 50% 仇恨，并写入“自幼听闻 ... 誓报此仇”。
+- `PersonSystem::mark_person_dead`：统一死亡入口；存活子嗣忠诚 -5，并继承父辈 30% 负面王国关系。
+- `PersonSystem::purge_rebel_family`：叛军首领成功建国后，原王国处决其留在国内的父母与子嗣；首领对原王国关系降为 -100，并记录血洗王都的誓言。
+- `legends.txt` 升级为“家族 / 恩怨 / 多行生平”格式；`WarSystem` 记录每回合战斗胜负与最后出战统帅，供性格演化读取。
+- 当前测试：1488 checks / 0 failures；golden：27 文件，`turns=500 sim_seed=12345 map_seed=12345 files=27 hash=1bf4d220f6fd2a5a`。
+
 ### Added
 
 - 新增 `Person` 微观人物实体（ID、姓名、所属王国、年龄、生死、出生/死亡回合、野心/忠诚/武勇、人物关系、王国关系、个人传记）。
@@ -21,8 +32,8 @@
 - 快照 schema 由 7 升至 8：`Commander` 序列化新增 `person_id`。
 - 每回合通过 `PersonSystem::advance_kingdom_age` 推进人物年龄，再同步 `RulerState` 缓存；`Person` 为权威数据源。
 - 建国时生成 1 名高武勇将领、1 名高野心低忠诚贵族、1 名忠臣贵族；这改变了 500 回合历史走向与 golden。
-- 当前测试：1451 checks / 0 failures（原 1412 + 39 个新增人物/战争/叛乱检查）。
-- 当前 golden：35 文件，`turns=500 sim_seed=12345 map_seed=12345 files=35 hash=6fad84766c86fe19`。
+- V1 阶段测试：1451 checks / 0 failures（原 1412 + 39 个新增人物/战争/叛乱检查）。
+- V1 阶段 golden：35 文件，`turns=500 sim_seed=12345 map_seed=12345 files=35 hash=6fad84766c86fe19`。
 
 ## [1.0.0.0] - 2026-12-06
 

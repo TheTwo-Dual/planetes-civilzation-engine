@@ -48,6 +48,7 @@ struct GameContext {
     // 微观人物实体库。ID 从 0 单调递增，不回收，保证决定论。
     std::vector<Person> persons;
     int next_person_id = 0;
+    int current_turn = 0;
 
     GameContext();
 

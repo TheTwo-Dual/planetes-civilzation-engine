@@ -91,6 +91,13 @@ struct Person {
     double loyalty = 50.0;   // 忠诚：影响叛变、独立
     double martial = 50.0;   // 武勇：影响带兵作战能力
 
+    // 家族与血脉
+    int father_id = -1;               // 父系 PersonID
+    int mother_id = -1;               // 母系 PersonID
+    std::vector<int> children_ids;    // 子嗣 PersonID 列表
+    int last_idle_turn = 0;           // 上次参与战斗或治理的回合
+    bool adulthood_processed = false; // 是否已结算 16 岁成年继承
+
     // 关系与记忆
     std::unordered_map<int, double> relations;          // 目标 PersonID -> 好感/仇恨
     std::unordered_map<int, double> kingdom_relations;  // 目标 KingdomID -> 好感/仇恨

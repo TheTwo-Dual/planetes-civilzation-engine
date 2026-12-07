@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <random>
+#include <set>
 
 #include "GameContext.h"
 #include "Kingdom.h"
@@ -53,6 +54,7 @@ Person make_noble(GameContext& ctx, const Kingdom& k, int turn, bool ambitious) 
         p.martial = 40.0 + jitter(ctx.global_rng) * 20.0;
     }
     p.is_alive = true;
+    p.last_idle_turn = turn;
     p.life_events.push_back(year_prefix(turn) + "作为贵族加入 " + k.name + "。");
     return p;
 }
@@ -62,6 +64,41 @@ Person make_noble(GameContext& ctx, const Kingdom& k, int turn, bool ambitious) 
 void append_life_event(GameContext& ctx, int person_id, const std::string& text) {
     Person* p = ctx.find_person(person_id);
     if (p != nullptr && !text.empty()) p->life_events.push_back(text);
+}
+
+void mark_person_dead(GameContext& ctx, int person_id, int turn, const std::string& reason) {
+    Person* p = ctx.find_person(person_id);
+    if (p == nullptr || !p->is_alive) return;
+
+    p->is_alive = false;
+    if (p->death_turn < 0) p->death_turn = turn;
+    if (!reason.empty()) p->life_events.push_back(year_prefix(turn) + reason);
+
+    // 父/母死亡会给存活子嗣留下动荡与仇恨：忠诚 -5，负面的王国关系继承 30%。
+    std::vector<std::pair<int, double>> inherited;
+    for (const auto& kv : p->kingdom_relations) {
+        if (kv.second < 0.0) inherited.push_back(std::make_pair(kv.first, kv.second * 0.3));
+    }
+    std::set<int> child_ids(p->children_ids.begin(), p->children_ids.end());
+    for (const Person& other : ctx.persons) {
+        if (other.father_id == p->id || other.mother_id == p->id) child_ids.insert(other.id);
+    }
+    for (int child_id : child_ids) {
+        Person* child = ctx.find_person(child_id);
+        if (child == nullptr || !child->is_alive) continue;
+        child->loyalty = clamp_trait(child->loyalty - 5.0);
+        for (const auto& kv : inherited) {
+            double& relation = child->kingdom_relations[kv.first];
+            relation = std::max(-100.0, std::min(100.0, relation + kv.second));
+        }
+        if (!inherited.empty()) {
+            child->life_events.push_back(year_prefix(turn) + "继承 " + p->name +
+                                         " 未竟的仇恨。");
+        } else {
+            child->life_events.push_back(year_prefix(turn) + "继承 " + p->name +
+                                         " 的遗志。");
+        }
+    }
 }
 
 void refresh_notable_people(GameContext& ctx, Kingdom& k) {
@@ -93,6 +130,7 @@ int sync_ruler_person(GameContext& ctx, Kingdom& k, int turn) {
             (k.personality.aggression * 0.4 +
              (1.0 - k.personality.caution) * 0.4 +
              k.personality.industriousness * 0.2) * 100.0);
+        person.last_idle_turn = turn;
 
         k.ruler.person_id = ctx.add_person(person);
         append_life_event(ctx, k.ruler.person_id,
@@ -106,6 +144,7 @@ int sync_ruler_person(GameContext& ctx, Kingdom& k, int turn) {
     p->kingdom_id = k.id;
     p->is_alive = true;
     p->death_turn = -1;
+    p->last_idle_turn = turn;
     k.ruler.name = p->name;
     k.ruler.age = p->age;
     return p->id;
@@ -133,6 +172,7 @@ int sync_commander_person(GameContext& ctx, Kingdom& k, Commander& c, int turn) 
         person.is_alive = c.active;
         person.death_turn = c.active ? c.death_turn
                                      : (c.death_turn >= 0 ? c.death_turn : turn);
+        person.last_idle_turn = c.active ? turn : 0;
 
         c.person_id = ctx.add_person(person);
         append_life_event(ctx, c.person_id,
@@ -148,10 +188,9 @@ int sync_commander_person(GameContext& ctx, Kingdom& k, Commander& c, int turn) 
     if (c.active) {
         p->is_alive = true;
         p->death_turn = -1;
+        p->last_idle_turn = turn;
     } else if (p->is_alive) {
-        p->is_alive = false;
-        p->death_turn = c.death_turn >= 0 ? c.death_turn : turn;
-        append_life_event(ctx, p->id, year_prefix(turn) + c.name + " 卸任指挥官。");
+        mark_person_dead(ctx, p->id, turn, c.name + " 卸任指挥官。");
     }
     return p->id;
 }
@@ -198,12 +237,13 @@ void seed_founding_people(GameContext& ctx, Kingdom& k, int turn) {
 }
 
 void advance_kingdom_age(GameContext& ctx, Kingdom& k, int turn) {
-    Person* p = ctx.find_person(k.ruler.person_id);
-    if (p != nullptr && p->is_alive) {
-        p->age++;
-    } else {
-        k.ruler.age++;
+    bool ruler_aged = false;
+    for (Person& p : ctx.persons) {
+        if (p.kingdom_id != k.id || !p.is_alive) continue;
+        p.age++;
+        if (p.id == k.ruler.person_id) ruler_aged = true;
     }
+    if (!ruler_aged) k.ruler.age++;
     sync_kingdom_persons(ctx, k, turn);
 }
 
@@ -241,6 +281,7 @@ WarLeader choose_warlord(GameContext& ctx, Kingdom& k, int enemy_id, int turn) {
         }
     }
     person->kingdom_relations[enemy_id] = relation;
+    person->last_idle_turn = turn;
 
     int cmd_index = -1;
     for (size_t i = 0; i < k.military.commanders.size(); ++i) {
@@ -310,6 +351,9 @@ bool promote_rebel(GameContext& ctx, Kingdom& mother, Kingdom& rebel, int person
     int generated_king = rebel.ruler.person_id;
     if (generated_king >= 0 && generated_king != person_id) {
         ctx.remove_person(generated_king);
+        // remove_person 会移动 vector 元素，重新取得权威指针。
+        p = ctx.find_person(person_id);
+        if (p == nullptr) return false;
     }
 
     for (auto it = mother.military.commanders.begin(); it != mother.military.commanders.end();) {
@@ -326,6 +370,7 @@ bool promote_rebel(GameContext& ctx, Kingdom& mother, Kingdom& rebel, int person
     p->kingdom_id = rebel.id;
     p->is_alive = true;
     p->death_turn = -1;
+    p->last_idle_turn = turn;
     p->life_events.push_back(year_prefix(turn) + "发动叛变，建立新国。");
 
     rebel.ruler.name = p->name;
@@ -347,23 +392,139 @@ bool promote_rebel(GameContext& ctx, Kingdom& mother, Kingdom& rebel, int person
     return true;
 }
 
-void retire_ruler_person(GameContext& ctx, Kingdom& k, int turn, const std::string& reason) {
-    Person* p = ctx.find_person(k.ruler.person_id);
-    if (p != nullptr) {
-        p->is_alive = false;
-        p->death_turn = turn;
-        if (!reason.empty()) append_life_event(ctx, p->id, year_prefix(turn) + reason);
+void process_adulthood(GameContext& ctx, const std::vector<Kingdom>& kingdoms, int turn) {
+    for (Person& p : ctx.persons) {
+        if (!p.is_alive || p.age < 16 || p.adulthood_processed) continue;
+        p.adulthood_processed = true;
+
+        std::set<int> enemies;
+        const int parents[2] = {p.father_id, p.mother_id};
+        for (int parent_id : parents) {
+            const Person* parent = ctx.find_person(parent_id);
+            if (parent == nullptr) continue;
+            for (const auto& kv : parent->kingdom_relations) {
+                if (kv.second >= -30.0) continue;
+                double inherited = kv.second * 0.5;
+                auto it = p.kingdom_relations.find(kv.first);
+                if (it == p.kingdom_relations.end() || inherited < it->second) {
+                    p.kingdom_relations[kv.first] = inherited;
+                }
+                enemies.insert(kv.first);
+            }
+        }
+
+        for (int enemy_id : enemies) {
+            std::string enemy_name = "敌国" + std::to_string(enemy_id);
+            for (const Kingdom& k : kingdoms) {
+                if (k.id == enemy_id) {
+                    enemy_name = k.name;
+                    break;
+                }
+            }
+            p.life_events.push_back(year_prefix(turn) + "自幼听闻 " + enemy_name +
+                                    " 的暴行，誓报此仇。");
+        }
     }
+}
+
+void annual_reproduction(GameContext& ctx, Kingdom& k, int turn) {
+    if (!k.alive) return;
+    refresh_notable_people(ctx, k);
+
+    std::vector<int> eligible;
+    for (const Person& p : k.notable_people) {
+        if (p.is_alive && p.age >= 20 && p.age <= 45) eligible.push_back(p.id);
+    }
+
+    std::uniform_real_distribution<double> birth_chance(0.0, 1.0);
+    std::uniform_real_distribution<double> offset(-10.0, 10.0);
+
+    for (size_t i = 0; i + 1 < eligible.size(); i += 2) {
+        if (birth_chance(ctx.global_rng) >= 0.15) continue;
+
+        Person* father = ctx.find_person(eligible[i]);
+        Person* mother = ctx.find_person(eligible[i + 1]);
+        if (father == nullptr || mother == nullptr ||
+            !father->is_alive || !mother->is_alive) {
+            continue;
+        }
+
+        int father_id = father->id;
+        int mother_id = mother->id;
+        std::string father_name = father->name;
+        std::string mother_name = mother->name;
+
+        Person child;
+        child.name = generate_commander_name(ctx);
+        child.kingdom_id = k.id;
+        child.age = 0;
+        child.birth_turn = turn;
+        child.last_idle_turn = turn;
+        child.father_id = father_id;
+        child.mother_id = mother_id;
+        child.ambition = clamp_trait((father->ambition + mother->ambition) / 2.0 +
+                                     offset(ctx.global_rng));
+        child.loyalty = clamp_trait((father->loyalty + mother->loyalty) / 2.0 +
+                                    offset(ctx.global_rng));
+        child.martial = clamp_trait((father->martial + mother->martial) / 2.0 +
+                                    offset(ctx.global_rng));
+
+        int child_id = ctx.add_person(child);
+        Person* fp = ctx.find_person(father_id);
+        Person* mp = ctx.find_person(mother_id);
+        if (fp != nullptr) fp->children_ids.push_back(child_id);
+        if (mp != nullptr) mp->children_ids.push_back(child_id);
+
+        append_life_event(ctx, father_id,
+                          year_prefix(turn) + "喜得贵子 " + child.name + "。");
+        append_life_event(ctx, mother_id,
+                          year_prefix(turn) + "喜得贵子 " + child.name + "。");
+        append_life_event(ctx, child_id,
+                          year_prefix(turn) + "出生于 " + k.name + "，父亲 " +
+                          father_name + "，母亲 " + mother_name + "。");
+    }
+
+    refresh_notable_people(ctx, k);
+}
+
+void purge_rebel_family(GameContext& ctx, Kingdom& mother, int rebel_person_id, int turn) {
+    Person* rebel = ctx.find_person(rebel_person_id);
+    if (rebel == nullptr) return;
+
+    std::vector<int> relatives;
+    if (rebel->father_id >= 0) relatives.push_back(rebel->father_id);
+    if (rebel->mother_id >= 0) relatives.push_back(rebel->mother_id);
+    for (int child_id : rebel->children_ids) relatives.push_back(child_id);
+
+    int killed = 0;
+    for (int relative_id : relatives) {
+        Person* relative = ctx.find_person(relative_id);
+        if (relative == nullptr || !relative->is_alive) continue;
+        if (relative->kingdom_id != mother.id) continue;
+        if (relative_id == mother.ruler.person_id) continue;
+        mark_person_dead(ctx, relative_id, turn,
+                         "因 " + rebel->name + " 叛乱被国王处决。");
+        ++killed;
+    }
+
+    if (killed > 0) {
+        rebel->life_events.push_back(
+            year_prefix(turn) + "起义时，留在国内的妻儿被国王残忍处决，立誓将血洗王都！");
+    }
+    rebel->kingdom_relations[mother.id] = -100.0;
+    refresh_notable_people(ctx, mother);
+}
+
+void retire_ruler_person(GameContext& ctx, Kingdom& k, int turn, const std::string& reason) {
+    mark_person_dead(ctx, k.ruler.person_id, turn, reason);
     k.ruler.person_id = -1;
     refresh_notable_people(ctx, k);
 }
 
 void retire_kingdom_persons(GameContext& ctx, Kingdom& k, int turn, const std::string& reason) {
-    for (Person& p : ctx.persons) {
-        if (p.kingdom_id != k.id || !p.is_alive) continue;
-        p.is_alive = false;
-        if (p.death_turn < 0) p.death_turn = turn;
-        if (!reason.empty()) p.life_events.push_back(year_prefix(turn) + reason);
+    for (size_t i = 0; i < ctx.persons.size(); ++i) {
+        if (ctx.persons[i].kingdom_id != k.id) continue;
+        mark_person_dead(ctx, ctx.persons[i].id, turn, reason);
     }
     k.ruler.person_id = -1;
     refresh_notable_people(ctx, k);

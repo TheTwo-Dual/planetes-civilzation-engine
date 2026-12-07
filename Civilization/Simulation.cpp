@@ -250,6 +250,7 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
     };
 
     for (int turn = 0; turn < max_turns; ++turn) {
+        ctx.current_turn = turn;
         // 每 20 回合评估政策法规
         if (turn % 20 == 0) {
             evaluate_kingdom_policies(ctx, kingdoms, turn);
@@ -326,6 +327,16 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
         int total_months = turn * 3;
         int current_month = total_months % 12;
 
+        // 每回合重置战争结算缓存；性格演化在回合末读取。
+        for (auto& k : kingdoms) {
+            if (!k.alive) continue;
+            k.turn_start_tiles = static_cast<int>(k.territory.tiles.size());
+            k.turn_start_settlements = static_cast<int>(k.territory.settlements.size());
+            k.won_battle_this_turn = false;
+            k.lost_battle_this_turn = false;
+            k.last_battle_commander_person_id = -1;
+        }
+
         for (auto& k : kingdoms) if (k.alive) update_cooldowns(k);
 
         std::vector<int> order = shuffle_kingdoms(ctx, kingdoms);
@@ -369,6 +380,14 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
             process_hidden_events(ctx, k, turn);
             if (turn > 20) apply_disasters(ctx, k, world, turn);
             check_extinction(ctx, k, kingdoms, world, turn);
+        }
+
+        // 每回合检查 16 岁成年继承；生育仍按每年一月触发。
+        PersonSystem::process_adulthood(ctx, kingdoms, turn);
+        if (current_month == 0) {
+            for (auto& k : kingdoms) {
+                if (k.alive) PersonSystem::annual_reproduction(ctx, k, turn);
+            }
         }
 
         if (turn % CULTURE_SPREAD_INTERVAL == 0) {
@@ -464,6 +483,11 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
                 }
             }
         }
+        // 战争结算后统一演化人物性格：税收、战败、胜利与闲置。
+        for (auto& k : kingdoms) {
+            if (k.alive) update_personality_dynamics(ctx, k);
+        }
+
         // U2: recompute domestic factions before war decisions
         if (turn % Balance::FACTION_CHECK_INTERVAL == 0) {
             for (auto& k : kingdoms) if (k.alive) update_factions(k);

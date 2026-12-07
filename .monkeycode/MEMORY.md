@@ -243,4 +243,17 @@ Entries discovered by the Agent during task execution should follow this format:
   - 建国固定 4 人：国王、1 将领（martial>=90）、2 贵族（其一 ambition>80/loyalty<20）；`people_seeded` 防止重复生成。
   - 战争由 `PersonSystem::prepare_war` 选 martial 最高者；`WarState::commander_person_id/private_grudge` 记录本方向统帅，私仇 `<-30` 时攻击 +20%。
   - 叛乱先 `find_rebel_candidate`，没有高野心低忠诚人物就不叛乱；`promote_rebel` 把人物转入新国并写 life_event。
-  - `legends.txt` 由 `write_legends_file` 输出；当前 `checks=1451 failures=0`，golden 35 文件 `hash=6fad84766c86fe19`。
+  - `legends.txt` 由 `write_legends_file` 输出；V1 阶段 `checks=1451 failures=0`，golden 35 文件 `hash=6fad84766c86fe19`。
+
+[Project Knowledge Summary]
+- Date: 2026-12-06
+- Context: V2 阶段 —— 动态性格演化、子嗣繁衍与仇恨继承
+- Category: Simulation / Person-driven Narrative
+- Instructions:
+  - `Person` 新增家族字段：father_id/mother_id/children_ids/last_idle_turn/adulthood_processed；schema 9。
+  - `advance_kingdom_age` 现在推进全国存活人物年龄；16 岁成年由 `process_adulthood` 每回合检查。
+  - `annual_reproduction` 在 current_month==0 触发：20~45 岁配对，15% 概率，子嗣性格=父母均值+[-10,10]，双向 children_ids。
+  - `mark_person_dead` 统一死亡：子嗣 loyalty-5，继承 30% 负面 kingdom_relations，并写“继承...遗志/未竟的仇恨”。
+  - `update_personality_dynamics` 读取每回合 war flags；忠诚受税率/胜负影响，野心受战胜统帅与 >20 回合闲置影响。
+  - 叛乱成功后 `purge_rebel_family` 处决原国父母/子嗣（不处决当前国王），首领对原国关系 -100。
+  - 当前 `checks=1488 failures=0`，golden 27 文件 `hash=1bf4d220f6fd2a5a`。

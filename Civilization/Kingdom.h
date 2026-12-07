@@ -167,6 +167,12 @@ struct Kingdom {
     // 本国所有有名字的人物（国王、贵族、将领；含已故者，供 legends 使用）。
     std::vector<Person> notable_people;
     bool people_seeded = false;
+    // 每回合重置的战争结算缓存，供性格演化读取。
+    int turn_start_tiles = 0;
+    int turn_start_settlements = 0;
+    bool won_battle_this_turn = false;
+    bool lost_battle_this_turn = false;
+    int last_battle_commander_person_id = -1;
     DiplomacyState diplomacy;
     std::unordered_set<std::string> unlocked_flags;
 

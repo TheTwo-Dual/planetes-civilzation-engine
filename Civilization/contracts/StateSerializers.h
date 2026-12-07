@@ -162,6 +162,12 @@ inline void write_person(SnapshotWriter& out, const Person& p) {
     write_int_double_map(out, p.kingdom_relations);
     out.write_u32(static_cast<uint32_t>(p.life_events.size()));
     for (const std::string& event : p.life_events) out.write_string(event);
+    out.write_i64(p.father_id);
+    out.write_i64(p.mother_id);
+    out.write_u32(static_cast<uint32_t>(p.children_ids.size()));
+    for (int child_id : p.children_ids) out.write_i64(child_id);
+    out.write_i64(p.last_idle_turn);
+    out.write_u32(p.adulthood_processed ? 1u : 0u);
 }
 
 inline Person read_person(SnapshotReader& in) {
@@ -182,6 +188,14 @@ inline Person read_person(SnapshotReader& in) {
     uint32_t event_count = in.read_u32();
     for (uint32_t i = 0; i < event_count; ++i)
         p.life_events.push_back(in.read_string());
+    p.father_id = static_cast<int>(in.read_i64());
+    p.mother_id = static_cast<int>(in.read_i64());
+    p.children_ids.clear();
+    uint32_t child_count = in.read_u32();
+    for (uint32_t i = 0; i < child_count; ++i)
+        p.children_ids.push_back(static_cast<int>(in.read_i64()));
+    p.last_idle_turn = static_cast<int>(in.read_i64());
+    p.adulthood_processed = in.read_u32() != 0;
     return p;
 }
 

@@ -393,6 +393,10 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
             double effective_def = combat.effective_defense;
 
             if (combat.attacker_wins) {
+                attacker.won_battle_this_turn = true;
+                defender.lost_battle_this_turn = true;
+                attacker.last_battle_commander_person_id = atk_ws.commander_person_id;
+                defender.last_battle_commander_person_id = def_ws.commander_person_id;
                 double control_change = combat.control_change;
                 double new_control = world_q.control_at(tx, ty) - control_change;
 
@@ -676,6 +680,10 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                     attacker.economy.gold = std::max(0.0, attacker.economy.gold - 10.0);
                 }
             } else {
+                defender.won_battle_this_turn = true;
+                attacker.lost_battle_this_turn = true;
+                defender.last_battle_commander_person_id = def_ws.commander_person_id;
+                attacker.last_battle_commander_person_id = atk_ws.commander_person_id;
                 war::CasualtyInputs cin;
                 cin.attacker_wins = false;
                 cin.attacker_army = attacker.military.army();

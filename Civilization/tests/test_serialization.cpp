@@ -331,6 +331,12 @@ TEST_CASE(serialize_person_roundtrip) {
     source.kingdom_relations[5] = -3.5;
     source.life_events.push_back("born");
     source.life_events.push_back("crowned");
+    source.father_id = 2;
+    source.mother_id = 3;
+    source.children_ids.push_back(4);
+    source.children_ids.push_back(5);
+    source.last_idle_turn = 17;
+    source.adulthood_processed = true;
 
     MemorySnapshotWriter writer;
     PersonSerializer out(source);
@@ -360,6 +366,13 @@ TEST_CASE(serialize_person_roundtrip) {
     CHECK_EQ(restored.life_events.size(), static_cast<size_t>(2));
     CHECK(restored.life_events[0] == "born");
     CHECK(restored.life_events[1] == "crowned");
+    CHECK_EQ(restored.father_id, 2);
+    CHECK_EQ(restored.mother_id, 3);
+    CHECK_EQ(restored.children_ids.size(), static_cast<size_t>(2));
+    CHECK_EQ(restored.children_ids[0], 4);
+    CHECK_EQ(restored.children_ids[1], 5);
+    CHECK_EQ(restored.last_idle_turn, 17);
+    CHECK(restored.adulthood_processed);
     CHECK(reader.eof());
 }
 

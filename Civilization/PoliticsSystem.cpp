@@ -328,6 +328,54 @@ void update_stability(GameContext& ctx, Kingdom& k, const WorldData& world, int 
     
 
 }
+void update_personality_dynamics(GameContext& ctx, Kingdom& k) {
+    if (!k.alive) return;
+    PersonSystem::refresh_notable_people(ctx, k);
+
+    const bool high_tax = k.politics.tax_rate > 0.3;
+    const bool lost = k.lost_battle_this_turn ||
+                      static_cast<int>(k.territory.settlements.size()) < k.turn_start_settlements;
+    const bool won = k.won_battle_this_turn;
+    const int turn = ctx.current_turn;
+
+    std::vector<int> ids;
+    for (const Person& p : k.notable_people) {
+        if (p.is_alive) ids.push_back(p.id);
+    }
+
+    for (int id : ids) {
+        Person* p = ctx.find_person(id);
+        if (p == nullptr || !p->is_alive) continue;
+
+        double old_loyalty = p->loyalty;
+        double old_ambition = p->ambition;
+
+        if (high_tax) p->loyalty -= 0.5;
+        if (lost) p->loyalty -= 1.0;
+        if (won) p->loyalty += 1.0;
+        if (won && p->id == k.last_battle_commander_person_id) p->ambition += 2.0;
+        if (turn - p->last_idle_turn > 20) p->ambition += 0.5;
+
+        p->loyalty = std::max(0.0, std::min(100.0, p->loyalty));
+        p->ambition = std::max(0.0, std::min(100.0, p->ambition));
+
+        if (old_loyalty >= 20.0 && p->loyalty < 20.0) {
+            PersonSystem::append_life_event(
+                ctx, p->id,
+                "第 " + std::to_string(turn) + " 年，因国王横征暴敛/战乱不断，" +
+                p->name + " 逐渐对朝廷心生反意。");
+        }
+        if (old_ambition <= 80.0 && p->ambition > 80.0) {
+            PersonSystem::append_life_event(
+                ctx, p->id,
+                "第 " + std::to_string(turn) + " 年，" + p->name +
+                " 的功勋与日俱增，野心也开始膨胀。");
+        }
+    }
+
+    PersonSystem::refresh_notable_people(ctx, k);
+}
+
 void handle_rebellion(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdoms, const WorldData& world, int turn) {
     if (k.politics.stability >= kBalanceDefinitions.at(BalanceKey::REBELLION_STABILITY_THRESHOLD)) return;
 
@@ -376,7 +424,10 @@ void handle_rebellion(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdo
 
     Kingdom& mother = kingdoms[old_kingdom_id];
     Kingdom& rebel_kingdom = kingdoms[new_id];
-    PersonSystem::promote_rebel(ctx, mother, rebel_kingdom, rebel_person_id, turn);
+    if (!PersonSystem::promote_rebel(ctx, mother, rebel_kingdom, rebel_person_id, turn)) {
+        return;
+    }
+    PersonSystem::purge_rebel_family(ctx, mother, rebel_person_id, turn);
     const Person* rebel_person = ctx.find_person(rebel_person_id);
 
     int transferred_pop = std::max(Balance::MIN_SETTLEMENT_POP, rebel_pop * 80 / 100);

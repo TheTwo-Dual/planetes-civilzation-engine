@@ -1,15 +1,16 @@
 // ============================================================
 // PersonSystem.h - 微观人物实体库
 //
-// V1 只建立人物记录与王国现有 ruler/commander 的稳定关联：
+// V2 在 V1 的人物注册表上加入家族、繁衍、成年继承与死亡传承：
 //   - Person 是权威记录，ruler.person_id / commander.person_id 指向它；
-//   - 所有函数不消耗 RNG，保证 500 回合基线可复现；
-//   - 人物记录暂不进入 kingdom_*.txt，避免改变现有 golden。
+//   - 只有 annual_reproduction 消耗 RNG，且统一走 ctx.global_rng；
+//   - 人物记录不进入 kingdom_*.txt，避免改变既有输出格式。
 // ============================================================
 #ifndef CIVILIZATION_PERSONSYSTEM_H
 #define CIVILIZATION_PERSONSYSTEM_H
 
 #include <string>
+#include <vector>
 
 #include "Types.h"
 
@@ -40,7 +41,7 @@ void refresh_notable_people(GameContext& ctx, Kingdom& k);
 // 建国时生成国王、2 名贵族、1 名将领。每个王国只执行一次。
 void seed_founding_people(GameContext& ctx, Kingdom& k, int turn);
 
-// 国王年龄 +1，并把 Person 的权威数据同步回 RulerState 缓存。
+// 全国存活人物年龄 +1，并把 Person 的权威数据同步回 RulerState 缓存。
 void advance_kingdom_age(GameContext& ctx, Kingdom& k, int turn);
 
 // 选择对敌国作战的统帅：notable_people 中 martial 最高的存活者。
@@ -67,6 +68,18 @@ void retire_kingdom_persons(GameContext& ctx, Kingdom& k, int turn, const std::s
 
 // 追加一条个人传记；person_id 无效时静默忽略。
 void append_life_event(GameContext& ctx, int person_id, const std::string& text);
+
+// 统一死亡入口：标记死亡、记录死因，并结算子嗣的忠诚与仇恨继承。
+void mark_person_dead(GameContext& ctx, int person_id, int turn, const std::string& reason);
+
+// 每年一月调用：成年子女继承父母对敌国的仇恨。
+void process_adulthood(GameContext& ctx, const std::vector<Kingdom>& kingdoms, int turn);
+
+// 每年一月调用：20~45 岁存活人物按 15% 概率繁衍子嗣。
+void annual_reproduction(GameContext& ctx, Kingdom& k, int turn);
+
+// 叛军首领成功建国后，原王国处决其留在国内的父母与子嗣。
+void purge_rebel_family(GameContext& ctx, Kingdom& mother, int rebel_person_id, int turn);
 
 }  // namespace PersonSystem
 
