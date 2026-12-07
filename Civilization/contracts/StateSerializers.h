@@ -88,6 +88,7 @@ inline MemoryEvent read_memory_event(SnapshotReader& in) {
 
 inline void write_commander(SnapshotWriter& out, const Commander& c) {
     out.write_string(c.name);
+    out.write_i64(c.person_id);
     out.write_double(c.aggression);
     out.write_double(c.caution);
     out.write_i64(c.wins);
@@ -105,6 +106,7 @@ inline void write_commander(SnapshotWriter& out, const Commander& c) {
 inline Commander read_commander(SnapshotReader& in) {
     Commander c;
     c.name = in.read_string();
+    c.person_id = static_cast<int>(in.read_i64());
     c.aggression = in.read_double();
     c.caution = in.read_double();
     c.wins = static_cast<int>(in.read_i64());
@@ -119,6 +121,68 @@ inline Commander read_commander(SnapshotReader& in) {
     for (uint32_t i = 0; i < mem_count; ++i)
         c.memories.push_back(read_memory_event(in));
     return c;
+}
+
+inline void write_int_double_map(SnapshotWriter& out,
+                                 const std::unordered_map<int, double>& values) {
+    std::vector<std::pair<int, double>> sorted(values.begin(), values.end());
+    std::sort(sorted.begin(), sorted.end(),
+              [](const std::pair<int, double>& a, const std::pair<int, double>& b) {
+                  return a.first < b.first;
+              });
+    out.write_u32(static_cast<uint32_t>(sorted.size()));
+    for (const auto& kv : sorted) {
+        out.write_i64(kv.first);
+        out.write_double(kv.second);
+    }
+}
+
+inline void read_int_double_map(SnapshotReader& in,
+                                std::unordered_map<int, double>& values) {
+    values.clear();
+    uint32_t count = in.read_u32();
+    for (uint32_t i = 0; i < count; ++i) {
+        int key = static_cast<int>(in.read_i64());
+        values[key] = in.read_double();
+    }
+}
+
+inline void write_person(SnapshotWriter& out, const Person& p) {
+    out.write_i64(p.id);
+    out.write_string(p.name);
+    out.write_i64(p.kingdom_id);
+    out.write_i64(p.age);
+    out.write_u32(p.is_alive ? 1u : 0u);
+    out.write_i64(p.birth_turn);
+    out.write_i64(p.death_turn);
+    out.write_double(p.ambition);
+    out.write_double(p.loyalty);
+    out.write_double(p.martial);
+    write_int_double_map(out, p.relations);
+    write_int_double_map(out, p.kingdom_relations);
+    out.write_u32(static_cast<uint32_t>(p.life_events.size()));
+    for (const std::string& event : p.life_events) out.write_string(event);
+}
+
+inline Person read_person(SnapshotReader& in) {
+    Person p;
+    p.id = static_cast<int>(in.read_i64());
+    p.name = in.read_string();
+    p.kingdom_id = static_cast<int>(in.read_i64());
+    p.age = static_cast<int>(in.read_i64());
+    p.is_alive = in.read_u32() != 0;
+    p.birth_turn = static_cast<int>(in.read_i64());
+    p.death_turn = static_cast<int>(in.read_i64());
+    p.ambition = in.read_double();
+    p.loyalty = in.read_double();
+    p.martial = in.read_double();
+    read_int_double_map(in, p.relations);
+    read_int_double_map(in, p.kingdom_relations);
+    p.life_events.clear();
+    uint32_t event_count = in.read_u32();
+    for (uint32_t i = 0; i < event_count; ++i)
+        p.life_events.push_back(in.read_string());
+    return p;
 }
 
 inline void write_settlement(SnapshotWriter& out, const Settlement& s) {
@@ -416,6 +480,46 @@ public:
 
 private:
     TerritoryState& state_;
+};
+
+class PersonSerializer : public ISerializable {
+public:
+    explicit PersonSerializer(Person& state) : state_(state) {}
+
+    uint32_t schema_version() const override { return kSnapshotSchemaVersion; }
+
+    void serialize_into(SnapshotWriter& out) const override {
+        snapshot_detail::write_person(out, state_);
+    }
+
+    void deserialize_from(SnapshotReader& in) override {
+        state_ = snapshot_detail::read_person(in);
+    }
+
+private:
+    Person& state_;
+};
+
+class PersonRegistrySerializer : public ISerializable {
+public:
+    explicit PersonRegistrySerializer(std::vector<Person>& state) : state_(state) {}
+
+    uint32_t schema_version() const override { return kSnapshotSchemaVersion; }
+
+    void serialize_into(SnapshotWriter& out) const override {
+        out.write_u32(static_cast<uint32_t>(state_.size()));
+        for (const Person& person : state_) snapshot_detail::write_person(out, person);
+    }
+
+    void deserialize_from(SnapshotReader& in) override {
+        state_.clear();
+        uint32_t count = in.read_u32();
+        for (uint32_t i = 0; i < count; ++i)
+            state_.push_back(snapshot_detail::read_person(in));
+    }
+
+private:
+    std::vector<Person>& state_;
 };
 
 #endif // CIVILIZATION_STATESERIALIZERS_H

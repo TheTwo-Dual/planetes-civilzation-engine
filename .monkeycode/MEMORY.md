@@ -230,7 +230,7 @@ Entries discovered by the Agent during task execution should follow this format:
   - eventQueue 已由 Simulation.cpp 的 drain_internal_event_queue 每回合末消费：REBELLION / REVOLUTION / CIVILIZATION_UPGRADE / DOWNGRADE。
   - has_coastal_settlement(world) 改为八邻域海洋（海拔<=0）判定；SystemCalc::tech_domain_urgency 与 update_technology 均新增 WorldData 参数。
   - 其他修复：外交矩阵 [j][i] 对称写入、道路边界 owner != -1、市场周期稳定度 clamp 到 MIN_STABILITY、年龄组按人口比例同步、删除 Simulation 空跑间歇事件循环、删除重复的复仇宣战叙事。
-  - 当前测试 checks=1358 failures=0；golden 38 文件 hash=abc73a943ef65d48。
+  - 当前测试 checks=1412 failures=0；golden 38 文件 hash=abc73a943ef65d48。
   - 乱码已清零：255 个字符串字面量从最后一次未损坏的提交恢复，无法恢复的损坏注释已删除；源码和输出均为 0 U+FFFD。
   - 时序修复：KING_DEATH/SURRENDER 判定当场切换状态，队列只补日志，避免回合内“幽灵国王”。
   - 基线 22→38：旧年龄组对照 22 文件，新年龄组 38 文件；人口 +28%、叛乱/独立增多，非幽灵国王 bug。

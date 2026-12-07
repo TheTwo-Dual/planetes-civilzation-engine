@@ -52,6 +52,7 @@ struct Personality {
 
 struct RulerState {
     std::string name;
+    int person_id = -1;  // 指向 GameContext::persons
     int age = 30;
     std::vector<KingRecord> history;
     std::vector<std::string> recent_names;

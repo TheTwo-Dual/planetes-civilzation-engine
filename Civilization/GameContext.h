@@ -45,10 +45,18 @@ struct GameContext {
     int next_market_cycle_turn = 50;
     std::unordered_map<int, Policy> kingdom_policies;
 
+    // 微观人物实体库。ID 从 0 单调递增，不回收，保证决定论。
+    std::vector<Person> persons;
+    int next_person_id = 0;
+
     GameContext();
 
     void init_maps(int width, int height);
     void resize_matrices(size_t new_size);
+
+    int add_person(Person person);
+    Person* find_person(int id);
+    const Person* find_person(int id) const;
 };
 
 #endif // CIVILIZATION_GAMECONTEXT_H

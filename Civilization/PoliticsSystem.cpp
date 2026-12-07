@@ -27,6 +27,7 @@
 #include "Kingdom.h"
 #include "WorldData.h"
 #include "PoliticsSystem.h"
+#include "PersonSystem.h"
 #include "GlobalState.h"
 #include "TechData.h"
 #include "BuildingData.h"
@@ -408,6 +409,8 @@ void check_revolution(GameContext& ctx, Kingdom& k, int turn, bool forced) {
         k.ruler.history.back().reign_end_turn = turn;
     }
 
+    PersonSystem::retire_ruler_person(ctx, k, turn, k.ruler.name + " 被推翻。");
+
     std::array<double,5> old_personality = {{
             k.personality.aggression, k.personality.greed, k.personality.caution,
             k.personality.industriousness, k.personality.diplomacy
@@ -427,6 +430,7 @@ void check_revolution(GameContext& ctx, Kingdom& k, int turn, bool forced) {
     }
     KingRecord new_record(k.ruler.name, turn);
     k.ruler.history.push_back(new_record);
+    PersonSystem::sync_kingdom_persons(ctx, k, turn);
 
     k.politics.stability = 60.0;
     k.military.infantry *= 0.8;
@@ -493,6 +497,8 @@ void apply_king_death(GameContext& ctx, Kingdom& k, int turn) {
 
     // 新王继承老王的性格基线，再由 generate_new_king 做随机扰动；
     // 这里的 RNG 消耗必须发生在死亡判定当场，不能拖到回合末。
+    PersonSystem::retire_ruler_person(ctx, k, turn, old_name + " 驾崩。");
+
     std::array<double,5> old_personality = {{
         k.personality.aggression, k.personality.greed, k.personality.caution,
         k.personality.industriousness, k.personality.diplomacy
@@ -511,6 +517,7 @@ void apply_king_death(GameContext& ctx, Kingdom& k, int turn) {
         Commander new_cmd(generate_commander_name(ctx), 0.5, 0.5);
         k.military.commanders.push_back(new_cmd);
     }
+    PersonSystem::sync_kingdom_persons(ctx, k, turn);
 
     std::ostringstream oss;
     oss << k.name << " 国王 " << old_name << "（" << old_age << "岁）驾崩，"
@@ -718,6 +725,7 @@ void check_extinction(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdo
     }
     k.alive = false;
     k.death_turn = turn;
+    PersonSystem::retire_kingdom_persons(ctx, k, turn, k.name + " 灭亡。");
     // U2: if kingdom had deep hatred, generate rebel resistance at capital
     if (!k.territory.tiles.empty() && !k.territory.settlements.empty()) {
         int cap_idx = -1;

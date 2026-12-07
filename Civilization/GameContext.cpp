@@ -4,7 +4,35 @@
 // ============================================================
 #include "GameContext.h"
 
+#include <utility>
+
 GameContext::GameContext() : global_rng(SIMULATION_RANDOM_SEED) {}
+
+int GameContext::add_person(Person person) {
+    if (person.id < 0) {
+        person.id = next_person_id++;
+    } else if (person.id >= next_person_id) {
+        next_person_id = person.id + 1;
+    }
+    persons.push_back(std::move(person));
+    return persons.back().id;
+}
+
+Person* GameContext::find_person(int id) {
+    if (id < 0) return nullptr;
+    for (Person& p : persons) {
+        if (p.id == id) return &p;
+    }
+    return nullptr;
+}
+
+const Person* GameContext::find_person(int id) const {
+    if (id < 0) return nullptr;
+    for (const Person& p : persons) {
+        if (p.id == id) return &p;
+    }
+    return nullptr;
+}
 
 void GameContext::init_maps(int width, int height) {
     ownerMap.assign(height, std::vector<int>(width, -1));

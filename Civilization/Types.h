@@ -74,8 +74,32 @@ struct MemoryEvent {
         : turn(t), target_kingdom_id(target), description(desc), emotion(e) {}
 };
 
+// 微观人物实体：国家意志最终要落到具体的人身上。
+// 王国现有的 ruler/commander 字段暂时保留用于输出与旧逻辑，
+// person_id 指向 GameContext::persons 中的权威记录。
+struct Person {
+    int id = -1;
+    std::string name;
+    int kingdom_id = -1;
+    int age = 20;
+    bool is_alive = true;
+    int birth_turn = 0;
+    int death_turn = -1;
+
+    // 性格特质（0~100）
+    double ambition = 50.0;  // 野心：影响篡位、主动宣战
+    double loyalty = 50.0;   // 忠诚：影响叛变、独立
+    double martial = 50.0;   // 武勇：影响带兵作战能力
+
+    // 关系与记忆
+    std::unordered_map<int, double> relations;          // 目标 PersonID -> 好感/仇恨
+    std::unordered_map<int, double> kingdom_relations;  // 目标 KingdomID -> 好感/仇恨
+    std::vector<std::string> life_events;               // 个人传记流水账
+};
+
 struct Commander {
     std::string name;
+    int person_id = -1;  // 指向 GameContext::persons
     double aggression;
     double caution;
     int wins = 0;

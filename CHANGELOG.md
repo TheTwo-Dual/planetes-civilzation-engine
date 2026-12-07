@@ -4,10 +4,18 @@
 
 ## [Unreleased]
 
-### Planned
+### Added
 
-- 底层改动开发分支：`feature/low-level-changes`
-- 后续条目在合并前补充到本节。
+- 新增 `Person` 微观人物实体（ID、姓名、所属王国、年龄、生死、出生/死亡回合、野心/忠诚/武勇、人物关系、王国关系、个人传记）。
+- 新增 `GameContext::persons` 与单调递增的 `next_person_id`，人物记录按创建顺序稳定存储。
+- `RulerState::person_id` 与 `Commander::person_id` 指向权威人物记录；国王继位、革命、指挥官任命、王国灭亡时同步生死状态。
+- 新增 `PersonSerializer` / `PersonRegistrySerializer`，关系表按 key 排序后写入，保证快照决定论。
+
+### Changed
+
+- 快照 schema 由 7 升至 8：`Commander` 序列化新增 `person_id`。
+- 每回合同步国王年龄到人物记录；不改变任何输出文件。
+- 当前测试：1412 checks / 0 failures（原 1358 + 54 个新增人物/序列化检查）。
 
 ## [1.0.0.0] - 2026-12-06
 

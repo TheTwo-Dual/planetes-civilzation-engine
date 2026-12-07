@@ -35,7 +35,7 @@ planetes-civilzation-engine 全源码状况说明书
 - 事件补全：KING_DEATH 在判定当场由 apply_king_death 切换新王，队列只补讣告/继位日志；SURRENDER 在判定当场由 apply_surrender 割地赔款，队列只补投降/外交惩罚日志。500 回合 baseline 实测 243 次驾崩、1 次投降。
 - 年龄组：人口减少时儿童(0-19)与老人(60+)承担 70% 死亡，青壮年(20-59)仅 30%，兵源/学者基础保留更久。
 - 基线 22→38 文件说明：用旧年龄组对照仍为 22 文件/14 王国，新年龄组为 38 文件/30 王国；青壮年存活率提高使人口约 +28%，叛乱/独立更多。已排除“幽灵国王”导致误存活。
-- 测试：checks=1358 failures=0 failed_cases=0；golden 38 文件 hash=abc73a943ef65d48。
+- 测试：checks=1412 failures=0 failed_cases=0；golden 38 文件 hash=abc73a943ef65d48。
 - 乱码已清零：255 个含 U+FFFD 的字符串字面量已从最后一次未损坏的历史提交恢复；无法恢复的损坏注释已删除。源码与全部输出均为 0 U+FFFD。
 
 ==============================================================================
@@ -59,11 +59,11 @@ C++14 单进程程序化文明模拟器，给文字 RPG「Planetes」提供世�
 - H：卫生与瘟疫；H1 卫生度计算与瘟疫爆发/持续伤害
 - J：时间序列；J1 timeline.csv 每王国每 10 回合快照
 - N：财政；N1 赤字欠饷、贸易税与阶级逃税、庆典蓄水池，金库允许为负（下限 -5000）
-- 当前 make test：checks=1358 failures=0
+- 当前 make test：checks=1412 failures=0
 - 当前 golden：38 文件（含 timeline.csv / chronicle.txt），指纹
   turns=500 sim_seed=12345 map_seed=12345 files=38 hash=abc73a943ef65d48
 - 远程：https://github.com/TheTwo-Dual/planetes-civilzation-engine.git ，分支 main
-- kSnapshotSchemaVersion = 7（G1 只改 TRADE v1 文本，不升 schema）
+- kSnapshotSchemaVersion = 8（V1 人物实体为 Commander 增加 person_id）
 
 1.3 Trade System 完成表
 
@@ -208,7 +208,7 @@ baseline/golden/  15 个金标准文件
 
 3.3 测试
   make -C Civilization test
-  当前：checks=1358 failures=0
+  当前：checks=1412 failures=0
   框架是自研的，不是 gtest。CHECK 失败会记 failures 但继续跑完。
 
 3.4 基线
@@ -633,7 +633,7 @@ ITradeQuery
   settlement(id) records.find，否则 nullptr
 
 12.4 序列化（给存档/测试，不是 output/*.bin）
-schema_version=7
+schema_version=8
 SnapshotWriter/Reader：u32 / i64 / double / string
 string 线格式：u32 长度 + 原始字节，无 NUL
 MemorySnapshot 本机 endian memcpy，读不足抛 runtime_error("snapshot underflow")

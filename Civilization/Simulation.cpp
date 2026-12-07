@@ -40,6 +40,7 @@
 #include "TechSystem.h"
 #include "SystemCalc.h"
 #include "PoliticsSystem.h"
+#include "PersonSystem.h"
 #include "WarSystem.h"
 #include "DiplomacySystem.h"
 #include "EspionageSystem.h"
@@ -334,6 +335,7 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
             if (!k.alive) continue;
 
             k.ruler.age++;
+            PersonSystem::sync_kingdom_persons(ctx, k, turn);
 
             update_government(ctx, k, turn);
             update_religion(ctx, k, turn);

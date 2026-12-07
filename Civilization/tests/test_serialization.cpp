@@ -159,6 +159,7 @@ TEST_CASE(serialize_military_roundtrip) {
     source.cavalry = 3.5;
     source.archers = 1.25;
     source.commanders.push_back(Commander("Han", 0.7, 0.2));
+    source.commanders[0].person_id = 42;
     source.commanders[0].wins = 4;
     source.commanders[0].losses = 1;
     source.commanders[0].active = false;
@@ -178,6 +179,7 @@ TEST_CASE(serialize_military_roundtrip) {
     CHECK(std::abs(restored.army() - source.army()) < 1e-12);
     CHECK_EQ(restored.commanders.size(), static_cast<size_t>(1));
     CHECK(restored.commanders[0].name == "Han");
+    CHECK_EQ(restored.commanders[0].person_id, 42);
     CHECK(std::abs(restored.commanders[0].aggression - 0.7) < 1e-12);
     CHECK(std::abs(restored.commanders[0].caution - 0.2) < 1e-12);
     CHECK_EQ(restored.commanders[0].wins, 4);
@@ -309,4 +311,80 @@ TEST_CASE(memory_snapshot_rejects_string_overrun) {
         threw = true;
     }
     CHECK(threw);
+}
+
+TEST_CASE(serialize_person_roundtrip) {
+    Person source;
+    source.id = 7;
+    source.name = "Aster";
+    source.kingdom_id = 3;
+    source.age = 41;
+    source.is_alive = false;
+    source.birth_turn = 12;
+    source.death_turn = 53;
+    source.ambition = 71.5;
+    source.loyalty = 33.25;
+    source.martial = 88.0;
+    source.relations[9] = -12.5;
+    source.relations[2] = 4.0;
+    source.kingdom_relations[1] = 8.0;
+    source.kingdom_relations[5] = -3.5;
+    source.life_events.push_back("born");
+    source.life_events.push_back("crowned");
+
+    MemorySnapshotWriter writer;
+    PersonSerializer out(source);
+    out.serialize_into(writer);
+
+    Person restored;
+    MemorySnapshotReader reader(writer.bytes());
+    PersonSerializer in(restored);
+    in.deserialize_from(reader);
+
+    CHECK_EQ(restored.id, 7);
+    CHECK(restored.name == "Aster");
+    CHECK_EQ(restored.kingdom_id, 3);
+    CHECK_EQ(restored.age, 41);
+    CHECK(!restored.is_alive);
+    CHECK_EQ(restored.birth_turn, 12);
+    CHECK_EQ(restored.death_turn, 53);
+    CHECK(std::abs(restored.ambition - 71.5) < 1e-12);
+    CHECK(std::abs(restored.loyalty - 33.25) < 1e-12);
+    CHECK(std::abs(restored.martial - 88.0) < 1e-12);
+    CHECK_EQ(restored.relations.size(), static_cast<size_t>(2));
+    CHECK(std::abs(restored.relations[9] + 12.5) < 1e-12);
+    CHECK(std::abs(restored.relations[2] - 4.0) < 1e-12);
+    CHECK_EQ(restored.kingdom_relations.size(), static_cast<size_t>(2));
+    CHECK(std::abs(restored.kingdom_relations[1] - 8.0) < 1e-12);
+    CHECK(std::abs(restored.kingdom_relations[5] + 3.5) < 1e-12);
+    CHECK_EQ(restored.life_events.size(), static_cast<size_t>(2));
+    CHECK(restored.life_events[0] == "born");
+    CHECK(restored.life_events[1] == "crowned");
+    CHECK(reader.eof());
+}
+
+TEST_CASE(serialize_person_registry_roundtrip) {
+    std::vector<Person> source(2);
+    source[0].id = 0;
+    source[0].name = "A";
+    source[1].id = 1;
+    source[1].name = "B";
+    source[1].kingdom_id = 2;
+
+    MemorySnapshotWriter writer;
+    PersonRegistrySerializer out(source);
+    out.serialize_into(writer);
+
+    std::vector<Person> restored;
+    MemorySnapshotReader reader(writer.bytes());
+    PersonRegistrySerializer in(restored);
+    in.deserialize_from(reader);
+
+    CHECK_EQ(restored.size(), static_cast<size_t>(2));
+    CHECK_EQ(restored[0].id, 0);
+    CHECK(restored[0].name == "A");
+    CHECK_EQ(restored[1].id, 1);
+    CHECK(restored[1].name == "B");
+    CHECK_EQ(restored[1].kingdom_id, 2);
+    CHECK(reader.eof());
 }
