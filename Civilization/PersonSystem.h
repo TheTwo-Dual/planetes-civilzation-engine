@@ -17,6 +17,7 @@
 struct GameContext;
 struct Kingdom;
 struct Commander;
+enum class Policy : int;
 
 namespace PersonSystem {
 
@@ -62,6 +63,9 @@ double derive_caution(const Person& person);
 // 与国王的关系、军功和子嗣。
 void compute_pressure_inertia(const Person& person, const Kingdom& k,
                               double& pressure, double& inertia);
+
+// 政策摩擦：受损群体在当前政策下获得的额外压力。
+double policy_pressure_bonus(const Person& person, Policy policy);
 
 // 选择 P >= theta_meta * I 且 P 最高的叛乱发起者；没有候选返回 -1。
 int find_rebel_candidate(GameContext& ctx, Kingdom& k);

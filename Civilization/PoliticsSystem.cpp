@@ -384,6 +384,10 @@ void update_personality_dynamics(GameContext& ctx, Kingdom& k) {
         double pressure = 0.0;
         double inertia = 0.0;
         PersonSystem::compute_pressure_inertia(*p, k, pressure, inertia);
+        auto policy_it = ctx.kingdom_policies.find(k.id);
+        if (policy_it != ctx.kingdom_policies.end()) {
+            pressure += PersonSystem::policy_pressure_bonus(*p, policy_it->second);
+        }
         p->pressure = pressure;
         p->inertia = inertia;
         p->dangerous_rebel = pressure >= PersonDecision::kThetaMeta * inertia;

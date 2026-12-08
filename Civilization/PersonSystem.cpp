@@ -54,6 +54,7 @@ Person make_noble(GameContext& ctx, const Kingdom& k, int turn, bool ambitious) 
         p.satisfaction[NeedType::WEALTH] = 10.0 + jitter(ctx.global_rng) * 10.0;
         p.satisfaction[NeedType::SECURITY] = 40.0 + jitter(ctx.global_rng) * 20.0;
         p.martial = 35.0 + jitter(ctx.global_rng) * 20.0;
+        p.education = 0.25 + jitter(ctx.global_rng) * 0.35;
     } else {
         p.preference[NeedType::POWER] = 0.5 + jitter(ctx.global_rng) * 0.4;
         p.preference[NeedType::WEALTH] = 0.8 + jitter(ctx.global_rng) * 0.4;
@@ -62,6 +63,7 @@ Person make_noble(GameContext& ctx, const Kingdom& k, int turn, bool ambitious) 
         p.satisfaction[NeedType::WEALTH] = 60.0 + jitter(ctx.global_rng) * 20.0;
         p.satisfaction[NeedType::SECURITY] = 70.0 + jitter(ctx.global_rng) * 20.0;
         p.martial = 40.0 + jitter(ctx.global_rng) * 20.0;
+        p.education = 0.45 + jitter(ctx.global_rng) * 0.5;
     }
     p.is_alive = true;
     p.last_idle_turn = turn;
@@ -156,6 +158,7 @@ int sync_ruler_person(GameContext& ctx, Kingdom& k, int turn) {
             (k.personality.aggression * 0.4 +
              (1.0 - k.personality.caution) * 0.4 +
              k.personality.industriousness * 0.2) * 100.0);
+        person.education = clamp01(0.45 + k.personality.industriousness * 0.45);
         person.last_idle_turn = turn;
 
         k.ruler.person_id = ctx.add_person(person);
@@ -199,6 +202,7 @@ int sync_commander_person(GameContext& ctx, Kingdom& k, Commander& c, int turn) 
         person.satisfaction[NeedType::WEALTH] = 55.0;
         person.satisfaction[NeedType::SECURITY] = clamp_trait(55.0 + c.caution * 25.0);
         person.martial = clamp_trait((c.aggression * 0.5 + (1.0 - c.caution) * 0.5) * 100.0);
+        person.education = clamp01(0.15 + c.caution * 0.25);
         person.is_alive = c.active;
         person.death_turn = c.active ? c.death_turn
                                      : (c.death_turn >= 0 ? c.death_turn : turn);
@@ -417,6 +421,13 @@ void compute_pressure_inertia(const Person& person, const Kingdom& k,
     inertia += std::min(1.5, person.children_ids.size() * 0.2);
 }
 
+double policy_pressure_bonus(const Person& person, Policy policy) {
+    const double wealth_pref = PersonDecision::preference_value(person, NeedType::WEALTH);
+    if (policy == Policy::WAR_LORD && wealth_pref > 1.5) return 2.0;
+    if (policy == Policy::MERCHANT && person.martial > 60.0) return 2.0;
+    return 0.0;
+}
+
 int find_rebel_candidate(GameContext& ctx, Kingdom& k) {
     refresh_notable_people(ctx, k);
     int best_id = -1;
@@ -426,6 +437,10 @@ int find_rebel_candidate(GameContext& ctx, Kingdom& k) {
         double pressure = 0.0;
         double inertia = 0.0;
         compute_pressure_inertia(p, k, pressure, inertia);
+        auto policy_it = ctx.kingdom_policies.find(k.id);
+        if (policy_it != ctx.kingdom_policies.end()) {
+            pressure += policy_pressure_bonus(p, policy_it->second);
+        }
         if (pressure < PersonDecision::kThetaMeta * inertia) continue;
         if (pressure > best_pressure ||
             (std::abs(pressure - best_pressure) < 1e-9 &&
@@ -626,6 +641,8 @@ void annual_reproduction(GameContext& ctx, Kingdom& k, int turn) {
         }
         child.martial = clamp_trait((father->martial + mother->martial) / 2.0 +
                                     offset(ctx.global_rng));
+        child.education = clamp01((father->education + mother->education) / 2.0 +
+                                  offset(ctx.global_rng) / 100.0);
 
         int child_id = ctx.add_person(child);
         Person* fp = ctx.find_person(father_id);

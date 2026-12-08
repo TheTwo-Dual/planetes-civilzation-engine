@@ -104,6 +104,7 @@ struct Person {
     };
 
     double martial = 50.0;   // 武勇：影响带兵作战能力
+    double education = 0.5;  // 教育/知识倾向：影响启蒙政策投票
     double pressure = 0.0;   // 微观生存/权力压力 P
     double inertia = 0.0;    // 微观惯性 I：封地、关系、功勋与子嗣
     bool dangerous_rebel = false;  // P >= theta_meta * I

@@ -41,6 +41,7 @@
 #include "SystemCalc.h"
 #include "PoliticsSystem.h"
 #include "PersonSystem.h"
+#include "PersonDecisionSystem.h"
 #include "WarSystem.h"
 #include "DiplomacySystem.h"
 #include "EspionageSystem.h"
@@ -53,22 +54,130 @@
 #include "contracts/ContractAdapters.h"
 
 
-// 政策评估函数
+// 政策由国内高层人物的利益投票产生，而不是由上帝视角直接赋值。
+struct PolicyLobby {
+    double votes = 0.0;
+    std::vector<std::pair<double, int>> supporters;
+};
+
 static void evaluate_kingdom_policies(GameContext& ctx, const std::vector<Kingdom>& kingdoms, int turn) {
-    for (const auto& k : kingdoms) {
+    for (const Kingdom& k : kingdoms) {
         if (!k.alive) continue;
-        Policy new_policy = Policy::MERCHANT; // default
-        double aggression = k.personality.aggression;
-        double greed = k.personality.greed;
-        double industriousness = k.personality.industriousness;
-        if (greed > aggression && greed > industriousness) {
-            new_policy = Policy::MERCHANT;
-        } else if (aggression > greed && aggression > industriousness) {
-            new_policy = Policy::WAR_LORD;
-        } else {
-            new_policy = Policy::ENLIGHTENED;
+
+        auto old_it = ctx.kingdom_policies.find(k.id);
+        const bool had_old_policy = old_it != ctx.kingdom_policies.end();
+        const Policy old_policy = had_old_policy ? old_it->second : Policy::MERCHANT;
+
+        PolicyLobby lobbies[3];
+        for (const Person& p : ctx.persons) {
+            if (p.kingdom_id != k.id || !p.is_alive) continue;
+
+            const double wealth_pref = PersonDecision::preference_value(p, NeedType::WEALTH);
+            const double war_weight = p.martial > 60.0
+                ? 1.0 + (p.martial - 60.0) / 40.0 : 0.0;
+            const double merchant_weight = wealth_pref > 1.5 ? wealth_pref * 1.25 : 0.0;
+            const double enlightened_weight = p.education > 0.6
+                ? 1.0 + (p.education - 0.6) * 2.0 : 0.0;
+
+            Policy chosen = Policy::MERCHANT;
+            double weight = 0.0;
+            if (war_weight > 0.0 &&
+                war_weight >= merchant_weight && war_weight >= enlightened_weight) {
+                chosen = Policy::WAR_LORD;
+                weight = war_weight;
+            } else if (merchant_weight > 0.0 &&
+                       merchant_weight >= enlightened_weight) {
+                chosen = Policy::MERCHANT;
+                weight = merchant_weight;
+            } else if (enlightened_weight > 0.0) {
+                chosen = Policy::ENLIGHTENED;
+                weight = enlightened_weight;
+            } else {
+                continue;
+            }
+
+            PolicyLobby& lobby = lobbies[static_cast<int>(chosen)];
+            lobby.votes += weight;
+            lobby.supporters.push_back(std::make_pair(weight, p.id));
+        }
+
+        int best = 0;
+        int second = 1;
+        if (lobbies[second].votes > lobbies[best].votes) std::swap(best, second);
+        for (int i = 2; i < 3; ++i) {
+            if (lobbies[i].votes > lobbies[best].votes) {
+                second = best;
+                best = i;
+            } else if (lobbies[i].votes > lobbies[second].votes) {
+                second = i;
+            }
+        }
+
+        Policy new_policy = old_policy;
+        const bool no_votes = lobbies[best].votes <= 1e-9;
+        const bool tie = !no_votes &&
+            lobbies[best].votes <= lobbies[second].votes + 1e-9;
+        if (!no_votes && !tie) {
+            new_policy = static_cast<Policy>(best);
         }
         ctx.kingdom_policies[k.id] = new_policy;
+
+        if (!had_old_policy || new_policy == old_policy) continue;
+
+        PolicyLobby& winning_lobby = lobbies[static_cast<int>(new_policy)];
+        std::sort(winning_lobby.supporters.begin(), winning_lobby.supporters.end(),
+                  [](const std::pair<double, int>& a, const std::pair<double, int>& b) {
+                      if (std::abs(a.first - b.first) > 1e-9) return a.first > b.first;
+                      return a.second < b.second;
+                  });
+
+        std::vector<std::string> names;
+        for (const auto& supporter : winning_lobby.supporters) {
+            const Person* p = ctx.find_person(supporter.second);
+            if (p == nullptr) continue;
+            names.push_back(p->name);
+            if (names.size() >= 2) break;
+        }
+
+        std::string narrative;
+        if (new_policy == Policy::WAR_LORD) {
+            if (names.size() >= 2) {
+                narrative = "在 " + names[0] + " 和 " + names[1] +
+                            " 等鹰派的联合施压下，王国通过了军事化法案，文官被边缘化。";
+            } else if (!names.empty()) {
+                narrative = "在 " + names[0] +
+                            " 等鹰派的联合施压下，王国通过了军事化法案，文官被边缘化。";
+            } else {
+                narrative = "在朝中鹰派的联合施压下，王国通过了军事化法案，文官被边缘化。";
+            }
+        } else if (new_policy == Policy::MERCHANT) {
+            if (!names.empty()) {
+                narrative = "以 " + names[0] +
+                            " 为首的财阀控制了议会，国家开始将重心全面转向贸易与金币。";
+            } else {
+                narrative = "财阀控制了议会，国家开始将重心全面转向贸易与金币。";
+            }
+        } else {
+            if (names.size() >= 2) {
+                narrative = "在 " + names[0] + " 和 " + names[1] +
+                            " 等文臣的推动下，王国颁布启蒙法令，教育与理性取代刀剑。";
+            } else if (!names.empty()) {
+                narrative = "在 " + names[0] +
+                            " 等文臣的推动下，王国颁布启蒙法令，教育与理性取代刀剑。";
+            } else {
+                narrative = "在朝中开明派的推动下，王国颁布启蒙法令，教育与理性取代刀剑。";
+            }
+        }
+
+        EventRecord event(turn, format_time(turn), EventType::POLITICAL,
+                          k.id, narrative, false);
+        ctx.globalEventLog.push_back(event);
+        std::cout << "[" << turn << "] " << narrative << std::endl;
+
+        if (!winning_lobby.supporters.empty()) {
+            PersonSystem::append_life_event(ctx, winning_lobby.supporters.front().second,
+                                            narrative);
+        }
     }
 }
 
