@@ -269,3 +269,12 @@ Entries discovered by the Agent during task execution should follow this format:
   - `update_person_satisfaction`：赤字/高税 -2 财富，闲置 -1 权力，战争劣势/瘟疫 -3 安全，和平 +0.5 安全。
   - `handle_defection` 使用叛逃效用；`defect_person` 移动人物并清理原王国指挥官槽位。
   - 当前 `checks=1513 failures=0`，golden 27 文件 `hash=cad5dfc35ca9ce1e`。
+
+[Project Knowledge Summary]
+- Date: 2026-12-06
+- Context: 文明演化模型·完善版理论框架已放入工作区
+- Category: Simulation / Theory Reference
+- Instructions:
+  - 理论原文：工作区根目录 `文明演化模型-完善版.md`；理解摘要与代码映射：`.monkeycode/specs/civilization-evolution-model/README.md`。
+  - 三条主线：需求权重动态重排、接触频率沉淀距离、二维继承矩阵形成惯性；代谢触发 `P >= theta_meta * I`。
+  - 当前 V3 只落地“需求 → 行为”效用决策；距离、继承惯性、代谢阈值是后续扩展方向。
