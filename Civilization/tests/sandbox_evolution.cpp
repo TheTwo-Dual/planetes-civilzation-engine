@@ -23,12 +23,17 @@ constexpr int kGridHeight = 10;
 constexpr int kAgentCount = 50;
 constexpr int kDefaultTicks = 200;
 constexpr double kThetaMeta = 1.0;
-constexpr double kNeedPerTick = 0.5;
+constexpr double kNeedPerTick = 0.35;
 constexpr double kContactRadius = 1.0;
 constexpr double kHighAffinity = 5.0;
-constexpr double kSharingChance = 0.35;
+constexpr double kSharingChance = 0.12;
 constexpr int kCrowdLimit = 3;
 constexpr double kCrowdPressure = 2.0;
+constexpr int kMaxAgents = 120;
+constexpr int kMaxAge = 100;
+constexpr double kBirthFoodThreshold = 4.0;
+constexpr double kBirthChance = 0.25;
+constexpr double kInnovationFoodCost = 0.2;
 
 double clamp01(double value) {
     if (value < 0.0) return 0.0;
@@ -39,6 +44,7 @@ double clamp01(double value) {
 struct Cell {
     double food = 0.0;
     double yield = 0.0;
+    double food_capacity = 5.0;
 };
 
 struct Agent {
@@ -51,11 +57,16 @@ struct Agent {
     double sat_security = 1.0;
     double pref_survival = 1.0;
     double pref_raid = 1.0;
+    double pref_cooperate = 0.5;
     bool alive = true;
+    int age = 0;
+    int max_age = kMaxAge;
     int starve_ticks = 0;
     int last_action_tick = -100;
     int stay_ticks = 0;
     bool high_inertia_logged = false;
+    bool newborn = false;
+    bool innovated = false;
     std::unordered_map<int, double> contact_freq;
 
     double get_distance(int other_id) const {
@@ -84,7 +95,7 @@ public:
     void regenerate() {
         for (int y = 0; y < kGridHeight; ++y) {
             for (int x = 0; x < kGridWidth; ++x) {
-                cells_[y][x].food = std::min(5.0, cells_[y][x].food + cells_[y][x].yield);
+                cells_[y][x].food = std::min(cells_[y][x].food_capacity, cells_[y][x].food + cells_[y][x].yield);
             }
         }
     }
@@ -143,12 +154,25 @@ public:
             log_alliances();
             process_sharing();
 
-            for (Agent& agent : agents_) {
-                if (!agent.alive) continue;
-                update_inertia(agent);
-                forage_and_eat(agent);
-                if (!agent.alive) continue;
-                maybe_metabolize(agent);
+            const size_t agent_count = agents_.size();
+            for (size_t i = 0; i < agent_count; ++i) {
+                if (!agents_[i].alive) continue;
+                if (agents_[i].newborn) {
+                    agents_[i].newborn = false;
+                    continue;
+                }
+                ++agents_[i].age;
+                if (agents_[i].age >= agents_[i].max_age) {
+                    die_agent(i, true);
+                    continue;
+                }
+                update_inertia(agents_[i]);
+                const int old_id = agents_[i].id;
+                forage_and_eat(i);
+                if (!agents_[i].alive || agents_[i].id != old_id) continue;
+                maybe_metabolize(i);
+                if (!agents_[i].alive || agents_[i].id != old_id) continue;
+                maybe_reproduce(i);
             }
 
             if (tick % 100 == 0) {
@@ -178,6 +202,16 @@ private:
     int dependency_logs_ = 0;
     int high_inertia_logs_ = 0;
     int crowd_riots_ = 0;
+    int total_births_ = 0;
+    int birth_logs_ = 0;
+    int culture_birth_logs_ = 0;
+    int total_natural_deaths_ = 0;
+    int total_starvation_deaths_ = 0;
+    int period_natural_deaths_ = 0;
+    int period_starvation_deaths_ = 0;
+    int total_innovations_ = 0;
+    int period_innovations_ = 0;
+    int next_agent_id_ = kAgentCount;
     int deaths_ = 0;
     double culture_agri_ = 0.0;
     double culture_martial_ = 0.0;
@@ -193,6 +227,7 @@ private:
         std::uniform_real_distribution<double> sat(0.70, 0.95);
         std::uniform_real_distribution<double> pref(1.0, 1.4);
         std::uniform_real_distribution<double> pref_raid(0.8, 1.2);
+        std::uniform_real_distribution<double> pref_cooperate(0.5, 1.0);
 
         const int centers[5][2] = {{2, 2}, {2, 7}, {5, 5}, {7, 2}, {7, 7}};
         const int offsets[6][2] = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}, {1, 1}, {-1, -1}};
@@ -221,6 +256,17 @@ private:
             agent.sat_security = sat(rng_);
             agent.pref_survival = pref(rng_);
             agent.pref_raid = pref_raid(rng_);
+            agent.pref_cooperate = pref_cooperate(rng_);
+            if (i >= kAgentCount - 5) {
+                const int sage_positions[5][2] = {{0, 0}, {9, 0}, {0, 9}, {9, 9}, {0, 5}};
+                const int sage = i - (kAgentCount - 5);
+                agent.x = sage_positions[sage][0];
+                agent.y = sage_positions[sage][1];
+                agent.food = 0.5;
+                agent.sat_survival = 0.0;
+                agent.inertia = 10.2;
+                agent.pref_survival = 1.2;
+            }
             agents_.push_back(agent);
         }
     }
@@ -304,7 +350,7 @@ private:
                     recipient = &agents_[i];
                 }
                 if (donor == nullptr || recipient == nullptr) continue;
-                if (chance(rng_) > kSharingChance) continue;
+                if (chance(rng_) > kSharingChance * donor->pref_cooperate) continue;
 
                 const double amount = std::min(1.0, donor->food - 5.0);
                 if (amount <= 0.0) continue;
@@ -325,7 +371,119 @@ private:
         }
     }
 
-    void forage_and_eat(Agent& agent) {
+    Agent make_child(const Agent& parent) {
+        std::uniform_real_distribution<double> mutation(-0.1, 0.1);
+        Agent child;
+        child.id = next_agent_id_++;
+        child.x = parent.x;
+        child.y = parent.y;
+        child.age = 0;
+        child.max_age = kMaxAge;
+        child.food = 1.0;
+        child.sat_survival = 0.8;
+        child.sat_security = 0.7;
+        child.inertia = parent.inertia * 0.5;
+        child.pref_survival = std::max(0.6, std::min(1.8,
+            parent.pref_survival + mutation(rng_)));
+        child.pref_raid = std::max(0.4, std::min(2.0, parent.pref_raid));
+        child.pref_cooperate = std::max(0.2, std::min(2.0, parent.pref_cooperate));
+        if (culture_martial_ > 0.8) child.pref_raid += 0.2;
+        if (culture_share_ > 0.5) child.pref_cooperate += 0.2;
+        child.pref_raid = std::max(0.4, std::min(2.0, child.pref_raid));
+        child.pref_cooperate = std::max(0.2, std::min(2.0, child.pref_cooperate));
+        child.newborn = true;
+        return child;
+    }
+
+    int find_free_slot() {
+        for (size_t i = 0; i < agents_.size(); ++i) {
+            if (!agents_[i].alive) return static_cast<int>(i);
+        }
+        if (static_cast<int>(agents_.size()) < kMaxAgents) {
+            agents_.push_back(Agent());
+            return static_cast<int>(agents_.size()) - 1;
+        }
+        return -1;
+    }
+
+    void die_agent(size_t index, bool natural) {
+        Agent parent = agents_[index];
+        agents_[index].alive = false;
+        ++deaths_;
+        if (natural) {
+            ++total_natural_deaths_;
+            ++period_natural_deaths_;
+            if (parent.inertia > 5.0) {
+                std::cout << "[Tick " << current_tick_ << "] 昔日霸主 Agent " << parent.id
+                          << " 因年迈在 (" << parent.x << "," << parent.y
+                          << ") 逝世，其子继承其高惯性。\n";
+            } else {
+                std::cout << "[Tick " << current_tick_ << "] Agent " << parent.id
+                          << " 因年迈在 (" << parent.x << "," << parent.y << ") 逝世。\n";
+            }
+        } else {
+            ++total_starvation_deaths_;
+            ++period_starvation_deaths_;
+            std::cout << "[Tick " << current_tick_ << "] Agent " << parent.id
+                      << " 因长期缺粮死亡。\n";
+        }
+
+        const bool viable = natural || grid_.at(parent.x, parent.y).food >= 0.2;
+        if (!viable) {
+            std::cout << "[Tick " << current_tick_ << "] Agent " << parent.id
+                      << " 的后代因饥荒未能存活。\n";
+            return;
+        }
+        for (Agent& other : agents_) {
+            if (other.alive) other.contact_freq.erase(parent.id);
+        }
+        agents_[index] = make_child(parent);
+    }
+
+    void maybe_reproduce(size_t index) {
+        Agent parent = agents_[index];
+        if (!parent.alive || parent.age < 10 || parent.food < kBirthFoodThreshold) return;
+        std::uniform_real_distribution<double> chance(0.0, 1.0);
+        if (chance(rng_) > kBirthChance) return;
+        const int slot = find_free_slot();
+        if (slot < 0) return;
+        agents_[slot] = make_child(parent);
+        agents_[index].food -= 2.0;
+        ++total_births_;
+        if (birth_logs_ < 20) {
+            std::cout << "[Tick " << current_tick_ << "] Agent " << parent.id
+                      << " 繁衍后代 Agent " << agents_[slot].id
+                      << "（pref_raid=" << format(agents_[slot].pref_raid)
+                      << "，pref_cooperate=" << format(agents_[slot].pref_cooperate)
+                      << "）。\n";
+            ++birth_logs_;
+        }
+        if (culture_martial_ > 0.8 && culture_birth_logs_ < 10) {
+            std::cout << "[Tick " << current_tick_ << "] 新生代 Agent " << agents_[slot].id
+                      << " 继承尚武文化（尚武 " << format(culture_martial_ * 100.0)
+                      << "%），pref_raid=" << format(agents_[slot].pref_raid) << "。\n";
+            ++culture_birth_logs_;
+        }
+    }
+
+    void innovate(size_t index) {
+        Agent& agent = agents_[index];
+        agent.last_action_tick = current_tick_;
+        agent.food = std::max(0.0, agent.food - kInnovationFoodCost);
+        Cell& cell = grid_.at(agent.x, agent.y);
+        cell.food_capacity += 1.0;
+        agent.innovated = true;
+        ++total_innovations_;
+        ++period_innovations_;
+        std::cout << "[Tick " << current_tick_ << "] Agent " << agent.id
+                  << " 陷入绝境，放弃迁徙，开始钻研提升土地肥力（格子 ("
+                  << agent.x << "," << agent.y << ") 上限 +1.0）。\n";
+        std::cout << "[Tick " << current_tick_
+                  << "] 陷入绝境的 Agent 突破了惯性，实现了土地改良（Innovate）。\n";
+    }
+
+    void forage_and_eat(size_t index) {
+        Agent& agent = agents_[index];
         Cell& cell = grid_.at(agent.x, agent.y);
         const double gathered = std::min(cell.food, kNeedPerTick * 1.5);
         cell.food -= gathered;
@@ -343,14 +501,12 @@ private:
         }
 
         if (agent.sat_survival <= 0.0 && agent.food <= 0.01) {
-            agent.alive = false;
-            ++deaths_;
-            std::cout << "[Tick " << current_tick_ << "] Agent " << agent.id
-                      << " 因长期缺粮死亡。\n";
+            die_agent(index, false);
         }
     }
 
-    void maybe_metabolize(Agent& agent) {
+    void maybe_metabolize(size_t index) {
+        Agent& agent = agents_[index];
         const double gap = 1.0 - agent.sat_survival;
         const int crowd = grid_.crowd(agent.x, agent.y, agents_);
         const double crowding = std::max(0, crowd - kCrowdLimit) * kCrowdPressure;
@@ -363,11 +519,6 @@ private:
         if (crowding > 0.0) reason += "与拥挤";
         reason += "，生存压力 P(" + format(pressure) +
                   ") > 惯性 I(" + format(agent.inertia) + ")";
-
-        if (agent.stay_ticks >= 10 && agent.inertia > 5.0) {
-            hold(agent, reason, 0.0);
-            return;
-        }
 
         const double current_score = cell_score(agent.x, agent.y, agent);
         int target_x = agent.x;
@@ -395,6 +546,7 @@ private:
         for (Agent& other : agents_) {
             if (!other.alive || other.id == agent.id) continue;
             if (!adjacent(agent, other)) continue;
+            if (other.food < 1.0) continue;
             const double value = other.food + other.sat_security * 0.5;
             if (value > raid_value ||
                 (std::abs(value - raid_value) < 1e-9 &&
@@ -404,8 +556,17 @@ private:
             }
         }
 
+        const bool desperate = agent.food < 1.0 && agent.inertia > 10.0 &&
+                               raid_target == nullptr && !agent.innovated;
+        const double innovate_utility = desperate
+            ? 2.5 + (1.0 - agent.food) * 0.4 + agent.pref_survival * 0.2
+            : -1.0;
         const double migrate_utility =
-            target_score > current_score + 0.75 ? target_score * 0.25 + 0.10 : -1.0;
+            agent.inertia > 10.0
+                ? -1.0
+                : (target_score > current_score + 0.75
+                       ? target_score * 0.25 + 0.10
+                       : -1.0);
         const double local_food = grid_.at(agent.x, agent.y).food;
         const double hold_utility = current_score * 0.30 + agent.sat_security * 0.25 +
                                     agent.food * 0.35 + std::min(0.8, local_food * 0.4) +
@@ -416,8 +577,13 @@ private:
                                            (1.0 - agent.sat_security) * 0.50 +
                                            crowding * 0.40) * agent.pref_raid;
 
-        if (raid_utility >= migrate_utility && raid_utility >= hold_utility) {
+        if (innovate_utility >= raid_utility && innovate_utility >= migrate_utility &&
+            innovate_utility >= hold_utility) {
+            innovate(index);
+        } else if (raid_utility >= migrate_utility && raid_utility >= hold_utility) {
             raid(agent, *raid_target, reason, raid_utility);
+        } else if (agent.stay_ticks >= 10 && agent.inertia > 5.0) {
+            hold(agent, reason, hold_utility);
         } else if (migrate_utility >= hold_utility) {
             migrate(agent, target_x, target_y, reason, migrate_utility);
         } else {
@@ -508,7 +674,18 @@ private:
         culture_martial_ = martial_ratio;
         culture_mobile_ = mobile_ratio;
 
-        std::cout << "[Tick " << tick << "] 文化统计：分享 " << culture_.share
+        if (period_natural_deaths_ > 0) {
+            std::cout << "[Tick " << tick
+                      << "] 发生世代更替，新生代文化倾向发生变化。\n";
+        }
+        int alive_count = 0;
+        for (const Agent& agent : agents_) {
+            if (agent.alive) ++alive_count;
+        }
+        std::cout << "[Tick " << tick << "] 文化统计：存活 " << alive_count
+                  << " / 自然死亡 " << period_natural_deaths_
+                  << " / 饿死 " << period_starvation_deaths_
+                  << " / 创新 " << period_innovations_ << "；分享 " << culture_.share
                   << " 次 / 掠夺 " << culture_.raid << " 次 / 迁徙 " << culture_.migrate
                   << " 次；文化沉淀：协作 " << format(share_ratio * 100.0) << "% / 重农 "
                   << format(agri_ratio * 100.0) << "% / 尚武 "
@@ -518,22 +695,31 @@ private:
 
         const double survival_shift = 0.05 * share_ratio - 0.10 * martial_ratio;
         const double raid_shift = 0.15 * martial_ratio - 0.05 * share_ratio;
+        const double cooperate_shift = 0.08 * share_ratio - 0.04 * martial_ratio;
         double survival_sum = 0.0;
         double raid_sum = 0.0;
+        double cooperate_sum = 0.0;
         int alive = 0;
         for (Agent& agent : agents_) {
             if (!agent.alive) continue;
             agent.pref_survival = std::max(0.6, std::min(1.6,
                 agent.pref_survival + survival_shift));
-            agent.pref_raid = std::max(0.4, std::min(1.8, agent.pref_raid + raid_shift));
+            agent.pref_raid = std::max(0.4, std::min(2.0, agent.pref_raid + raid_shift));
+            agent.pref_cooperate = std::max(0.2, std::min(2.0,
+                agent.pref_cooperate + cooperate_shift));
             survival_sum += agent.pref_survival;
             raid_sum += agent.pref_raid;
+            cooperate_sum += agent.pref_cooperate;
             ++alive;
         }
         std::cout << "下一代偏好：pref_survival 平均 "
                   << format(alive == 0 ? 0.0 : survival_sum / alive)
                   << "，pref_raid 平均 " << format(alive == 0 ? 0.0 : raid_sum / alive)
-                  << "。\n";
+                  << "，pref_cooperate 平均 "
+                  << format(alive == 0 ? 0.0 : cooperate_sum / alive) << "。\n";
+        period_natural_deaths_ = 0;
+        period_starvation_deaths_ = 0;
+        period_innovations_ = 0;
         culture_.reset();
     }
 
@@ -586,6 +772,9 @@ private:
         std::cout << "alive=" << alive << " dead=" << deaths_
                   << " migrations=" << total_migrations_ << " raids=" << total_raids_
                   << " holds=" << total_holds_ << " shares=" << total_shares_ << "\n";
+        std::cout << "births=" << total_births_ << " natural_deaths=" << total_natural_deaths_
+                  << " starvation_deaths=" << total_starvation_deaths_
+                  << " innovations=" << total_innovations_ << "\n";
         std::cout << "dependencies=" << dependency_logs_
                   << " high_inertia=" << high_inertia_logs_
                   << " crowd_riots=" << crowd_riots_ << "\n";
@@ -599,7 +788,8 @@ private:
                   << format(culture_mobile_ * 100.0) << "%\n";
         std::cout << "grid_food=" << format(grid_.total_food()) << "\n";
         std::cout << "phase_transition="
-                  << (total_migrations_ + total_raids_ + total_holds_ + total_shares_ > 0
+                  << (total_migrations_ + total_raids_ + total_holds_ + total_shares_ +
+                              total_innovations_ > 0
                           ? "yes"
                           : "no")
                   << "\n";
