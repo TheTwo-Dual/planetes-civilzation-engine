@@ -20,6 +20,7 @@ struct Kingdom;
 namespace PersonDecision {
 
 constexpr double kActionThreshold = 0.75;
+constexpr double kThetaMeta = 1.0;
 
 enum class Action { LOYAL, REBEL, DEFECT };
 
@@ -52,6 +53,9 @@ Evaluation evaluate(const Person& person, const Kingdom& current,
                     const std::vector<Kingdom>& kingdoms);
 
 std::string rebellion_reason(const Person& person);
+
+// 把人物缺钱/缺权的微状态翻译成可用于 history.bin 与 life_events 的叙事。
+std::string rebellion_narrative(const Person& person);
 
 std::string defect_reason(const Person& person, const Kingdom& target);
 

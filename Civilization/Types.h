@@ -104,6 +104,9 @@ struct Person {
     };
 
     double martial = 50.0;   // 武勇：影响带兵作战能力
+    double pressure = 0.0;   // 微观生存/权力压力 P
+    double inertia = 0.0;    // 微观惯性 I：封地、关系、功勋与子嗣
+    bool dangerous_rebel = false;  // P >= theta_meta * I
 
     // 家族与血脉
     int father_id = -1;               // 父系 PersonID

@@ -329,7 +329,7 @@ void update_stability(GameContext& ctx, Kingdom& k, const WorldData& world, int 
     
 
 }
-void update_person_satisfaction(GameContext& ctx, Kingdom& k) {
+void update_personality_dynamics(GameContext& ctx, Kingdom& k) {
     if (!k.alive) return;
     PersonSystem::refresh_notable_people(ctx, k);
 
@@ -380,18 +380,27 @@ void update_person_satisfaction(GameContext& ctx, Kingdom& k) {
             security += 0.5;
         }
         security = std::max(0.0, std::min(100.0, security));
+
+        double pressure = 0.0;
+        double inertia = 0.0;
+        PersonSystem::compute_pressure_inertia(*p, k, pressure, inertia);
+        p->pressure = pressure;
+        p->inertia = inertia;
+        p->dangerous_rebel = pressure >= PersonDecision::kThetaMeta * inertia;
     }
 
     (void)turn;
     PersonSystem::refresh_notable_people(ctx, k);
 }
 
+void update_person_satisfaction(GameContext& ctx, Kingdom& k) {
+    update_personality_dynamics(ctx, k);
+}
+
 void handle_rebellion(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdoms, const WorldData& world, int turn) {
     if (k.territory.settlements.empty()) return;
-    // 稳定度是外部触发条件；是否行动仍由人物效用决定。
-    if (k.politics.stability >= kBalanceDefinitions.at(BalanceKey::REBELLION_STABILITY_THRESHOLD)) return;
 
-    // 行为完全由人物的效用计算决定：没有超过阈值的叛乱效用就不行动。
+    // 没有 P >= theta_meta * I 的个人，就不发生叛乱；稳定度本身不再是触发器。
     int rebel_person_id = PersonSystem::find_rebel_candidate(ctx, k, kingdoms);
     if (rebel_person_id < 0) return;
 
@@ -407,7 +416,6 @@ void handle_rebellion(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdo
     int idx = non_capital_indices[dist(ctx.global_rng)];
     Settlement& rebel_sett = k.territory.settlements[idx];
     Position rebel_pos = rebel_sett.pos;
-    std::string rebel_name = rebel_sett.name;
     int rebel_pop = rebel_sett.population;
     int old_kingdom_id = k.id;
 
@@ -422,11 +430,10 @@ void handle_rebellion(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdo
     }
     PersonSystem::purge_rebel_family(ctx, mother, rebel_person_id, turn);
     const Person* rebel_person = ctx.find_person(rebel_person_id);
+    std::string narrative;
     if (rebel_person != nullptr) {
-        PersonSystem::append_life_event(
-            ctx, rebel_person_id,
-            "第 " + std::to_string(turn) + " 年，" +
-            PersonDecision::rebellion_reason(*rebel_person));
+        narrative = PersonDecision::rebellion_narrative(*rebel_person);
+        PersonSystem::append_life_event(ctx, rebel_person_id, narrative);
     }
 
     int transferred_pop = std::max(Balance::MIN_SETTLEMENT_POP, rebel_pop * 80 / 100);
@@ -443,15 +450,15 @@ void handle_rebellion(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdo
     mother.politics.cohesion = std::max(kBalanceDefinitions.at(BalanceKey::COHESION_MIN),
                                         mother.politics.cohesion - kBalanceDefinitions.at(BalanceKey::COHESION_REBELLION_PENALTY));
 
-    std::ostringstream oss;
-    const std::string rebel_leader = rebel_person != nullptr ? rebel_person->name : "无名领袖";
-    oss << mother.name << " 的 " << rebel_name << " 在 " << rebel_leader
-        << " 的煽动下宣布独立，" << rebel_leader << " 建立了 " << rebel_kingdom.name << "！";
+    if (narrative.empty()) {
+        narrative = mother.name + " 的一位无名人物发动叛乱，建立了 " +
+                    rebel_kingdom.name + "！";
+    }
     EventRecord event(turn, format_time(turn),
-                      EventType::POLITICAL, mother.id, oss.str(), false,
+                      EventType::POLITICAL, mother.id, narrative, false,
                       rebel_pos.x, rebel_pos.y);
     ctx.globalEventLog.push_back(event);
-    std::cout << "[" << turn << "] " << oss.str() << std::endl;
+    std::cout << "[" << turn << "] " << narrative << std::endl;
 }
 void check_revolution(GameContext& ctx, Kingdom& k, int turn, bool forced) {
     if (!forced) {

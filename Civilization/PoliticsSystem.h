@@ -16,6 +16,7 @@ void update_religion(GameContext& ctx, Kingdom& k, int turn);
 void update_classes(GameContext& ctx, Kingdom& k, int turn);
 void update_stability(GameContext& ctx, Kingdom& k, const WorldData& world, int turn);
 void update_person_satisfaction(GameContext& ctx, Kingdom& k);
+void update_personality_dynamics(GameContext& ctx, Kingdom& k);
 void update_cohesion(GameContext& ctx, Kingdom& k, const std::vector<Kingdom>& kingdoms);
 void handle_rebellion(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdoms, const WorldData& world, int turn);
 void check_revolution(GameContext& ctx, Kingdom& k, int turn, bool forced = false);

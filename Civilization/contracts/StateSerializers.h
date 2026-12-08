@@ -186,6 +186,9 @@ inline void write_person(SnapshotWriter& out, const Person& p) {
     write_need_double_map(out, p.satisfaction);
     write_need_double_map(out, p.preference);
     out.write_double(p.martial);
+    out.write_double(p.pressure);
+    out.write_double(p.inertia);
+    out.write_u32(p.dangerous_rebel ? 1u : 0u);
     write_int_double_map(out, p.relations);
     write_int_double_map(out, p.kingdom_relations);
     out.write_u32(static_cast<uint32_t>(p.life_events.size()));
@@ -210,6 +213,9 @@ inline Person read_person(SnapshotReader& in) {
     read_need_double_map(in, p.satisfaction);
     read_need_double_map(in, p.preference);
     p.martial = in.read_double();
+    p.pressure = in.read_double();
+    p.inertia = in.read_double();
+    p.dangerous_rebel = in.read_u32() != 0;
     read_int_double_map(in, p.relations);
     read_int_double_map(in, p.kingdom_relations);
     p.life_events.clear();

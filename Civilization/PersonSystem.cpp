@@ -368,17 +368,69 @@ std::string war_declaration_text(const Kingdom& aggressor, const Kingdom& target
     return "在 " + general + " 的煽动下，" + king + " 下令对 " + target.name + " 宣战！";
 }
 
+void compute_pressure_inertia(const Person& person, const Kingdom& k,
+                              double& pressure, double& inertia) {
+    const double wealth = PersonDecision::need_value(
+        person.satisfaction, NeedType::WEALTH, 50.0);
+    const double power = PersonDecision::need_value(
+        person.satisfaction, NeedType::POWER, 50.0);
+    const double security = PersonDecision::need_value(
+        person.satisfaction, NeedType::SECURITY, 50.0);
+    const double wealth_pref = PersonDecision::preference_value(person, NeedType::WEALTH);
+    const double power_pref = PersonDecision::preference_value(person, NeedType::POWER);
+    const double security_pref = PersonDecision::preference_value(person, NeedType::SECURITY);
+
+    pressure = 0.0;
+    const bool at_war = k.war.in_world_war || k.war.timer > 0;
+    const bool disadvantage = k.lost_battle_this_turn ||
+        static_cast<int>(k.territory.settlements.size()) < k.turn_start_settlements;
+    if (at_war && disadvantage) pressure += 2.0;
+    if (k.politics.tax_rate > 0.3) pressure += 2.0;
+    if (power_pref > 1.5) pressure += 1.5;
+    pressure += (1.0 - wealth / 100.0) * wealth_pref;
+    pressure += (1.0 - power / 100.0) * power_pref;
+    pressure += (1.0 - security / 100.0) * security_pref;
+
+    inertia = 1.0;
+    inertia += (wealth / 100.0) * 2.0;
+
+    double relation_to_king = 0.0;
+    if (k.ruler.person_id >= 0) {
+        auto it = person.relations.find(k.ruler.person_id);
+        if (it != person.relations.end()) relation_to_king = it->second;
+    }
+    auto kingdom_it = person.kingdom_relations.find(k.id);
+    if (kingdom_it != person.kingdom_relations.end()) {
+        relation_to_king = std::max(relation_to_king, kingdom_it->second);
+    }
+    inertia += std::max(0.0, relation_to_king) / 100.0 * 2.0;
+
+    int wins = 0;
+    bool is_commander = false;
+    for (const Commander& c : k.military.commanders) {
+        if (c.person_id != person.id) continue;
+        is_commander = true;
+        wins += c.wins;
+    }
+    if (is_commander) inertia += 0.5;
+    inertia += std::min(2.0, wins * 0.3);
+    inertia += std::min(1.5, person.children_ids.size() * 0.2);
+}
+
 int find_rebel_candidate(GameContext& ctx, Kingdom& k) {
     refresh_notable_people(ctx, k);
     int best_id = -1;
-    double best_utility = -1.0;
+    double best_pressure = -1.0;
     for (const Person& p : k.notable_people) {
         if (!p.is_alive || p.id == k.ruler.person_id) continue;
-        double rebellion = PersonDecision::utility_rebellion(p, k);
-        double loyal = PersonDecision::utility_loyal(p, k);
-        if (rebellion >= PersonDecision::kActionThreshold &&
-            rebellion > loyal && rebellion > best_utility) {
-            best_utility = rebellion;
+        double pressure = 0.0;
+        double inertia = 0.0;
+        compute_pressure_inertia(p, k, pressure, inertia);
+        if (pressure < PersonDecision::kThetaMeta * inertia) continue;
+        if (pressure > best_pressure ||
+            (std::abs(pressure - best_pressure) < 1e-9 &&
+             (best_id < 0 || p.id < best_id))) {
+            best_pressure = pressure;
             best_id = p.id;
         }
     }
@@ -387,20 +439,8 @@ int find_rebel_candidate(GameContext& ctx, Kingdom& k) {
 
 int find_rebel_candidate(GameContext& ctx, Kingdom& k,
                          const std::vector<Kingdom>& kingdoms) {
-    refresh_notable_people(ctx, k);
-    int best_id = -1;
-    double best_utility = -1.0;
-    for (const Person& p : k.notable_people) {
-        if (!p.is_alive || p.id == k.ruler.person_id) continue;
-        PersonDecision::Evaluation evaluation = PersonDecision::evaluate(p, k, kingdoms);
-        if (evaluation.best == PersonDecision::Action::REBEL &&
-            evaluation.rebellion >= PersonDecision::kActionThreshold &&
-            evaluation.rebellion > best_utility) {
-            best_utility = evaluation.rebellion;
-            best_id = p.id;
-        }
-    }
-    return best_id;
+    (void)kingdoms;
+    return find_rebel_candidate(ctx, k);
 }
 
 bool defect_person(GameContext& ctx, Kingdom& from, Kingdom& to,

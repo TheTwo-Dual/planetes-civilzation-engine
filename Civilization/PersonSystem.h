@@ -58,7 +58,12 @@ std::string war_declaration_text(const Kingdom& aggressor, const Kingdom& target
 double derive_aggression(const Person& person);
 double derive_caution(const Person& person);
 
-// 基于效用选择叛乱发起者；没有超过阈值的候选则返回 -1。
+// 计算人物的微观压力 P 与惯性 I。P 来自国家处境与需求缺口，I 来自资产、
+// 与国王的关系、军功和子嗣。
+void compute_pressure_inertia(const Person& person, const Kingdom& k,
+                              double& pressure, double& inertia);
+
+// 选择 P >= theta_meta * I 且 P 最高的叛乱发起者；没有候选返回 -1。
 int find_rebel_candidate(GameContext& ctx, Kingdom& k);
 int find_rebel_candidate(GameContext& ctx, Kingdom& k,
                          const std::vector<Kingdom>& kingdoms);

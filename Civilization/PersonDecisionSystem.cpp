@@ -148,6 +148,23 @@ std::string rebellion_reason(const Person& person) {
     return "因战乱与瘟疫交加（安全需求极度匮乏），铤而走险。";
 }
 
+
+std::string rebellion_narrative(const Person& person) {
+    const double wealth = need_value(person.satisfaction, NeedType::WEALTH, 50.0);
+    const double power = need_value(person.satisfaction, NeedType::POWER, 50.0);
+    const double wealth_gap = (100.0 - wealth) *
+        preference_value(person, NeedType::WEALTH);
+    const double power_gap = (100.0 - power) *
+        preference_value(person, NeedType::POWER);
+
+    if (wealth < 30.0 || wealth_gap >= power_gap) {
+        return person.name +
+               " 因连年遭受苛捐杂税，国库贪婪无度，愤而起兵反抗旧王！";
+    }
+    return person.name +
+           " 看着孱弱的国王，压抑不住内心的野心，在封地宣布独立！";
+}
+
 std::string defect_reason(const Person& person, const Kingdom& target) {
     (void)person;
     return "因对国王恨之入骨，且 " + target.name + " 富庶，决定叛逃。";

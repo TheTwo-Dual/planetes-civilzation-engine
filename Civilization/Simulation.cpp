@@ -486,7 +486,7 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
         }
         // 战争结算后统一演化人物性格：税收、战败、胜利与闲置。
         for (auto& k : kingdoms) {
-            if (k.alive) update_person_satisfaction(ctx, k);
+            if (k.alive) update_personality_dynamics(ctx, k);
         }
 
         // U2: recompute domestic factions before war decisions
