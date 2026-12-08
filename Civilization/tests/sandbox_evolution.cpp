@@ -23,8 +23,12 @@ constexpr int kGridHeight = 10;
 constexpr int kAgentCount = 50;
 constexpr int kDefaultTicks = 200;
 constexpr double kThetaMeta = 1.0;
-constexpr double kNeedPerTick = 0.8;
+constexpr double kNeedPerTick = 0.5;
 constexpr double kContactRadius = 1.0;
+constexpr double kHighAffinity = 5.0;
+constexpr double kSharingChance = 0.35;
+constexpr int kCrowdLimit = 3;
+constexpr double kCrowdPressure = 2.0;
 
 double clamp01(double value) {
     if (value < 0.0) return 0.0;
@@ -42,19 +46,22 @@ struct Agent {
     int x = 0;
     int y = 0;
     double food = 1.0;
-    double inertia = 10.0;
+    double inertia = 0.0;
     double sat_survival = 1.0;
     double sat_security = 1.0;
     double pref_survival = 1.0;
+    double pref_raid = 1.0;
     bool alive = true;
     int starve_ticks = 0;
     int last_action_tick = -100;
+    int stay_ticks = 0;
+    bool high_inertia_logged = false;
     std::unordered_map<int, double> contact_freq;
 
     double get_distance(int other_id) const {
         auto it = contact_freq.find(other_id);
         const double frequency = it == contact_freq.end() ? 0.0 : it->second;
-        return 1.0 / (frequency + 0.1);
+        return 1.0 / (frequency + 0.5);
     }
 };
 
@@ -68,8 +75,8 @@ public:
                 const double dx = x - 7.0;
                 const double dy = y - 7.0;
                 const double fertile = std::exp(-(dx * dx + dy * dy) / 8.0);
-                cells_[y][x].yield = std::max(0.03, 0.40 + 0.30 * fertile + noise(rng));
-                cells_[y][x].food = 0.8 + 1.5 * fertile + initial(rng) * 0.25;
+                cells_[y][x].yield = std::max(0.05, 0.55 + 0.35 * fertile + noise(rng));
+                cells_[y][x].food = 1.0 + 1.5 * fertile + initial(rng) * 0.25;
             }
         }
     }
@@ -110,9 +117,10 @@ struct Culture {
     int hold = 0;
     int migrate = 0;
     int raid = 0;
+    int share = 0;
 
-    int total() const { return hold + migrate + raid; }
-    void reset() { hold = migrate = raid = 0; }
+    int total() const { return hold + migrate + raid + share; }
+    void reset() { hold = migrate = raid = share = 0; }
 };
 
 class Sandbox {
@@ -133,9 +141,11 @@ public:
             grid_.regenerate();
             update_contacts();
             log_alliances();
+            process_sharing();
 
             for (Agent& agent : agents_) {
                 if (!agent.alive) continue;
+                update_inertia(agent);
                 forage_and_eat(agent);
                 if (!agent.alive) continue;
                 maybe_metabolize(agent);
@@ -164,28 +174,53 @@ private:
     int total_migrations_ = 0;
     int total_raids_ = 0;
     int total_holds_ = 0;
+    int total_shares_ = 0;
+    int dependency_logs_ = 0;
+    int high_inertia_logs_ = 0;
+    int crowd_riots_ = 0;
     int deaths_ = 0;
     double culture_agri_ = 0.0;
     double culture_martial_ = 0.0;
     double culture_mobile_ = 0.0;
+    double culture_share_ = 0.0;
+    std::set<std::pair<int, int>> logged_dependencies_;
+    std::set<std::pair<int, int>> logged_riot_regions_;
 
     void seed_agents() {
-        std::uniform_int_distribution<int> jitter(-1, 1);
-        std::uniform_real_distribution<double> food(1.0, 2.5);
-        std::uniform_real_distribution<double> sat(0.60, 0.90);
+        std::uniform_real_distribution<double> normal_food(1.5, 3.0);
+        std::uniform_real_distribution<double> rich_food(6.0, 8.0);
+        std::uniform_real_distribution<double> poor_food(0.3, 0.8);
+        std::uniform_real_distribution<double> sat(0.70, 0.95);
         std::uniform_real_distribution<double> pref(1.0, 1.4);
+        std::uniform_real_distribution<double> pref_raid(0.8, 1.2);
 
         const int centers[5][2] = {{2, 2}, {2, 7}, {5, 5}, {7, 2}, {7, 7}};
+        const int offsets[6][2] = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}, {1, 1}, {-1, -1}};
         for (int i = 0; i < kAgentCount; ++i) {
             Agent agent;
             agent.id = i;
             const int center = i % 5;
-            agent.x = std::max(0, std::min(kGridWidth - 1, centers[center][0] + jitter(rng_)));
-            agent.y = std::max(0, std::min(kGridHeight - 1, centers[center][1] + jitter(rng_)));
-            agent.food = food(rng_);
+            const int slot = i % 10;
+            int ox = 0;
+            int oy = 0;
+            if (slot >= 4) {
+                ox = offsets[slot - 4][0];
+                oy = offsets[slot - 4][1];
+            }
+            agent.x = std::max(0, std::min(kGridWidth - 1, centers[center][0] + ox));
+            agent.y = std::max(0, std::min(kGridHeight - 1, centers[center][1] + oy));
+            if (slot == 0) {
+                agent.food = rich_food(rng_);
+            } else if (slot == 5) {
+                agent.food = poor_food(rng_);
+            } else {
+                agent.food = normal_food(rng_);
+            }
+            agent.inertia = 1.0 + agent.food;
             agent.sat_survival = sat(rng_);
             agent.sat_security = sat(rng_);
             agent.pref_survival = pref(rng_);
+            agent.pref_raid = pref_raid(rng_);
             agents_.push_back(agent);
         }
     }
@@ -225,6 +260,71 @@ private:
         }
     }
 
+    int high_affinity_neighbors(const Agent& agent) const {
+        int count = 0;
+        for (const Agent& other : agents_) {
+            if (!other.alive || other.id == agent.id) continue;
+            if (!adjacent(agent, other)) continue;
+            auto it = agent.contact_freq.find(other.id);
+            if (it != agent.contact_freq.end() && it->second >= kHighAffinity) ++count;
+        }
+        return count;
+    }
+
+    void update_inertia(Agent& agent) {
+        ++agent.stay_ticks;
+        if (agent.stay_ticks >= 10 && agent.stay_ticks % 10 == 0) {
+            agent.inertia += 0.5;
+        }
+        agent.inertia += 0.2 * high_affinity_neighbors(agent);
+        agent.inertia = std::min(12.0, agent.inertia);
+        if (agent.stay_ticks >= 10 && agent.inertia > 5.0 && !agent.high_inertia_logged) {
+            std::cout << "[Tick " << current_tick_ << "] Agent " << agent.id
+                      << " 因长期停留，惯性极高（I>5），拒绝迁徙。\n";
+            agent.high_inertia_logged = true;
+            ++high_inertia_logs_;
+        }
+    }
+
+    void process_sharing() {
+        std::uniform_real_distribution<double> chance(0.0, 1.0);
+        for (size_t i = 0; i < agents_.size(); ++i) {
+            if (!agents_[i].alive) continue;
+            for (size_t j = i + 1; j < agents_.size(); ++j) {
+                if (!agents_[j].alive) continue;
+                Agent* donor = nullptr;
+                Agent* recipient = nullptr;
+                if (agents_[i].food > 5.0 && agents_[j].food < 1.0 &&
+                    agents_[i].get_distance(agents_[j].id) < 0.5) {
+                    donor = &agents_[i];
+                    recipient = &agents_[j];
+                } else if (agents_[j].food > 5.0 && agents_[i].food < 1.0 &&
+                           agents_[j].get_distance(agents_[i].id) < 0.5) {
+                    donor = &agents_[j];
+                    recipient = &agents_[i];
+                }
+                if (donor == nullptr || recipient == nullptr) continue;
+                if (chance(rng_) > kSharingChance) continue;
+
+                const double amount = std::min(1.0, donor->food - 5.0);
+                if (amount <= 0.0) continue;
+                donor->food -= amount;
+                recipient->food += amount;
+                recipient->contact_freq[donor->id] += 10.0;
+                donor->contact_freq[recipient->id] += 1.0;
+                ++culture_.share;
+                ++total_shares_;
+
+                if (dependency_logs_ < 20 &&
+                    logged_dependencies_.insert(std::make_pair(recipient->id, donor->id)).second) {
+                    std::cout << "[Tick " << current_tick_ << "] Agent " << recipient->id
+                              << " 依附于 Agent " << donor->id << " 分享的粮食。\n";
+                    ++dependency_logs_;
+                }
+            }
+        }
+    }
+
     void forage_and_eat(Agent& agent) {
         Cell& cell = grid_.at(agent.x, agent.y);
         const double gathered = std::min(cell.food, kNeedPerTick * 1.5);
@@ -233,11 +333,12 @@ private:
 
         const double eaten = std::min(agent.food, kNeedPerTick);
         agent.food -= eaten;
+        agent.food = std::min(8.0, agent.food);
         if (eaten + 1e-9 >= kNeedPerTick) {
-            agent.sat_survival = clamp01(agent.sat_survival + 0.10);
+            agent.sat_survival = clamp01(agent.sat_survival + 0.12);
             agent.starve_ticks = 0;
         } else {
-            agent.sat_survival = clamp01(agent.sat_survival - 0.18);
+            agent.sat_survival = clamp01(agent.sat_survival - 0.16);
             ++agent.starve_ticks;
         }
 
@@ -251,13 +352,22 @@ private:
 
     void maybe_metabolize(Agent& agent) {
         const double gap = 1.0 - agent.sat_survival;
-        const double pressure = gap * agent.pref_survival * 10.0;
+        const int crowd = grid_.crowd(agent.x, agent.y, agents_);
+        const double crowding = std::max(0, crowd - kCrowdLimit) * kCrowdPressure;
+        const double pressure = gap * agent.pref_survival * 10.0 + crowding;
         const double threshold = kThetaMeta * agent.inertia;
         if (pressure + 1e-9 < threshold) return;
         if (current_tick_ - agent.last_action_tick < 3) return;
 
-        const std::string reason = "因缺粮，生存压力 P(" + format(pressure) +
-                                   ") > 惯性 I(" + format(agent.inertia) + ")";
+        std::string reason = "因缺粮";
+        if (crowding > 0.0) reason += "与拥挤";
+        reason += "，生存压力 P(" + format(pressure) +
+                  ") > 惯性 I(" + format(agent.inertia) + ")";
+
+        if (agent.stay_ticks >= 10 && agent.inertia > 5.0) {
+            hold(agent, reason, 0.0);
+            return;
+        }
 
         const double current_score = cell_score(agent.x, agent.y, agent);
         int target_x = agent.x;
@@ -302,8 +412,9 @@ private:
                                     0.35;
         const double raid_utility = raid_target == nullptr
                                         ? -1.0
-                                        : 0.75 + raid_target->food * 0.55 +
-                                              (1.0 - agent.sat_security) * 0.50;
+                                        : (0.75 + raid_target->food * 0.55 +
+                                           (1.0 - agent.sat_security) * 0.50 +
+                                           crowding * 0.40) * agent.pref_raid;
 
         if (raid_utility >= migrate_utility && raid_utility >= hold_utility) {
             raid(agent, *raid_target, reason, raid_utility);
@@ -335,6 +446,9 @@ private:
         agent.last_action_tick = current_tick_;
         agent.food *= 0.85;
         agent.contact_freq.clear();
+        agent.stay_ticks = 0;
+        agent.inertia = 1.0 + agent.food;
+        agent.high_inertia_logged = false;
         agent.sat_security = clamp01(agent.sat_security - 0.05);
         ++culture_.migrate;
         ++total_migrations_;
@@ -353,9 +467,24 @@ private:
         agent.sat_security = clamp01(agent.sat_security - 0.05);
         ++culture_.raid;
         ++total_raids_;
-        std::cout << "[Tick " << current_tick_ << "] Agent " << agent.id << " " << reason
-                  << "，选择掠夺 Agent " << target.id << " 的 " << format(stolen)
-                  << " 粮食。\n";
+
+        const int crowd = grid_.crowd(agent.x, agent.y, agents_);
+        if (crowd > kCrowdLimit) {
+            const std::pair<int, int> region(agent.x, agent.y);
+            if (logged_riot_regions_.insert(region).second) {
+                std::cout << "[Tick " << current_tick_ << "] （区域 (" << agent.x << ","
+                          << agent.y << ")）爆发拥挤内乱，Agent " << agent.id
+                          << " 袭击了 Agent " << target.id << "。\n";
+                ++crowd_riots_;
+            }
+        } else {
+            std::cout << "[Tick " << current_tick_ << "] Agent " << agent.id << " " << reason
+                      << "，选择掠夺 Agent " << target.id << " 的 " << format(stolen)
+                      << " 粮食。\n";
+        }
+
+        agent.contact_freq.clear();
+        target.contact_freq.clear();
     }
 
     void hold(Agent& agent, const std::string& reason, double utility) {
@@ -370,26 +499,41 @@ private:
 
     void settle_culture(int tick) {
         const int total = culture_.total();
-        if (total == 0) {
-            std::cout << "[Tick " << tick << "] 文化沉淀：本周期没有发生相变行为，文化保持稳态。\n";
-            culture_.reset();
-            return;
-        }
-        culture_agri_ = static_cast<double>(culture_.hold) / total;
-        culture_martial_ = static_cast<double>(culture_.raid) / total;
-        culture_mobile_ = static_cast<double>(culture_.migrate) / total;
+        const double share_ratio = total == 0 ? 0.0 : static_cast<double>(culture_.share) / total;
+        const double agri_ratio = total == 0 ? 0.0 : static_cast<double>(culture_.hold) / total;
+        const double martial_ratio = total == 0 ? 0.0 : static_cast<double>(culture_.raid) / total;
+        const double mobile_ratio = total == 0 ? 0.0 : static_cast<double>(culture_.migrate) / total;
+        culture_share_ = share_ratio;
+        culture_agri_ = agri_ratio;
+        culture_martial_ = martial_ratio;
+        culture_mobile_ = mobile_ratio;
 
-        const std::string dominant = dominant_culture();
+        std::cout << "[Tick " << tick << "] 文化统计：分享 " << culture_.share
+                  << " 次 / 掠夺 " << culture_.raid << " 次 / 迁徙 " << culture_.migrate
+                  << " 次；文化沉淀：协作 " << format(share_ratio * 100.0) << "% / 重农 "
+                  << format(agri_ratio * 100.0) << "% / 尚武 "
+                  << format(martial_ratio * 100.0) << "% / 迁徙 "
+                  << format(mobile_ratio * 100.0) << "%，文化向“" << dominant_culture()
+                  << "”倾斜。\n";
 
-        std::cout << "[Tick " << tick << "] 文化沉淀：重农 " << format(culture_agri_ * 100.0)
-                  << "% / 尚武 " << format(culture_martial_ * 100.0) << "% / 迁徙 "
-                  << format(culture_mobile_ * 100.0) << "%，文化向“" << dominant << "”倾斜。\n";
-
-        const double shift = 0.12 * (culture_agri_ - culture_mobile_);
+        const double survival_shift = 0.05 * share_ratio - 0.10 * martial_ratio;
+        const double raid_shift = 0.15 * martial_ratio - 0.05 * share_ratio;
+        double survival_sum = 0.0;
+        double raid_sum = 0.0;
+        int alive = 0;
         for (Agent& agent : agents_) {
             if (!agent.alive) continue;
-            agent.pref_survival = std::max(0.8, std::min(1.6, agent.pref_survival + shift));
+            agent.pref_survival = std::max(0.6, std::min(1.6,
+                agent.pref_survival + survival_shift));
+            agent.pref_raid = std::max(0.4, std::min(1.8, agent.pref_raid + raid_shift));
+            survival_sum += agent.pref_survival;
+            raid_sum += agent.pref_raid;
+            ++alive;
         }
+        std::cout << "下一代偏好：pref_survival 平均 "
+                  << format(alive == 0 ? 0.0 : survival_sum / alive)
+                  << "，pref_raid 平均 " << format(alive == 0 ? 0.0 : raid_sum / alive)
+                  << "。\n";
         culture_.reset();
     }
 
@@ -400,7 +544,11 @@ private:
             best = culture_martial_;
             dominant = "尚武";
         }
-        if (culture_mobile_ > best) dominant = "迁徙";
+        if (culture_mobile_ > best) {
+            best = culture_mobile_;
+            dominant = "迁徙";
+        }
+        if (culture_share_ > best) dominant = "协作";
         return dominant;
     }
 
@@ -423,29 +571,37 @@ private:
         int alive = 0;
         double food_sum = 0.0;
         double sat_sum = 0.0;
+        double inertia_sum = 0.0;
         int in_fertile = 0;
         for (const Agent& agent : agents_) {
             if (!agent.alive) continue;
             ++alive;
             food_sum += agent.food;
             sat_sum += agent.sat_survival;
+            inertia_sum += agent.inertia;
             if (agent.x >= 5 && agent.y >= 5) ++in_fertile;
         }
 
         std::cout << "\n=== Summary ===\n";
         std::cout << "alive=" << alive << " dead=" << deaths_
                   << " migrations=" << total_migrations_ << " raids=" << total_raids_
-                  << " holds=" << total_holds_ << "\n";
+                  << " holds=" << total_holds_ << " shares=" << total_shares_ << "\n";
+        std::cout << "dependencies=" << dependency_logs_
+                  << " high_inertia=" << high_inertia_logs_
+                  << " crowd_riots=" << crowd_riots_ << "\n";
         std::cout << "average_food=" << format(alive == 0 ? 0.0 : food_sum / alive)
                   << " average_survival_sat=" << format(alive == 0 ? 0.0 : sat_sum / alive)
+                  << " average_inertia=" << format(alive == 0 ? 0.0 : inertia_sum / alive)
                   << " agents_in_fertile_region=" << in_fertile << "\n";
-        std::cout << "culture: 重农 " << format(culture_agri_ * 100.0) << "% / 尚武 "
+        std::cout << "culture: 协作 " << format(culture_share_ * 100.0) << "% / 重农 "
+                  << format(culture_agri_ * 100.0) << "% / 尚武 "
                   << format(culture_martial_ * 100.0) << "% / 迁徙 "
                   << format(culture_mobile_ * 100.0) << "%\n";
         std::cout << "grid_food=" << format(grid_.total_food()) << "\n";
-        std::cout << "phase_transition=" << (total_migrations_ + total_raids_ + total_holds_ > 0
-                                                  ? "yes"
-                                                  : "no")
+        std::cout << "phase_transition="
+                  << (total_migrations_ + total_raids_ + total_holds_ + total_shares_ > 0
+                          ? "yes"
+                          : "no")
                   << "\n";
     }
 
