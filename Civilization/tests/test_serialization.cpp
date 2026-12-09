@@ -341,6 +341,9 @@ TEST_CASE(serialize_person_roundtrip) {
     source.children_ids.push_back(5);
     source.last_idle_turn = 17;
     source.adulthood_processed = true;
+    source.faction_id = 12;
+    source.faction_type = "商人党";
+    source.faction_policy = static_cast<int>(Policy::MERCHANT);
 
     MemorySnapshotWriter writer;
     PersonSerializer out(source);
@@ -383,6 +386,9 @@ TEST_CASE(serialize_person_roundtrip) {
     CHECK_EQ(restored.children_ids[1], 5);
     CHECK_EQ(restored.last_idle_turn, 17);
     CHECK(restored.adulthood_processed);
+    CHECK_EQ(restored.faction_id, 12);
+    CHECK(restored.faction_type == "商人党");
+    CHECK_EQ(restored.faction_policy, static_cast<int>(Policy::MERCHANT));
     CHECK(reader.eof());
 }
 

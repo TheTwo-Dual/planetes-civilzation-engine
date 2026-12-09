@@ -38,3 +38,10 @@ war.defeat_life=在 {kingdom} 战败割地中声望暴跌。
 war.defeat_opportunity=看到国家战败割地，觉得有机可乘，野心滋长。
 war.surrender={loser} 向 {winner} 投降！割让 {tiles} 格领土，赔款 {gold} 金币。
 war.warlord_embezzle={name} 煽动主战派克扣国库，暗中扩充军备，战争阴云密布
+
+# 派系
+faction.formed=以 {name1} 和 {name2} 为首的 {faction_type} 党羽在暗中勾结，结成了政治同盟。
+faction.coup=随着朝堂局势恶化，以 {name1} 为首的派系发动了集体政变，国王被迫退位。
+faction.fire=以 {name1} 为首的 {faction_type} 与以 {name2} 为首的反对派爆发火并，失败者遭到清算。
+faction.reward=随着 {faction_type} 掌权，{name} 因拥立之功获封加爵。
+faction.purge={name} 在 {faction_type} 的清算中失势。

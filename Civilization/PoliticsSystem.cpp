@@ -393,6 +393,10 @@ void update_personality_dynamics(GameContext& ctx, Kingdom& k) {
         auto policy_it = ctx.kingdom_policies.find(k.id);
         if (policy_it != ctx.kingdom_policies.end()) {
             pressure += PersonSystem::policy_pressure_bonus(*p, policy_it->second);
+            if (p->faction_id >= 0 && p->faction_policy >= 0 &&
+                p->faction_policy != static_cast<int>(policy_it->second)) {
+                pressure += 3.0;
+            }
         }
         p->pressure = pressure;
         p->inertia = inertia;

@@ -43,6 +43,7 @@
 #include "PersonSystem.h"
 #include "PersonDecisionSystem.h"
 #include "NarrativeSystem.h"
+#include "FactionSystem.h"
 #include "WarSystem.h"
 #include "DiplomacySystem.h"
 #include "EspionageSystem.h"
@@ -121,19 +122,39 @@ static void evaluate_kingdom_policies(GameContext& ctx, const std::vector<Kingdo
         if (!no_votes && !tie) {
             new_policy = static_cast<Policy>(best);
         }
+
+        int faction_id = -1;
+        int faction_policy = -1;
+        std::vector<int> faction_members;
+        std::string faction_type;
+        const bool faction_rule = FactionSystem::dominant_faction(
+            ctx, k, faction_id, faction_policy, faction_members, faction_type);
+        if (faction_rule) {
+            new_policy = static_cast<Policy>(faction_policy);
+        }
+        (void)faction_type;
         ctx.kingdom_policies[k.id] = new_policy;
 
         if (!had_old_policy || new_policy == old_policy) continue;
 
         PolicyLobby& winning_lobby = lobbies[static_cast<int>(new_policy)];
-        std::sort(winning_lobby.supporters.begin(), winning_lobby.supporters.end(),
+        std::vector<std::pair<double, int>> narrative_supporters;
+        if (faction_rule) {
+            for (int id : faction_members) {
+                const Person* p = ctx.find_person(id);
+                if (p != nullptr) narrative_supporters.push_back(std::make_pair(p->martial, id));
+            }
+        } else {
+            narrative_supporters = winning_lobby.supporters;
+        }
+        std::sort(narrative_supporters.begin(), narrative_supporters.end(),
                   [](const std::pair<double, int>& a, const std::pair<double, int>& b) {
                       if (std::abs(a.first - b.first) > 1e-9) return a.first > b.first;
                       return a.second < b.second;
                   });
 
         std::vector<std::string> names;
-        for (const auto& supporter : winning_lobby.supporters) {
+        for (const auto& supporter : narrative_supporters) {
             const Person* p = ctx.find_person(supporter.second);
             if (p == nullptr) continue;
             names.push_back(p->name);
@@ -170,8 +191,8 @@ static void evaluate_kingdom_policies(GameContext& ctx, const std::vector<Kingdo
         ctx.globalEventLog.push_back(event);
         std::cout << "[" << turn << "] " << narrative << std::endl;
 
-        if (!winning_lobby.supporters.empty()) {
-            PersonSystem::append_life_event(ctx, winning_lobby.supporters.front().second,
+        if (!narrative_supporters.empty()) {
+            PersonSystem::append_life_event(ctx, narrative_supporters.front().second,
                                             narrative);
         }
     }
@@ -593,6 +614,10 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
         for (auto& k : kingdoms) {
             if (k.alive) update_personality_dynamics(ctx, k);
         }
+
+        // Z6: 接触频率 -> 社交距离 -> 自然派系；再处理集体逼宫。
+        FactionSystem::update_social_network(ctx, kingdoms, turn);
+        FactionSystem::process_faction_actions(ctx, kingdoms, turn);
 
         // U2: recompute domestic factions before war decisions
         if (turn % Balance::FACTION_CHECK_INTERVAL == 0) {

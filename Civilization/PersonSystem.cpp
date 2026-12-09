@@ -529,6 +529,8 @@ int find_rebel_candidate(GameContext& ctx, Kingdom& k) {
     double best_pressure = -1.0;
     for (const Person& p : k.notable_people) {
         if (!p.is_alive || p.id == k.ruler.person_id) continue;
+        // 已结党的成员由 FactionSystem 统一发动集体逼宫，不再走单人叛乱。
+        if (p.faction_id >= 0) continue;
         // 战时富商更倾向于断供而不是武装叛乱。
         if (p.merchant_supply_cut &&
             PersonDecision::preference_value(p, NeedType::WEALTH) > 1.5) continue;
