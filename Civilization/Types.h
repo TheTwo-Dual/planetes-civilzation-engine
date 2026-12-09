@@ -108,6 +108,8 @@ struct Person {
     double pressure = 0.0;   // 微观生存/权力压力 P
     double inertia = 0.0;    // 微观惯性 I：封地、关系、功勋与子嗣
     bool dangerous_rebel = false;  // P >= theta_meta * I
+    bool merchant_supply_cut = false;  // 战时富商断供，持续抽干国库
+    double defeat_pressure = 0.0;      // 国家战败后，有野心者的短期机会压力
 
     // 家族与血脉
     int father_id = -1;               // 父系 PersonID

@@ -349,6 +349,8 @@ void update_personality_dynamics(GameContext& ctx, Kingdom& k) {
         if (p == nullptr || !p->is_alive) continue;
 
         const bool is_ruler = p->id == k.ruler.person_id;
+        const double wealth_pref = PersonDecision::preference_value(*p, NeedType::WEALTH);
+        const bool wartime_merchant = at_war && wealth_pref > 1.5;
         bool is_commander = false;
         for (const Commander& c : k.military.commanders) {
             if (c.active && c.person_id == p->id) {
@@ -363,6 +365,7 @@ void update_personality_dynamics(GameContext& ctx, Kingdom& k) {
         } else if (k.economy.gold > 0.0 && k.won_battle_this_turn) {
             wealth += 1.0;
         }
+        if (wartime_merchant) wealth -= 2.0;
         wealth = std::max(0.0, std::min(100.0, wealth));
 
         double& power = p->satisfaction[NeedType::POWER];
@@ -379,6 +382,7 @@ void update_personality_dynamics(GameContext& ctx, Kingdom& k) {
         } else if (!at_war) {
             security += 0.5;
         }
+        if (wartime_merchant) security -= 1.5;
         security = std::max(0.0, std::min(100.0, security));
 
         double pressure = 0.0;
@@ -391,6 +395,26 @@ void update_personality_dynamics(GameContext& ctx, Kingdom& k) {
         p->pressure = pressure;
         p->inertia = inertia;
         p->dangerous_rebel = pressure >= PersonDecision::kThetaMeta * inertia;
+
+        if (!at_war) {
+            p->merchant_supply_cut = false;
+        } else if (wartime_merchant && pressure > inertia) {
+            if (!p->merchant_supply_cut) {
+                p->merchant_supply_cut = true;
+                std::string text = "以 " + p->name +
+                    " 为首的富商因战争税负与贸易中断，切断了王室财源，并暗中资助敌国主和派。";
+                PersonSystem::append_life_event(ctx, p->id, text);
+                EventRecord event(ctx.current_turn, format_time(ctx.current_turn),
+                                  EventType::POLITICAL, k.id, text, false);
+                ctx.globalEventLog.push_back(event);
+                std::cout << "[" << ctx.current_turn << "] " << text << std::endl;
+            }
+            k.economy.gold = std::max(0.0, k.economy.gold - 4.0);
+            k.politics.stability = std::max(MIN_STABILITY, k.politics.stability - 1.0);
+        }
+        if (p->defeat_pressure > 0.0) {
+            p->defeat_pressure = std::max(0.0, p->defeat_pressure - 1.0);
+        }
     }
 
     (void)turn;

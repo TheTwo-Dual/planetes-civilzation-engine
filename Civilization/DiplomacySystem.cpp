@@ -41,6 +41,59 @@
 static int global_international_event_counter = 0;
 constexpr int MAX_INTERNATIONAL_EVENTS_PER_TURN = 2;
 
+// 从双方各找一个愿意开战、且有影响力的主战者；取 Utility_War 更高的一方。
+static bool pick_person_war(GameContext& ctx, Kingdom& a, Kingdom& b, int turn,
+                            Kingdom*& aggressor, Kingdom*& victim,
+                            PersonSystem::WarLeader& leader) {
+    PersonSystem::WarLeader a_leader =
+        PersonSystem::find_war_instigator(ctx, a, b, turn);
+    PersonSystem::WarLeader b_leader =
+        PersonSystem::find_war_instigator(ctx, b, a, turn);
+    const bool a_can = a_leader.person_id >= 0;
+    const bool b_can = b_leader.person_id >= 0;
+    if (!a_can && !b_can) return false;
+
+    if (a_can && (!b_can || a_leader.utility >= b_leader.utility)) {
+        aggressor = &a;
+        victim = &b;
+        leader = a_leader;
+    } else {
+        aggressor = &b;
+        victim = &a;
+        leader = b_leader;
+    }
+    return true;
+}
+
+static PersonSystem::WarLeader start_war_with_instigator(
+        GameContext& ctx, Kingdom& aggressor, Kingdom& victim, int turn,
+        const PersonSystem::WarLeader& instigator) {
+    ctx.warMatrix[aggressor.id][victim.id] = 1;
+    ctx.warMatrix[victim.id][aggressor.id] = 1;
+    ctx.warStateMatrix[aggressor.id][victim.id].start_turn = turn;
+    ctx.warStateMatrix[victim.id][aggressor.id].start_turn = turn;
+    ctx.warStateMatrix[aggressor.id][victim.id].exhaustion = 0.0;
+    ctx.warStateMatrix[victim.id][aggressor.id].exhaustion = 0.0;
+    ctx.warStateMatrix[aggressor.id][victim.id].offered_peace = false;
+    ctx.warStateMatrix[victim.id][aggressor.id].offered_peace = false;
+    aggressor.war.timer = 0;
+    victim.war.timer = 0;
+    aggressor.war.peace_timer = 0;
+    victim.war.peace_timer = 0;
+    aggressor.war.total_wars++;
+    victim.war.total_wars++;
+
+    PersonSystem::WarLeader leader = PersonSystem::prepare_war(
+        ctx, aggressor, victim, turn, instigator.person_id);
+    std::string text = PersonSystem::war_declaration_text(aggressor, victim, leader);
+    EventRecord event(turn, format_time(turn), EventType::WAR,
+                      aggressor.id, text, true);
+    event.involved_kingdom_ids = {aggressor.id, victim.id};
+    ctx.globalEventLog.push_back(event);
+    std::cout << "[" << turn << "] " << text << std::endl;
+    return leader;
+}
+
 void update_diplomacy(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldData& world, int turn) {
     size_t n = kingdoms.size();
     if (n < 2) return;
@@ -66,38 +119,18 @@ void update_diplomacy(GameContext& ctx, std::vector<Kingdom>& kingdoms, const Wo
                 if (a.war.peace_timer > 0 || b.war.peace_timer > 0) continue;
                 if (FeatureToggle::ALLIANCES && ctx.allianceMatrix[i][j]) continue;
 
-				// 效用模型：由更想开战的一方主导，取双方意愿较大值
-				double ua = AIDecision::war_utility(ai[i], a, b);
-				double ub = AIDecision::war_utility(ai[j], b, a);
-				Kingdom& aggressor = (ua >= ub) ? a : b;
-				Kingdom& victim = (ua >= ub) ? b : a;
-				double personality_factor = (aggressor.personality.aggression * Balance::WAR_AGGRESSION_MULTIPLIER) / (aggressor.personality.caution + Balance::WAR_AGGRESSION_CAUTION_OFFSET);
-				if (aggressor.personality.aggression > 0.75) {
-					personality_factor = std::max(personality_factor, 1.0);
-				}
-				double u = std::max(ua, ub);
-				double p = std::max(0.0, std::min(0.9, u * Balance::AI_WAR_HAZARD_SCALE * personality_factor));
+				// 只有国内出现具备影响力的主战者时，才会宣战。
+                Kingdom* aggressor_ptr = nullptr;
+                Kingdom* victim_ptr = nullptr;
+                PersonSystem::WarLeader instigator;
+                if (!pick_person_war(ctx, a, b, turn, aggressor_ptr, victim_ptr, instigator)) {
+                    continue;
+                }
+                Kingdom& aggressor = *aggressor_ptr;
+                Kingdom& victim = *victim_ptr;
+                start_war_with_instigator(ctx, aggressor, victim, turn, instigator);
 
-				if (prob(ctx.global_rng) < p) {
-                    ctx.warMatrix[i][j] = 1;
-                    ctx.warMatrix[j][i] = 1;
-                    ctx.warStateMatrix[i][j].start_turn = turn;
-    				ctx.warStateMatrix[j][i].start_turn = turn;
-    				ctx.warStateMatrix[i][j].exhaustion = 0.0;
-    				ctx.warStateMatrix[j][i].exhaustion = 0.0;
-    				ctx.warStateMatrix[i][j].offered_peace = false;
-    				ctx.warStateMatrix[j][i].offered_peace = false;
-                                PersonSystem::WarLeader war_leader =
-                                    PersonSystem::prepare_war(ctx, aggressor, victim, turn);
-                    
-                    a.war.timer = 0;
-                    b.war.timer = 0;
-                    a.war.peace_timer = 0;
-                    b.war.peace_timer = 0;
-                    a.war.total_wars++;
-                    b.war.total_wars++;
-
-                    // ===== 新增：宣战初期资源损耗 =====
+                // ===== 新增：宣战初期资源损耗 =====
                     a.economy.gold = std::max(0.0, a.economy.gold - 50.0);
                     b.economy.gold = std::max(0.0, b.economy.gold - 50.0);
                     a.population.food = std::max(0.0, a.population.food - 30.0);
@@ -113,13 +146,6 @@ void update_diplomacy(GameContext& ctx, std::vector<Kingdom>& kingdoms, const Wo
                         }
                     }
 
-                    std::ostringstream oss;
-                    oss << PersonSystem::war_declaration_text(aggressor, victim, war_leader);
-                    EventRecord event(turn, format_time(turn),
-                                      EventType::WAR, aggressor.id, oss.str(), true);
-                    event.involved_kingdom_ids = {aggressor.id, victim.id};
-                    ctx.globalEventLog.push_back(event);
-                    std::cout << "[" << turn << "] " << oss.str() << std::endl;
                     // U1: revenge-driven war declaration causal narrative
                     {
                         double hatred_ab = AIDecision::king_memory_hatred(a, b.id);
@@ -166,7 +192,6 @@ void update_diplomacy(GameContext& ctx, std::vector<Kingdom>& kingdoms, const Wo
                     if (b.has_flag("faction_doves")) {
                         b.politics.stability = std::max(0.0, b.politics.stability - Balance::FACTION_DOVE_STABILITY_PENALTY);
                     }
-                }
             } else {
                 // 和平判定
                 /*double p_peace = Balance::PEACE_BASE_PROB;
@@ -533,18 +558,13 @@ void process_international_events(GameContext& ctx, std::vector<Kingdom>& kingdo
                     std::uniform_real_distribution<double> loss(2.0, 8.0);
                     a.military.infantry = std::max(0.0, a.military.infantry - loss(ctx.global_rng));
                     b.military.infantry = std::max(0.0, b.military.infantry - loss(ctx.global_rng));
-                    if (!at_war_pair && prob(ctx.global_rng) < 0.3) {
-                        ctx.warMatrix[i][j] = 1;
-                        ctx.warMatrix[j][i] = 1;
-                        a.war.timer = 0;
-                        b.war.timer = 0;
-                        std::ostringstream oss;
-                        oss << a.name << " 与 " << b.name << " 边境摩擦升级为战争！";
-                        EventRecord event(turn, format_time(turn),
-                                          EventType::WAR, a.id, oss.str(), true);
-                        event.involved_kingdom_ids = std::vector<int>{a.id, b.id};
-                        ctx.globalEventLog.push_back(event);
-                        std::cout << "[" << turn << "] " << oss.str() << std::endl;
+                    Kingdom* aggressor = nullptr;
+                    Kingdom* victim = nullptr;
+                    PersonSystem::WarLeader instigator;
+                    const bool person_war = !at_war_pair &&
+                        pick_person_war(ctx, a, b, turn, aggressor, victim, instigator);
+                    if (person_war) {
+                        start_war_with_instigator(ctx, *aggressor, *victim, turn, instigator);
                     } else {
                         std::ostringstream oss;
                         oss << a.name << " 与 " << b.name << " 发生边境摩擦。";
@@ -786,25 +806,13 @@ void update_diplomacy_values(GameContext& ctx, std::vector<Kingdom>& kingdoms, i
             bool mono_humanist = (ra == ReligionType::MONOTHEIST && rb == ReligionType::HUMANIST) ||
                                  (ra == ReligionType::HUMANIST && rb == ReligionType::MONOTHEIST);
             if (mono_humanist && new_val < Balance::IDEOLOGY_WAR_DECL_THRESHOLD && !ctx.warMatrix[i][j]) {
-                ctx.warMatrix[i][j] = 1;
-                ctx.warMatrix[j][i] = 1;
-                ctx.warStateMatrix[i][j].start_turn = turn;
-                ctx.warStateMatrix[j][i].start_turn = turn;
-                ctx.warStateMatrix[i][j].exhaustion = 0.0;
-                ctx.warStateMatrix[j][i].exhaustion = 0.0;
-                kingdoms[i].war.timer = 0;
-                kingdoms[j].war.timer = 0;
-                PersonSystem::WarLeader war_leader =
-                    PersonSystem::prepare_war(ctx, kingdoms[i], kingdoms[j], turn);
-                std::ostringstream oss;
-                oss << PersonSystem::war_declaration_text(kingdoms[i], kingdoms[j], war_leader);
-                EventRecord event(turn, format_time(turn),
-                                  EventType::WAR, i, oss.str(), true);
-                event.involved_kingdom_ids.clear();
-                event.involved_kingdom_ids.push_back(i);
-                event.involved_kingdom_ids.push_back(j);
-                ctx.globalEventLog.push_back(event);
-                std::cout << "[" << turn << "] " << oss.str() << std::endl;
+                Kingdom* aggressor = nullptr;
+                Kingdom* victim = nullptr;
+                PersonSystem::WarLeader instigator;
+                if (pick_person_war(ctx, kingdoms[i], kingdoms[j], turn,
+                                    aggressor, victim, instigator)) {
+                    start_war_with_instigator(ctx, *aggressor, *victim, turn, instigator);
+                }
             }
 
         }

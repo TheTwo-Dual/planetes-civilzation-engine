@@ -56,7 +56,7 @@ std::string faction_war_hawk_leader(const Kingdom& k, int target_kingdom_id) {
 
 // U2: causal narrative for a war instigated by a war-hawk faction
 std::string faction_war_narrative(const Kingdom& attacker, const Kingdom& defender) {
-    std::string leader = "主战派";
+    std::string leader = attacker.ruler.name.empty() ? "主战派" : attacker.ruler.name;
     if (attacker.has_flag("faction_war_hawks")) {
         std::string l = faction_war_hawk_leader(attacker, defender.id);
         if (!l.empty()) leader = l;

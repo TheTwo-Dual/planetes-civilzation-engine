@@ -25,6 +25,8 @@ struct WarLeader {
     int person_id = -1;
     std::string name;
     bool private_grudge = false;
+    double utility = 0.0;
+    std::string motive;  // "ambition" / "revenge"
 };
 
 // 创建或刷新国王对应的人物记录。返回 PersonID；名称为空时返回 -1。
@@ -48,8 +50,15 @@ void advance_kingdom_age(GameContext& ctx, Kingdom& k, int turn);
 // 选择对敌国作战的统帅：notable_people 中 martial 最高的存活者。
 WarLeader choose_warlord(GameContext& ctx, Kingdom& k, int enemy_id, int turn);
 
+// 在 notable_people 中寻找最想对 target 开战、且具备军队/高官职影响力的人。
+// 没有达到战争效用阈值的人时返回 person_id = -1。
+WarLeader find_war_instigator(GameContext& ctx, Kingdom& aggressor,
+                              const Kingdom& target, int turn);
+
 // 宣战时为双方写入统帅与私仇标记，返回侵略方统帅。
-WarLeader prepare_war(GameContext& ctx, Kingdom& aggressor, Kingdom& target, int turn);
+// preferred_person_id >= 0 时优先让该人物担任统帅（用于主战者主导的宣战）。
+WarLeader prepare_war(GameContext& ctx, Kingdom& aggressor, Kingdom& target,
+                      int turn, int preferred_person_id = -1);
 
 // 标准宣战文案：在 [将军] 的煽动下，[国王] 下令对 [敌国] 宣战。
 std::string war_declaration_text(const Kingdom& aggressor, const Kingdom& target,

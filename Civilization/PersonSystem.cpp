@@ -285,6 +285,66 @@ void advance_kingdom_age(GameContext& ctx, Kingdom& k, int turn) {
     sync_kingdom_persons(ctx, k, turn);
 }
 
+static double person_hatred_toward(const Person& person, const Kingdom& k, int target_id) {
+    double relation = 0.0;
+    auto it = person.kingdom_relations.find(target_id);
+    if (it != person.kingdom_relations.end()) relation = it->second;
+    if (person.id == k.ruler.person_id) {
+        for (const MemoryEvent& m : k.ruler.memories) {
+            if (m.target_kingdom_id == target_id) relation += m.emotion;
+        }
+    }
+    for (const Commander& c : k.military.commanders) {
+        if (c.person_id != person.id) continue;
+        for (const MemoryEvent& m : c.memories) {
+            if (m.target_kingdom_id == target_id) relation += m.emotion;
+        }
+    }
+    return relation;
+}
+
+static bool has_war_influence(const Person& person, const Kingdom& k) {
+    if (person.id == k.ruler.person_id) return true;
+    if (person.martial > 60.0) return true;
+    for (const Commander& c : k.military.commanders) {
+        if (c.person_id == person.id && c.active) return true;
+    }
+    return false;
+}
+
+static WarLeader make_war_leader_for_person(GameContext& ctx, Kingdom& k,
+                                            Person& person, int enemy_id,
+                                            int turn) {
+    const double relation = person_hatred_toward(person, k, enemy_id);
+    person.kingdom_relations[enemy_id] = relation;
+    person.last_idle_turn = turn;
+
+    int cmd_index = -1;
+    for (size_t i = 0; i < k.military.commanders.size(); ++i) {
+        if (k.military.commanders[i].person_id == person.id) {
+            cmd_index = static_cast<int>(i);
+            break;
+        }
+    }
+    if (cmd_index < 0) {
+        Commander cmd(person.name, derive_aggression(person), derive_caution(person));
+        cmd.person_id = person.id;
+        cmd.birth_turn = turn;
+        k.military.commanders.push_back(cmd);
+        cmd_index = static_cast<int>(k.military.commanders.size()) - 1;
+    }
+    k.active_cmd_index = cmd_index;
+
+    WarLeader leader;
+    leader.person_id = person.id;
+    leader.name = person.name;
+    leader.private_grudge = relation < -30.0;
+    leader.motive = leader.private_grudge ? "revenge" : "ambition";
+    leader.utility = leader.private_grudge ? 1.0 : 0.5;
+    (void)ctx;
+    return leader;
+}
+
 WarLeader choose_warlord(GameContext& ctx, Kingdom& k, int enemy_id, int turn) {
     refresh_notable_people(ctx, k);
 
@@ -305,48 +365,51 @@ WarLeader choose_warlord(GameContext& ctx, Kingdom& k, int enemy_id, int turn) {
         fallback.name = k.ruler.name;
         return fallback;
     }
-
-    double relation = 0.0;
-    if (person->id == k.ruler.person_id) {
-        for (const MemoryEvent& m : k.ruler.memories) {
-            if (m.target_kingdom_id == enemy_id) relation += m.emotion;
-        }
-    }
-    for (const Commander& c : k.military.commanders) {
-        if (c.person_id != person->id) continue;
-        for (const MemoryEvent& m : c.memories) {
-            if (m.target_kingdom_id == enemy_id) relation += m.emotion;
-        }
-    }
-    person->kingdom_relations[enemy_id] = relation;
-    person->last_idle_turn = turn;
-
-    int cmd_index = -1;
-    for (size_t i = 0; i < k.military.commanders.size(); ++i) {
-        if (k.military.commanders[i].person_id == person->id) {
-            cmd_index = static_cast<int>(i);
-            break;
-        }
-    }
-    if (cmd_index < 0) {
-        Commander cmd(person->name, derive_aggression(*person),
-                      derive_caution(*person));
-        cmd.person_id = person->id;
-        cmd.birth_turn = turn;
-        k.military.commanders.push_back(cmd);
-        cmd_index = static_cast<int>(k.military.commanders.size()) - 1;
-    }
-    k.active_cmd_index = cmd_index;
-
-    WarLeader leader;
-    leader.person_id = person->id;
-    leader.name = person->name;
-    leader.private_grudge = relation < -30.0;
-    return leader;
+    return make_war_leader_for_person(ctx, k, *person, enemy_id, turn);
 }
 
-WarLeader prepare_war(GameContext& ctx, Kingdom& aggressor, Kingdom& target, int turn) {
-    WarLeader leader = choose_warlord(ctx, aggressor, target.id, turn);
+WarLeader find_war_instigator(GameContext& ctx, Kingdom& aggressor,
+                              const Kingdom& target, int turn) {
+    refresh_notable_people(ctx, aggressor);
+    constexpr double kWarUtilityThreshold = 0.60;
+
+    WarLeader best;
+    for (const Person& p : aggressor.notable_people) {
+        if (!p.is_alive || !has_war_influence(p, aggressor)) continue;
+
+        const double power_pref = PersonDecision::preference_value(p, NeedType::POWER);
+        const double hatred = person_hatred_toward(p, aggressor, target.id);
+        double utility = std::max(0.0, power_pref - 1.0) * 0.6;
+        utility += p.martial / 200.0;
+        if (hatred < -30.0) {
+            utility += 0.5 + std::min(0.5, (-hatred - 30.0) / 70.0);
+        }
+        if (utility < kWarUtilityThreshold) continue;
+
+        if (best.person_id < 0 || utility > best.utility + 1e-9 ||
+            (std::abs(utility - best.utility) < 1e-9 && p.id < best.person_id)) {
+            best.person_id = p.id;
+            best.name = p.name;
+            best.private_grudge = hatred < -30.0;
+            best.motive = best.private_grudge ? "revenge" : "ambition";
+            best.utility = utility;
+        }
+    }
+    (void)turn;
+    return best;
+}
+
+WarLeader prepare_war(GameContext& ctx, Kingdom& aggressor, Kingdom& target,
+                      int turn, int preferred_person_id) {
+    WarLeader leader;
+    if (preferred_person_id >= 0) {
+        Person* preferred = ctx.find_person(preferred_person_id);
+        if (preferred != nullptr && preferred->is_alive &&
+            preferred->kingdom_id == aggressor.id) {
+            leader = make_war_leader_for_person(ctx, aggressor, *preferred, target.id, turn);
+        }
+    }
+    if (leader.person_id < 0) leader = choose_warlord(ctx, aggressor, target.id, turn);
     WarLeader defender = choose_warlord(ctx, target, aggressor.id, turn);
 
     if (aggressor.id >= 0 && target.id >= 0 &&
@@ -361,6 +424,11 @@ WarLeader prepare_war(GameContext& ctx, Kingdom& aggressor, Kingdom& target, int
         backward.commander_person_id = defender.person_id;
         backward.private_grudge = defender.private_grudge;
     }
+
+    if (leader.person_id >= 0) {
+        append_life_event(ctx, leader.person_id,
+                          "主导了对 " + target.name + " 的战争。");
+    }
     return leader;
 }
 
@@ -369,6 +437,26 @@ std::string war_declaration_text(const Kingdom& aggressor, const Kingdom& target
     std::string general = leader.name;
     if (general.empty()) general = aggressor.ruler.name.empty() ? "无名将领" : aggressor.ruler.name;
     std::string king = aggressor.ruler.name.empty() ? "国王" : aggressor.ruler.name;
+    const bool leader_is_king = leader.person_id >= 0 &&
+                                leader.person_id == aggressor.ruler.person_id;
+    if (leader.motive == "revenge") {
+        if (leader_is_king) {
+            return "国王 " + general + " 以报复多年前的边境血仇为由，下令向 " +
+                   target.name + " 宣战。";
+        }
+        return "在统帅 " + general + " 的极力煽动下，" + king +
+               " 勉强同意向 " + target.name +
+               " 宣战，以报复多年前的边境血仇。";
+    }
+    if (leader.motive == "ambition") {
+        if (leader_is_king) {
+            return "国王 " + general + " 在鹰派将领的簇拥下，下令向 " +
+                   target.name + " 宣战，以扩张军功与权势。";
+        }
+        return "在统帅 " + general + " 的极力煽动下，" + king +
+               " 勉强同意向 " + target.name +
+               " 宣战，以扩张军功与权势。";
+    }
     return "在 " + general + " 的煽动下，" + king + " 下令对 " + target.name + " 宣战！";
 }
 
@@ -391,6 +479,7 @@ void compute_pressure_inertia(const Person& person, const Kingdom& k,
     if (at_war && disadvantage) pressure += 2.0;
     if (k.politics.tax_rate > 0.3) pressure += 2.0;
     if (power_pref > 1.5) pressure += 1.5;
+    pressure += person.defeat_pressure;
     pressure += (1.0 - wealth / 100.0) * wealth_pref;
     pressure += (1.0 - power / 100.0) * power_pref;
     pressure += (1.0 - security / 100.0) * security_pref;
@@ -434,6 +523,9 @@ int find_rebel_candidate(GameContext& ctx, Kingdom& k) {
     double best_pressure = -1.0;
     for (const Person& p : k.notable_people) {
         if (!p.is_alive || p.id == k.ruler.person_id) continue;
+        // 战时富商更倾向于断供而不是武装叛乱。
+        if (p.merchant_supply_cut &&
+            PersonDecision::preference_value(p, NeedType::WEALTH) > 1.5) continue;
         double pressure = 0.0;
         double inertia = 0.0;
         compute_pressure_inertia(p, k, pressure, inertia);

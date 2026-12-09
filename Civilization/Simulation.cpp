@@ -549,7 +549,7 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
                         k.war.total_wars++;
                         enemy.war.total_wars++;
                         PersonSystem::WarLeader war_leader =
-                            PersonSystem::prepare_war(ctx, k, enemy, turn);
+                            PersonSystem::prepare_war(ctx, k, enemy, turn, c.person_id);
                         std::ostringstream rev_oss;
                         rev_oss << PersonSystem::war_declaration_text(k, enemy, war_leader);
                         EventRecord rev_ev(turn, format_time(turn), EventType::WAR, k.id, rev_oss.str(), true);

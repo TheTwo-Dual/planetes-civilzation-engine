@@ -35,6 +35,7 @@
 #include "SystemCalc.h"
 #include "PoliticsSystem.h"
 #include "PersonSystem.h"
+#include "PersonDecisionSystem.h"
 #include "RoadSystem.h"
 #include "contracts/ContractAdapters.h"
 #include "war/AttackCalc.h"
@@ -95,6 +96,9 @@ static bool kingdom_has_wonder(const Kingdom& k) {
 
 
 void apply_surrender(GameContext& ctx, Kingdom& loser, Kingdom& winner, int turn) {
+    // 战争状态即将被清空，先保留战败方统帅供微观结算。
+    const int defeated_commander_id =
+        ctx.warStateMatrix[loser.id][winner.id].commander_person_id;
     // 立即结束战争并完成割地/赔款，避免双方在回合剩余阶段继续按“交战”处理。
     ctx.warMatrix[loser.id][winner.id] = 0;
     ctx.warMatrix[winner.id][loser.id] = 0;
@@ -128,6 +132,27 @@ void apply_surrender(GameContext& ctx, Kingdom& loser, Kingdom& winner, int turn
     loser.economy.gold -= transfer_gold;
     winner.economy.gold += transfer_gold;
     loser.politics.stability = std::min(MAX_STABILITY, loser.politics.stability + 15.0);
+
+    Person* defeated = ctx.find_person(defeated_commander_id);
+    if (defeated != nullptr && defeated->is_alive) {
+        defeated->satisfaction[NeedType::POWER] =
+            std::max(0.0, defeated->satisfaction[NeedType::POWER] - 20.0);
+        defeated->satisfaction[NeedType::WEALTH] =
+            std::max(0.0, defeated->satisfaction[NeedType::WEALTH] - 15.0);
+        defeated->martial = std::max(0.0, defeated->martial - 3.0);
+        PersonSystem::append_life_event(
+            ctx, defeated->id,
+            "在 " + loser.name + " 战败割地中声望暴跌。");
+    }
+    for (Person& p : ctx.persons) {
+        if (!p.is_alive || p.kingdom_id != loser.id || p.id == defeated_commander_id) continue;
+        const double power_pref = p.preference[NeedType::POWER];
+        if (power_pref > 1.5) {
+            p.defeat_pressure += 3.0;
+            PersonSystem::append_life_event(
+                ctx, p.id, "看到国家战败割地，觉得有机可乘，野心滋长。");
+        }
+    }
 
     std::ostringstream oss;
     oss << loser.name << " 向 " << winner.name << " 投降！割让 " << tiles_to_lose
@@ -227,6 +252,27 @@ static const char* religion_display_name(ReligionType t) {
         case ReligionType::HUMANIST: return "人文主义";
         default: return "泛灵论";
     }
+}
+
+static void append_court_war_report(GameContext& ctx, const Kingdom& k, int turn) {
+    const Person* merchant = nullptr;
+    double best_pref = 1.5;
+    for (const Person& p : ctx.persons) {
+        if (!p.is_alive || p.kingdom_id != k.id) continue;
+        const double pref = PersonDecision::preference_value(p, NeedType::WEALTH);
+        if (pref > best_pref) {
+            best_pref = pref;
+            merchant = &p;
+        }
+    }
+    if (merchant == nullptr) return;
+
+    const std::string text = "随着前线战事焦灼，以 " + merchant->name +
+        " 为首的财阀对国库枯竭深感忧虑，国内暗流涌动。";
+    EventRecord event(turn, format_time(turn), EventType::POLITICAL,
+                      k.id, text, false);
+    ctx.globalEventLog.push_back(event);
+    std::cout << "[" << turn << "] " << text << std::endl;
 }
 
 void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldData& world, int turn) {
@@ -595,6 +641,18 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                                 std::cout << "[" << turn << "] " << cmd.name + "因战功卓著，被尊称为常胜将军！" << std::endl;
                             }
                         }
+
+                        Person* victor = ctx.find_person(atk_ws.commander_person_id);
+                        if (victor != nullptr && victor->is_alive) {
+                            victor->satisfaction[NeedType::POWER] =
+                                std::min(100.0, victor->satisfaction[NeedType::POWER] + 15.0);
+                            victor->satisfaction[NeedType::WEALTH] =
+                                std::min(100.0, victor->satisfaction[NeedType::WEALTH] + 10.0);
+                            victor->martial = std::min(100.0, victor->martial + 2.0);
+                            PersonSystem::append_life_event(
+                                ctx, victor->id,
+                                "率军攻占 " + captured_settlement + "，军功与财富大增。");
+                        }
                     }
 
                     // U2: 边境地块被攻占（非城池）产生 -2 持续摩擦仇恨
@@ -725,7 +783,44 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
         attacker.war.timer++;
         defender.war.timer++;
     }
+
+    if (turn % 5 == 0) {
+        for (const auto& wp : war_pairs) {
+            if (!war.is_at_war(wp.first, wp.second)) continue;
+            append_court_war_report(ctx, kingdoms[wp.first], turn);
+            append_court_war_report(ctx, kingdoms[wp.second], turn);
+        }
+    }
 }
+static bool join_war_with_person(GameContext& ctx, Kingdom& ally, Kingdom& target,
+                                 int turn, int related_kingdom_id) {
+    PersonSystem::WarLeader instigator =
+        PersonSystem::find_war_instigator(ctx, ally, target, turn);
+    if (instigator.person_id < 0) return false;
+
+    ctx.warMatrix[ally.id][target.id] = 1;
+    ctx.warMatrix[target.id][ally.id] = 1;
+    ctx.warStateMatrix[ally.id][target.id].start_turn = turn;
+    ctx.warStateMatrix[target.id][ally.id].start_turn = turn;
+    ctx.warStateMatrix[ally.id][target.id].exhaustion = 0.0;
+    ctx.warStateMatrix[target.id][ally.id].exhaustion = 0.0;
+    ctx.warStateMatrix[ally.id][target.id].offered_peace = false;
+    ctx.warStateMatrix[target.id][ally.id].offered_peace = false;
+    ally.war.timer = 0;
+    target.war.timer = 0;
+
+    PersonSystem::WarLeader leader = PersonSystem::prepare_war(
+        ctx, ally, target, turn, instigator.person_id);
+    std::string text = PersonSystem::war_declaration_text(ally, target, leader);
+    EventRecord event(turn, format_time(turn), EventType::WAR, ally.id, text, true);
+    event.involved_kingdom_ids = {ally.id, target.id};
+    if (related_kingdom_id >= 0) event.involved_kingdom_ids.push_back(related_kingdom_id);
+    ctx.globalEventLog.push_back(event);
+    std::cout << "[" << turn << "] " << text << std::endl;
+    return true;
+}
+
+
 void ally_join_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn) {
     if (!FeatureToggle::ALLIANCES) return;
     size_t n = kingdoms.size();
@@ -736,61 +831,39 @@ void ally_join_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn) 
     std::vector<std::pair<int,int>> war_pairs;
     for (size_t i = 0; i < n; ++i) {
         for (size_t j = i + 1; j < n; ++j) {
-            if (war.is_at_war(static_cast<int>(i), static_cast<int>(j))) war_pairs.push_back({static_cast<int>(i), static_cast<int>(j)});
+            if (war.is_at_war(static_cast<int>(i), static_cast<int>(j))) {
+                war_pairs.push_back({static_cast<int>(i), static_cast<int>(j)});
+            }
         }
     }
 
     for (auto& wp : war_pairs) {
         int attacker_id = wp.first;
         int defender_id = wp.second;
-                for (int ally_id : kingdoms[defender_id].diplomacy.allies) {
+
+        for (int ally_id : kingdoms[defender_id].diplomacy.allies) {
             if (ally_id == attacker_id || ally_id == defender_id) continue;
             if (!kingdoms[ally_id].alive) continue;
-            if (!war.is_at_war(ally_id, attacker_id)) {
-                std::uniform_real_distribution<double> prob(0.0, 1.0);
-                bool attacker_diff_ideology = (kingdoms[attacker_id].politics.religion_type != kingdoms[defender_id].politics.religion_type);
-                bool ally_same_ideology = (kingdoms[ally_id].politics.religion_type == kingdoms[defender_id].politics.religion_type) &&
-                                          (kingdoms[ally_id].politics.religion_type == ReligionType::MONOTHEIST ||
-                                           kingdoms[ally_id].politics.religion_type == ReligionType::HUMANIST);
-                if (attacker_diff_ideology && ally_same_ideology) {
-                    double bonus_prob = kingdom_has_wonder(kingdoms[defender_id]) ? 1.0 : Balance::IDEOLOGY_ALLY_WAR_BONUS_PROB;
-                    if (prob(ctx.global_rng) < bonus_prob) {
-                        ctx.warMatrix[ally_id][attacker_id] = 1;
-                        ctx.warMatrix[attacker_id][ally_id] = 1;
-                        kingdoms[ally_id].war.timer = 0;
-                        kingdoms[attacker_id].war.timer = 0;
-                        PersonSystem::WarLeader war_leader =
-                            PersonSystem::prepare_war(ctx, kingdoms[ally_id], kingdoms[attacker_id], turn);
-                        std::ostringstream oss;
-                        oss << PersonSystem::war_declaration_text(kingdoms[ally_id], kingdoms[attacker_id], war_leader);
-                        EventRecord event(turn, format_time(turn),
-                                          EventType::WAR, ally_id, oss.str(), true);
-                        event.involved_kingdom_ids.clear();
-                        event.involved_kingdom_ids.push_back(ally_id);
-                        event.involved_kingdom_ids.push_back(attacker_id);
-                        event.involved_kingdom_ids.push_back(defender_id);
-                        ctx.globalEventLog.push_back(event);
-                        std::cout << "[" << turn << "] " << oss.str() << std::endl;
-                    }
-                } else {
-                    if (prob(ctx.global_rng) < kBalanceDefinitions.at(BalanceKey::ALLY_JOIN_WAR_PROB)) {
-                        ctx.warMatrix[ally_id][attacker_id] = 1;
-                        ctx.warMatrix[attacker_id][ally_id] = 1;
-                        kingdoms[ally_id].war.timer = 0;
-                        kingdoms[attacker_id].war.timer = 0;
-                        PersonSystem::WarLeader war_leader =
-                            PersonSystem::prepare_war(ctx, kingdoms[ally_id], kingdoms[attacker_id], turn);
-                        std::ostringstream oss;
-                        oss << PersonSystem::war_declaration_text(kingdoms[ally_id], kingdoms[attacker_id], war_leader);
-                        EventRecord event(turn, format_time(turn),
-                                          EventType::WAR, ally_id, oss.str(), true);
-                        event.involved_kingdom_ids.clear();
-                        event.involved_kingdom_ids.push_back(ally_id);
-                        event.involved_kingdom_ids.push_back(attacker_id);
-                        event.involved_kingdom_ids.push_back(defender_id);
-                        ctx.globalEventLog.push_back(event);
-                        std::cout << "[" << turn << "] " << oss.str() << std::endl;
-                    }
+            if (war.is_at_war(ally_id, attacker_id)) continue;
+
+            std::uniform_real_distribution<double> prob(0.0, 1.0);
+            bool attacker_diff_ideology = (kingdoms[attacker_id].politics.religion_type !=
+                                           kingdoms[defender_id].politics.religion_type);
+            bool ally_same_ideology = (kingdoms[ally_id].politics.religion_type ==
+                                       kingdoms[defender_id].politics.religion_type) &&
+                                      (kingdoms[ally_id].politics.religion_type == ReligionType::MONOTHEIST ||
+                                       kingdoms[ally_id].politics.religion_type == ReligionType::HUMANIST);
+            if (attacker_diff_ideology && ally_same_ideology) {
+                double bonus_prob = kingdom_has_wonder(kingdoms[defender_id])
+                    ? 1.0 : Balance::IDEOLOGY_ALLY_WAR_BONUS_PROB;
+                if (prob(ctx.global_rng) < bonus_prob) {
+                    join_war_with_person(ctx, kingdoms[ally_id], kingdoms[attacker_id],
+                                         turn, defender_id);
+                }
+            } else {
+                if (prob(ctx.global_rng) < kBalanceDefinitions.at(BalanceKey::ALLY_JOIN_WAR_PROB)) {
+                    join_war_with_person(ctx, kingdoms[ally_id], kingdoms[attacker_id],
+                                         turn, defender_id);
                 }
             }
         }
@@ -798,27 +871,17 @@ void ally_join_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn) 
         for (int ally_id : kingdoms[attacker_id].diplomacy.allies) {
             if (ally_id == attacker_id || ally_id == defender_id) continue;
             if (!kingdoms[ally_id].alive) continue;
-            if (!war.is_at_war(ally_id, defender_id)) {
-                std::uniform_real_distribution<double> prob(0.0, 1.0);
-                if (prob(ctx.global_rng) < kBalanceDefinitions.at(BalanceKey::ALLY_JOIN_WAR_PROB)) {
-                    ctx.warMatrix[ally_id][defender_id] = 1;
-                    ctx.warMatrix[defender_id][ally_id] = 1;
-                    kingdoms[ally_id].war.timer = 0;
-                    kingdoms[defender_id].war.timer = 0;
-                    PersonSystem::WarLeader war_leader =
-                        PersonSystem::prepare_war(ctx, kingdoms[ally_id], kingdoms[defender_id], turn);
-                    std::ostringstream oss;
-                    oss << PersonSystem::war_declaration_text(kingdoms[ally_id], kingdoms[defender_id], war_leader);
-                    EventRecord event(turn, format_time(turn),
-                                      EventType::WAR, ally_id, oss.str(), true);
-                    event.involved_kingdom_ids = {ally_id, attacker_id, defender_id};
-                    ctx.globalEventLog.push_back(event);
-                    std::cout << "[" << turn << "] " << oss.str() << std::endl;
-                }
+            if (war.is_at_war(ally_id, defender_id)) continue;
+
+            std::uniform_real_distribution<double> prob(0.0, 1.0);
+            if (prob(ctx.global_rng) < kBalanceDefinitions.at(BalanceKey::ALLY_JOIN_WAR_PROB)) {
+                join_war_with_person(ctx, kingdoms[ally_id], kingdoms[defender_id],
+                                     turn, attacker_id);
             }
         }
     }
 }
+
 void check_world_war(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn) {
     size_t n = kingdoms.size();
     if (n < WORLD_WAR_MIN_PARTICIPANTS) return;
