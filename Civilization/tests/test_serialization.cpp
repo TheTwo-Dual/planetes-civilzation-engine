@@ -411,3 +411,63 @@ TEST_CASE(serialize_person_registry_roundtrip) {
     CHECK_EQ(restored[1].kingdom_id, 2);
     CHECK(reader.eof());
 }
+
+TEST_CASE(serialize_artifact_roundtrip) {
+    Artifact source;
+    source.id = 7;
+    source.name = "嗜血之剑";
+    source.type = "Weapon";
+    source.current_owner_id = 3;
+    source.creator_id = 2;
+    source.lore_events = {"第 20 年，由 威廉明娜 打造。",
+                          "第 35 年，此剑沾染了敌将 汤姆 的鲜血。"};
+
+    MemorySnapshotWriter writer;
+    ArtifactSerializer out(source);
+    CHECK_EQ(out.schema_version(), kSnapshotSchemaVersion);
+    out.serialize_into(writer);
+
+    Artifact restored;
+    MemorySnapshotReader reader(writer.bytes());
+    ArtifactSerializer in(restored);
+    in.deserialize_from(reader);
+
+    CHECK_EQ(restored.id, source.id);
+    CHECK(restored.name == source.name);
+    CHECK(restored.type == source.type);
+    CHECK_EQ(restored.current_owner_id, source.current_owner_id);
+    CHECK_EQ(restored.creator_id, source.creator_id);
+    CHECK_EQ(restored.lore_events.size(), source.lore_events.size());
+    for (size_t i = 0; i < source.lore_events.size(); ++i)
+        CHECK(restored.lore_events[i] == source.lore_events[i]);
+    CHECK(reader.eof());
+}
+
+TEST_CASE(serialize_artifact_registry_roundtrip) {
+    std::vector<Artifact> source(2);
+    source[0].id = 0;
+    source[0].name = "旧王冠";
+    source[0].type = "Crown";
+    source[1].id = 1;
+    source[1].name = "嗜血之剑";
+    source[1].type = "Weapon";
+    source[1].current_owner_id = 9;
+    source[1].lore_events.push_back("第 50 年，王冠易主。");
+
+    MemorySnapshotWriter writer;
+    ArtifactRegistrySerializer out(source);
+    out.serialize_into(writer);
+
+    std::vector<Artifact> restored;
+    MemorySnapshotReader reader(writer.bytes());
+    ArtifactRegistrySerializer in(restored);
+    in.deserialize_from(reader);
+
+    CHECK_EQ(restored.size(), static_cast<size_t>(2));
+    CHECK_EQ(restored[0].id, 0);
+    CHECK(restored[0].name == "旧王冠");
+    CHECK(restored[0].type == "Crown");
+    CHECK_EQ(restored[1].current_owner_id, 9);
+    CHECK_EQ(restored[1].lore_events.size(), static_cast<size_t>(1));
+    CHECK(reader.eof());
+}

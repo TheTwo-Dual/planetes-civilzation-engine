@@ -656,7 +656,8 @@ void append_world_stability_assessment(GameContext& ctx, const std::vector<Kingd
     out.close();
 }
 
-void write_legends_file(const std::vector<Kingdom>& kingdoms, const std::string& dir) {
+void write_legends_file(GameContext& ctx, const std::vector<Kingdom>& kingdoms,
+                        const std::string& dir) {
     std::ofstream out(dir + "/legends.txt");
     if (!out) {
         std::cerr << "cannot create legends.txt" << std::endl;
@@ -794,6 +795,55 @@ void write_legends_file(const std::vector<Kingdom>& kingdoms, const std::string&
             }
             out << "\n";
         }
+    }
+
+    std::vector<const Artifact*> artifacts;
+    artifacts.reserve(ctx.artifacts.size());
+    for (const Artifact& artifact : ctx.artifacts) artifacts.push_back(&artifact);
+    std::sort(artifacts.begin(), artifacts.end(),
+              [](const Artifact* a, const Artifact* b) { return a->id < b->id; });
+
+    auto artifact_owner_name = [&](int person_id) -> std::string {
+        if (person_id < 0) return "无主";
+        const Person* owner = ctx.find_person(person_id);
+        return owner == nullptr || !owner->is_alive ? std::string("无主") : owner->name;
+    };
+    auto artifact_person_name = [&](int person_id) -> std::string {
+        const Person* person = ctx.find_person(person_id);
+        return person == nullptr ? std::string("未知") : person->name;
+    };
+    auto artifact_type_name = [](const std::string& type) -> std::string {
+        if (type == "Weapon") return "武器";
+        if (type == "Crown") return "王冠";
+        if (type == "Armor") return "护甲";
+        return type;
+    };
+
+    out << "\n========================================\n";
+    out << "【文物列传】\n";
+    out << "========================================\n";
+    for (const Artifact* artifact : artifacts) {
+        out << "=== 文物: " << artifact->name << " (" << artifact_type_name(artifact->type)
+            << ") ===\n";
+        out << "初代主人: " << artifact_person_name(artifact->creator_id) << "\n";
+        out << "当前持有者: " << artifact_owner_name(artifact->current_owner_id) << "\n";
+        out << "生平:\n";
+        if (artifact->lore_events.empty()) {
+            out << "  - （无记载）\n";
+        } else {
+            for (const std::string& event : artifact->lore_events) {
+                std::string line = trim_period(event);
+                out << "  - " << line;
+                const bool terminal_exclaim =
+                    (line.size() >= 3 &&
+                     (line.compare(line.size() - 3, 3, "！") == 0 ||
+                      line.compare(line.size() - 3, 3, "？") == 0)) ||
+                    (!line.empty() && (line.back() == '!' || line.back() == '?'));
+                if (!terminal_exclaim) out << "。";
+                out << "\n";
+            }
+        }
+        out << "\n";
     }
     out.close();
 }

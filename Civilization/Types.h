@@ -124,6 +124,16 @@ struct Person {
     std::vector<std::string> life_events;               // 个人传记流水账
 };
 
+// 稀有物品：拥有独立的历史轨迹，会随人物死亡、政变与亡国而流转。
+struct Artifact {
+    int id = -1;
+    std::string name;            // 例如：“嗜血之剑”、“旧王冠”
+    std::string type;            // "Weapon", "Crown", "Armor"
+    int current_owner_id = -1;   // 当前持有者的 PersonID；-1 表示无主
+    int creator_id = -1;         // 锻造者/初代拥有者
+    std::vector<std::string> lore_events;  // 它的历史记录
+};
+
 struct Commander {
     std::string name;
     int person_id = -1;  // 指向 GameContext::persons

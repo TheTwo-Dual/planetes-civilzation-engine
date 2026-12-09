@@ -30,6 +30,7 @@
 #include "PersonSystem.h"
 #include "PersonDecisionSystem.h"
 #include "NarrativeSystem.h"
+#include "ArtifactSystem.h"
 #include "GlobalState.h"
 #include "TechData.h"
 #include "BuildingData.h"
@@ -504,6 +505,8 @@ void check_revolution(GameContext& ctx, Kingdom& k, int turn, bool forced) {
         k.ruler.history.back().reign_end_turn = turn;
     }
 
+    const int old_king_id = k.ruler.person_id;
+    const std::string old_king_name = k.ruler.name;
     PersonSystem::retire_ruler_person(ctx, k, turn, k.ruler.name + " 被推翻。");
 
     std::array<double,5> old_personality = {{
@@ -526,6 +529,8 @@ void check_revolution(GameContext& ctx, Kingdom& k, int turn, bool forced) {
     KingRecord new_record(k.ruler.name, turn);
     k.ruler.history.push_back(new_record);
     PersonSystem::sync_kingdom_persons(ctx, k, turn);
+    ArtifactSystem::on_usurpation(ctx, old_king_id, k.ruler.person_id,
+                                  old_king_name, k.ruler.name, turn);
 
     k.politics.stability = 60.0;
     k.military.infantry *= 0.8;
@@ -568,6 +573,7 @@ void check_king_death(GameContext& ctx, Kingdom& k, int turn) {
 void apply_king_death(GameContext& ctx, Kingdom& k, int turn) {
     int old_age = k.ruler.age;
     std::string old_name = k.ruler.name;
+    const int old_king_id = k.ruler.person_id;
 
     std::vector<std::string> log_lines;
 
@@ -613,6 +619,8 @@ void apply_king_death(GameContext& ctx, Kingdom& k, int turn) {
         k.military.commanders.push_back(new_cmd);
     }
     PersonSystem::sync_kingdom_persons(ctx, k, turn);
+    ArtifactSystem::on_king_succession(ctx, old_king_id, k.ruler.person_id,
+                                      old_name, k.ruler.name, turn);
 
     std::ostringstream oss;
     oss << k.name << " 国王 " << old_name << "（" << old_age << "岁）驾崩，"
@@ -821,6 +829,7 @@ void check_extinction(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdo
     k.alive = false;
     k.death_turn = turn;
     PersonSystem::retire_kingdom_persons(ctx, k, turn, k.name + " 灭亡。");
+    ArtifactSystem::on_kingdom_destroyed(ctx, k, turn);
     // U2: if kingdom had deep hatred, generate rebel resistance at capital
     if (!k.territory.tiles.empty() && !k.territory.settlements.empty()) {
         int cap_idx = -1;

@@ -2,6 +2,7 @@
 
 #include "PersonDecisionSystem.h"
 #include "NarrativeSystem.h"
+#include "ArtifactSystem.h"
 
 #include <algorithm>
 #include <cmath>
@@ -612,6 +613,11 @@ bool promote_rebel(GameContext& ctx, Kingdom& mother, Kingdom& rebel, int person
     if (p == nullptr || !p->is_alive) return false;
 
     int generated_king = rebel.ruler.person_id;
+    const Person* generated_person = ctx.find_person(generated_king);
+    const std::string generated_name =
+        generated_person == nullptr ? std::string("新国旧王") : generated_person->name;
+    const int old_king_id = mother.ruler.person_id;
+    const std::string old_king_name = mother.ruler.name;
     if (generated_king >= 0 && generated_king != person_id) {
         ctx.remove_person(generated_king);
         // remove_person 会移动 vector 元素，重新取得权威指针。
@@ -650,6 +656,9 @@ bool promote_rebel(GameContext& ctx, Kingdom& mother, Kingdom& rebel, int person
     rebel.personality.industriousness = 0.5;
     rebel.personality.diplomacy = clamp01(PersonDecision::preference_value(*p, NeedType::SECURITY) / 2.0);
 
+    ArtifactSystem::on_rebel_usurpation(ctx, mother, old_king_id, generated_king,
+                                        p->id, old_king_name, generated_name,
+                                        p->name, turn);
     refresh_notable_people(ctx, mother);
     refresh_notable_people(ctx, rebel);
     return true;

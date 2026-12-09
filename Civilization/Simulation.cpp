@@ -651,7 +651,7 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
     write_history_file(ctx.globalEventLog, output_dir);
     write_trade_file(ctx, output_dir);
     write_chronicle_file(ctx.globalEventLog, output_dir);
-    write_legends_file(kingdoms, output_dir);
+    write_legends_file(ctx, kingdoms, output_dir);
     {
         std::ofstream csv_out(output_dir + "/timeline.csv");
         for (const auto& line : csv_lines) csv_out << line << "\n";

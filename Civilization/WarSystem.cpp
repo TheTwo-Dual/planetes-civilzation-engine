@@ -37,6 +37,7 @@
 #include "PersonSystem.h"
 #include "PersonDecisionSystem.h"
 #include "NarrativeSystem.h"
+#include "ArtifactSystem.h"
 #include "RoadSystem.h"
 #include "contracts/ContractAdapters.h"
 #include "war/AttackCalc.h"
@@ -95,6 +96,36 @@ static bool kingdom_has_wonder(const Kingdom& k) {
 }
 
 
+
+static bool maybe_kill_enemy_commander(GameContext& ctx, Kingdom& winner, Kingdom& loser,
+                                        int winner_person_id, int loser_person_id,
+                                        int turn) {
+    if (winner_person_id < 0 || loser_person_id < 0 ||
+        winner_person_id == loser_person_id) return false;
+    Person* victim = ctx.find_person(loser_person_id);
+    if (victim == nullptr || !victim->is_alive ||
+        loser_person_id == loser.ruler.person_id) return false;
+
+    // 名将并非每战必死；只有胜方有斩杀机会时才消耗一次随机数。
+    std::uniform_real_distribution<double> death_roll(0.0, 1.0);
+    if (death_roll(ctx.global_rng) >= 0.10) return false;
+
+    for (Commander& commander : loser.military.commanders) {
+        if (commander.person_id != loser_person_id) continue;
+        commander.active = false;
+        commander.death_turn = turn;
+    }
+    ArtifactSystem::on_commander_killed(ctx, winner, loser, winner_person_id,
+                                        loser_person_id, turn);
+    PersonSystem::mark_person_dead(ctx, loser_person_id, turn, "战死沙场。");
+    if (loser.id >= 0 && winner.id >= 0 &&
+        static_cast<size_t>(loser.id) < ctx.warStateMatrix.size() &&
+        static_cast<size_t>(winner.id) < ctx.warStateMatrix[loser.id].size()) {
+        ctx.warStateMatrix[loser.id][winner.id].commander_person_id = -1;
+    }
+    PersonSystem::refresh_notable_people(ctx, loser);
+    return true;
+}
 
 void apply_surrender(GameContext& ctx, Kingdom& loser, Kingdom& winner, int turn) {
     // 战争状态即将被清空，先保留战败方统帅供微观结算。
@@ -747,6 +778,9 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                     defender.economy.gold = std::max(0.0, defender.economy.gold - 10.0);
                     attacker.economy.gold = std::max(0.0, attacker.economy.gold - 10.0);
                 }
+                maybe_kill_enemy_commander(ctx, attacker, defender,
+                                           atk_ws.commander_person_id,
+                                           def_ws.commander_person_id, turn);
             } else {
                 defender.won_battle_this_turn = true;
                 attacker.lost_battle_this_turn = true;
@@ -763,6 +797,9 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
 
                 attacker.economy.gold = std::max(0.0, attacker.economy.gold + cas.attacker_gold_delta);
                 defender.economy.gold = std::max(0.0, defender.economy.gold + cas.defender_gold_delta);
+                maybe_kill_enemy_commander(ctx, defender, attacker,
+                                           def_ws.commander_person_id,
+                                           atk_ws.commander_person_id, turn);
             }
 
             attacker.military.infantry = std::max(0.0, attacker.military.infantry);

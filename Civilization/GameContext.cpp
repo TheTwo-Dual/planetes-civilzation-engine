@@ -41,6 +41,32 @@ const Person* GameContext::find_person(int id) const {
     return nullptr;
 }
 
+int GameContext::add_artifact(Artifact artifact) {
+    if (artifact.id < 0) {
+        artifact.id = next_artifact_id++;
+    } else if (artifact.id >= next_artifact_id) {
+        next_artifact_id = artifact.id + 1;
+    }
+    artifacts.push_back(std::move(artifact));
+    return artifacts.back().id;
+}
+
+Artifact* GameContext::find_artifact(int id) {
+    if (id < 0) return nullptr;
+    for (Artifact& artifact : artifacts) {
+        if (artifact.id == id) return &artifact;
+    }
+    return nullptr;
+}
+
+const Artifact* GameContext::find_artifact(int id) const {
+    if (id < 0) return nullptr;
+    for (const Artifact& artifact : artifacts) {
+        if (artifact.id == id) return &artifact;
+    }
+    return nullptr;
+}
+
 void GameContext::init_maps(int width, int height) {
     ownerMap.assign(height, std::vector<int>(width, -1));
     controlMap.assign(height, std::vector<double>(width, 0.0));

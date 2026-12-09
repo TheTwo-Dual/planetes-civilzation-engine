@@ -27,6 +27,7 @@
 #include "WorldData.h"
 #include "KingdomFactory.h"
 #include "PersonSystem.h"
+#include "ArtifactSystem.h"
 #include "GlobalState.h"
 #include "TechData.h"
 #include "BuildingData.h"
@@ -235,6 +236,7 @@ int create_kingdom(GameContext& ctx, std::vector<Kingdom>& kingdoms, const World
     new_kingdom.ruler.history.push_back(record);
     add_initial_commander(ctx, new_kingdom);
     PersonSystem::seed_founding_people(ctx, new_kingdom, turn);
+    ArtifactSystem::seed_founding_artifacts(ctx, new_kingdom, turn);
 
     Settlement capital(capital_x, capital_y, NEW_SETTLEMENT_INITIAL_POP,
                        true, generate_settlement_name(ctx, true), 0.8, 0.5);

@@ -239,6 +239,30 @@ inline Person read_person(SnapshotReader& in) {
     return p;
 }
 
+inline void write_artifact(SnapshotWriter& out, const Artifact& artifact) {
+    out.write_i64(artifact.id);
+    out.write_string(artifact.name);
+    out.write_string(artifact.type);
+    out.write_i64(artifact.current_owner_id);
+    out.write_i64(artifact.creator_id);
+    out.write_u32(static_cast<uint32_t>(artifact.lore_events.size()));
+    for (const std::string& event : artifact.lore_events) out.write_string(event);
+}
+
+inline Artifact read_artifact(SnapshotReader& in) {
+    Artifact artifact;
+    artifact.id = static_cast<int>(in.read_i64());
+    artifact.name = in.read_string();
+    artifact.type = in.read_string();
+    artifact.current_owner_id = static_cast<int>(in.read_i64());
+    artifact.creator_id = static_cast<int>(in.read_i64());
+    artifact.lore_events.clear();
+    uint32_t event_count = in.read_u32();
+    for (uint32_t i = 0; i < event_count; ++i)
+        artifact.lore_events.push_back(in.read_string());
+    return artifact;
+}
+
 inline void write_settlement(SnapshotWriter& out, const Settlement& s) {
     out.write_i64(s.id);
     write_position(out, s.pos);
@@ -574,6 +598,47 @@ public:
 
 private:
     std::vector<Person>& state_;
+};
+
+class ArtifactSerializer : public ISerializable {
+public:
+    explicit ArtifactSerializer(Artifact& state) : state_(state) {}
+
+    uint32_t schema_version() const override { return kSnapshotSchemaVersion; }
+
+    void serialize_into(SnapshotWriter& out) const override {
+        snapshot_detail::write_artifact(out, state_);
+    }
+
+    void deserialize_from(SnapshotReader& in) override {
+        state_ = snapshot_detail::read_artifact(in);
+    }
+
+private:
+    Artifact& state_;
+};
+
+class ArtifactRegistrySerializer : public ISerializable {
+public:
+    explicit ArtifactRegistrySerializer(std::vector<Artifact>& state) : state_(state) {}
+
+    uint32_t schema_version() const override { return kSnapshotSchemaVersion; }
+
+    void serialize_into(SnapshotWriter& out) const override {
+        out.write_u32(static_cast<uint32_t>(state_.size()));
+        for (const Artifact& artifact : state_)
+            snapshot_detail::write_artifact(out, artifact);
+    }
+
+    void deserialize_from(SnapshotReader& in) override {
+        state_.clear();
+        uint32_t count = in.read_u32();
+        for (uint32_t i = 0; i < count; ++i)
+            state_.push_back(snapshot_detail::read_artifact(in));
+    }
+
+private:
+    std::vector<Artifact>& state_;
 };
 
 #endif // CIVILIZATION_STATESERIALIZERS_H
