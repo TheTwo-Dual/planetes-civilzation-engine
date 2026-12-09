@@ -9,6 +9,7 @@
 #include <string>
 
 #include "AIDecision.h"
+#include "NarrativeSystem.h"
 #include "Common.h"
 #include "contracts/ContractAdapters.h"
 
@@ -31,11 +32,11 @@ double king_memory_hatred(const Kingdom& king, int target_kingdom_id) {
 
 // U1: causal narrative for a revenge-driven declaration
 std::string revenge_war_narrative(const Kingdom& attacker, const Kingdom& defender) {
-    std::ostringstream oss;
-    oss << attacker.name << " 的国王 " << attacker.ruler.name
-        << " 无法忘记 " << defender.name << " 带来的屈辱，集结大军向 "
-        << defender.name << " 复仇！";
-    return oss.str();
+    return NarrativeTranslator::get_narrative(
+        "war.revenge_king",
+        {{"attacker", attacker.name},
+         {"king", attacker.ruler.name},
+         {"defender", defender.name}});
 }
 
 // U2: the active commander harboring the deepest hatred toward a target
@@ -61,10 +62,11 @@ std::string faction_war_narrative(const Kingdom& attacker, const Kingdom& defend
         std::string l = faction_war_hawk_leader(attacker, defender.id);
         if (!l.empty()) leader = l;
     }
-    std::ostringstream oss;
-    oss << "在 " << leader << " 的煽动下，" << attacker.name
-        << " 向 " << defender.name << " 开战！";
-    return oss.str();
+    return NarrativeTranslator::get_narrative(
+        "war.faction",
+        {{"leader", leader},
+         {"attacker", attacker.name},
+         {"defender", defender.name}});
 }
 
 Assessment assess(const GameContext& ctx, const Kingdom& k) {

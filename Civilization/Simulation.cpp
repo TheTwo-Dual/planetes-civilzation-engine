@@ -42,6 +42,7 @@
 #include "PoliticsSystem.h"
 #include "PersonSystem.h"
 #include "PersonDecisionSystem.h"
+#include "NarrativeSystem.h"
 #include "WarSystem.h"
 #include "DiplomacySystem.h"
 #include "EspionageSystem.h"
@@ -139,34 +140,29 @@ static void evaluate_kingdom_policies(GameContext& ctx, const std::vector<Kingdo
             if (names.size() >= 2) break;
         }
 
+        std::string names_text;
+        if (names.size() >= 2) {
+            names_text = names[0] + " 和 " + names[1];
+        } else if (!names.empty()) {
+            names_text = names[0];
+        }
+
         std::string narrative;
         if (new_policy == Policy::WAR_LORD) {
-            if (names.size() >= 2) {
-                narrative = "在 " + names[0] + " 和 " + names[1] +
-                            " 等鹰派的联合施压下，王国通过了军事化法案，文官被边缘化。";
-            } else if (!names.empty()) {
-                narrative = "在 " + names[0] +
-                            " 等鹰派的联合施压下，王国通过了军事化法案，文官被边缘化。";
-            } else {
-                narrative = "在朝中鹰派的联合施压下，王国通过了军事化法案，文官被边缘化。";
-            }
+            narrative = names.empty()
+                ? NarrativeTranslator::get_narrative("policy.war_lord_none")
+                : NarrativeTranslator::get_narrative(
+                      "policy.war_lord", {{"names", names_text}});
         } else if (new_policy == Policy::MERCHANT) {
-            if (!names.empty()) {
-                narrative = "以 " + names[0] +
-                            " 为首的财阀控制了议会，国家开始将重心全面转向贸易与金币。";
-            } else {
-                narrative = "财阀控制了议会，国家开始将重心全面转向贸易与金币。";
-            }
+            narrative = names.empty()
+                ? NarrativeTranslator::get_narrative("policy.merchant_none")
+                : NarrativeTranslator::get_narrative(
+                      "policy.merchant", {{"name", names[0]}});
         } else {
-            if (names.size() >= 2) {
-                narrative = "在 " + names[0] + " 和 " + names[1] +
-                            " 等文臣的推动下，王国颁布启蒙法令，教育与理性取代刀剑。";
-            } else if (!names.empty()) {
-                narrative = "在 " + names[0] +
-                            " 等文臣的推动下，王国颁布启蒙法令，教育与理性取代刀剑。";
-            } else {
-                narrative = "在朝中开明派的推动下，王国颁布启蒙法令，教育与理性取代刀剑。";
-            }
+            narrative = names.empty()
+                ? NarrativeTranslator::get_narrative("policy.enlightened_none")
+                : NarrativeTranslator::get_narrative(
+                      "policy.enlightened", {{"names", names_text}});
         }
 
         EventRecord event(turn, format_time(turn), EventType::POLITICAL,
@@ -583,12 +579,12 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
                     k.economy.gold = std::max(0.0, k.economy.gold - stolen);
                     k.military.infantry += stolen * 0.1;
                     if (stolen > 0.1) {
-                        std::ostringstream oss;
-                        oss << c.name << " 煽动主战派克扣国库，暗中扩充军备，战争阴云密布";
-                        EventRecord ev(turn, format_time(turn), EventType::POLITICAL, k.id, oss.str(), true);
+                        const std::string text = NarrativeTranslator::get_narrative(
+                            "war.warlord_embezzle", {{"name", c.name}});
+                        EventRecord ev(turn, format_time(turn), EventType::POLITICAL, k.id, text, true);
                         ev.involved_kingdom_ids = { k.id, deepest_target };
                         ctx.globalEventLog.push_back(ev);
-                        std::cout << "[" << turn << "] " << oss.str() << std::endl;
+                        std::cout << "[" << turn << "] " << text << std::endl;
                     }
                 }
             }

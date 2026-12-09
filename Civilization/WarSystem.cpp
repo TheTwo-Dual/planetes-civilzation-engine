@@ -36,6 +36,7 @@
 #include "PoliticsSystem.h"
 #include "PersonSystem.h"
 #include "PersonDecisionSystem.h"
+#include "NarrativeSystem.h"
 #include "RoadSystem.h"
 #include "contracts/ContractAdapters.h"
 #include "war/AttackCalc.h"
@@ -142,7 +143,8 @@ void apply_surrender(GameContext& ctx, Kingdom& loser, Kingdom& winner, int turn
         defeated->martial = std::max(0.0, defeated->martial - 3.0);
         PersonSystem::append_life_event(
             ctx, defeated->id,
-            "在 " + loser.name + " 战败割地中声望暴跌。");
+            NarrativeTranslator::get_narrative(
+                "war.defeat_life", {{"kingdom", loser.name}}));
     }
     for (Person& p : ctx.persons) {
         if (!p.is_alive || p.kingdom_id != loser.id || p.id == defeated_commander_id) continue;
@@ -150,13 +152,19 @@ void apply_surrender(GameContext& ctx, Kingdom& loser, Kingdom& winner, int turn
         if (power_pref > 1.5) {
             p.defeat_pressure += 3.0;
             PersonSystem::append_life_event(
-                ctx, p.id, "看到国家战败割地，觉得有机可乘，野心滋长。");
+                ctx, p.id,
+                NarrativeTranslator::get_narrative("war.defeat_opportunity"));
         }
     }
 
-    std::ostringstream oss;
-    oss << loser.name << " 向 " << winner.name << " 投降！割让 " << tiles_to_lose
-        << " 格领土，赔款 " << transfer_gold << " 金币。";
+    std::ostringstream tiles_ss;
+    tiles_ss << tiles_to_lose;
+    std::ostringstream gold_ss;
+    gold_ss << transfer_gold;
+    const std::string surrender_text = NarrativeTranslator::get_narrative(
+        "war.surrender",
+        {{"loser", loser.name}, {"winner", winner.name},
+         {"tiles", tiles_ss.str()}, {"gold", gold_ss.str()}});
     std::string penalty = apply_surrender_diplomatic_penalty(ctx, loser, winner, turn);
 
     // 投降已经生效；队列事件只携带两条日志，由回合末统一输出。
@@ -167,7 +175,7 @@ void apply_surrender(GameContext& ctx, Kingdom& loser, Kingdom& winner, int turn
     ev.value = tiles_to_lose;
     ev.turn = turn;
     ev.sub_type = 2;  // 2 = 状态已执行，仅打印投降日志
-    ev.extra_data = oss.str();
+    ev.extra_data = surrender_text;
     if (!penalty.empty()) {
         ev.extra_data += '\x1f';
         ev.extra_data += penalty;
@@ -267,8 +275,8 @@ static void append_court_war_report(GameContext& ctx, const Kingdom& k, int turn
     }
     if (merchant == nullptr) return;
 
-    const std::string text = "随着前线战事焦灼，以 " + merchant->name +
-        " 为首的财阀对国库枯竭深感忧虑，国内暗流涌动。";
+    const std::string text = NarrativeTranslator::get_narrative(
+        "war.court", {{"name", merchant->name}});
     EventRecord event(turn, format_time(turn), EventType::POLITICAL,
                       k.id, text, false);
     ctx.globalEventLog.push_back(event);
@@ -651,7 +659,9 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                             victor->martial = std::min(100.0, victor->martial + 2.0);
                             PersonSystem::append_life_event(
                                 ctx, victor->id,
-                                "率军攻占 " + captured_settlement + "，军功与财富大增。");
+                                NarrativeTranslator::get_narrative(
+                                    "war.victory_life",
+                                    {{"settlement", captured_settlement}}));
                         }
                     }
 

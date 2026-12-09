@@ -29,6 +29,7 @@
 #include "PoliticsSystem.h"
 #include "PersonSystem.h"
 #include "PersonDecisionSystem.h"
+#include "NarrativeSystem.h"
 #include "GlobalState.h"
 #include "TechData.h"
 #include "BuildingData.h"
@@ -401,8 +402,8 @@ void update_personality_dynamics(GameContext& ctx, Kingdom& k) {
         } else if (wartime_merchant && pressure > inertia) {
             if (!p->merchant_supply_cut) {
                 p->merchant_supply_cut = true;
-                std::string text = "以 " + p->name +
-                    " 为首的富商因战争税负与贸易中断，切断了王室财源，并暗中资助敌国主和派。";
+                std::string text = NarrativeTranslator::get_narrative(
+                    "war.merchant_cut", {{"name", p->name}});
                 PersonSystem::append_life_event(ctx, p->id, text);
                 EventRecord event(ctx.current_turn, format_time(ctx.current_turn),
                                   EventType::POLITICAL, k.id, text, false);
@@ -479,8 +480,9 @@ void handle_rebellion(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdo
                                         mother.politics.cohesion - kBalanceDefinitions.at(BalanceKey::COHESION_REBELLION_PENALTY));
 
     if (narrative.empty()) {
-        narrative = mother.name + " 的一位无名人物发动叛乱，建立了 " +
-                    rebel_kingdom.name + "！";
+        narrative = NarrativeTranslator::get_narrative(
+            "rebellion.unnamed",
+            {{"mother", mother.name}, {"rebel", rebel_kingdom.name}});
     }
     EventRecord event(turn, format_time(turn),
                       EventType::POLITICAL, mother.id, narrative, false,

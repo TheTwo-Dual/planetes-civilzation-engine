@@ -1,6 +1,7 @@
 #include "PersonSystem.h"
 
 #include "PersonDecisionSystem.h"
+#include "NarrativeSystem.h"
 
 #include <algorithm>
 #include <cmath>
@@ -441,23 +442,27 @@ std::string war_declaration_text(const Kingdom& aggressor, const Kingdom& target
                                 leader.person_id == aggressor.ruler.person_id;
     if (leader.motive == "revenge") {
         if (leader_is_king) {
-            return "国王 " + general + " 以报复多年前的边境血仇为由，下令向 " +
-                   target.name + " 宣战。";
+            return NarrativeTranslator::get_narrative(
+                "war.king_revenge",
+                {{"name", general}, {"enemy", target.name}});
         }
-        return "在统帅 " + general + " 的极力煽动下，" + king +
-               " 勉强同意向 " + target.name +
-               " 宣战，以报复多年前的边境血仇。";
+        return NarrativeTranslator::get_narrative(
+            "war.instigator_revenge",
+            {{"name", general}, {"king", king}, {"enemy", target.name}});
     }
     if (leader.motive == "ambition") {
         if (leader_is_king) {
-            return "国王 " + general + " 在鹰派将领的簇拥下，下令向 " +
-                   target.name + " 宣战，以扩张军功与权势。";
+            return NarrativeTranslator::get_narrative(
+                "war.king_ambition",
+                {{"name", general}, {"enemy", target.name}});
         }
-        return "在统帅 " + general + " 的极力煽动下，" + king +
-               " 勉强同意向 " + target.name +
-               " 宣战，以扩张军功与权势。";
+        return NarrativeTranslator::get_narrative(
+            "war.instigator_ambition",
+            {{"name", general}, {"king", king}, {"enemy", target.name}});
     }
-    return "在 " + general + " 的煽动下，" + king + " 下令对 " + target.name + " 宣战！";
+    return NarrativeTranslator::get_narrative(
+        "war.generic",
+        {{"name", general}, {"king", king}, {"enemy", target.name}});
 }
 
 void compute_pressure_inertia(const Person& person, const Kingdom& k,
@@ -770,13 +775,15 @@ void purge_rebel_family(GameContext& ctx, Kingdom& mother, int rebel_person_id, 
         if (relative->kingdom_id != mother.id) continue;
         if (relative_id == mother.ruler.person_id) continue;
         mark_person_dead(ctx, relative_id, turn,
-                         "因 " + rebel->name + " 叛乱被国王处决。");
+                         NarrativeTranslator::get_narrative(
+                             "rebellion.execution", {{"name", rebel->name}}));
         ++killed;
     }
 
     if (killed > 0) {
         rebel->life_events.push_back(
-            year_prefix(turn) + "起义时，留在国内的妻儿被国王残忍处决，立誓将血洗王都！");
+            year_prefix(turn) + NarrativeTranslator::get_narrative(
+                "rebellion.family_massacre"));
     }
     rebel->kingdom_relations[mother.id] = -100.0;
     refresh_notable_people(ctx, mother);

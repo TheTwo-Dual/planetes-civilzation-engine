@@ -1,5 +1,7 @@
 #include "PersonDecisionSystem.h"
 
+#include "NarrativeSystem.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -140,12 +142,12 @@ std::string rebellion_reason(const Person& person) {
         preference_value(person, NeedType::SECURITY);
 
     if (power_gap >= wealth_gap && power_gap >= security_gap) {
-        return "因受到国王猜忌（权力需求极度匮乏），愤而起兵。";
+        return NarrativeTranslator::get_narrative("rebellion.reason_power");
     }
     if (wealth_gap >= security_gap) {
-        return "因连年欠饷（财富需求极度匮乏），决定起兵造反。";
+        return NarrativeTranslator::get_narrative("rebellion.reason_wealth");
     }
-    return "因战乱与瘟疫交加（安全需求极度匮乏），铤而走险。";
+    return NarrativeTranslator::get_narrative("rebellion.reason_security");
 }
 
 
@@ -158,16 +160,17 @@ std::string rebellion_narrative(const Person& person) {
         preference_value(person, NeedType::POWER);
 
     if (wealth < 30.0 || wealth_gap >= power_gap) {
-        return person.name +
-               " 因连年遭受苛捐杂税，国库贪婪无度，愤而起兵反抗旧王！";
+        return NarrativeTranslator::get_narrative(
+            "rebellion.low_wealth", {{"name", person.name}});
     }
-    return person.name +
-           " 看着孱弱的国王，压抑不住内心的野心，在封地宣布独立！";
+    return NarrativeTranslator::get_narrative(
+        "rebellion.ambition", {{"name", person.name}});
 }
 
 std::string defect_reason(const Person& person, const Kingdom& target) {
     (void)person;
-    return "因对国王恨之入骨，且 " + target.name + " 富庶，决定叛逃。";
+    return NarrativeTranslator::get_narrative(
+        "rebellion.defect", {{"target", target.name}});
 }
 
 }  // namespace PersonDecision

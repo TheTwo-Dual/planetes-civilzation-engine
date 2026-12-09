@@ -11,6 +11,7 @@
 #include "DataRegistry.h"
 #include "Enums.h"
 #include "SystemCalc.h"
+#include "NarrativeSystem.h"
 #include "contracts/ContractAdapters.h"
 
 namespace {
@@ -112,7 +113,8 @@ bool attempt_espionage_mission(GameContext& ctx, Kingdom& source, Kingdom& targe
             ev.sub_type = 0;
             ctx.eventQueue.push(ev);
         }
-        oss << "疑似" << source.name << "国间谍在" << target.name << "国煽动叛乱";
+        oss << NarrativeTranslator::get_narrative(
+            "rebellion.espionage", {{"source", source.name}, {"target", target.name}});
     } else {
         target.population.food = std::max(0.0, target.population.food - 100.0);
         target.economy.gold = std::max(0.0, target.economy.gold - 50.0);
