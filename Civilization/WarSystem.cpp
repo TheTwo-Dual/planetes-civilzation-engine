@@ -412,6 +412,14 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
             // 统帅对敌国的私人仇恨 < -30：攻击力 +20%。
             in.attacker_attack_bonus = attacker.mods.attack_bonus +
                                        (atk_ws.private_grudge ? 0.2 : 0.0);
+            int atk_artifact_owner = atk_ws.commander_person_id;
+            if (atk_artifact_owner < 0 && !attacker.military.commanders.empty() &&
+                attacker.active_cmd_index >= 0 &&
+                attacker.active_cmd_index < static_cast<int>(attacker.military.commanders.size())) {
+                atk_artifact_owner = attacker.military.commanders[attacker.active_cmd_index].person_id;
+            }
+            in.attacker_artifact_bonus =
+                ArtifactSystem::martial_bonus_for_person(ctx, atk_artifact_owner) / 100.0;
             in.attacker_capital_x = atk_cap.x;
             in.attacker_capital_y = atk_cap.y;
             double atk_power = war::compute_attack_power(in);
@@ -466,6 +474,14 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
             }
             in.defender_military_mod = defender.mods.military_mod;
             in.defender_defense_bonus = defender.mods.defense_bonus;
+            int def_artifact_owner = def_ws.commander_person_id;
+            if (def_artifact_owner < 0 && !defender.military.commanders.empty() &&
+                defender.active_cmd_index >= 0 &&
+                defender.active_cmd_index < static_cast<int>(defender.military.commanders.size())) {
+                def_artifact_owner = defender.military.commanders[defender.active_cmd_index].person_id;
+            }
+            in.defender_artifact_bonus =
+                ArtifactSystem::martial_bonus_for_person(ctx, def_artifact_owner) / 100.0;
             in.defender_capital_x = def_cap.x;
             in.defender_capital_y = def_cap.y;
             double def_power = war::compute_defense_power(in);
@@ -502,6 +518,9 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                         captured_settlement = defender.territory.settlements[settlement_idx].name;
                         captured_capital = defender.territory.settlements[settlement_idx].is_capital;
                         captured_pop = defender.territory.settlements[settlement_idx].population;
+                        if (captured_capital) {
+                            ArtifactSystem::on_capital_captured(ctx, attacker, defender, turn);
+                        }
 
                         std::vector<BuildingType> captured_wonders;
                         for (BuildingType bt : defender.territory.settlements[settlement_idx].buildings) {
@@ -745,6 +764,9 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                     cin.attacker_army = attacker.military.army();
                     cin.defender_army = defender.military.army();
                     war::CasualtyResult cas = war::compute_casualties(cin, ctx.global_rng);
+                    ArtifactSystem::on_battle_blood(
+                        ctx, atk_artifact_owner,
+                        cas.defender_loss + cas.defender_percent_loss, turn);
 
                     defender.military.infantry = std::max(0.0, defender.military.infantry - cas.defender_loss - cas.defender_percent_loss);
                     attacker.military.infantry = std::max(0.0, attacker.military.infantry - cas.attacker_loss - cas.attacker_percent_loss);

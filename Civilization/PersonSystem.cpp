@@ -88,6 +88,11 @@ void mark_person_dead(GameContext& ctx, int person_id, int turn, const std::stri
     if (p->death_turn < 0) p->death_turn = turn;
     if (!reason.empty()) p->life_events.push_back(year_prefix(turn) + reason);
 
+    if (reason.find("处决") != std::string::npos ||
+        reason.find("极刑") != std::string::npos) {
+        ArtifactSystem::on_holder_executed(ctx, person_id, turn);
+    }
+
     // 父/母死亡会给存活子嗣留下动荡与仇恨：忠诚 -5，负面的王国关系继承 30%。
     std::vector<std::pair<int, double>> inherited;
     for (const auto& kv : p->kingdom_relations) {

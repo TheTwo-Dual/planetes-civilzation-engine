@@ -60,8 +60,8 @@ double compute_defense_power(const CombatInputs& in) {
     }
     def_power *= (1.0 + terrain_def_mod);
 
-    // 建筑防御加成
-    def_power *= (1.0 + in.defender_defense_bonus);
+    // 建筑与神兵防御加成
+    def_power *= (1.0 + in.defender_defense_bonus + in.defender_artifact_bonus);
 
     def_power = std::max(1.0, def_power);
     return def_power;

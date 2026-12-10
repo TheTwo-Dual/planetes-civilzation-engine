@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "ArtifactSystem.h"
 #include "Common.h"
 #include "contracts/BalanceTable.h"
 #include "Constants.h"
@@ -145,6 +146,7 @@ void apply_resonance_rebellion(GameContext& ctx, std::vector<Kingdom>& kingdoms,
     }
 
     PersonSystem::purge_rebel_family(ctx, mother_after, leader, turn);
+    ArtifactSystem::on_resonance_coup(ctx, mother_after, members, turn);
 
     const int transferred_pop = std::max(Balance::MIN_SETTLEMENT_POP, city_pop * 80 / 100);
     rebel.territory.settlements.front().population = transferred_pop;
@@ -357,6 +359,7 @@ void process_resonance(GameContext& ctx, std::vector<Kingdom>& kingdoms,
 
 std::string resonance_cause(const GameContext& ctx, const Kingdom& kingdom,
                             const std::vector<int>& members) {
+    if (ArtifactSystem::crown_is_lost(ctx, kingdom)) return "王冠丢失与合法性崩塌";
     double wealth = 0.0;
     double security = 0.0;
     double power = 0.0;

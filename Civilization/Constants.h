@@ -173,6 +173,17 @@ namespace Balance {
 	constexpr int    NETWORK_RESONANCE_MIN_MEMBERS = 3;
 	constexpr double NETWORK_RESONANCE_PRESSURE_THRESHOLD = 5.0;
 
+	// Z8: artifact physics and crown legitimacy.
+	constexpr double ARTIFACT_CROWN_INERTIA_BONUS = 6.0;
+	constexpr double ARTIFACT_CROWN_LOST_NOBLE_PRESSURE = 3.0;
+	constexpr double ARTIFACT_CROWN_LOST_SHOCK = 30.0;
+	constexpr double ARTIFACT_BLOODLUST_PER_BLOOD = 0.5;
+	constexpr double ARTIFACT_RAID_GAIN_PER_BLOOD = 0.5;
+	constexpr double ARTIFACT_RAID_MADNESS_THRESHOLD = 20.0;
+	constexpr double ARTIFACT_DESTRUCTION_CHANCE_EXTINCTION = 0.35;
+	constexpr double ARTIFACT_DESTRUCTION_CHANCE_EXECUTION = 0.50;
+	constexpr double ARTIFACT_DESTRUCTION_CHANCE_COUP = 0.35;
+
 	constexpr double KING_DEATH_AGE_BASE   = 50.0;
 	constexpr double KING_DEATH_AGE_PER_YEAR = 0.025;
 	constexpr double KING_DEATH_WAR_BONUS  = 0.05;	

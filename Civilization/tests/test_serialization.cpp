@@ -343,6 +343,8 @@ TEST_CASE(serialize_person_roundtrip) {
     source.adulthood_processed = true;
     source.settlement_id = 5;
     source.religion_type = ReligionType::MONOTHEIST;
+    source.pref_raid = 37.5;
+    source.crown_loss_pressure = 12.25;
 
     MemorySnapshotWriter writer;
     PersonSerializer out(source);
@@ -388,6 +390,8 @@ TEST_CASE(serialize_person_roundtrip) {
     CHECK_EQ(restored.settlement_id, 5);
     CHECK_EQ(static_cast<int>(restored.religion_type),
              static_cast<int>(ReligionType::MONOTHEIST));
+    CHECK(std::abs(restored.pref_raid - 37.5) < 1e-12);
+    CHECK(std::abs(restored.crown_loss_pressure - 12.25) < 1e-12);
     CHECK(reader.eof());
 }
 
@@ -424,6 +428,11 @@ TEST_CASE(serialize_artifact_roundtrip) {
     source.type = "Weapon";
     source.current_owner_id = 3;
     source.creator_id = 2;
+    source.kingdom_id = 4;
+    source.martial_bonus = 12.5;
+    source.legitimacy_bonus = 0.0;
+    source.blood_soaked = 9;
+    source.is_destroyed = false;
     source.lore_events = {"第 20 年，由 威廉明娜 打造。",
                           "第 35 年，此剑沾染了敌将 汤姆 的鲜血。"};
 
@@ -442,6 +451,11 @@ TEST_CASE(serialize_artifact_roundtrip) {
     CHECK(restored.type == source.type);
     CHECK_EQ(restored.current_owner_id, source.current_owner_id);
     CHECK_EQ(restored.creator_id, source.creator_id);
+    CHECK_EQ(restored.kingdom_id, source.kingdom_id);
+    CHECK(std::abs(restored.martial_bonus - source.martial_bonus) < 1e-12);
+    CHECK(std::abs(restored.legitimacy_bonus - source.legitimacy_bonus) < 1e-12);
+    CHECK_EQ(restored.blood_soaked, source.blood_soaked);
+    CHECK_EQ(restored.is_destroyed, source.is_destroyed);
     CHECK_EQ(restored.lore_events.size(), source.lore_events.size());
     for (size_t i = 0; i < source.lore_events.size(); ++i)
         CHECK(restored.lore_events[i] == source.lore_events[i]);

@@ -335,6 +335,7 @@ void update_stability(GameContext& ctx, Kingdom& k, const WorldData& world, int 
 void update_personality_dynamics(GameContext& ctx, Kingdom& k) {
     if (!k.alive) return;
     PersonSystem::refresh_notable_people(ctx, k);
+    ArtifactSystem::apply_kingdom_crown_effects(ctx, k, ctx.current_turn);
 
     const int turn = ctx.current_turn;
     const bool at_war = k.war.in_world_war || k.war.timer > 0;
@@ -395,6 +396,7 @@ void update_personality_dynamics(GameContext& ctx, Kingdom& k) {
         if (policy_it != ctx.kingdom_policies.end()) {
             pressure += PersonSystem::policy_pressure_bonus(*p, policy_it->second);
         }
+        ArtifactSystem::apply_person_effects(ctx, *p, k, turn, pressure, inertia);
         p->pressure = pressure;
         p->inertia = inertia;
         p->dangerous_rebel = pressure >= PersonDecision::kThetaMeta * inertia;

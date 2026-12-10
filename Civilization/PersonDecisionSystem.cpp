@@ -67,7 +67,8 @@ double utility_rebellion(const Person& person, const Kingdom& kingdom) {
     const double base = (power_gap * power_pref + wealth_gap * wealth_pref) /
                         (power_pref + wealth_pref);
     const double military_bonus = is_active_commander(person, kingdom) ? 0.10 : 0.0;
-    return clamp01(base + military_bonus);
+    const double brutality = clamp01(person.pref_raid / 100.0);
+    return clamp01(base + military_bonus + brutality * 0.15);
 }
 
 int best_defect_target(const Person& person, const Kingdom& current,
