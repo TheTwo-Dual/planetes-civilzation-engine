@@ -18,6 +18,24 @@
 
 struct Kingdom;  // 前置声明，避免与 Kingdom.h 的包含循环
 
+// 外置事件表中的通用条件与效果。stat/key 由 events.txt 的
+// condition_<stat>_<op> / effect_<key> 键名解析得到，避免为每个剧本新增 C++ 字段。
+struct StoryCondition {
+    std::string stat;
+    std::string op;
+    double value = 0.0;
+    StoryCondition() = default;
+    StoryCondition(const std::string& s, const std::string& o, double v)
+        : stat(s), op(o), value(v) {}
+};
+
+struct StoryEffect {
+    std::string key;
+    double value = 0.0;
+    StoryEffect() = default;
+    StoryEffect(const std::string& k, double v) : key(k), value(v) {}
+};
+
 struct EventTemplate {
     int id;
     std::string name;
@@ -31,6 +49,14 @@ struct EventTemplate {
     bool record = true;
     bool is_international = false;
     std::string message;
+    // 外置剧本事件字段；内置事件保持 is_story=false。
+    bool is_story = false;
+    bool valid = true;
+    std::string script_id;
+    int min_turn = 0;
+    std::vector<StoryCondition> story_conditions;
+    std::vector<StoryEffect> story_effects;
+    std::string narrative;
     EventTemplate() = default;
     EventTemplate(int _id, const std::string& _name, EventType _type,
                   double _prob, const std::string& _scope,
@@ -67,9 +93,12 @@ struct GlobalEvent {
 
 bool event_on_cooldown(int event_id, int kingdom_id, int current_turn, int cooldown);
 void mark_event_triggered(int event_id, int kingdom_id, int turn);
+void reset_event_cooldowns();
 void check_global_events(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldData& world, int turn);
 void process_domestic_events(GameContext& ctx, Kingdom& k, int turn);
 void process_hidden_events(GameContext& ctx, Kingdom& k, int turn);
+// 外置 events.txt 剧本事件：每 10 回合扫描一次，按王国独立冷却。
+void process_story_events(GameContext& ctx, Kingdom& k, int turn);
 void apply_disasters(GameContext& ctx, Kingdom& k, const WorldData& world, int turn);
 void recover_disaster_environment(Kingdom& k, WorldData& world, int turn);
 void destroy_buildings_prioritized(GameContext& ctx, Settlement& s, int count);

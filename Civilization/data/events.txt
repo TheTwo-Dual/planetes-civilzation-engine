@@ -1,0 +1,28 @@
+# 外置历史剧本事件表（key=value，UTF-8）
+# 修改本文件后无需重新编译，下一次运行即生效。
+# 条件：condition_<stat>_<gt|ge|lt|le|eq|ne>=<数值>
+# 效果：effect_<key>=<数值>
+# 注：当前模型卫生度上限为 100，故黑死病用 <=100 保留卫生条件接口，
+# 人口阈值满足时即可触发；调低 condition_population_gt 可观察触发频率变化。
+
+[event]
+id=black_death
+type=disaster
+min_turn=50
+cooldown=50
+condition_population_gt=2000
+condition_sanitation_le=100
+effect_population_pct=-0.2
+effect_pressure_bonus=15.0
+narrative=可怕的瘟疫席卷了 {kingdom}。城门外堆满了尸体，活人已经来不及掩埋死者。人们开始质疑国王的权威。
+
+[event]
+id=golden_age
+type=cultural
+min_turn=100
+cooldown=9999
+condition_gold_gt=5000
+condition_stability_gt=80
+effect_research_pct=0.5
+effect_sat_wealth_bonus=8.0
+narrative={kingdom} 迎来了前所未有的黄金时代。市场上挤满了异国商队，学者们在大图书馆里日夜辩论。

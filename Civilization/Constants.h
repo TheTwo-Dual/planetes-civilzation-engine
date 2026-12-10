@@ -64,6 +64,8 @@ namespace Balance {
 	constexpr double INITIAL_STABILITY     = 80.0;
 	constexpr double INITIAL_TAX_RATE      = 0.2;
 	constexpr double INITIAL_TECH_LEVEL    = 1.0;
+	constexpr double STORY_WEALTH_PREF_THRESHOLD = 1.5;
+	constexpr double STORY_RESEARCH_MOD_CAP      = 5.0;
 
 	constexpr double NEW_KINGDOM_GOLD      = 200.0;
 	constexpr double NEW_KINGDOM_FOOD      = 200.0;

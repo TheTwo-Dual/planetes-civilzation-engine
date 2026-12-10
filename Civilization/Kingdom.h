@@ -180,6 +180,8 @@ struct Kingdom {
     std::unordered_map<std::string, double> domain_progress;
 
     CachedModifiers mods;
+    // 外置事件带来的持续科研加成（0.5 表示 +50%），由 update_cached_effects 消费。
+    double story_research_mod = 0.0;
 
     std::unordered_set<int> road_tiles;
     std::unordered_set<int> supply_stations;

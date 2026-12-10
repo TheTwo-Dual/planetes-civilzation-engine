@@ -441,6 +441,7 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
             explore_ruins(ctx, k, turn);
             process_domestic_events(ctx, k, turn);
             process_hidden_events(ctx, k, turn);
+            process_story_events(ctx, k, turn);
             if (turn > 20) apply_disasters(ctx, k, world, turn);
             check_extinction(ctx, k, kingdoms, world, turn);
         }

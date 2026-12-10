@@ -31,6 +31,7 @@
 #include "BuildingData.h"
 #include "Common.h"
 #include "DataRegistry.h"
+#include "PersonDecisionSystem.h"
 
 static std::unordered_map<int, std::unordered_map<int, int>> event_cooldowns;
 
@@ -44,6 +45,9 @@ bool event_on_cooldown(int event_id, int kingdom_id, int current_turn, int coold
 }
 void mark_event_triggered(int event_id, int kingdom_id, int turn) {
     event_cooldowns[event_id][kingdom_id] = turn;
+}
+void reset_event_cooldowns() {
+    event_cooldowns.clear();
 }
 void check_global_events(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldData& world, int turn) {
     // 获取当前月份（假设每年1月调用）
@@ -91,6 +95,7 @@ void process_domestic_events(GameContext& ctx, Kingdom& k, int turn) {
 
     for (EventTemplate& ev : globalEventTemplates) {
         if (triggered >= MAX_DOMESTIC_EVENTS_PER_TURN) break;
+        if (ev.is_story) continue;
         if (ev.scope != "domestic") continue;
         if (!ev.record) continue;
         if (event_on_cooldown(ev.id, k.id, turn, ev.cooldown)) continue;
@@ -124,6 +129,7 @@ void process_hidden_events(GameContext& ctx, Kingdom& k, int turn) {
 
     for (EventTemplate& ev : globalEventTemplates) {
         if (triggered >= MAX_HIDDEN_EVENTS_PER_TURN) break;
+        if (ev.is_story) continue;
         if (ev.scope != "hidden") continue;
         if (event_on_cooldown(ev.id, k.id, turn, ev.cooldown)) continue;
 
@@ -333,6 +339,7 @@ void apply_disasters(GameContext& ctx, Kingdom& k, const WorldData& world, int t
 
     for (EventTemplate& ev : globalEventTemplates) {
         if (triggered >= MAX_DISASTERS_PER_TURN) break;
+        if (ev.is_story) continue;
         if (ev.type != EventType::DISASTER) continue;
         if (ev.scope != "domestic") continue;
         if (event_on_cooldown(ev.id, k.id, turn, ev.cooldown)) continue;
@@ -447,5 +454,133 @@ void apply_disasters(GameContext& ctx, Kingdom& k, const WorldData& world, int t
         std::cout << "[" << turn << "] " << desc << std::endl;
 
         triggered++;
+    }
+}
+
+namespace {
+
+double story_stat_value(const Kingdom& k, const std::string& stat) {
+    if (stat == "population") return static_cast<double>(k.total_population());
+    if (stat == "sanitation") return k.population.sanitation;
+    if (stat == "gold") return k.economy.gold;
+    if (stat == "stability") return k.politics.stability;
+    if (stat == "food") return k.population.food;
+    if (stat == "army") return k.military.army();
+    if (stat == "tech_level") return k.tech.level;
+    if (stat == "civilization_level") return static_cast<double>(k.civilization.level);
+    if (stat == "tax_rate") return k.politics.tax_rate;
+    return 0.0;
+}
+
+bool story_condition_met(const Kingdom& k, const StoryCondition& cond) {
+    const double actual = story_stat_value(k, cond.stat);
+    if (cond.op == ">") return actual > cond.value;
+    if (cond.op == ">=") return actual >= cond.value;
+    if (cond.op == "<") return actual < cond.value;
+    if (cond.op == "<=") return actual <= cond.value;
+    if (cond.op == "==") return std::abs(actual - cond.value) < 1e-9;
+    if (cond.op == "!=") return std::abs(actual - cond.value) >= 1e-9;
+    return false;
+}
+
+void replace_kingdom_token(std::string& text, const std::string& kingdom_name) {
+    const std::string token = "{kingdom}";
+    size_t pos = 0;
+    while ((pos = text.find(token, pos)) != std::string::npos) {
+        text.replace(pos, token.size(), kingdom_name);
+        pos += kingdom_name.size();
+    }
+}
+
+void apply_population_delta(GameContext& ctx, Kingdom& k, double pct, double absolute) {
+    const int total = k.total_population();
+    if (total <= 0) return;
+
+    for (auto& s : k.territory.settlements) {
+        int delta = static_cast<int>(std::llround(s.population * pct));
+        if (absolute != 0.0) {
+            delta += static_cast<int>(std::llround(absolute * s.population / total));
+        }
+        const int target = std::max(Balance::MIN_SETTLEMENT_POP, s.population + delta);
+        s.population = target;
+        s.sync_age_groups_to_population(ctx);
+    }
+}
+
+void apply_story_effect(GameContext& ctx, Kingdom& k, const StoryEffect& effect) {
+    if (effect.key == "population_pct") {
+        apply_population_delta(ctx, k, effect.value, 0.0);
+    } else if (effect.key == "population") {
+        apply_population_delta(ctx, k, 0.0, effect.value);
+    } else if (effect.key == "pressure_bonus") {
+        for (auto& p : ctx.persons) {
+            if (p.is_alive && p.kingdom_id == k.id) {
+                p.pressure = std::max(0.0, p.pressure + effect.value);
+            }
+        }
+    } else if (effect.key == "sat_wealth_bonus") {
+        for (auto& p : ctx.persons) {
+            if (!p.is_alive || p.kingdom_id != k.id) continue;
+            if (PersonDecision::preference_value(p, NeedType::WEALTH) <
+                Balance::STORY_WEALTH_PREF_THRESHOLD) {
+                continue;
+            }
+            double& sat = p.satisfaction[NeedType::WEALTH];
+            sat = std::max(0.0, std::min(100.0, sat + effect.value));
+        }
+    } else if (effect.key == "research_pct") {
+        k.story_research_mod = std::max(
+            -0.9, std::min(Balance::STORY_RESEARCH_MOD_CAP,
+                           k.story_research_mod + effect.value));
+        k.mods.research_mod *= (1.0 + effect.value);
+    } else if (effect.key == "gold_pct") {
+        k.economy.gold = std::max(0.0, k.economy.gold * (1.0 + effect.value));
+    } else if (effect.key == "gold") {
+        k.economy.gold = std::max(0.0, k.economy.gold + effect.value);
+    } else if (effect.key == "stability") {
+        k.politics.stability = std::max(
+            MIN_STABILITY, std::min(MAX_STABILITY, k.politics.stability + effect.value));
+    } else if (effect.key == "food") {
+        k.population.food = std::max(0.0, k.population.food + effect.value);
+    } else if (effect.key == "sanitation") {
+        k.population.sanitation = std::max(
+            0.0, std::min(100.0, k.population.sanitation + effect.value));
+    } else if (effect.key == "army") {
+        k.military.infantry = std::max(0.0, k.military.infantry + effect.value);
+    }
+}
+
+}  // namespace
+
+void process_story_events(GameContext& ctx, Kingdom& k, int turn) {
+    if (turn % 10 != 0) return;
+
+    std::uniform_real_distribution<double> roll(0.0, 1.0);
+    for (EventTemplate& ev : globalEventTemplates) {
+        if (!ev.is_story || !ev.valid) continue;
+        if (turn < ev.min_turn) continue;
+        if (event_on_cooldown(ev.id, k.id, turn, ev.cooldown)) continue;
+
+        bool conditions_met = true;
+        for (const StoryCondition& cond : ev.story_conditions) {
+            if (!story_condition_met(k, cond)) {
+                conditions_met = false;
+                break;
+            }
+        }
+        if (!conditions_met) continue;
+        if (ev.probability < 1.0 && roll(ctx.global_rng) >= ev.probability) continue;
+
+        for (const StoryEffect& effect : ev.story_effects) {
+            apply_story_effect(ctx, k, effect);
+        }
+        mark_event_triggered(ev.id, k.id, turn);
+
+        std::string desc = ev.narrative;
+        replace_kingdom_token(desc, k.name);
+        EventRecord event(turn, format_time(turn), ev.type, k.id, desc, false);
+        event.involved_kingdom_ids.push_back(k.id);
+        ctx.globalEventLog.push_back(event);
+        std::cout << "[" << turn << "] " << desc << std::endl;
     }
 }

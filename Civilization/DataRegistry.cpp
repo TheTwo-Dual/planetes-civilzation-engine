@@ -6,6 +6,7 @@
 #include "GlobalState.h"
 #include "Common.h"
 #include "contracts/ContractAdapters.h"
+#include "EventLoader.h"
 #include <random>
 #include <cmath>
 #include <algorithm>
@@ -1134,4 +1135,5 @@ void init_data_registry() {
     globalBuildingData = create_building_data();
     init_tech_pool();
     init_event_templates();
+    load_story_events_default();
 }
