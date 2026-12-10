@@ -36,6 +36,20 @@ TEST_CASE(sanitation_high_pop_without_medicine_is_low) {
     CHECK(std::abs(k.population.sanitation) < 1e-12);
 }
 
+TEST_CASE(sanitation_dense_tier4_city_breaks_plague_threshold) {
+    Kingdom k;
+    Settlement s = make_city(2200, true);
+    s.tier = 4;
+    s.buildings.push_back(BuildingType::AQUEDUCT);
+    s.buildings.push_back(BuildingType::BATHHOUSE);
+    s.buildings.push_back(BuildingType::HOSPITAL);
+    k.territory.settlements.push_back(s);
+    k.tech.owned.push_back(TechID::PUBLIC_SANITATION);
+    k.tech.owned.push_back(TechID::EPIDEMIOLOGY);
+    update_sanitation(k);
+    CHECK(k.population.sanitation < 40.0);
+}
+
 TEST_CASE(sanitation_buildings_and_tech_raise_score) {
     Kingdom k;
     Settlement s = make_city(700, true);
@@ -49,12 +63,12 @@ TEST_CASE(sanitation_buildings_and_tech_raise_score) {
     CHECK(std::abs(k.population.sanitation - 100.0) < 1e-12);
 }
 
-TEST_CASE(sanitation_pop_penalty_is_additive) {
+TEST_CASE(sanitation_population_load_breaks_threshold) {
     Kingdom k;
     k.territory.settlements.push_back(make_city(700, true));
     k.territory.settlements.push_back(make_city(700, false));
     update_sanitation(k);
-    CHECK(std::abs(k.population.sanitation - 80.0) < 1e-12);
+    CHECK(k.population.sanitation < 40.0);
 }
 
 TEST_CASE(plague_tick_cuts_population_and_army) {

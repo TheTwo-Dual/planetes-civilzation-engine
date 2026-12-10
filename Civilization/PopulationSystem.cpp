@@ -36,28 +36,39 @@
 
 void update_sanitation(Kingdom& k) {
     double score = 100.0;
-    for (const auto& s : k.territory.settlements) {
-        if (s.population > 500) {
-            score -= (s.population - 500) / 20.0;
-        }
-        for (BuildingType bt : s.buildings) {
-            if (bt == BuildingType::AQUEDUCT)   score += 20.0;
-            if (bt == BuildingType::BATHHOUSE)  score += 15.0;
-            if (bt == BuildingType::HOSPITAL)   score += 20.0;
-        }
-    }
-    for (TechID tid : k.tech.owned) {
-        if (tid == TechID::PUBLIC_SANITATION) score += 15.0;
-        if (tid == TechID::EPIDEMIOLOGY)      score += 15.0;
-    }
-    // S1: 城市化惩罚 - 高等级聚落增加卫生挑战
+    double positive_bonus = 0.0;
     int max_tier = 1;
     for (const auto& s : k.territory.settlements) {
         max_tier = std::max(max_tier, s.tier);
+        // 人口密度惩罚随城市等级加深：高 tier 城市的承载阈值更高，
+        // 但一旦超过阈值，拥挤带来的卫生衰减也更快。
+        const double density_threshold = 500.0 + std::max(0, s.tier - 1) * 200.0;
+        if (s.population > density_threshold) {
+            score -= (s.population - density_threshold) / 8.0;
+        } else if (s.population > 500) {
+            score -= (s.population - 500) / 20.0;
+        }
+        for (BuildingType bt : s.buildings) {
+            if (bt == BuildingType::AQUEDUCT)   positive_bonus += 20.0;
+            if (bt == BuildingType::BATHHOUSE)  positive_bonus += 15.0;
+            if (bt == BuildingType::HOSPITAL)   positive_bonus += 20.0;
+        }
     }
+    for (TechID tid : k.tech.owned) {
+        if (tid == TechID::PUBLIC_SANITATION) positive_bonus += 15.0;
+        if (tid == TechID::EPIDEMIOLOGY)      positive_bonus += 15.0;
+    }
+    // 王国级人口规模同样构成公共卫生负荷：人口总量越高，排泄物、饮水与
+    // 垃圾处理系统的边际压力越大，不能只靠分散的小聚落稀释。
+    const int total_population = k.total_population();
+    if (total_population > 1000) {
+        score -= (total_population - 1000) / 10.0;
+    }
+    // 医疗与卫生技术有边际收益上限；否则大量小城建筑会抵消大城市的拥挤惩罚。
+    score += std::min(45.0, positive_bonus);
+    // 城市化本身会放大治理难度；高等级聚落即使有医疗建筑，也保留结构性卫生压力。
     if (max_tier > 1) {
-        // 每高一个等级，卫生评分额外 -5
-        score -= (max_tier - 1) * 5.0;
+        score -= (max_tier - 1) * 12.0;
     }
     k.population.sanitation = std::max(0.0, std::min(100.0, score));
 }

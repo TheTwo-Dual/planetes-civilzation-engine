@@ -31,6 +31,7 @@
 #include "WorldData.h"
 #include "Kingdom.h"
 #include "EventSystem.h"
+#include "HistoryExporter.h"
 #include "Common.h"
 #include "KingdomFactory.h"
 #include "DataRegistry.h"
@@ -291,6 +292,7 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
     ctx.init_maps(WORLD_WIDTH, WORLD_HEIGHT);
     init_data_registry();
     init_global_events(ctx);
+    HistoryExporter::reset();
 
     std::vector<Kingdom> kingdoms;
     kingdoms.reserve(MAX_KINGDOM_COUNT);
@@ -563,6 +565,7 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
                 std::cout << "[" << format_time(turn) << "] 和平的年代……" << std::endl;
             }
         }
+        HistoryExporter::capture_turn(ctx, kingdoms, turn);
     } // end for turn
 
     std::cout << "\n模拟结束，开始输出文件...\n";
@@ -576,6 +579,7 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
     write_trade_file(ctx, output_dir);
     write_chronicle_file(ctx.globalEventLog, output_dir);
     write_legends_file(ctx, kingdoms, output_dir);
+    HistoryExporter::write_world_history_file(ctx, kingdoms, output_dir);
     {
         std::ofstream csv_out(output_dir + "/timeline.csv");
         for (const auto& line : csv_lines) csv_out << line << "\n";
