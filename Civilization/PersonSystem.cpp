@@ -124,7 +124,37 @@ double derive_caution(const Person& person) {
     return clamp01(PersonDecision::preference_value(person, NeedType::SECURITY) / 2.0);
 }
 
+void assign_person_locations(GameContext& ctx, Kingdom& k) {
+    if (k.territory.settlements.empty()) return;
+    int capital_id = k.territory.settlements.front().id;
+    for (const Settlement& s : k.territory.settlements) {
+        if (s.is_capital) {
+            capital_id = s.id;
+            break;
+        }
+    }
+    for (Person& p : ctx.persons) {
+        if (p.kingdom_id != k.id) continue;
+        bool known_settlement = false;
+        for (const Settlement& s : k.territory.settlements) {
+            if (s.id == p.settlement_id) {
+                known_settlement = true;
+                break;
+            }
+        }
+        if (p.id == k.ruler.person_id) {
+            p.settlement_id = capital_id;
+        } else if (!known_settlement) {
+            p.settlement_id = k.territory.settlements[p.id % k.territory.settlements.size()].id;
+        }
+        if (!known_settlement && p.religion_type == ReligionType::PAGAN) {
+            p.religion_type = k.politics.religion_type;
+        }
+    }
+}
+
 void refresh_notable_people(GameContext& ctx, Kingdom& k) {
+    assign_person_locations(ctx, k);
     k.notable_people.clear();
     for (const Person& p : ctx.persons) {
         if (p.kingdom_id == k.id) k.notable_people.push_back(p);
@@ -529,8 +559,6 @@ int find_rebel_candidate(GameContext& ctx, Kingdom& k) {
     double best_pressure = -1.0;
     for (const Person& p : k.notable_people) {
         if (!p.is_alive || p.id == k.ruler.person_id) continue;
-        // 已结党的成员由 FactionSystem 统一发动集体逼宫，不再走单人叛乱。
-        if (p.faction_id >= 0) continue;
         // 战时富商更倾向于断供而不是武装叛乱。
         if (p.merchant_supply_cut &&
             PersonDecision::preference_value(p, NeedType::WEALTH) > 1.5) continue;

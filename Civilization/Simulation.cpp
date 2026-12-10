@@ -43,7 +43,7 @@
 #include "PersonSystem.h"
 #include "PersonDecisionSystem.h"
 #include "NarrativeSystem.h"
-#include "FactionSystem.h"
+#include "NetworkSystem.h"
 #include "WarSystem.h"
 #include "DiplomacySystem.h"
 #include "EspionageSystem.h"
@@ -56,11 +56,36 @@
 #include "contracts/ContractAdapters.h"
 
 
-// 政策由国内高层人物的利益投票产生，而不是由上帝视角直接赋值。
-struct PolicyLobby {
-    double votes = 0.0;
-    std::vector<std::pair<double, int>> supporters;
-};
+// 政策由国王个人诉求与现有政体决定。
+static Policy government_policy(GovernmentType government) {
+    switch (government) {
+        case GovernmentType::DEMOCRACY:
+            return Policy::ENLIGHTENED;
+        case GovernmentType::REPUBLICAN:
+            return Policy::MERCHANT;
+        case GovernmentType::TRIBAL:
+        case GovernmentType::FEUDAL:
+        case GovernmentType::ABSOLUTISM:
+            return Policy::WAR_LORD;
+    }
+    return Policy::MERCHANT;
+}
+
+static Policy policy_for_ruler(const Person& ruler, const Kingdom& k) {
+    const double wealth_pref = PersonDecision::preference_value(ruler, NeedType::WEALTH);
+    const double war_weight = ruler.martial > 60.0
+        ? 1.0 + (ruler.martial - 60.0) / 40.0 : 0.0;
+    const double merchant_weight = wealth_pref > 1.5 ? wealth_pref * 1.25 : 0.0;
+    const double enlightened_weight = ruler.education > 0.6
+        ? 1.0 + (ruler.education - 0.6) * 2.0 : 0.0;
+
+    if (war_weight > 0.0 && war_weight >= merchant_weight &&
+        war_weight >= enlightened_weight) return Policy::WAR_LORD;
+    if (merchant_weight > 0.0 && merchant_weight >= enlightened_weight)
+        return Policy::MERCHANT;
+    if (enlightened_weight > 0.0) return Policy::ENLIGHTENED;
+    return government_policy(k.politics.gov_type);
+}
 
 static void evaluate_kingdom_policies(GameContext& ctx, const std::vector<Kingdom>& kingdoms, int turn) {
     for (const Kingdom& k : kingdoms) {
@@ -70,120 +95,32 @@ static void evaluate_kingdom_policies(GameContext& ctx, const std::vector<Kingdo
         const bool had_old_policy = old_it != ctx.kingdom_policies.end();
         const Policy old_policy = had_old_policy ? old_it->second : Policy::MERCHANT;
 
-        PolicyLobby lobbies[3];
-        for (const Person& p : ctx.persons) {
-            if (p.kingdom_id != k.id || !p.is_alive) continue;
-
-            const double wealth_pref = PersonDecision::preference_value(p, NeedType::WEALTH);
-            const double war_weight = p.martial > 60.0
-                ? 1.0 + (p.martial - 60.0) / 40.0 : 0.0;
-            const double merchant_weight = wealth_pref > 1.5 ? wealth_pref * 1.25 : 0.0;
-            const double enlightened_weight = p.education > 0.6
-                ? 1.0 + (p.education - 0.6) * 2.0 : 0.0;
-
-            Policy chosen = Policy::MERCHANT;
-            double weight = 0.0;
-            if (war_weight > 0.0 &&
-                war_weight >= merchant_weight && war_weight >= enlightened_weight) {
-                chosen = Policy::WAR_LORD;
-                weight = war_weight;
-            } else if (merchant_weight > 0.0 &&
-                       merchant_weight >= enlightened_weight) {
-                chosen = Policy::MERCHANT;
-                weight = merchant_weight;
-            } else if (enlightened_weight > 0.0) {
-                chosen = Policy::ENLIGHTENED;
-                weight = enlightened_weight;
-            } else {
-                continue;
-            }
-
-            PolicyLobby& lobby = lobbies[static_cast<int>(chosen)];
-            lobby.votes += weight;
-            lobby.supporters.push_back(std::make_pair(weight, p.id));
-        }
-
-        int best = 0;
-        int second = 1;
-        if (lobbies[second].votes > lobbies[best].votes) std::swap(best, second);
-        for (int i = 2; i < 3; ++i) {
-            if (lobbies[i].votes > lobbies[best].votes) {
-                second = best;
-                best = i;
-            } else if (lobbies[i].votes > lobbies[second].votes) {
-                second = i;
-            }
-        }
-
-        Policy new_policy = old_policy;
-        const bool no_votes = lobbies[best].votes <= 1e-9;
-        const bool tie = !no_votes &&
-            lobbies[best].votes <= lobbies[second].votes + 1e-9;
-        if (!no_votes && !tie) {
-            new_policy = static_cast<Policy>(best);
-        }
-
-        int faction_id = -1;
-        int faction_policy = -1;
-        std::vector<int> faction_members;
-        std::string faction_type;
-        const bool faction_rule = FactionSystem::dominant_faction(
-            ctx, k, faction_id, faction_policy, faction_members, faction_type);
-        if (faction_rule) {
-            new_policy = static_cast<Policy>(faction_policy);
-        }
-        (void)faction_type;
+        const Person* ruler = ctx.find_person(k.ruler.person_id);
+        const Policy new_policy = ruler != nullptr && ruler->is_alive
+            ? policy_for_ruler(*ruler, k)
+            : government_policy(k.politics.gov_type);
         ctx.kingdom_policies[k.id] = new_policy;
 
         if (!had_old_policy || new_policy == old_policy) continue;
 
-        PolicyLobby& winning_lobby = lobbies[static_cast<int>(new_policy)];
-        std::vector<std::pair<double, int>> narrative_supporters;
-        if (faction_rule) {
-            for (int id : faction_members) {
-                const Person* p = ctx.find_person(id);
-                if (p != nullptr) narrative_supporters.push_back(std::make_pair(p->martial, id));
-            }
-        } else {
-            narrative_supporters = winning_lobby.supporters;
-        }
-        std::sort(narrative_supporters.begin(), narrative_supporters.end(),
-                  [](const std::pair<double, int>& a, const std::pair<double, int>& b) {
-                      if (std::abs(a.first - b.first) > 1e-9) return a.first > b.first;
-                      return a.second < b.second;
-                  });
-
-        std::vector<std::string> names;
-        for (const auto& supporter : narrative_supporters) {
-            const Person* p = ctx.find_person(supporter.second);
-            if (p == nullptr) continue;
-            names.push_back(p->name);
-            if (names.size() >= 2) break;
-        }
-
-        std::string names_text;
-        if (names.size() >= 2) {
-            names_text = names[0] + " 和 " + names[1];
-        } else if (!names.empty()) {
-            names_text = names[0];
-        }
-
+        const std::string ruler_name = ruler != nullptr && ruler->is_alive
+            ? ruler->name : k.ruler.name;
         std::string narrative;
         if (new_policy == Policy::WAR_LORD) {
-            narrative = names.empty()
+            narrative = ruler_name.empty()
                 ? NarrativeTranslator::get_narrative("policy.war_lord_none")
                 : NarrativeTranslator::get_narrative(
-                      "policy.war_lord", {{"names", names_text}});
+                      "policy.war_lord", {{"names", ruler_name}});
         } else if (new_policy == Policy::MERCHANT) {
-            narrative = names.empty()
+            narrative = ruler_name.empty()
                 ? NarrativeTranslator::get_narrative("policy.merchant_none")
                 : NarrativeTranslator::get_narrative(
-                      "policy.merchant", {{"name", names[0]}});
+                      "policy.merchant", {{"name", ruler_name}});
         } else {
-            narrative = names.empty()
+            narrative = ruler_name.empty()
                 ? NarrativeTranslator::get_narrative("policy.enlightened_none")
                 : NarrativeTranslator::get_narrative(
-                      "policy.enlightened", {{"names", names_text}});
+                      "policy.enlightened", {{"names", ruler_name}});
         }
 
         EventRecord event(turn, format_time(turn), EventType::POLITICAL,
@@ -191,9 +128,8 @@ static void evaluate_kingdom_policies(GameContext& ctx, const std::vector<Kingdo
         ctx.globalEventLog.push_back(event);
         std::cout << "[" << turn << "] " << narrative << std::endl;
 
-        if (!narrative_supporters.empty()) {
-            PersonSystem::append_life_event(ctx, narrative_supporters.front().second,
-                                            narrative);
+        if (ruler != nullptr && ruler->is_alive) {
+            PersonSystem::append_life_event(ctx, ruler->id, narrative);
         }
     }
 }
@@ -577,52 +513,14 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
                 }
             }
         }
-        // U2: 军阀干政 - 主战派截留国库扩充军备（需要主战派标签）
-        for (auto& k : kingdoms) {
-            if (!k.alive) continue;
-            if (!k.has_flag("faction_war_hawks")) continue;
-            std::cout << "[" << turn << "] DEBUG: 军阀干政触发 for " << k.name << " (主战派执政)" << std::endl;
-            WarQueryAdapter war(ctx);
-            for (auto& c : k.military.commanders) {
-                if (!c.active) continue;
-                int deepest_target = -1;
-                double deepest_val = 0.0;
-                for (const auto& mem : c.memories) {
-                    if (mem.emotion < deepest_val) {
-                        deepest_val = mem.emotion;
-                        deepest_target = mem.target_kingdom_id;
-                    }
-                }
-                if (deepest_target < 0 || deepest_target >= static_cast<int>(kingdoms.size())) continue;
-                // 国库截留：每回合扣5% gold扩充私兵（仅当未与宿敌交战时）
-                if (!war.is_at_war(k.id, deepest_target)) {
-                    double stolen = k.economy.gold * 0.05;
-                    k.economy.gold = std::max(0.0, k.economy.gold - stolen);
-                    k.military.infantry += stolen * 0.1;
-                    if (stolen > 0.1) {
-                        const std::string text = NarrativeTranslator::get_narrative(
-                            "war.warlord_embezzle", {{"name", c.name}});
-                        EventRecord ev(turn, format_time(turn), EventType::POLITICAL, k.id, text, true);
-                        ev.involved_kingdom_ids = { k.id, deepest_target };
-                        ctx.globalEventLog.push_back(ev);
-                        std::cout << "[" << turn << "] " << text << std::endl;
-                    }
-                }
-            }
-        }
         // 战争结算后统一演化人物性格：税收、战败、胜利与闲置。
         for (auto& k : kingdoms) {
             if (k.alive) update_personality_dynamics(ctx, k);
         }
 
-        // Z6: 接触频率 -> 社交距离 -> 自然派系；再处理集体逼宫。
-        FactionSystem::update_social_network(ctx, kingdoms, turn);
-        FactionSystem::process_faction_actions(ctx, kingdoms, turn);
+        // Z7: 多维距离 -> 压力共振 -> 网络化集体叛乱。
+        NetworkSystem::process_resonance(ctx, kingdoms, world, turn);
 
-        // U2: recompute domestic factions before war decisions
-        if (turn % Balance::FACTION_CHECK_INTERVAL == 0) {
-            for (auto& k : kingdoms) if (k.alive) update_factions(k);
-        }
         update_diplomacy(ctx, kingdoms, world, turn);
         update_espionage(ctx, kingdoms, turn);
         update_diplomacy_values(ctx, kingdoms, turn);

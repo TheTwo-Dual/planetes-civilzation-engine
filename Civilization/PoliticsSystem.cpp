@@ -29,6 +29,7 @@
 #include "PoliticsSystem.h"
 #include "PersonSystem.h"
 #include "PersonDecisionSystem.h"
+#include "NetworkSystem.h"
 #include "NarrativeSystem.h"
 #include "ArtifactSystem.h"
 #include "GlobalState.h"
@@ -393,10 +394,6 @@ void update_personality_dynamics(GameContext& ctx, Kingdom& k) {
         auto policy_it = ctx.kingdom_policies.find(k.id);
         if (policy_it != ctx.kingdom_policies.end()) {
             pressure += PersonSystem::policy_pressure_bonus(*p, policy_it->second);
-            if (p->faction_id >= 0 && p->faction_policy >= 0 &&
-                p->faction_policy != static_cast<int>(policy_it->second)) {
-                pressure += 3.0;
-            }
         }
         p->pressure = pressure;
         p->inertia = inertia;
@@ -437,6 +434,14 @@ void handle_rebellion(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdo
     // 没有 P >= theta_meta * I 的个人，就不发生叛乱；稳定度本身不再是触发器。
     int rebel_person_id = PersonSystem::find_rebel_candidate(ctx, k, kingdoms);
     if (rebel_person_id < 0) return;
+
+    // 网络层已经形成共振群体时，由 NetworkSystem 统一发动集体叛乱。
+    std::vector<int> resonance_members;
+    if (NetworkSystem::find_resonance_group(ctx, k, resonance_members) &&
+        std::find(resonance_members.begin(), resonance_members.end(), rebel_person_id) !=
+            resonance_members.end()) {
+        return;
+    }
 
     std::vector<int> non_capital_indices;
     for (size_t i = 0; i < k.territory.settlements.size(); ++i) {
@@ -735,47 +740,6 @@ void update_civilization_level(GameContext& ctx, Kingdom& k, int turn) {
     k.civilization.effect_mod = min_mod + (max_mod - min_mod) * ratio;
     k.civilization.effect_mod = std::max(0.3, std::min(2.0, k.civilization.effect_mod));
 }
-// U2: recompute the dominant domestic faction from NPC memories
-void update_factions(Kingdom& k) {
-    k.unlocked_flags.erase("faction_war_hawks");
-    k.unlocked_flags.erase("faction_doves");
-
-    // war hawks: >2 active commanders share deep hatred toward the same target
-    std::map<int, int> hawk_votes;
-    for (const auto& c : k.military.commanders) {
-        if (!c.active) continue;
-        std::map<int, double> per_target;
-        for (const auto& m : c.memories) {
-            per_target[m.target_kingdom_id] += m.emotion;
-        }
-        for (const auto& kv : per_target) {
-            if (kv.second < Balance::FACTION_WARHAWK_COMMANDER_THRESHOLD) {
-                hawk_votes[kv.first]++;
-            }
-        }
-    }
-    for (const auto& kv : hawk_votes) {
-        if (kv.second >= 2) {
-            k.unlocked_flags.insert("faction_war_hawks");
-            break;
-        }
-    }
-
-    // doves: influential merchants plus accumulated foreign goodwill
-    if (k.politics.merchant_power > Balance::FACTION_DOVE_MERCHANT_POWER) {
-        std::map<int, double> goodwill;
-        for (const auto& m : k.ruler.memories) {
-            if (m.emotion > 0.0) goodwill[m.target_kingdom_id] += m.emotion;
-        }
-        for (const auto& kv : goodwill) {
-            if (kv.second > Balance::FACTION_DOVE_GOODWILL_THRESHOLD) {
-                k.unlocked_flags.insert("faction_doves");
-                break;
-            }
-        }
-    }
-}
-
 void check_extinction(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdoms, const WorldData& world, int turn) {
     if (!k.alive) return;
     bool extinct = k.territory.tiles.empty() || k.total_population() <= 0 ||

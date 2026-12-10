@@ -53,10 +53,8 @@ struct GameContext {
     std::vector<Artifact> artifacts;
     int next_artifact_id = 0;
 
-    // 人物接触频率矩阵，键由 contact_key(a,b) 生成。
-    std::unordered_map<int, double> contact_freq;
-    // 王国上次派系政变的回合，避免连续逼宫。
-    std::unordered_map<int, int> last_faction_coup_turn;
+    // 人物网络的多维距离矩阵，键由 NetworkSystem::distance_key(a,b) 生成。
+    std::unordered_map<int, double> network_distance;
 
     int current_turn = 0;
 

@@ -41,6 +41,9 @@ void sync_kingdom_persons(GameContext& ctx, Kingdom& k, int turn);
 // 从 GameContext::persons 重建本国人物名册（含已故者，供 legends 使用）。
 void refresh_notable_people(GameContext& ctx, Kingdom& k);
 
+// 给人物分配所在城市；新人物同时继承王国信仰。幂等。
+void assign_person_locations(GameContext& ctx, Kingdom& k);
+
 // 建国时生成国王、2 名贵族、1 名将领。每个王国只执行一次。
 void seed_founding_people(GameContext& ctx, Kingdom& k, int turn);
 

@@ -84,6 +84,8 @@ struct Person {
     int id = -1;
     std::string name;
     int kingdom_id = -1;
+    int settlement_id = -1;  // 所在 Settlement::id，-1 表示尚未分配
+    ReligionType religion_type = ReligionType::PAGAN;
     int age = 20;
     bool is_alive = true;
     int birth_turn = 0;
@@ -110,11 +112,6 @@ struct Person {
     bool dangerous_rebel = false;  // P >= theta_meta * I
     bool merchant_supply_cut = false;  // 战时富商断供，持续抽干国库
     double defeat_pressure = 0.0;      // 国家战败后，有野心者的短期机会压力
-
-    // 社交网络形成的隐藏派系标签；-1 表示未结党。
-    int faction_id = -1;
-    std::string faction_type;
-    int faction_policy = -1;  // 该派系主张的 Policy 枚举值
 
     // 家族与血脉
     int father_id = -1;               // 父系 PersonID

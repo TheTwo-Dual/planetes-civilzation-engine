@@ -167,6 +167,12 @@ namespace Balance {
 	constexpr double REVOLUTION_PROB       = 0.1;
 	constexpr double REVOLUTION_STABILITY_THRESHOLD = 10.0;
 
+	// Z7: network distance and pressure resonance.
+	constexpr double NETWORK_RESONANCE_DISTANCE = 2.0;
+	constexpr double NETWORK_RESONANCE_TRANSFER = 0.2;
+	constexpr int    NETWORK_RESONANCE_MIN_MEMBERS = 3;
+	constexpr double NETWORK_RESONANCE_PRESSURE_THRESHOLD = 5.0;
+
 	constexpr double KING_DEATH_AGE_BASE   = 50.0;
 	constexpr double KING_DEATH_AGE_PER_YEAR = 0.025;
 	constexpr double KING_DEATH_WAR_BONUS  = 0.05;	
@@ -414,7 +420,6 @@ namespace Balance {
     constexpr int    MEMORY_DECAY_INTERVAL           = 20;
     constexpr double MEMORY_DECAY_AMOUNT             = 5.0;
     constexpr int    COMMANDER_MEMORY_DECAY_INTERVAL  = 50;  // 将领记忆衰减更慢，50回合才衰减5点
-    constexpr double FACTION_WARHAWK_COMMANDER_THRESHOLD = -20.0;  // 降为-20触发主战派
     // U2: hatred accumulation (blood feud)
     constexpr double MEMORY_HATRED_CONQUEST          = -20.0;
     constexpr double MEMORY_HATRED_CAPITAL           = -50.0;
@@ -422,13 +427,6 @@ namespace Balance {
     constexpr double MEMORY_HATRED_DECLARED          = -10.0;  // 被宣战的无故侵犯
     constexpr double MEMORY_HATRED_BORDER_TILE       = -2.0;   // 边境地块被攻占的持续摩擦
     constexpr double EXILE_HATRED_TRANSFER           = -20.0;  // 流亡将领带来的仇恨
-    // U2: faction politics
-    constexpr double AI_WAR_WARHAWK_BONUS            = 0.4;
-    constexpr double AI_WAR_DOVE_PENALTY             = 0.5;
-    constexpr double FACTION_DOVE_STABILITY_PENALTY  = 10.0;
-    constexpr double FACTION_DOVE_MERCHANT_POWER     = 50.0;
-    constexpr double FACTION_DOVE_GOODWILL_THRESHOLD = 20.0;
-    constexpr int    FACTION_CHECK_INTERVAL          = 10;
     constexpr double WOOD_BUILDING_COST     = 10.0;
     constexpr double METAL_BUILDING_COST    = 5.0;
 

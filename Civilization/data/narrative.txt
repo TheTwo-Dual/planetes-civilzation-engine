@@ -9,14 +9,15 @@ rebellion.reason_security=因战乱与瘟疫交加（安全需求极度匮乏）
 rebellion.low_wealth={name} 因连年遭受苛捐杂税，国库贪婪无度，愤而起兵反抗旧王！
 rebellion.ambition={name} 看着孱弱的国王，压抑不住内心的野心，在封地宣布独立！
 rebellion.unnamed={mother} 的一位无名人物发动叛乱，建立了 {rebel}！
+rebellion.resonance=在 {city_name}，由 {names} 等 {count} 人组成的网络因 {cause} 陷入共振，爆发的怒火摧毁了旧有秩序。
 rebellion.execution=因 {name} 叛乱被国王处决。
 rebellion.family_massacre=起义时，留在国内的妻儿被国王残忍处决，立誓将血洗王都！
 rebellion.defect=因对国王恨之入骨，且 {target} 富庶，决定叛逃。
 rebellion.espionage=疑似{source}国间谍在{target}国煽动叛乱
 
 # 政策
-policy.war_lord=在 {names} 等鹰派的联合施压下，王国通过了军事化法案，文官被边缘化。
-policy.war_lord_none=在朝中鹰派的联合施压下，王国通过了军事化法案，文官被边缘化。
+policy.war_lord=在 {names} 等主战官员的联合施压下，王国通过了军事化法案，文官被边缘化。
+policy.war_lord_none=在朝中主战官员的联合施压下，王国通过了军事化法案，文官被边缘化。
 policy.merchant=以 {name} 为首的财阀控制了议会，国家开始将重心全面转向贸易与金币。
 policy.merchant_none=财阀控制了议会，国家开始将重心全面转向贸易与金币。
 policy.enlightened=在 {names} 等文臣的推动下，王国颁布启蒙法令，教育与理性取代刀剑。
@@ -25,23 +26,14 @@ policy.enlightened_none=在朝中开明派的推动下，王国颁布启蒙法�
 # 战争
 war.king_revenge=国王 {name} 以报复多年前的边境血仇为由，下令向 {enemy} 宣战。
 war.instigator_revenge=在统帅 {name} 的极力煽动下，{king} 勉强同意向 {enemy} 宣战，以报复多年前的边境血仇。
-war.king_ambition=国王 {name} 在鹰派将领的簇拥下，下令向 {enemy} 宣战，以扩张军功与权势。
+war.king_ambition=国王 {name} 在好战将领的簇拥下，下令向 {enemy} 宣战，以扩张军功与权势。
 war.instigator_ambition=在统帅 {name} 的极力煽动下，{king} 勉强同意向 {enemy} 宣战，以扩张军功与权势。
 war.generic=在 {name} 的煽动下，{king} 下令对 {enemy} 宣战！
 war.instigator=在统帅 {name} 的极力煽动下，国家以 {motive} 为由，向 {enemy} 宣战。
 war.revenge_king={attacker} 的国王 {king} 无法忘记 {defender} 带来的屈辱，集结大军向 {defender} 复仇！
-war.faction=在 {leader} 的煽动下，{attacker} 向 {defender} 开战！
 war.court=随着前线战事焦灼，以 {name} 为首的财阀对国库枯竭深感忧虑，国内暗流涌动。
-war.merchant_cut=以 {name} 为首的富商因战争税负与贸易中断，切断了王室财源，并暗中资助敌国主和派。
+war.merchant_cut=以 {name} 为首的富商因战争税负与贸易中断，切断了王室财源，并暗中资助敌国主和商人。
 war.victory_life=率军攻占 {settlement}，军功与财富大增。
 war.defeat_life=在 {kingdom} 战败割地中声望暴跌。
 war.defeat_opportunity=看到国家战败割地，觉得有机可乘，野心滋长。
 war.surrender={loser} 向 {winner} 投降！割让 {tiles} 格领土，赔款 {gold} 金币。
-war.warlord_embezzle={name} 煽动主战派克扣国库，暗中扩充军备，战争阴云密布
-
-# 派系
-faction.formed=以 {name1} 和 {name2} 为首的 {faction_type} 党羽在暗中勾结，结成了政治同盟。
-faction.coup=随着朝堂局势恶化，以 {name1} 为首的派系发动了集体政变，国王被迫退位。
-faction.fire=以 {name1} 为首的 {faction_type} 与以 {name2} 为首的反对派爆发火并，失败者遭到清算。
-faction.reward=随着 {faction_type} 掌权，{name} 因拥立之功获封加爵。
-faction.purge={name} 在 {faction_type} 的清算中失势。

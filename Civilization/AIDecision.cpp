@@ -39,36 +39,6 @@ std::string revenge_war_narrative(const Kingdom& attacker, const Kingdom& defend
          {"defender", defender.name}});
 }
 
-// U2: the active commander harboring the deepest hatred toward a target
-std::string faction_war_hawk_leader(const Kingdom& k, int target_kingdom_id) {
-    std::string leader;
-    double deepest = 0.0;
-    bool first = true;
-    for (const auto& c : k.military.commanders) {
-        if (!c.active) continue;
-        double sum = 0.0;
-        for (const auto& m : c.memories) {
-            if (m.target_kingdom_id == target_kingdom_id) sum += m.emotion;
-        }
-        if (first || sum < deepest) { deepest = sum; leader = c.name; first = false; }
-    }
-    return leader;
-}
-
-// U2: causal narrative for a war instigated by a war-hawk faction
-std::string faction_war_narrative(const Kingdom& attacker, const Kingdom& defender) {
-    std::string leader = attacker.ruler.name.empty() ? "主战派" : attacker.ruler.name;
-    if (attacker.has_flag("faction_war_hawks")) {
-        std::string l = faction_war_hawk_leader(attacker, defender.id);
-        if (!l.empty()) leader = l;
-    }
-    return NarrativeTranslator::get_narrative(
-        "war.faction",
-        {{"leader", leader},
-         {"attacker", attacker.name},
-         {"defender", defender.name}});
-}
-
 Assessment assess(const GameContext& ctx, const Kingdom& k) {
     Assessment a;
 
@@ -181,13 +151,6 @@ double war_utility(const Assessment& attacker_ai, const Kingdom& attacker,
     // U1: deep personal hatred against the defender greatly magnifies war intent
     if (king_memory_hatred(attacker, defender.id) < Balance::MEMORY_REVENGE_HATRED_THRESHOLD) {
         u += Balance::AI_WAR_REVENGE_BONUS;
-    }
-    // U2: faction politics
-    if (attacker.has_flag("faction_war_hawks")) {
-        u += Balance::AI_WAR_WARHAWK_BONUS;
-    }
-    if (attacker.has_flag("faction_doves")) {
-        u -= Balance::AI_WAR_DOVE_PENALTY;
     }
     return clamp01(u);
 }

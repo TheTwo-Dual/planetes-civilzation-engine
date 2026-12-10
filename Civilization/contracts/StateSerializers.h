@@ -202,9 +202,8 @@ inline void write_person(SnapshotWriter& out, const Person& p) {
     for (int child_id : p.children_ids) out.write_i64(child_id);
     out.write_i64(p.last_idle_turn);
     out.write_u32(p.adulthood_processed ? 1u : 0u);
-    out.write_i64(p.faction_id);
-    out.write_string(p.faction_type);
-    out.write_i64(p.faction_policy);
+    out.write_i64(p.settlement_id);
+    out.write_i64(static_cast<int>(p.religion_type));
 }
 
 inline Person read_person(SnapshotReader& in) {
@@ -239,9 +238,8 @@ inline Person read_person(SnapshotReader& in) {
         p.children_ids.push_back(static_cast<int>(in.read_i64()));
     p.last_idle_turn = static_cast<int>(in.read_i64());
     p.adulthood_processed = in.read_u32() != 0;
-    p.faction_id = static_cast<int>(in.read_i64());
-    p.faction_type = in.read_string();
-    p.faction_policy = static_cast<int>(in.read_i64());
+    p.settlement_id = static_cast<int>(in.read_i64());
+    p.religion_type = static_cast<ReligionType>(in.read_i64());
     return p;
 }
 

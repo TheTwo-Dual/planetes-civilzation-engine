@@ -168,30 +168,6 @@ void update_diplomacy(GameContext& ctx, std::vector<Kingdom>& kingdoms, const Wo
                             std::cout << "[" << turn << "] " << narr << std::endl;
                         }
                     }
-                    // U2: war instigated by the war-hawk faction
-                    if (a.has_flag("faction_war_hawks")) {
-                        std::string hawk_narr_a = AIDecision::faction_war_narrative(a, b);
-                        EventRecord hawk_event_a(turn, format_time(turn), EventType::WAR,
-                                                a.id, hawk_narr_a, true);
-                        hawk_event_a.involved_kingdom_ids = { static_cast<int>(i), static_cast<int>(j) };
-                        ctx.globalEventLog.push_back(hawk_event_a);
-                        std::cout << "[" << turn << "] " << hawk_narr_a << std::endl;
-                    }
-                    if (b.has_flag("faction_war_hawks")) {
-                        std::string hawk_narr_b = AIDecision::faction_war_narrative(b, a);
-                        EventRecord hawk_event_b(turn, format_time(turn), EventType::WAR,
-                                                b.id, hawk_narr_b, true);
-                        hawk_event_b.involved_kingdom_ids = { static_cast<int>(i), static_cast<int>(j) };
-                        ctx.globalEventLog.push_back(hawk_event_b);
-                        std::cout << "[" << turn << "] " << hawk_narr_b << std::endl;
-                    }
-                    // U2: the dove faction protests reckless war, sapping stability
-                    if (a.has_flag("faction_doves")) {
-                        a.politics.stability = std::max(0.0, a.politics.stability - Balance::FACTION_DOVE_STABILITY_PENALTY);
-                    }
-                    if (b.has_flag("faction_doves")) {
-                        b.politics.stability = std::max(0.0, b.politics.stability - Balance::FACTION_DOVE_STABILITY_PENALTY);
-                    }
             } else {
                 // 和平判定
                 /*double p_peace = Balance::PEACE_BASE_PROB;
