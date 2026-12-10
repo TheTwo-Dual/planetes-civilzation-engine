@@ -359,7 +359,7 @@ void process_resonance(GameContext& ctx, std::vector<Kingdom>& kingdoms,
 
 std::string resonance_cause(const GameContext& ctx, const Kingdom& kingdom,
                             const std::vector<int>& members) {
-    if (ArtifactSystem::crown_is_lost(ctx, kingdom)) return "王冠丢失与合法性崩塌";
+    if (ArtifactSystem::crown_is_lost(ctx, kingdom)) return "正统性崩塌与合法性危机";
     double wealth = 0.0;
     double security = 0.0;
     double power = 0.0;

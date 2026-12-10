@@ -11,6 +11,7 @@ rebellion.ambition={name} 看着孱弱的国王，压抑不住内心的野心，
 rebellion.unnamed={mother} 的一位无名人物发动叛乱，建立了 {rebel}！
 rebellion.resonance=在 {city_name}，由 {names} 等 {count} 人组成的网络因 {cause} 陷入共振，爆发的怒火摧毁了旧有秩序。
 artifact.crown_lost=王冠丢失！{kingdom} 的王冠 {crown} 在战火与政变中被 {new_owner} 夺走，全国贵族与将领的压力暴涨，内战一触即发。
+artifact.crown_escaped={kingdom} 的国王 {king} 携带王冠 {crown} 从首都撤退至 {city}，王冠暂时脱离险境。
 artifact.crown_recovered={kingdom} 的国王 {king} 在战场上夺回了王冠 {crown}，举国压力骤减，稳定度回升。
 artifact.blood_madness={weapon} 已浸透 {blood} 人的鲜血，持有者 {holder} 的眼中只剩下杀戮与疯狂。
 artifact.destroyed={name} 在这场浩劫中被彻底摧毁，化为灰烬。

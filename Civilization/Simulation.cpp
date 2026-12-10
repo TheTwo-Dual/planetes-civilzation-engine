@@ -43,7 +43,6 @@
 #include "PersonSystem.h"
 #include "PersonDecisionSystem.h"
 #include "NarrativeSystem.h"
-#include "ArtifactSystem.h"
 #include "NetworkSystem.h"
 #include "WarSystem.h"
 #include "DiplomacySystem.h"
@@ -521,7 +520,6 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
 
         // Z7: 多维距离 -> 压力共振 -> 网络化集体叛乱。
         NetworkSystem::process_resonance(ctx, kingdoms, world, turn);
-        ArtifactSystem::process_metabolism(ctx, kingdoms, turn);
 
         update_diplomacy(ctx, kingdoms, world, turn);
         update_espionage(ctx, kingdoms, turn);

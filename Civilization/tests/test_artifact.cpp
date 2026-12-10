@@ -7,6 +7,7 @@
 #include "GameContext.h"
 #include "Kingdom.h"
 #include "PersonSystem.h"
+#include "NetworkSystem.h"
 
 namespace {
 
@@ -127,7 +128,9 @@ TEST_CASE(artifact_kingdom_destruction_clears_owner) {
     ArtifactSystem::on_kingdom_destroyed(ctx, k, 40);
     for (const Artifact& artifact : ctx.artifacts) {
         CHECK_EQ(artifact.current_owner_id, -1);
-        CHECK(artifact.lore_events.back().find("灭亡") != std::string::npos);
+        CHECK(!artifact.lore_events.empty());
+        CHECK(artifact.is_destroyed ||
+              artifact.lore_events.back().find("灭亡") != std::string::npos);
     }
 }
 
@@ -233,13 +236,14 @@ TEST_CASE(artifact_capital_capture_transfers_crown_and_shocks_old_owner) {
     if (defender_crown == nullptr) return;
     const int defender_king_id = defender.ruler.person_id;
 
+    ctx.global_rng.seed(1);
     ArtifactSystem::on_capital_captured(ctx, attacker, defender, 25);
     CHECK_EQ(defender_crown->current_owner_id, attacker.ruler.person_id);
     CHECK(ArtifactSystem::crown_is_lost(ctx, defender));
     Person* old_king = ctx.find_person(defender_king_id);
     CHECK(old_king != nullptr);
     if (old_king != nullptr) {
-        CHECK(old_king->crown_loss_pressure >= Balance::ARTIFACT_CROWN_LOST_SHOCK);
+        CHECK(old_king->crown_loss_pressure >= Balance::CROWN_LOSS_PRESSURE);
     }
     bool has_loss_event = false;
     for (const EventRecord& event : ctx.globalEventLog) {
@@ -279,6 +283,7 @@ TEST_CASE(artifact_recapture_restores_crown_and_clears_shock) {
     CHECK(crown != nullptr);
     if (crown == nullptr) return;
 
+    ctx.global_rng.seed(1);
     ArtifactSystem::on_capital_captured(ctx, enemy, home, 10);
     CHECK_EQ(crown->current_owner_id, enemy.ruler.person_id);
     Person* home_king = ctx.find_person(home.ruler.person_id);
@@ -321,4 +326,99 @@ TEST_CASE(artifact_battle_blood_tracks_enemy_casualties) {
     const Artifact* weapon = ctx.find_artifact(weapon_id);
     CHECK(weapon != nullptr);
     if (weapon != nullptr) CHECK(weapon->blood_soaked >= 10);
+}
+
+TEST_CASE(artifact_crown_loss_pressure_decays_with_network_distance) {
+    GameContext ctx;
+    Kingdom k = make_test_kingdom();
+    PersonSystem::sync_kingdom_persons(ctx, k, 0);
+    ArtifactSystem::seed_founding_artifacts(ctx, k, 0);
+
+    Person noble;
+    noble.name = "远臣";
+    noble.kingdom_id = k.id;
+    noble.settlement_id = 2;
+    const int noble_id = ctx.add_person(noble);
+    Person* king = ctx.find_person(k.ruler.person_id);
+    Person* distant = ctx.find_person(noble_id);
+    CHECK(king != nullptr);
+    CHECK(distant != nullptr);
+    if (king == nullptr || distant == nullptr) return;
+
+    for (Artifact& artifact : ctx.artifacts) {
+        if (artifact.type == "Crown") {
+            artifact.current_owner_id = -1;
+            break;
+        }
+    }
+    CHECK(ArtifactSystem::crown_is_lost(ctx, k));
+
+    ctx.network_distance[NetworkSystem::distance_key(king->id, distant->id)] = 10.0;
+    double pressure = 0.0;
+    double inertia = 0.0;
+    ArtifactSystem::apply_person_effects(ctx, *distant, k, 2, pressure, inertia);
+    CHECK(pressure > 0.0);
+    CHECK(pressure < Balance::ARTIFACT_CROWN_LOST_NOBLE_PRESSURE);
+}
+
+TEST_CASE(artifact_capital_capture_can_escape_with_crown) {
+    GameContext ctx;
+    Kingdom attacker = make_test_kingdom();
+    attacker.id = 0;
+    attacker.name = "攻国";
+    attacker.ruler.name = "攻王";
+    attacker.military.commanders[0].name = "攻将";
+    Kingdom defender = make_test_kingdom();
+    defender.id = 1;
+    defender.name = "守国";
+    defender.ruler.name = "守王";
+    defender.military.commanders[0].name = "守将";
+    Settlement capital(0, 0, 100, true, "首都", 1.0, 1.0);
+    capital.id = 10;
+    Settlement refuge(1, 1, 80, false, "陪都", 0.5, 0.5);
+    refuge.id = 11;
+    defender.territory.settlements.push_back(capital);
+    defender.territory.settlements.push_back(refuge);
+    PersonSystem::sync_kingdom_persons(ctx, attacker, 0);
+    PersonSystem::sync_kingdom_persons(ctx, defender, 0);
+    ArtifactSystem::seed_founding_artifacts(ctx, attacker, 0);
+    ArtifactSystem::seed_founding_artifacts(ctx, defender, 0);
+
+    const int defender_king_id = defender.ruler.person_id;
+    Person* old_king = ctx.find_person(defender_king_id);
+    CHECK(old_king != nullptr);
+    if (old_king == nullptr) return;
+    old_king->settlement_id = capital.id;
+
+    ctx.global_rng.seed(0);
+    ArtifactSystem::on_capital_captured(ctx, attacker, defender, 25);
+
+    CHECK(!ArtifactSystem::crown_is_lost(ctx, defender));
+    CHECK_EQ(old_king->settlement_id, refuge.id);
+    CHECK(defender.territory.settlements[1].is_capital);
+    CHECK(!defender.territory.settlements[0].is_capital);
+}
+
+TEST_CASE(artifact_non_capital_rebellion_keeps_old_crown) {
+    GameContext ctx;
+    Kingdom mother = make_test_kingdom();
+    PersonSystem::sync_kingdom_persons(ctx, mother, 0);
+    ArtifactSystem::seed_founding_artifacts(ctx, mother, 0);
+    const int old_king_id = mother.ruler.person_id;
+
+    Person rebel;
+    rebel.name = "叛军首领";
+    rebel.kingdom_id = 1;
+    const int rebel_id = ctx.add_person(rebel);
+
+    ArtifactSystem::on_rebel_usurpation(
+        ctx, mother, old_king_id, -1, rebel_id,
+        mother.ruler.name, "", rebel.name, 10, false);
+
+    CHECK(!ArtifactSystem::crown_is_lost(ctx, mother));
+    for (const Artifact& artifact : ctx.artifacts) {
+        if (artifact.type == "Crown" && artifact.kingdom_id == mother.id) {
+            CHECK_EQ(artifact.current_owner_id, old_king_id);
+        }
+    }
 }

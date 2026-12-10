@@ -108,7 +108,7 @@ static bool maybe_kill_enemy_commander(GameContext& ctx, Kingdom& winner, Kingdo
 
     // 名将并非每战必死；只有胜方有斩杀机会时才消耗一次随机数。
     std::uniform_real_distribution<double> death_roll(0.0, 1.0);
-    if (death_roll(ctx.global_rng) >= 0.10) return false;
+    if (death_roll(ctx.global_rng) >= Balance::COMMANDER_DEATH_PROB) return false;
 
     for (Commander& commander : loser.military.commanders) {
         if (commander.person_id != loser_person_id) continue;
@@ -125,6 +125,33 @@ static bool maybe_kill_enemy_commander(GameContext& ctx, Kingdom& winner, Kingdo
     }
     PersonSystem::refresh_notable_people(ctx, loser);
     return true;
+}
+
+static void report_battle_deaths(GameContext& ctx, const Kingdom& winner,
+                                 const Kingdom& loser,
+                                 const war::CasualtyResult& casualties,
+                                 bool commander_killed, int victim_person_id,
+                                 int turn) {
+    const int soldier_deaths = static_cast<int>(std::llround(
+        casualties.attacker_loss + casualties.attacker_percent_loss +
+        casualties.defender_loss + casualties.defender_percent_loss));
+    if (soldier_deaths <= 0) return;
+
+    std::ostringstream oss;
+    oss << "[" << winner.name << " vs " << loser.name << "] 战役中，";
+    if (commander_killed) {
+        const Person* victim = ctx.find_person(victim_person_id);
+        const std::string victim_name =
+            victim == nullptr || victim->name.empty() ? "无名将领" : victim->name;
+        oss << "将领 " << victim_name << " 战死，";
+    }
+    oss << soldier_deaths << " 名士兵阵亡。";
+
+    EventRecord event(turn, format_time(turn), EventType::WAR,
+                      winner.id, oss.str(), true);
+    event.involved_kingdom_ids = {winner.id, loser.id};
+    ctx.globalEventLog.push_back(event);
+    std::cout << "[" << turn << "] " << oss.str() << std::endl;
 }
 
 void apply_surrender(GameContext& ctx, Kingdom& loser, Kingdom& winner, int turn) {
@@ -498,6 +525,8 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                 defender.lost_battle_this_turn = true;
                 attacker.last_battle_commander_person_id = atk_ws.commander_person_id;
                 defender.last_battle_commander_person_id = def_ws.commander_person_id;
+                war::CasualtyResult cas;
+                bool casualties_computed = false;
                 double control_change = combat.control_change;
                 double new_control = world_q.control_at(tx, ty) - control_change;
 
@@ -763,7 +792,8 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                     cin.defense_power = effective_def;
                     cin.attacker_army = attacker.military.army();
                     cin.defender_army = defender.military.army();
-                    war::CasualtyResult cas = war::compute_casualties(cin, ctx.global_rng);
+                    cas = war::compute_casualties(cin, ctx.global_rng);
+                    casualties_computed = true;
                     ArtifactSystem::on_battle_blood(
                         ctx, atk_artifact_owner,
                         cas.defender_loss + cas.defender_percent_loss, turn);
@@ -800,9 +830,15 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                     defender.economy.gold = std::max(0.0, defender.economy.gold - 10.0);
                     attacker.economy.gold = std::max(0.0, attacker.economy.gold - 10.0);
                 }
-                maybe_kill_enemy_commander(ctx, attacker, defender,
-                                           atk_ws.commander_person_id,
-                                           def_ws.commander_person_id, turn);
+                const bool enemy_commander_killed =
+                    maybe_kill_enemy_commander(ctx, attacker, defender,
+                                               atk_ws.commander_person_id,
+                                               def_ws.commander_person_id, turn);
+                if (casualties_computed) {
+                    report_battle_deaths(ctx, attacker, defender, cas,
+                                         enemy_commander_killed,
+                                         def_ws.commander_person_id, turn);
+                }
             } else {
                 defender.won_battle_this_turn = true;
                 attacker.lost_battle_this_turn = true;
@@ -819,9 +855,13 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
 
                 attacker.economy.gold = std::max(0.0, attacker.economy.gold + cas.attacker_gold_delta);
                 defender.economy.gold = std::max(0.0, defender.economy.gold + cas.defender_gold_delta);
-                maybe_kill_enemy_commander(ctx, defender, attacker,
-                                           def_ws.commander_person_id,
-                                           atk_ws.commander_person_id, turn);
+                const bool attacker_commander_killed =
+                    maybe_kill_enemy_commander(ctx, defender, attacker,
+                                               def_ws.commander_person_id,
+                                               atk_ws.commander_person_id, turn);
+                report_battle_deaths(ctx, defender, attacker, cas,
+                                     attacker_commander_killed,
+                                     atk_ws.commander_person_id, turn);
             }
 
             attacker.military.infantry = std::max(0.0, attacker.military.infantry);

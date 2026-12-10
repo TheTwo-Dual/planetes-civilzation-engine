@@ -13,7 +13,7 @@ constexpr int CULTURE_DIM          = 4;
 constexpr int MAX_TURNS            = 20000;
 constexpr int MONTHS_PER_TURN      = 3;
 constexpr int INITIAL_KINGDOMS     = 1;
-constexpr int MAX_KINGDOM_COUNT    = 30;
+constexpr int MAX_KINGDOM_COUNT    = 40;
 constexpr int MAX_SETTLEMENTS_PER_KINGDOM = 200;
 constexpr double ARMY_POP_RATIO_LIMIT   = 0.3;
 constexpr double ARMY_BASE_LIMIT        = 50.0;
@@ -173,16 +173,17 @@ namespace Balance {
 	constexpr int    NETWORK_RESONANCE_MIN_MEMBERS = 3;
 	constexpr double NETWORK_RESONANCE_PRESSURE_THRESHOLD = 5.0;
 
-	// Z8: artifact physics and crown legitimacy.
+	// Z8/Z9: artifact physics, crown legitimacy and rare destruction.
 	constexpr double ARTIFACT_CROWN_INERTIA_BONUS = 6.0;
 	constexpr double ARTIFACT_CROWN_LOST_NOBLE_PRESSURE = 3.0;
-	constexpr double ARTIFACT_CROWN_LOST_SHOCK = 30.0;
+	constexpr double CROWN_ESCAPE_PROB = 0.80;
+	constexpr double CROWN_LOSS_PRESSURE = 15.0;
+	constexpr double CROWN_PRESSURE_DISTANCE_DECAY = 0.20;
+	constexpr double ARTIFACT_DESTROY_PROB = 0.05;
 	constexpr double ARTIFACT_BLOODLUST_PER_BLOOD = 0.5;
 	constexpr double ARTIFACT_RAID_GAIN_PER_BLOOD = 0.5;
 	constexpr double ARTIFACT_RAID_MADNESS_THRESHOLD = 20.0;
-	constexpr double ARTIFACT_DESTRUCTION_CHANCE_EXTINCTION = 0.35;
-	constexpr double ARTIFACT_DESTRUCTION_CHANCE_EXECUTION = 0.50;
-	constexpr double ARTIFACT_DESTRUCTION_CHANCE_COUP = 0.35;
+	constexpr double COMMANDER_DEATH_PROB = 0.10;
 
 	constexpr double KING_DEATH_AGE_BASE   = 50.0;
 	constexpr double KING_DEATH_AGE_PER_YEAR = 0.025;

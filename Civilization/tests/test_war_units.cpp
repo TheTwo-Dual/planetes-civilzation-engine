@@ -332,12 +332,27 @@ TEST_CASE(test_war_report_generation) {
     }
 
     CHECK(!ctx.globalEventLog.empty());
-    const EventRecord& ev = ctx.globalEventLog.back();
-    CHECK(ev.type == EventType::WAR);
-    CHECK(ev.description.find("HorseClan") != std::string::npos);
-    CHECK(ev.description.find("BowClan") != std::string::npos);
-    CHECK(ev.description.find("cavalry") != std::string::npos);
-    CHECK(ev.description.find("archers") != std::string::npos);
+    const EventRecord* report = nullptr;
+    const EventRecord* death_report = nullptr;
+    for (const EventRecord& event : ctx.globalEventLog) {
+        if (event.type != EventType::WAR) continue;
+        if (event.description.find("cavalry") != std::string::npos &&
+            event.description.find("archers") != std::string::npos) {
+            report = &event;
+        }
+        if (event.description.find("阵亡") != std::string::npos) {
+            death_report = &event;
+        }
+    }
+    CHECK(report != nullptr);
+    CHECK(death_report != nullptr);
+    if (report != nullptr) {
+        CHECK(report->description.find("HorseClan") != std::string::npos);
+        CHECK(report->description.find("BowClan") != std::string::npos);
+    }
+    if (death_report != nullptr) {
+        CHECK(death_report->description.find("士兵") != std::string::npos);
+    }
 }
 
 TEST_CASE(war_artifact_bonus_scales_attack_and_defense) {

@@ -88,11 +88,6 @@ void mark_person_dead(GameContext& ctx, int person_id, int turn, const std::stri
     if (p->death_turn < 0) p->death_turn = turn;
     if (!reason.empty()) p->life_events.push_back(year_prefix(turn) + reason);
 
-    if (reason.find("处决") != std::string::npos ||
-        reason.find("极刑") != std::string::npos) {
-        ArtifactSystem::on_holder_executed(ctx, person_id, turn);
-    }
-
     // 父/母死亡会给存活子嗣留下动荡与仇恨：忠诚 -5，负面的王国关系继承 30%。
     std::vector<std::pair<int, double>> inherited;
     for (const auto& kv : p->kingdom_relations) {
@@ -691,9 +686,20 @@ bool promote_rebel(GameContext& ctx, Kingdom& mother, Kingdom& rebel, int person
     rebel.personality.industriousness = 0.5;
     rebel.personality.diplomacy = clamp01(PersonDecision::preference_value(*p, NeedType::SECURITY) / 2.0);
 
+    bool captured_capital = false;
+    if (!rebel.territory.settlements.empty()) {
+        const Position& rebel_pos = rebel.territory.settlements.front().pos;
+        for (const Settlement& settlement : mother.territory.settlements) {
+            if (settlement.is_capital && settlement.pos.x == rebel_pos.x &&
+                settlement.pos.y == rebel_pos.y) {
+                captured_capital = true;
+                break;
+            }
+        }
+    }
     ArtifactSystem::on_rebel_usurpation(ctx, mother, old_king_id, generated_king,
                                         p->id, old_king_name, generated_name,
-                                        p->name, turn);
+                                        p->name, turn, captured_capital);
     refresh_notable_people(ctx, mother);
     refresh_notable_people(ctx, rebel);
     return true;

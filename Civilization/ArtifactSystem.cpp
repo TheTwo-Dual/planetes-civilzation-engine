@@ -1,6 +1,7 @@
 #include "ArtifactSystem.h"
 
 #include <algorithm>
+#include <cmath>
 #include <iostream>
 #include <random>
 #include <string>
@@ -12,6 +13,7 @@
 #include "GameContext.h"
 #include "Kingdom.h"
 #include "NarrativeSystem.h"
+#include "NetworkSystem.h"
 
 namespace ArtifactSystem {
 namespace {
@@ -58,13 +60,6 @@ void transfer_all(GameContext& ctx, int old_owner_id, int new_owner_id,
     }
 }
 
-bool kingdom_alive(const std::vector<Kingdom>& kingdoms, int kingdom_id) {
-    for (const Kingdom& kingdom : kingdoms) {
-        if (kingdom.id == kingdom_id) return kingdom.alive;
-    }
-    return false;
-}
-
 void emit_event(GameContext& ctx, int turn, int kingdom_id, const std::string& text) {
     EventRecord event(turn, format_time(turn), EventType::POLITICAL,
                       kingdom_id, text, false);
@@ -76,6 +71,25 @@ void clear_crown_shock(GameContext& ctx, int kingdom_id) {
     for (Person& person : ctx.persons) {
         if (person.kingdom_id == kingdom_id) person.crown_loss_pressure = 0.0;
     }
+}
+
+Settlement* find_refuge_settlement(Kingdom& kingdom) {
+    for (Settlement& settlement : kingdom.territory.settlements) {
+        if (!settlement.is_capital) return &settlement;
+    }
+    return nullptr;
+}
+
+void relocate_capital(Kingdom& kingdom, Settlement& refuge) {
+    for (Settlement& settlement : kingdom.territory.settlements) {
+        settlement.is_capital = false;
+    }
+    refuge.is_capital = true;
+}
+
+bool crown_escape_roll(GameContext& ctx) {
+    std::uniform_real_distribution<double> roll(0.0, 1.0);
+    return roll(ctx.global_rng) < Balance::CROWN_ESCAPE_PROB;
 }
 
 bool crown_held_by_kingdom(const GameContext& ctx, const Kingdom& kingdom) {
@@ -141,27 +155,55 @@ void on_rebel_usurpation(GameContext& ctx, Kingdom& mother, int old_king_id,
                          int generated_king_id, int rebel_person_id,
                          const std::string& old_name,
                          const std::string& generated_name,
-                         const std::string& rebel_name, int turn) {
-    transfer_crown(ctx, old_king_id, rebel_person_id,
-                   year_prefix(turn) + "随着 " + old_name + " 的王权崩塌，这顶王冠落入了 " +
-                       rebel_name + " 手中。");
-    for (const Artifact& artifact : ctx.artifacts) {
-        if (artifact.type != "Crown" || artifact.kingdom_id != mother.id ||
-            artifact.current_owner_id != rebel_person_id) continue;
+                         const std::string& rebel_name, int turn,
+                         bool captured_capital) {
+    if (captured_capital) {
+        Settlement* refuge = find_refuge_settlement(mother);
         Person* old_person = ctx.find_person(old_king_id);
-        if (old_person != nullptr && old_person->is_alive) {
-            old_person->crown_loss_pressure += Balance::ARTIFACT_CROWN_LOST_SHOCK;
-            old_person->life_events.push_back(
-                year_prefix(turn) + "王冠 " + artifact.name + " 被夺走，正统性轰然崩塌。");
+        if (old_person != nullptr && old_person->is_alive && crown_escape_roll(ctx)) {
+            const std::string refuge_name =
+                refuge == nullptr ? std::string("流亡途中") : refuge->name;
+            old_person->settlement_id = refuge == nullptr ? -1 : refuge->id;
+            if (refuge != nullptr) relocate_capital(mother, *refuge);
+            for (Artifact& artifact : ctx.artifacts) {
+                if (artifact.is_destroyed || artifact.type != "Crown" ||
+                    artifact.kingdom_id != mother.id ||
+                    artifact.current_owner_id != old_king_id) continue;
+                artifact.lore_events.push_back(
+                    year_prefix(turn) + "王冠随 " + old_name + " 撤往 " + refuge_name + "。");
+                const std::string text = NarrativeTranslator::get_narrative(
+                    "artifact.crown_escaped",
+                    {{"kingdom", mother.name},
+                     {"crown", artifact.name},
+                     {"king", old_name},
+                     {"city", refuge_name}});
+                emit_event(ctx, turn, mother.id, text);
+                break;
+            }
+        } else {
+            transfer_crown(ctx, old_king_id, rebel_person_id,
+                           year_prefix(turn) + "随着 " + old_name + " 的王权崩塌，这顶王冠落入了 " +
+                               rebel_name + " 手中。");
+            for (const Artifact& artifact : ctx.artifacts) {
+                if (artifact.is_destroyed || artifact.type != "Crown" ||
+                    artifact.kingdom_id != mother.id ||
+                    artifact.current_owner_id != rebel_person_id) continue;
+                Person* old_person_after = ctx.find_person(old_king_id);
+                if (old_person_after != nullptr && old_person_after->is_alive) {
+                    old_person_after->crown_loss_pressure += Balance::CROWN_LOSS_PRESSURE;
+                    old_person_after->life_events.push_back(
+                        year_prefix(turn) + "王冠 " + artifact.name + " 被夺走，正统性轰然崩塌。");
+                }
+                const std::string text = NarrativeTranslator::get_narrative(
+                    "artifact.crown_lost",
+                    {{"kingdom", mother.name},
+                     {"crown", artifact.name},
+                     {"old_owner", old_name},
+                     {"new_owner", rebel_name}});
+                emit_event(ctx, turn, mother.id, text);
+                break;
+            }
         }
-        const std::string text = NarrativeTranslator::get_narrative(
-            "artifact.crown_lost",
-            {{"kingdom", mother.name},
-             {"crown", artifact.name},
-             {"old_owner", old_name},
-             {"new_owner", rebel_name}});
-        emit_event(ctx, turn, mother.id, text);
-        break;
     }
     if (generated_king_id >= 0 && generated_king_id != rebel_person_id) {
         transfer_all(ctx, generated_king_id, rebel_person_id,
@@ -174,9 +216,10 @@ void on_capital_captured(GameContext& ctx, Kingdom& attacker, Kingdom& defender,
                          int turn) {
     const int new_owner_id = attacker.ruler.person_id;
     const std::string new_owner = person_name(ctx, new_owner_id, attacker.ruler.name);
+    Settlement* refuge = find_refuge_settlement(defender);
     for (Artifact& artifact : ctx.artifacts) {
         if (artifact.is_destroyed || artifact.type != "Crown") continue;
-        const Person* crown_owner = ctx.find_person(artifact.current_owner_id);
+        Person* crown_owner = ctx.find_person(artifact.current_owner_id);
         const bool held_by_defender =
             crown_owner != nullptr && crown_owner->is_alive &&
             crown_owner->kingdom_id == defender.id;
@@ -186,9 +229,9 @@ void on_capital_captured(GameContext& ctx, Kingdom& attacker, Kingdom& defender,
 
         const int old_owner_id = artifact.current_owner_id;
         const std::string old_owner = person_name(ctx, old_owner_id);
-        artifact.current_owner_id = new_owner_id;
 
         if (attacker.id == artifact.kingdom_id) {
+            artifact.current_owner_id = new_owner_id;
             const std::string text = NarrativeTranslator::get_narrative(
                 "artifact.crown_recovered",
                 {{"kingdom", attacker.name},
@@ -199,37 +242,68 @@ void on_capital_captured(GameContext& ctx, Kingdom& attacker, Kingdom& defender,
                 MAX_STABILITY, attacker.politics.stability + 10.0);
             clear_crown_shock(ctx, attacker.id);
             emit_event(ctx, turn, attacker.id, text);
-        } else if (defender.id == artifact.kingdom_id) {
-            Person* old_person = ctx.find_person(old_owner_id);
-            if (old_person != nullptr && old_person->is_alive) {
-                old_person->crown_loss_pressure += Balance::ARTIFACT_CROWN_LOST_SHOCK;
-                old_person->life_events.push_back(
-                    year_prefix(turn) + "王冠 " + artifact.name + " 被夺走，正统性轰然崩塌。");
-            }
-            defender.politics.stability = std::max(
-                MIN_STABILITY, defender.politics.stability - 5.0);
-            const std::string text = NarrativeTranslator::get_narrative(
-                "artifact.crown_lost",
-                {{"kingdom", defender.name},
-                 {"crown", artifact.name},
-                 {"old_owner", old_owner},
-                 {"new_owner", new_owner}});
-            artifact.lore_events.push_back(year_prefix(turn) + text);
-            emit_event(ctx, turn, defender.id, text);
-        } else {
+            continue;
+        }
+        if (defender.id != artifact.kingdom_id) {
+            artifact.current_owner_id = new_owner_id;
             artifact.lore_events.push_back(
                 year_prefix(turn) + "这顶王冠在战火中被 " + new_owner + " 夺走。");
+            continue;
         }
+
+        Person* old_person = ctx.find_person(old_owner_id);
+        const bool escaped =
+            crown_owner != nullptr && crown_owner->is_alive && crown_escape_roll(ctx);
+        if (escaped) {
+            const std::string refuge_name =
+                refuge == nullptr ? std::string("流亡途中") : refuge->name;
+            crown_owner->settlement_id = refuge == nullptr ? -1 : refuge->id;
+            if (refuge != nullptr) relocate_capital(defender, *refuge);
+            const std::string text = NarrativeTranslator::get_narrative(
+                "artifact.crown_escaped",
+                {{"kingdom", defender.name},
+                 {"crown", artifact.name},
+                 {"king", old_owner},
+                 {"city", refuge_name}});
+            artifact.lore_events.push_back(year_prefix(turn) + text);
+            if (old_person != nullptr && old_person->is_alive) {
+                old_person->life_events.push_back(year_prefix(turn) + text);
+            }
+            emit_event(ctx, turn, defender.id, text);
+            continue;
+        }
+
+        artifact.current_owner_id = new_owner_id;
+        if (old_person != nullptr && old_person->is_alive) {
+            old_person->crown_loss_pressure += Balance::CROWN_LOSS_PRESSURE;
+            old_person->life_events.push_back(
+                year_prefix(turn) + "王冠 " + artifact.name + " 被夺走，正统性轰然崩塌。");
+        }
+        defender.politics.stability = std::max(
+            MIN_STABILITY, defender.politics.stability - 5.0);
+        const std::string text = NarrativeTranslator::get_narrative(
+            "artifact.crown_lost",
+            {{"kingdom", defender.name},
+             {"crown", artifact.name},
+             {"old_owner", old_owner},
+             {"new_owner", new_owner}});
+        artifact.lore_events.push_back(year_prefix(turn) + text);
+        emit_event(ctx, turn, defender.id, text);
     }
 }
 
 void on_kingdom_destroyed(GameContext& ctx, Kingdom& k, int turn) {
+    std::uniform_real_distribution<double> roll(0.0, 1.0);
     for (Artifact& artifact : ctx.artifacts) {
         if (artifact.is_destroyed || artifact.current_owner_id < 0) continue;
         Person* owner = ctx.find_person(artifact.current_owner_id);
         if (owner == nullptr || owner->kingdom_id != k.id) continue;
+        if (roll(ctx.global_rng) < Balance::ARTIFACT_DESTROY_PROB) {
+            destroy_artifact(ctx, artifact.id, turn);
+            continue;
+        }
         if (artifact.type == "Crown" && owner->is_alive) {
-            owner->crown_loss_pressure += Balance::ARTIFACT_CROWN_LOST_SHOCK;
+            owner->crown_loss_pressure += Balance::CROWN_LOSS_PRESSURE;
         }
         artifact.current_owner_id = -1;
         artifact.lore_events.push_back(
@@ -351,7 +425,15 @@ void apply_person_effects(GameContext& ctx, Person& person, const Kingdom& k,
         person.crown_loss_pressure = std::max(0.0, person.crown_loss_pressure - 5.0);
     }
     if (crown_is_lost(ctx, k)) {
-        pressure += Balance::ARTIFACT_CROWN_LOST_NOBLE_PRESSURE;
+        double distance = 0.0;
+        const Person* ruler = ctx.find_person(k.ruler.person_id);
+        if (ruler != nullptr && ruler->is_alive && person.id != ruler->id) {
+            distance = NetworkSystem::total_distance(ctx, person.id, ruler->id);
+            if (!std::isfinite(distance)) distance = 5.0;
+        }
+        const double distance_decay =
+            1.0 / (1.0 + distance * Balance::CROWN_PRESSURE_DISTANCE_DECAY);
+        pressure += Balance::ARTIFACT_CROWN_LOST_NOBLE_PRESSURE * distance_decay;
     }
 
     for (Artifact& artifact : ctx.artifacts) {
@@ -386,7 +468,7 @@ void destroy_artifact(GameContext& ctx, int artifact_id, int turn) {
     if (artifact->type == "Crown") {
         Person* owner = ctx.find_person(artifact->current_owner_id);
         if (owner != nullptr && owner->is_alive) {
-            owner->crown_loss_pressure += Balance::ARTIFACT_CROWN_LOST_SHOCK;
+            owner->crown_loss_pressure += Balance::CROWN_LOSS_PRESSURE;
         }
     }
     artifact->is_destroyed = true;
@@ -397,16 +479,6 @@ void destroy_artifact(GameContext& ctx, int artifact_id, int turn) {
     emit_event(ctx, turn, artifact->kingdom_id, text);
 }
 
-void on_holder_executed(GameContext& ctx, int person_id, int turn) {
-    std::uniform_real_distribution<double> roll(0.0, 1.0);
-    for (Artifact& artifact : ctx.artifacts) {
-        if (artifact.is_destroyed || artifact.current_owner_id != person_id) continue;
-        if (roll(ctx.global_rng) < Balance::ARTIFACT_DESTRUCTION_CHANCE_EXECUTION) {
-            destroy_artifact(ctx, artifact.id, turn);
-        }
-    }
-}
-
 void on_resonance_coup(GameContext& ctx, Kingdom& kingdom,
                        const std::vector<int>& participants, int turn) {
     (void)kingdom;
@@ -415,20 +487,7 @@ void on_resonance_coup(GameContext& ctx, Kingdom& kingdom,
         if (artifact.is_destroyed || artifact.current_owner_id < 0) continue;
         if (std::find(participants.begin(), participants.end(),
                       artifact.current_owner_id) == participants.end()) continue;
-        if (roll(ctx.global_rng) < Balance::ARTIFACT_DESTRUCTION_CHANCE_COUP) {
-            destroy_artifact(ctx, artifact.id, turn);
-        }
-    }
-}
-
-void process_metabolism(GameContext& ctx, const std::vector<Kingdom>& kingdoms,
-                        int turn) {
-    std::uniform_real_distribution<double> roll(0.0, 1.0);
-    for (Artifact& artifact : ctx.artifacts) {
-        if (artifact.is_destroyed || artifact.current_owner_id >= 0 ||
-            artifact.kingdom_id < 0) continue;
-        if (kingdom_alive(kingdoms, artifact.kingdom_id)) continue;
-        if (roll(ctx.global_rng) < Balance::ARTIFACT_DESTRUCTION_CHANCE_EXTINCTION) {
+        if (roll(ctx.global_rng) < Balance::ARTIFACT_DESTROY_PROB) {
             destroy_artifact(ctx, artifact.id, turn);
         }
     }
