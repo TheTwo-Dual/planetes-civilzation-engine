@@ -821,17 +821,15 @@ void write_legends_file(GameContext& ctx, const std::vector<Kingdom>& kingdoms,
             << ") ===\n";
         out << "初代主人: " << artifact_person_name(artifact->creator_id) << "\n";
         out << "当前持有者: " << artifact_owner_name(artifact->current_owner_id) << "\n";
-        out << "物理属性: 武力 +" << artifact->martial_bonus
-            << "，合法性 +" << artifact->legitimacy_bonus
-            << "，浸血 " << artifact->blood_soaked << " 人\n";
-        if (artifact->type == "Weapon" && artifact->blood_soaked > 5) {
-            out << "这把剑浸透了 " << artifact->blood_soaked
-                << " 人的鲜血，持有者已陷入疯狂。\n";
-        } else if (artifact->type == "Crown") {
-            out << "这顶王冠为持有者提供正统性；一旦失落，全国将陷入合法性恐慌。\n";
+        if (artifact->type == "Crown") {
+            out << "合法性象征: +" << artifact->legitimacy_bonus << "\n";
+            out << "这顶王冠是王权的象征；一旦失落，贵族会重新评估对国王的效忠。\n";
+        } else if (artifact->type == "Weapon") {
+            out << "战场记录: 曾斩杀 " << artifact->blood_soaked
+                << " 名敌军，仅为传记记录，不提供战斗加成。\n";
         }
         if (artifact->is_destroyed) {
-            out << "状态: 已在这场浩劫中被彻底摧毁，化为灰烬。\n";
+            out << "状态: 已在战火中被彻底焚毁。\n";
         }
         out << "生平:\n";
         if (artifact->lore_events.empty()) {

@@ -7,7 +7,6 @@
 #include "GameContext.h"
 #include "Kingdom.h"
 #include "PersonSystem.h"
-#include "NetworkSystem.h"
 
 namespace {
 
@@ -119,7 +118,7 @@ TEST_CASE(artifact_battle_kill_adds_blood_and_loot) {
     }
 }
 
-TEST_CASE(artifact_kingdom_destruction_clears_owner) {
+TEST_CASE(artifact_kingdom_destruction_archives_without_heir) {
     GameContext ctx;
     Kingdom k = make_test_kingdom();
     PersonSystem::sync_kingdom_persons(ctx, k, 0);
@@ -128,13 +127,38 @@ TEST_CASE(artifact_kingdom_destruction_clears_owner) {
     ArtifactSystem::on_kingdom_destroyed(ctx, k, 40);
     for (const Artifact& artifact : ctx.artifacts) {
         CHECK_EQ(artifact.current_owner_id, -1);
+        CHECK(!artifact.is_destroyed);
         CHECK(!artifact.lore_events.empty());
-        CHECK(artifact.is_destroyed ||
-              artifact.lore_events.back().find("灭亡") != std::string::npos);
+        CHECK(artifact.lore_events.back().find("王室档案") != std::string::npos);
     }
 }
 
-TEST_CASE(artifact_founding_has_physical_and_legitimacy_stats) {
+TEST_CASE(artifact_kingdom_destruction_is_looted_by_neighbor) {
+    GameContext ctx;
+    ctx.init_maps(8, 8);
+    Kingdom k = make_test_kingdom();
+    PersonSystem::sync_kingdom_persons(ctx, k, 0);
+    ArtifactSystem::seed_founding_artifacts(ctx, k, 0);
+
+    Kingdom heir = make_test_kingdom();
+    heir.id = 1;
+    heir.name = "邻国";
+    heir.ruler.name = "邻王";
+    PersonSystem::sync_kingdom_persons(ctx, heir, 0);
+
+    k.territory.tiles.insert(0);
+    ctx.ownerMap[0][1] = heir.id;
+    std::vector<Kingdom> kingdoms = {k, heir};
+    ArtifactSystem::on_kingdom_destroyed(ctx, k, 40, &kingdoms);
+
+    for (const Artifact& artifact : ctx.artifacts) {
+        CHECK_EQ(artifact.current_owner_id, heir.ruler.person_id);
+        CHECK(!artifact.is_destroyed);
+        CHECK(artifact.lore_events.back().find("缴获") != std::string::npos);
+    }
+}
+
+TEST_CASE(artifact_founding_has_legitimacy_and_material_stats) {
     GameContext ctx;
     Kingdom k = make_test_kingdom();
     PersonSystem::sync_kingdom_persons(ctx, k, 0);
@@ -151,12 +175,11 @@ TEST_CASE(artifact_founding_has_physical_and_legitimacy_stats) {
     }
     if (weapon != nullptr) {
         CHECK_EQ(weapon->kingdom_id, k.id);
-        CHECK(weapon->martial_bonus > 0.0);
         CHECK_EQ(weapon->blood_soaked, 0);
     }
 }
 
-TEST_CASE(artifact_crown_grants_inertia_and_loss_adds_crisis_pressure) {
+TEST_CASE(artifact_crown_grants_inertia_and_loss_reduces_inertia) {
     GameContext ctx;
     Kingdom k = make_test_kingdom();
     PersonSystem::sync_kingdom_persons(ctx, k, 0);
@@ -166,9 +189,9 @@ TEST_CASE(artifact_crown_grants_inertia_and_loss_adds_crisis_pressure) {
     if (king == nullptr) return;
 
     double pressure = 0.0;
-    double inertia = 0.0;
+    double inertia = 5.0;
     ArtifactSystem::apply_person_effects(ctx, *king, k, 1, pressure, inertia);
-    CHECK(inertia >= Balance::ARTIFACT_CROWN_INERTIA_BONUS);
+    CHECK(inertia > 5.0);
 
     Artifact* crown = ctx.find_artifact(ctx.artifacts[0].id);
     CHECK(crown != nullptr);
@@ -176,19 +199,19 @@ TEST_CASE(artifact_crown_grants_inertia_and_loss_adds_crisis_pressure) {
     CHECK(ArtifactSystem::crown_is_lost(ctx, k));
 
     pressure = 0.0;
-    inertia = 0.0;
+    inertia = 5.0;
     ArtifactSystem::apply_person_effects(ctx, *king, k, 2, pressure, inertia);
-    CHECK(pressure >= Balance::ARTIFACT_CROWN_LOST_NOBLE_PRESSURE);
+    CHECK_EQ(pressure, 0.0);
+    CHECK(inertia < 5.0);
 }
 
-TEST_CASE(artifact_bloodthirst_raises_pressure_and_raid_preference) {
+TEST_CASE(artifact_weapon_kills_do_not_affect_politics) {
     GameContext ctx;
     Kingdom k = make_test_kingdom();
     PersonSystem::sync_kingdom_persons(ctx, k, 0);
     ArtifactSystem::seed_founding_artifacts(ctx, k, 0);
 
-    const int commander_id = k.military.commanders[0].person_id;
-    Person* commander = ctx.find_person(commander_id);
+    Person* commander = ctx.find_person(k.military.commanders[0].person_id);
     CHECK(commander != nullptr);
     if (commander == nullptr) return;
 
@@ -198,17 +221,16 @@ TEST_CASE(artifact_bloodthirst_raises_pressure_and_raid_preference) {
     }
     CHECK(weapon != nullptr);
     if (weapon == nullptr) return;
-    weapon->blood_soaked = 12;
+    weapon->blood_soaked = 120;
 
     double pressure = 0.0;
     double inertia = 0.0;
     ArtifactSystem::apply_person_effects(ctx, *commander, k, 3, pressure, inertia);
-    CHECK(pressure >= 6.0);
-    CHECK(commander->pref_raid > 0.0);
-    CHECK(ArtifactSystem::martial_bonus_for_person(ctx, commander_id) > 0.0);
+    CHECK_EQ(pressure, 0.0);
+    CHECK_EQ(commander->pref_raid, 0.0);
 }
 
-TEST_CASE(artifact_capital_capture_transfers_crown_and_shocks_old_owner) {
+TEST_CASE(artifact_capital_capture_transfers_crown_to_conqueror) {
     GameContext ctx;
     Kingdom attacker = make_test_kingdom();
     attacker.id = 0;
@@ -242,13 +264,10 @@ TEST_CASE(artifact_capital_capture_transfers_crown_and_shocks_old_owner) {
     CHECK(ArtifactSystem::crown_is_lost(ctx, defender));
     Person* old_king = ctx.find_person(defender_king_id);
     CHECK(old_king != nullptr);
-    if (old_king != nullptr) {
-        CHECK(old_king->crown_loss_pressure >= Balance::CROWN_LOSS_PRESSURE);
-    }
     bool has_loss_event = false;
     for (const EventRecord& event : ctx.globalEventLog) {
-        if (event.description.find("王冠") != std::string::npos &&
-            event.description.find("压力暴涨") != std::string::npos) {
+        if (event.description.find("王冠易主") != std::string::npos &&
+            event.description.find("重新权衡效忠") != std::string::npos) {
             has_loss_event = true;
             break;
         }
@@ -256,7 +275,7 @@ TEST_CASE(artifact_capital_capture_transfers_crown_and_shocks_old_owner) {
     CHECK(has_loss_event);
 }
 
-TEST_CASE(artifact_recapture_restores_crown_and_clears_shock) {
+TEST_CASE(artifact_recapture_restores_crown) {
     GameContext ctx;
     Kingdom home = make_test_kingdom();
     home.id = 0;
@@ -286,14 +305,9 @@ TEST_CASE(artifact_recapture_restores_crown_and_clears_shock) {
     ctx.global_rng.seed(1);
     ArtifactSystem::on_capital_captured(ctx, enemy, home, 10);
     CHECK_EQ(crown->current_owner_id, enemy.ruler.person_id);
-    Person* home_king = ctx.find_person(home.ruler.person_id);
-    CHECK(home_king != nullptr);
-    if (home_king != nullptr) home_king->crown_loss_pressure = 20.0;
-
     ArtifactSystem::on_capital_captured(ctx, home, enemy, 11);
     CHECK_EQ(crown->current_owner_id, home.ruler.person_id);
     CHECK(!ArtifactSystem::crown_is_lost(ctx, home));
-    if (home_king != nullptr) CHECK_EQ(home_king->crown_loss_pressure, 0.0);
 }
 
 TEST_CASE(artifact_destruction_is_recorded_in_lore) {
@@ -311,7 +325,7 @@ TEST_CASE(artifact_destruction_is_recorded_in_lore) {
     if (artifact != nullptr) {
         CHECK(artifact->is_destroyed);
         CHECK_EQ(artifact->current_owner_id, -1);
-        CHECK(artifact->lore_events.back().find("化为灰烬") != std::string::npos);
+        CHECK(artifact->lore_events.back().find("彻底焚毁") != std::string::npos);
     }
 }
 
@@ -326,39 +340,6 @@ TEST_CASE(artifact_battle_blood_tracks_enemy_casualties) {
     const Artifact* weapon = ctx.find_artifact(weapon_id);
     CHECK(weapon != nullptr);
     if (weapon != nullptr) CHECK(weapon->blood_soaked >= 10);
-}
-
-TEST_CASE(artifact_crown_loss_pressure_decays_with_network_distance) {
-    GameContext ctx;
-    Kingdom k = make_test_kingdom();
-    PersonSystem::sync_kingdom_persons(ctx, k, 0);
-    ArtifactSystem::seed_founding_artifacts(ctx, k, 0);
-
-    Person noble;
-    noble.name = "远臣";
-    noble.kingdom_id = k.id;
-    noble.settlement_id = 2;
-    const int noble_id = ctx.add_person(noble);
-    Person* king = ctx.find_person(k.ruler.person_id);
-    Person* distant = ctx.find_person(noble_id);
-    CHECK(king != nullptr);
-    CHECK(distant != nullptr);
-    if (king == nullptr || distant == nullptr) return;
-
-    for (Artifact& artifact : ctx.artifacts) {
-        if (artifact.type == "Crown") {
-            artifact.current_owner_id = -1;
-            break;
-        }
-    }
-    CHECK(ArtifactSystem::crown_is_lost(ctx, k));
-
-    ctx.network_distance[NetworkSystem::distance_key(king->id, distant->id)] = 10.0;
-    double pressure = 0.0;
-    double inertia = 0.0;
-    ArtifactSystem::apply_person_effects(ctx, *distant, k, 2, pressure, inertia);
-    CHECK(pressure > 0.0);
-    CHECK(pressure < Balance::ARTIFACT_CROWN_LOST_NOBLE_PRESSURE);
 }
 
 TEST_CASE(artifact_capital_capture_can_escape_with_crown) {

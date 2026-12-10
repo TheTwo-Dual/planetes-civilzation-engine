@@ -127,29 +127,60 @@ static bool maybe_kill_enemy_commander(GameContext& ctx, Kingdom& winner, Kingdo
     return true;
 }
 
-static void report_battle_deaths(GameContext& ctx, const Kingdom& winner,
-                                 const Kingdom& loser,
-                                 const war::CasualtyResult& casualties,
-                                 bool commander_killed, int victim_person_id,
-                                 int turn) {
-    const int soldier_deaths = static_cast<int>(std::llround(
-        casualties.attacker_loss + casualties.attacker_percent_loss +
-        casualties.defender_loss + casualties.defender_percent_loss));
-    if (soldier_deaths <= 0) return;
-
+static std::string battlefield_name(const Kingdom& attacker, const Kingdom& defender,
+                                   int x, int y) {
+    const Kingdom* sides[2] = {&attacker, &defender};
+    for (const Kingdom* side : sides) {
+        for (const Settlement& settlement : side->territory.settlements) {
+            if (settlement.pos.x == x && settlement.pos.y == y) return settlement.name;
+        }
+    }
     std::ostringstream oss;
-    oss << "[" << winner.name << " vs " << loser.name << "] 战役中，";
+    oss << "(" << x << ", " << y << ") 边境";
+    return oss.str();
+}
+
+static void report_battle_deaths(GameContext& ctx, const Kingdom& attacker,
+                                 const Kingdom& defender,
+                                 const war::CasualtyResult& casualties,
+                                 bool attacker_won, bool commander_killed,
+                                 int victim_person_id, int turn, int x, int y) {
+    const int attacker_deaths = static_cast<int>(std::llround(
+        casualties.attacker_loss + casualties.attacker_percent_loss));
+    const int defender_deaths = static_cast<int>(std::llround(
+        casualties.defender_loss + casualties.defender_percent_loss));
+    if (attacker_deaths <= 0 && defender_deaths <= 0) return;
+
+    const std::string place = battlefield_name(attacker, defender, x, y);
+    std::ostringstream oss;
+    oss << "第 " << turn << " 回合，" << attacker.name << "与" << defender.name
+        << "在" << place << "爆发激战，" << attacker.name << "阵亡 "
+        << attacker_deaths << " 人，" << defender.name << "阵亡 "
+        << defender_deaths << " 人";
     if (commander_killed) {
         const Person* victim = ctx.find_person(victim_person_id);
-        const std::string victim_name =
-            victim == nullptr || victim->name.empty() ? "无名将领" : victim->name;
-        oss << "将领 " << victim_name << " 战死，";
+        std::string victim_name;
+        if (victim != nullptr) victim_name = victim->name;
+        if (victim_name.empty()) {
+            const Kingdom& victim_side = attacker_won ? defender : attacker;
+            for (const Commander& commander : victim_side.military.commanders) {
+                if (commander.person_id == victim_person_id && !commander.name.empty()) {
+                    victim_name = commander.name;
+                    break;
+                }
+            }
+        }
+        if (victim_name.empty()) victim_name = "无名将领";
+        oss << "，将领 " << victim_name << " 战死沙场";
     }
-    oss << soldier_deaths << " 名士兵阵亡。";
+    oss << "。";
 
+    const int primary_id = attacker_won ? attacker.id : defender.id;
     EventRecord event(turn, format_time(turn), EventType::WAR,
-                      winner.id, oss.str(), true);
-    event.involved_kingdom_ids = {winner.id, loser.id};
+                      primary_id, oss.str(), true);
+    event.involved_kingdom_ids = {attacker.id, defender.id};
+    event.x = x;
+    event.y = y;
     ctx.globalEventLog.push_back(event);
     std::cout << "[" << turn << "] " << oss.str() << std::endl;
 }
@@ -445,8 +476,6 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                 attacker.active_cmd_index < static_cast<int>(attacker.military.commanders.size())) {
                 atk_artifact_owner = attacker.military.commanders[attacker.active_cmd_index].person_id;
             }
-            in.attacker_artifact_bonus =
-                ArtifactSystem::martial_bonus_for_person(ctx, atk_artifact_owner) / 100.0;
             in.attacker_capital_x = atk_cap.x;
             in.attacker_capital_y = atk_cap.y;
             double atk_power = war::compute_attack_power(in);
@@ -501,14 +530,6 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
             }
             in.defender_military_mod = defender.mods.military_mod;
             in.defender_defense_bonus = defender.mods.defense_bonus;
-            int def_artifact_owner = def_ws.commander_person_id;
-            if (def_artifact_owner < 0 && !defender.military.commanders.empty() &&
-                defender.active_cmd_index >= 0 &&
-                defender.active_cmd_index < static_cast<int>(defender.military.commanders.size())) {
-                def_artifact_owner = defender.military.commanders[defender.active_cmd_index].person_id;
-            }
-            in.defender_artifact_bonus =
-                ArtifactSystem::martial_bonus_for_person(ctx, def_artifact_owner) / 100.0;
             in.defender_capital_x = def_cap.x;
             in.defender_capital_y = def_cap.y;
             double def_power = war::compute_defense_power(in);
@@ -550,6 +571,8 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                         if (captured_capital) {
                             ArtifactSystem::on_capital_captured(ctx, attacker, defender, turn);
                         }
+                        ArtifactSystem::on_city_sacked(
+                            ctx, defender, defender.territory.settlements[settlement_idx], turn);
 
                         std::vector<BuildingType> captured_wonders;
                         for (BuildingType bt : defender.territory.settlements[settlement_idx].buildings) {
@@ -835,9 +858,9 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                                                atk_ws.commander_person_id,
                                                def_ws.commander_person_id, turn);
                 if (casualties_computed) {
-                    report_battle_deaths(ctx, attacker, defender, cas,
+                    report_battle_deaths(ctx, attacker, defender, cas, true,
                                          enemy_commander_killed,
-                                         def_ws.commander_person_id, turn);
+                                         def_ws.commander_person_id, turn, tx, ty);
                 }
             } else {
                 defender.won_battle_this_turn = true;
@@ -859,9 +882,9 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                     maybe_kill_enemy_commander(ctx, defender, attacker,
                                                def_ws.commander_person_id,
                                                atk_ws.commander_person_id, turn);
-                report_battle_deaths(ctx, defender, attacker, cas,
+                report_battle_deaths(ctx, attacker, defender, cas, false,
                                      attacker_commander_killed,
-                                     atk_ws.commander_person_id, turn);
+                                     atk_ws.commander_person_id, turn, tx, ty);
             }
 
             attacker.military.infantry = std::max(0.0, attacker.military.infantry);

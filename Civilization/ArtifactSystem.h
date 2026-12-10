@@ -1,5 +1,5 @@
 // ============================================================
-// ArtifactSystem.h - artifact creation, transfer, lore and physics
+// ArtifactSystem.h - artifact creation, transfer, lore and material custody
 // ============================================================
 #ifndef CIVILIZATION_ARTIFACT_SYSTEM_H
 #define CIVILIZATION_ARTIFACT_SYSTEM_H
@@ -39,15 +39,20 @@ void on_rebel_usurpation(GameContext& ctx, Kingdom& mother, int old_king_id,
 void on_capital_captured(GameContext& ctx, Kingdom& attacker, Kingdom& defender,
                          int turn);
 
-// Mark all artifacts owned by a destroyed kingdom as ownerless.
-void on_kingdom_destroyed(GameContext& ctx, Kingdom& k, int turn);
+// Transfer artifacts of a destroyed kingdom to a neighboring ruler, or archive them.
+void on_kingdom_destroyed(GameContext& ctx, Kingdom& k, int turn,
+                          const std::vector<Kingdom>* kingdoms = nullptr);
 
-// Record a battlefield kill: winner's weapon gains blood lore and loots the
+// A city is sacked: in extreme violence a small number of artifacts may be lost.
+void on_city_sacked(GameContext& ctx, Kingdom& defender, const Settlement& settlement,
+                    int turn);
+
+// Record a battlefield kill: winner's weapon gains a kill record and loots the
 // defeated commander's weapon.
 void on_commander_killed(GameContext& ctx, Kingdom& winner, Kingdom& loser,
                          int winner_person_id, int loser_person_id, int turn);
 
-// A victorious commander's weapon drinks the blood of enemy soldiers.
+// Record enemy casualties on a victorious commander's weapon; no combat bonus.
 void on_battle_blood(GameContext& ctx, int winner_person_id, double enemy_loss,
                      int turn);
 
@@ -56,10 +61,9 @@ int ensure_weapon(GameContext& ctx, int person_id, const std::string& person_nam
                   int turn);
 
 bool crown_is_lost(const GameContext& ctx, const Kingdom& kingdom);
-double martial_bonus_for_person(const GameContext& ctx, int person_id);
 
-// Apply bloodthirst, crown weight and legitimacy pressure to one person.
-void apply_person_effects(GameContext& ctx, Person& person, const Kingdom& k,
+// Apply crown legitimacy (inertia) to one person. Weapons have no political effect.
+void apply_person_effects(GameContext& ctx, const Person& person, const Kingdom& k,
                           int turn, double& pressure, double& inertia);
 
 // Apply the kingdom-level stability effect of a held or lost crown.
@@ -67,11 +71,6 @@ void apply_kingdom_crown_effects(GameContext& ctx, Kingdom& k, int turn);
 
 // Destroy an artifact and record the event in history and legends.
 void destroy_artifact(GameContext& ctx, int artifact_id, int turn);
-
-// A resonance coup is high violence: participant artifacts can be destroyed.
-void on_resonance_coup(GameContext& ctx, Kingdom& kingdom,
-                       const std::vector<int>& participants, int turn);
-
 
 }  // namespace ArtifactSystem
 

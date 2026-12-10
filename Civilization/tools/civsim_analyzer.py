@@ -5,7 +5,7 @@ Reads ``timeline.csv`` and ``history.bin`` and renders three PNG charts:
 
 1. Macro population and polity count over time.
 2. Pressure phase transitions: network resonance, crown loss and civil war.
-3. Death causes and blood-madness counts.
+3. Death causes and political-violence counts.
 
 The simulator writes one timeline row per kingdom per sample turn, so when
 ``total_population`` / ``alive_kingdoms`` are absent they are derived from
@@ -30,14 +30,14 @@ HISTORY_HEADER_RE = re.compile(r"^\[(\d+)\]\s+.*?类型:\s*(.+?)\s*$")
 HISTORY_DESC_RE = re.compile(r"^\s*描述:\s*(.*?)\s*$")
 
 PRESSURE_GROUPS = (
-    ("Network resonance", ("网络共振", "共振")),
-    ("Crown lost", ("王冠丢失",)),
+    ("Network chain reaction", ("串联起事", "网络共振", "共振")),
+    ("Crown lost", ("王冠易主", "王冠丢失")),
     ("Civil war", ("内战",)),
 )
 
 DEATH_GROUPS = (
-    ("Madness", ("疯狂",)),
-    ("Artifact destroyed", ("化为灰烬",)),
+    ("Political violence", ("极度残暴", "暴虐无道", "精神失常", "政治清洗")),
+    ("Artifact destroyed", ("彻底焚毁", "熔铸为金币")),
     ("Famine", ("饥荒",)),
     ("Battle death", ("战死", "阵亡", "战殁")),
 )
@@ -262,7 +262,7 @@ def plot_death_causes(plt, counts, output_path):
         axis.text(
             0.5,
             0.5,
-            "No matching death or madness events",
+            "No matching death or political-violence events",
             ha="center",
             va="center",
             fontsize=14,
@@ -280,7 +280,7 @@ def plot_death_causes(plt, counts, output_path):
             textprops={"fontsize": 10},
         )
         axis.axis("equal")
-    title = "Death causes and blood-madness"
+    title = "Death causes and political violence"
     if zero_labels:
         title += "\nzero-count categories: " + ", ".join(zero_labels)
     axis.set_title(title)
@@ -333,7 +333,7 @@ def main(argv=None) -> int:
     chart_paths = [
         output_dir / "01_macro_population_kingdoms.png",
         output_dir / "02_pressure_network_resonance.png",
-        output_dir / "03_death_causes_madness.png",
+        output_dir / "03_death_causes_political.png",
     ]
     plot_population_and_kingdoms(plt, turns, populations, alive_kingdoms, chart_paths[0])
     plot_pressure_transitions(plt, pressure_turns, chart_paths[1])
@@ -345,7 +345,7 @@ def main(argv=None) -> int:
         "%s=%d" % (label, pressure_counts.get(label, 0))
         for label, _ in PRESSURE_GROUPS
     ))
-    print("死因/疯狂: " + ", ".join(
+    print("死因/政治暴力: " + ", ".join(
         "%s=%d" % (label, death_counts.get(label, 0))
         for label, _ in DEATH_GROUPS
     ))

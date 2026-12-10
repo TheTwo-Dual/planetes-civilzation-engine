@@ -351,18 +351,7 @@ TEST_CASE(test_war_report_generation) {
         CHECK(report->description.find("BowClan") != std::string::npos);
     }
     if (death_report != nullptr) {
-        CHECK(death_report->description.find("士兵") != std::string::npos);
+        CHECK(death_report->description.find("爆发激战") != std::string::npos);
+        CHECK(death_report->description.find("阵亡") != std::string::npos);
     }
-}
-
-TEST_CASE(war_artifact_bonus_scales_attack_and_defense) {
-    war::CombatInputs plain = base_inputs();
-    plain.attacker_army = 100.0;
-    plain.defender_army = 100.0;
-    war::CombatInputs armed = plain;
-    armed.attacker_artifact_bonus = 0.20;
-    armed.defender_artifact_bonus = 0.20;
-
-    CHECK(war::compute_attack_power(armed) > war::compute_attack_power(plain));
-    CHECK(war::compute_defense_power(armed) > war::compute_defense_power(plain));
 }

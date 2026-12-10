@@ -109,8 +109,7 @@ struct Person {
     double education = 0.5;  // 教育/知识倾向：影响启蒙政策投票
     double pressure = 0.0;   // 微观生存/权力压力 P
     double inertia = 0.0;    // 微观惯性 I：封地、关系、功勋与子嗣
-    double pref_raid = 0.0;  // 掠夺/暴力倾向，嗜血武器会持续推高
-    double crown_loss_pressure = 0.0;  // 失去王冠后的短期合法性休克
+    double pref_raid = 0.0;  // 掠夺/暴力倾向，由经历与性格形成，不受器物影响
     bool dangerous_rebel = false;  // P >= theta_meta * I
     bool merchant_supply_cut = false;  // 战时富商断供，持续抽干国库
     double defeat_pressure = 0.0;      // 国家战败后，有野心者的短期机会压力
@@ -131,14 +130,13 @@ struct Person {
 // 稀有物品：拥有独立的历史轨迹，会随人物死亡、政变与亡国而流转。
 struct Artifact {
     int id = -1;
-    std::string name;            // 例如：“嗜血之剑”、“旧王冠”
+    std::string name;            // 例如：“百战之剑”、“旧王冠”
     std::string type;            // "Weapon", "Crown", "Armor"
     int current_owner_id = -1;   // 当前持有者的 PersonID；-1 表示无主
     int creator_id = -1;         // 锻造者/初代拥有者
     int kingdom_id = -1;         // 文物所属王国，用于王冠合法性绑定
-    double martial_bonus = 0.0;  // 武力加成（战斗百分比）
-    double legitimacy_bonus = 0.0;  // 合法性加成（稳定度与惯性 I）
-    int blood_soaked = 0;        // 浸血程度（击杀/处决人数）
+    double legitimacy_bonus = 0.0;  // 王冠的正统性象征（稳定度与惯性 I）
+    int blood_soaked = 0;        // 历史击杀记录，仅作传记，不提供加成
     bool is_destroyed = false;   // 是否被摧毁/熔毁
     std::vector<std::string> lore_events;  // 它的历史记录
 };

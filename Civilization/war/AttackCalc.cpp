@@ -31,8 +31,8 @@ double compute_attack_power(const CombatInputs& in) {
     double dist_penalty = 1.0 / (1.0 + dist_atk / kBalanceDefinitions.at(BalanceKey::DISTANCE_PENALTY_FACTOR));
     atk_power *= dist_penalty;
 
-    // 攻击方建筑与神兵加成
-    atk_power *= (1.0 + in.attacker_attack_bonus + in.attacker_artifact_bonus);
+    // 攻击方训练、补给与将领加成
+    atk_power *= (1.0 + in.attacker_attack_bonus);
 
     // 地形攻击修正（基于目标格地形）
     double terrain_atk_mod = 0.0;

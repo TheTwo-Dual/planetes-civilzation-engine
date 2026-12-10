@@ -799,7 +799,7 @@ void check_extinction(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdo
     k.alive = false;
     k.death_turn = turn;
     PersonSystem::retire_kingdom_persons(ctx, k, turn, k.name + " 灭亡。");
-    ArtifactSystem::on_kingdom_destroyed(ctx, k, turn);
+    ArtifactSystem::on_kingdom_destroyed(ctx, k, turn, &kingdoms);
     // U2: if kingdom had deep hatred, generate rebel resistance at capital
     if (!k.territory.tiles.empty() && !k.territory.settlements.empty()) {
         int cap_idx = -1;

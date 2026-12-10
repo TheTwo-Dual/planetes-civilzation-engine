@@ -33,7 +33,6 @@ struct CombatInputs {
     double attacker_aggression = 0.5;
     double attacker_military_mod = 1.0;
     double attacker_attack_bonus = 0.0;
-    double attacker_artifact_bonus = 0.0;
     int attacker_capital_x = -1;
     int attacker_capital_y = -1;
 
@@ -46,7 +45,6 @@ struct CombatInputs {
     double defender_caution = 0.5;
     double defender_military_mod = 1.0;
     double defender_defense_bonus = 0.0;
-    double defender_artifact_bonus = 0.0;
     int defender_capital_x = -1;
     int defender_capital_y = -1;
 

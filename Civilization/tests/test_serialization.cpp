@@ -344,7 +344,6 @@ TEST_CASE(serialize_person_roundtrip) {
     source.settlement_id = 5;
     source.religion_type = ReligionType::MONOTHEIST;
     source.pref_raid = 37.5;
-    source.crown_loss_pressure = 12.25;
 
     MemorySnapshotWriter writer;
     PersonSerializer out(source);
@@ -391,7 +390,6 @@ TEST_CASE(serialize_person_roundtrip) {
     CHECK_EQ(static_cast<int>(restored.religion_type),
              static_cast<int>(ReligionType::MONOTHEIST));
     CHECK(std::abs(restored.pref_raid - 37.5) < 1e-12);
-    CHECK(std::abs(restored.crown_loss_pressure - 12.25) < 1e-12);
     CHECK(reader.eof());
 }
 
@@ -424,13 +422,12 @@ TEST_CASE(serialize_person_registry_roundtrip) {
 TEST_CASE(serialize_artifact_roundtrip) {
     Artifact source;
     source.id = 7;
-    source.name = "嗜血之剑";
-    source.type = "Weapon";
+    source.name = "旧王冠";
+    source.type = "Crown";
     source.current_owner_id = 3;
     source.creator_id = 2;
     source.kingdom_id = 4;
-    source.martial_bonus = 12.5;
-    source.legitimacy_bonus = 0.0;
+    source.legitimacy_bonus = 20.0;
     source.blood_soaked = 9;
     source.is_destroyed = false;
     source.lore_events = {"第 20 年，由 威廉明娜 打造。",
@@ -452,7 +449,6 @@ TEST_CASE(serialize_artifact_roundtrip) {
     CHECK_EQ(restored.current_owner_id, source.current_owner_id);
     CHECK_EQ(restored.creator_id, source.creator_id);
     CHECK_EQ(restored.kingdom_id, source.kingdom_id);
-    CHECK(std::abs(restored.martial_bonus - source.martial_bonus) < 1e-12);
     CHECK(std::abs(restored.legitimacy_bonus - source.legitimacy_bonus) < 1e-12);
     CHECK_EQ(restored.blood_soaked, source.blood_soaked);
     CHECK_EQ(restored.is_destroyed, source.is_destroyed);
@@ -468,7 +464,7 @@ TEST_CASE(serialize_artifact_registry_roundtrip) {
     source[0].name = "旧王冠";
     source[0].type = "Crown";
     source[1].id = 1;
-    source[1].name = "嗜血之剑";
+    source[1].name = "百战之剑";
     source[1].type = "Weapon";
     source[1].current_owner_id = 9;
     source[1].lore_events.push_back("第 50 年，王冠易主。");

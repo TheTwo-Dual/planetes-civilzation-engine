@@ -205,7 +205,6 @@ inline void write_person(SnapshotWriter& out, const Person& p) {
     out.write_i64(p.settlement_id);
     out.write_i64(static_cast<int>(p.religion_type));
     out.write_double(p.pref_raid);
-    out.write_double(p.crown_loss_pressure);
 }
 
 inline Person read_person(SnapshotReader& in) {
@@ -243,7 +242,6 @@ inline Person read_person(SnapshotReader& in) {
     p.settlement_id = static_cast<int>(in.read_i64());
     p.religion_type = static_cast<ReligionType>(in.read_i64());
     p.pref_raid = in.read_double();
-    p.crown_loss_pressure = in.read_double();
     return p;
 }
 
@@ -254,7 +252,6 @@ inline void write_artifact(SnapshotWriter& out, const Artifact& artifact) {
     out.write_i64(artifact.current_owner_id);
     out.write_i64(artifact.creator_id);
     out.write_i64(artifact.kingdom_id);
-    out.write_double(artifact.martial_bonus);
     out.write_double(artifact.legitimacy_bonus);
     out.write_i64(artifact.blood_soaked);
     out.write_u32(artifact.is_destroyed ? 1u : 0u);
@@ -270,7 +267,6 @@ inline Artifact read_artifact(SnapshotReader& in) {
     artifact.current_owner_id = static_cast<int>(in.read_i64());
     artifact.creator_id = static_cast<int>(in.read_i64());
     artifact.kingdom_id = static_cast<int>(in.read_i64());
-    artifact.martial_bonus = in.read_double();
     artifact.legitimacy_bonus = in.read_double();
     artifact.blood_soaked = static_cast<int>(in.read_i64());
     artifact.is_destroyed = in.read_u32() != 0;

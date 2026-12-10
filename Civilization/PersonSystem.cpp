@@ -569,6 +569,7 @@ int find_rebel_candidate(GameContext& ctx, Kingdom& k) {
         if (policy_it != ctx.kingdom_policies.end()) {
             pressure += policy_pressure_bonus(p, policy_it->second);
         }
+        ArtifactSystem::apply_person_effects(ctx, p, k, ctx.current_turn, pressure, inertia);
         if (pressure < PersonDecision::kThetaMeta * inertia) continue;
         if (pressure > best_pressure ||
             (std::abs(pressure - best_pressure) < 1e-9 &&
