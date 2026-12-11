@@ -28,6 +28,7 @@
 #include "WorldData.h"
 #include "PoliticsSystem.h"
 #include "PersonSystem.h"
+#include "ScriptHooks.h"
 #include "PersonDecisionSystem.h"
 #include "NetworkSystem.h"
 #include "NarrativeSystem.h"
@@ -1190,6 +1191,8 @@ void apply_king_death(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdo
             ev.extra_data += log_lines[i];
         }
         ctx.eventQueue.push(ev);
+        ScriptHooks::trigger_hook("hook_king_death", ctx,
+                                  ctx.find_person(k.ruler.person_id), &k);
         return;
     }
 
@@ -1245,6 +1248,8 @@ void apply_king_death(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdo
         ev.extra_data += log_lines[i];
     }
     ctx.eventQueue.push(ev);
+    ScriptHooks::trigger_hook("hook_king_death", ctx,
+                              ctx.find_person(k.ruler.person_id), &k);
 }
 
 void apply_king_death(GameContext& ctx, Kingdom& k, int turn) {

@@ -36,6 +36,7 @@
 #include "PoliticsSystem.h"
 #include "PersonSystem.h"
 #include "PersonDecisionSystem.h"
+#include "ScriptHooks.h"
 #include "NarrativeSystem.h"
 #include "NameGenerator.h"
 #include "ArtifactSystem.h"
@@ -1013,6 +1014,12 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                                      attacker_commander_killed,
                                      atk_ws.commander_person_id, turn, tx, ty);
             }
+
+            Person* battle_hook_person = ctx.find_person(atk_ws.commander_person_id);
+            if (battle_hook_person == nullptr) {
+                battle_hook_person = ctx.find_person(attacker.ruler.person_id);
+            }
+            ScriptHooks::trigger_hook("hook_battle_end", ctx, battle_hook_person, &attacker);
 
             attacker.military.infantry = std::max(0.0, attacker.military.infantry);
             defender.military.infantry = std::max(0.0, defender.military.infantry);

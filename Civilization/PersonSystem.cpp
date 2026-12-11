@@ -3,6 +3,7 @@
 #include "PersonDecisionSystem.h"
 #include "NarrativeSystem.h"
 #include "ArtifactSystem.h"
+#include "ScriptHooks.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -886,6 +887,8 @@ void annual_reproduction(GameContext& ctx, Kingdom& k, int turn) {
         append_life_event(ctx, child_id,
                           year_prefix(turn) + "出生于 " + k.name + "，父亲 " +
                           father_name + "，母亲 " + mother_name + "。");
+        ScriptHooks::trigger_hook("hook_person_birth", ctx,
+                                  ctx.find_person(child_id), &k);
     }
 
     refresh_notable_people(ctx, k);

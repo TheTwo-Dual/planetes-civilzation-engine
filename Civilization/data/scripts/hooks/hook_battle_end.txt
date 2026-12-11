@@ -1,0 +1,10 @@
+[script]
+id = ruthless_victory
+scope = person
+
+trigger_all:
+    person.martial > 80
+
+effect_all:
+    person.pressure += 10
+    spawn_event = "战后的血腥味让将领陷入了对杀戮的渴望。"

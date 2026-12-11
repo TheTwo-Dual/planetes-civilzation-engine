@@ -15,6 +15,7 @@
 #include "DiplomacySystem.h"
 #include "NameGenerator.h"
 #include "PersonSystem.h"
+#include "ScriptHooks.h"
 #include "TradeState.h"
 #include "contracts/ContractAdapters.h"
 
@@ -429,6 +430,9 @@ bool raid_caravan(GameContext& ctx, std::vector<Kingdom>& kingdoms,
 
     caravan.cargo_value = 0.0;
     caravan.progress = 100;
+
+    Person* hook_person = ctx.find_person(victim->ruler.person_id);
+    ScriptHooks::trigger_hook("hook_caravan_raid", ctx, hook_person, victim);
     return true;
 }
 

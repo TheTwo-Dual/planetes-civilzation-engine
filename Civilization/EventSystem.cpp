@@ -26,6 +26,7 @@
 #include "Kingdom.h"
 #include "WorldData.h"
 #include "EventSystem.h"
+#include "ScriptHooks.h"
 #include "GlobalState.h"
 #include "TechData.h"
 #include "BuildingData.h"
@@ -700,6 +701,8 @@ void apply_disasters(GameContext& ctx, Kingdom& k, const WorldData& world, int t
         ctx.globalEventLog.push_back(event);
         std::cout << "[" << turn << "] " << desc << std::endl;
 
+        ScriptHooks::trigger_hook("hook_disaster_end", ctx,
+                                  ctx.find_person(k.ruler.person_id), &k);
         triggered++;
     }
 }
