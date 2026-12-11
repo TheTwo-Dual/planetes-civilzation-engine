@@ -252,7 +252,7 @@ static void drain_internal_event_queue(GameContext& ctx, std::vector<Kingdom>& k
                     }
                 } else if (k.alive && (ev.extra_data.empty() || k.ruler.name == ev.extra_data)) {
                     // 兼容旧的延迟事件：立即执行，随后会入队日志事件。
-                    apply_king_death(ctx, k, turn);
+                    apply_king_death(ctx, k, kingdoms, world, turn);
                 }
                 break;
             case InternalEventType::SURRENDER:
@@ -432,7 +432,7 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
             if (turn > 20) {
                 handle_rebellion(ctx, k, kingdoms, world, turn);
                 PersonSystem::handle_defection(ctx, k, kingdoms, turn);
-                check_king_death(ctx, k, turn);
+                check_king_death(ctx, k, kingdoms, world, turn);
                 check_revolution(ctx, k, turn);
             }
             update_civilization_level(ctx, k, turn);

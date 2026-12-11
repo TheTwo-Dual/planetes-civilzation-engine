@@ -403,6 +403,10 @@ void write_anchor(std::ostream& out, const GameContext& ctx,
     else if (kind == "extinction") title = name + "的覆灭";
     else if (kind == "king_death") title = name + "的统治者死亡与继位";
     else if (kind == "revolution") title = name + "的政权被推翻";
+    else if (kind == "rebellion" &&
+             ev.description.find("[继承危机]") != std::string::npos) {
+        title = name + "的王位继承危机";
+    }
     else if (kind == "rebellion") title = name + "的叛乱与政变";
     else if (kind == "black_death") title = name + "的黑死病爆发";
     else if (kind == "plague") title = name + "的瘟疫爆发";

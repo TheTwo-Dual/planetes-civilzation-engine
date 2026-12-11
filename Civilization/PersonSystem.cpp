@@ -516,6 +516,9 @@ void compute_pressure_inertia(const Person& person, const Kingdom& k,
     if (k.politics.tax_rate > 0.3) pressure += 2.0;
     if (power_pref > 1.5) pressure += 1.5;
     pressure += person.defeat_pressure;
+    if (k.politics.legitimacy < 0.0) {
+        pressure += (-k.politics.legitimacy) * 0.08;
+    }
     pressure += (1.0 - wealth / 100.0) * wealth_pref;
     pressure += (1.0 - power / 100.0) * power_pref;
     pressure += (1.0 - security / 100.0) * security_pref;

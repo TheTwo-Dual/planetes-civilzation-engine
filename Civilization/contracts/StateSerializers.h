@@ -409,6 +409,7 @@ public:
         out.write_double(state_.stability);
         out.write_double(state_.tax_rate);
         out.write_double(state_.cohesion);
+        out.write_double(state_.legitimacy);
         out.write_u32(static_cast<uint32_t>(state_.gov_type));
         out.write_u32(static_cast<uint32_t>(state_.religion_type));
         out.write_u32(state_.has_heresy ? 1u : 0u);
@@ -422,6 +423,7 @@ public:
         state_.stability = in.read_double();
         state_.tax_rate = in.read_double();
         state_.cohesion = in.read_double();
+        state_.legitimacy = in.read_double();
         state_.gov_type = static_cast<GovernmentType>(in.read_u32());
         state_.religion_type = static_cast<ReligionType>(in.read_u32());
         state_.has_heresy = in.read_u32() != 0;

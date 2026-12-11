@@ -442,9 +442,11 @@ void apply_kingdom_crown_effects(GameContext& ctx, Kingdom& k, int turn) {
     (void)turn;
     if (crown_is_lost(ctx, k)) {
         k.politics.stability = std::max(MIN_STABILITY, k.politics.stability - 0.5);
+        k.politics.legitimacy = std::max(-100.0, k.politics.legitimacy - 0.5);
         return;
     }
     if (!crown_held_by_kingdom(ctx, k)) return;
+    k.politics.legitimacy = std::min(100.0, k.politics.legitimacy + 0.2);
     for (const Artifact& artifact : ctx.artifacts) {
         if (artifact.is_destroyed || artifact.type != "Crown" ||
             artifact.kingdom_id != k.id) continue;

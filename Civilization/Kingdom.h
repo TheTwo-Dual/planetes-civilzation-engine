@@ -115,6 +115,8 @@ struct PoliticsState {
     double stability = Balance::INITIAL_STABILITY;
     double tax_rate = Balance::INITIAL_TAX_RATE;
     double cohesion = Balance::INITIAL_COHESION;
+    // 政权合法性/惯性：负值表示失去王冠或旧都后的持续统治赤字。
+    double legitimacy = 100.0;
     GovernmentType gov_type = GovernmentType::TRIBAL;
     ReligionType religion_type = ReligionType::PAGAN;
     bool has_heresy = false;

@@ -50,6 +50,427 @@ static std::uint64_t narrative_seed(int turn, int person_id, int event_type, int
            static_cast<std::uint64_t>(salt);
 }
 
+
+namespace {
+
+struct Claimant {
+    int person_id = -1;
+    double weight = 0.0;
+    double distance = 0.0;
+    double inertia = 0.0;
+    bool child = false;
+    bool ambitious = false;
+    bool crown = false;
+    int settlement_id = -1;
+    Position seat;
+};
+
+struct ClaimantState {
+    int person_id = -1;
+    int kingdom_id = -1;
+    int seat_settlement_id = -1;
+    Position seat;
+    bool crown = false;
+};
+
+int settlement_index_by_id(const Kingdom& k, int settlement_id) {
+    for (size_t i = 0; i < k.territory.settlements.size(); ++i) {
+        if (k.territory.settlements[i].id == settlement_id) return static_cast<int>(i);
+    }
+    return -1;
+}
+
+int claimant_settlement_id(const Kingdom& k, const Person& p) {
+    if (settlement_index_by_id(k, p.settlement_id) >= 0) return p.settlement_id;
+    if (k.territory.settlements.empty()) return -1;
+    for (const Settlement& s : k.territory.settlements) {
+        if (s.is_capital) return s.id;
+    }
+    return k.territory.settlements.front().id;
+}
+
+std::vector<Claimant> collect_claimants(GameContext& ctx, const Kingdom& k,
+                                        int old_king_id) {
+    std::vector<Claimant> claimants;
+    const Person* old_king = ctx.find_person(old_king_id);
+    if (old_king == nullptr) return claimants;
+
+    std::vector<int> crown_holders;
+    for (const Artifact& artifact : ctx.artifacts) {
+        if (artifact.is_destroyed || artifact.type != "Crown" ||
+            artifact.kingdom_id != k.id) continue;
+        const Person* holder = ctx.find_person(artifact.current_owner_id);
+        if (holder != nullptr && holder->is_alive) {
+            crown_holders.push_back(holder->id);
+        }
+    }
+
+    // 权臣/将领：按压力、权力缺口和武力选出最接近权力核心的候选人。
+    std::vector<std::pair<double, int>> power_candidates;
+    for (const Person& p : ctx.persons) {
+        if (!p.is_alive || p.id == old_king_id || p.kingdom_id != k.id) continue;
+        bool officer = p.martial >= 60.0 ||
+                       PersonDecision::need_value(p.satisfaction, NeedType::POWER, 50.0) < 45.0;
+        for (const Commander& c : k.military.commanders) {
+            if (c.person_id == p.id) officer = true;
+        }
+        if (!officer) continue;
+        const double score = p.pressure +
+            (100.0 - PersonDecision::need_value(p.satisfaction, NeedType::POWER, 50.0)) * 0.04 +
+            p.martial * 0.01;
+        power_candidates.push_back(std::make_pair(score, p.id));
+    }
+    std::sort(power_candidates.begin(), power_candidates.end(),
+              [](const std::pair<double, int>& a, const std::pair<double, int>& b) {
+                  if (std::abs(a.first - b.first) > 1e-9) return a.first > b.first;
+                  return a.second < b.second;
+              });
+    std::vector<int> top_power_ids;
+    for (size_t i = 0; i < power_candidates.size() && i < 2; ++i) {
+        top_power_ids.push_back(power_candidates[i].second);
+    }
+
+    for (const Person& p : ctx.persons) {
+        if (!p.is_alive || p.id == old_king_id) continue;
+        const bool crown =
+            std::find(crown_holders.begin(), crown_holders.end(), p.id) != crown_holders.end();
+        const bool inside = p.kingdom_id == k.id;
+        if (!inside && !crown) continue;
+
+        const bool child = inside &&
+            (p.father_id == old_king_id || p.mother_id == old_king_id ||
+             std::find(old_king->children_ids.begin(), old_king->children_ids.end(), p.id) !=
+                 old_king->children_ids.end());
+        const bool ambitious = inside &&
+            std::find(top_power_ids.begin(), top_power_ids.end(), p.id) != top_power_ids.end();
+        if (!child && !ambitious && !crown) continue;
+
+        Claimant c;
+        c.person_id = p.id;
+        c.child = child;
+        c.ambitious = ambitious;
+        c.crown = crown;
+        c.settlement_id = claimant_settlement_id(k, p);
+        if (c.settlement_id >= 0) {
+            const int idx = settlement_index_by_id(k, c.settlement_id);
+            if (idx >= 0) c.seat = k.territory.settlements[idx].pos;
+        }
+
+        const auto rel_it = p.relations.find(old_king_id);
+        const double relation = rel_it == p.relations.end() ? 0.0 : rel_it->second;
+        c.weight = p.martial * 0.30 +
+                   PersonDecision::need_value(p.satisfaction, NeedType::WEALTH, 50.0) * 0.15 +
+                   std::max(0.0, relation) * 0.10 +
+                   std::min(20.0, p.pressure * 0.20);
+        if (child) c.weight += 25.0;
+        if (crown) c.weight += 30.0;
+        if (ambitious) c.weight += 15.0;
+
+        double pressure = 0.0;
+        PersonSystem::compute_pressure_inertia(p, k, pressure, c.inertia);
+        c.distance = NetworkSystem::total_distance(ctx, old_king_id, p.id);
+        claimants.push_back(c);
+    }
+
+    std::sort(claimants.begin(), claimants.end(),
+              [](const Claimant& a, const Claimant& b) {
+                  if (std::abs(a.weight - b.weight) > 1e-9) return a.weight > b.weight;
+                  return a.person_id < b.person_id;
+              });
+    return claimants;
+}
+
+void install_claimant_as_ruler(GameContext& ctx, Kingdom& k, int person_id, int turn) {
+    Person* p = ctx.find_person(person_id);
+    if (p == nullptr || !p->is_alive) return;
+
+    if (!k.ruler.history.empty() && k.ruler.history.back().reign_end_turn < 0) {
+        k.ruler.history.back().reign_end_turn = turn;
+    }
+    p->kingdom_id = k.id;
+    p->last_idle_turn = turn;
+    k.ruler.name = p->name;
+    k.ruler.age = p->age;
+    k.ruler.person_id = p->id;
+    k.ruler.history.push_back(KingRecord(p->name, turn));
+    k.ruler.recent_names.push_back(p->name);
+    if (k.ruler.recent_names.size() > Balance::KING_NAME_HISTORY_SIZE) {
+        k.ruler.recent_names.erase(k.ruler.recent_names.begin());
+    }
+    k.personality.aggression = PersonSystem::derive_aggression(*p);
+    k.personality.greed = std::max(0.0, std::min(1.0,
+        PersonDecision::preference_value(*p, NeedType::WEALTH) / 2.0));
+    k.personality.caution = PersonSystem::derive_caution(*p);
+    k.personality.industriousness = 0.5;
+    k.personality.diplomacy = std::max(0.0, std::min(1.0,
+        PersonDecision::preference_value(*p, NeedType::SECURITY) / 2.0));
+    PersonSystem::sync_kingdom_persons(ctx, k, turn);
+}
+
+void assign_crown_to(GameContext& ctx, int old_kingdom_id, int person_id,
+                     int target_kingdom_id, int turn) {
+    for (Artifact& artifact : ctx.artifacts) {
+        if (artifact.is_destroyed || artifact.type != "Crown" ||
+            artifact.kingdom_id != old_kingdom_id) continue;
+        artifact.current_owner_id = person_id;
+        artifact.kingdom_id = target_kingdom_id;
+        const Person* holder = ctx.find_person(person_id);
+        artifact.lore_events.push_back(
+            "第 " + std::to_string(turn) + " 年，继承危机中，王冠落入 " +
+            (holder == nullptr ? std::string("宣称者") : holder->name) + " 手中。");
+        break;
+    }
+}
+
+
+bool split_kingdom_by_claimants(GameContext& ctx, int mother_id,
+                                std::vector<Kingdom>& kingdoms,
+                                const WorldData& world, int turn,
+                                int old_king_id, const std::string& old_king_name,
+                                const std::vector<Claimant>& strong,
+                                bool crown_lost) {
+    if (strong.size() < 2) return false;
+    const Position old_capital = kingdoms[mother_id].get_capital_position();
+    std::unordered_set<int> old_crown_ids;
+    for (const Artifact& artifact : ctx.artifacts) {
+        if (!artifact.is_destroyed && artifact.type == "Crown" &&
+            artifact.kingdom_id == mother_id) {
+            old_crown_ids.insert(artifact.id);
+        }
+    }
+    std::vector<ClaimantState> states;
+    states.push_back(ClaimantState{strong[0].person_id, mother_id,
+                                   strong[0].settlement_id, strong[0].seat,
+                                   strong[0].crown});
+
+    for (size_t i = 1; i < strong.size(); ++i) {
+        if (static_cast<int>(kingdoms.size()) >= MAX_KINGDOM_COUNT) break;
+        const Claimant& c = strong[i];
+        if (c.seat.x < 0 || c.seat.y < 0) continue;
+        const int new_id = create_kingdom(ctx, kingdoms, world,
+                                          c.seat.x, c.seat.y, turn);
+        Kingdom& mother_now = kingdoms[mother_id];
+        Kingdom& rebel = kingdoms[new_id];
+        if (!PersonSystem::promote_rebel(ctx, mother_now, rebel, c.person_id, turn)) {
+            continue;
+        }
+        states.push_back(ClaimantState{c.person_id, new_id, c.settlement_id,
+                                       c.seat, c.crown});
+    }
+
+    if (states.size() < 2) return false;
+    const std::vector<Settlement> old_settlements =
+        kingdoms[mother_id].territory.settlements;
+    const std::unordered_set<int> old_tiles = kingdoms[mother_id].territory.tiles;
+
+    // 清除新政权自动生成的临时首都和周边地块，随后按宣称者势力范围重划。
+    for (const ClaimantState& state : states) {
+        Kingdom& target = kingdoms[state.kingdom_id];
+        for (int idx : target.territory.tiles) {
+            const int x = idx % WORLD_WIDTH;
+            const int y = idx / WORLD_WIDTH;
+            if (old_tiles.find(idx) == old_tiles.end()) {
+                ctx.ownerMap[y][x] = -1;
+                ctx.controlMap[y][x] = 0.0;
+            }
+        }
+        target.territory.settlements.clear();
+        target.territory.tiles.clear();
+    }
+
+    std::vector<std::vector<Settlement>> assigned(states.size());
+    for (const Settlement& settlement : old_settlements) {
+        size_t best = 0;
+        double best_distance = std::numeric_limits<double>::infinity();
+        for (size_t i = 0; i < states.size(); ++i) {
+            if (settlement.id == states[i].seat_settlement_id) {
+                best = i;
+                best_distance = -1.0;
+                break;
+            }
+            const double d = std::abs(settlement.pos.x - states[i].seat.x) +
+                             std::abs(settlement.pos.y - states[i].seat.y);
+            if (d < best_distance) {
+                best_distance = d;
+                best = i;
+            }
+        }
+        assigned[best].push_back(settlement);
+    }
+
+    for (size_t i = 0; i < states.size(); ++i) {
+        Kingdom& target = kingdoms[states[i].kingdom_id];
+        for (Settlement settlement : assigned[i]) {
+            settlement.is_capital = false;
+            target.territory.settlements.push_back(settlement);
+        }
+        if (target.territory.settlements.empty()) continue;
+        bool capital_set = false;
+        for (Settlement& settlement : target.territory.settlements) {
+            if (settlement.id == states[i].seat_settlement_id) {
+                settlement.is_capital = true;
+                capital_set = true;
+                break;
+            }
+        }
+        if (!capital_set) target.territory.settlements.front().is_capital = true;
+        target.territory.max_territory_size = static_cast<int>(
+            target.territory.settlements.size());
+    }
+
+    // 地块按最近宣称者席位划分，确保 ownerMap 与 territory.tiles 一致。
+    for (int idx : old_tiles) {
+        const int x = idx % WORLD_WIDTH;
+        const int y = idx / WORLD_WIDTH;
+        size_t best = 0;
+        double best_distance = std::numeric_limits<double>::infinity();
+        for (size_t i = 0; i < states.size(); ++i) {
+            const double d = std::abs(x - states[i].seat.x) +
+                             std::abs(y - states[i].seat.y);
+            if (d < best_distance) {
+                best_distance = d;
+                best = i;
+            }
+        }
+        Kingdom& target = kingdoms[states[best].kingdom_id];
+        target.territory.tiles.insert(idx);
+        ctx.ownerMap[y][x] = target.id;
+        ctx.controlMap[y][x] = 0.6;
+        ctx.cultureMap[y][x] = target.culture.values;
+    }
+    for (const ClaimantState& state : states) {
+        Kingdom& target = kingdoms[state.kingdom_id];
+        target.territory.max_territory_size = std::max(
+            target.territory.max_territory_size,
+            static_cast<int>(target.territory.tiles.size()));
+    }
+
+    // 人口随聚落归属迁移；指挥官也跟随其人物迁移。
+    std::unordered_map<int, int> settlement_owner;
+    for (const ClaimantState& state : states) {
+        for (const Settlement& settlement : kingdoms[state.kingdom_id].territory.settlements) {
+            settlement_owner[settlement.id] = state.kingdom_id;
+        }
+    }
+    for (Person& person : ctx.persons) {
+        if (!person.is_alive || person.kingdom_id != mother_id) continue;
+        auto it = settlement_owner.find(person.settlement_id);
+        if (it != settlement_owner.end()) person.kingdom_id = it->second;
+    }
+    for (size_t i = 1; i < states.size(); ++i) {
+        Kingdom& mother_now = kingdoms[mother_id];
+        Kingdom& target = kingdoms[states[i].kingdom_id];
+        std::vector<Commander> moved;
+        for (auto it = mother_now.military.commanders.begin();
+             it != mother_now.military.commanders.end();) {
+            const Person* p = ctx.find_person(it->person_id);
+            if (p != nullptr && p->kingdom_id == target.id) {
+                moved.push_back(*it);
+                it = mother_now.military.commanders.erase(it);
+            } else {
+                ++it;
+            }
+        }
+        target.military.commanders.insert(target.military.commanders.end(),
+                                          moved.begin(), moved.end());
+        if (target.active_cmd_index >= static_cast<int>(target.military.commanders.size())) {
+            target.active_cmd_index = 0;
+        }
+    }
+    for (const ClaimantState& state : states) {
+        PersonSystem::refresh_notable_people(ctx, kingdoms[state.kingdom_id]);
+    }
+
+    install_claimant_as_ruler(ctx, kingdoms[mother_id], states[0].person_id, turn);
+
+    // create_kingdom 会给每个新政权铸造一顶临时王冠；继承危机中只有旧王冠有效。
+    for (Artifact& artifact : ctx.artifacts) {
+        if (artifact.type != "Crown" || old_crown_ids.count(artifact.id) != 0) continue;
+        bool created_by_claimant_state = false;
+        for (size_t i = 1; i < states.size(); ++i) {
+            if (artifact.kingdom_id == states[i].kingdom_id) {
+                created_by_claimant_state = true;
+                break;
+            }
+        }
+        if (created_by_claimant_state) {
+            artifact.is_destroyed = true;
+            artifact.current_owner_id = -1;
+        }
+    }
+
+    size_t crown_target = 0;
+    for (size_t i = 0; i < states.size(); ++i) {
+        if (states[i].crown) {
+            crown_target = i;
+            break;
+        }
+    }
+    const bool crown_exists = !old_crown_ids.empty();
+    if (crown_exists && !crown_lost) {
+        assign_crown_to(ctx, mother_id, states[crown_target].person_id,
+                        states[crown_target].kingdom_id, turn);
+    }
+
+    for (size_t i = 0; i < states.size(); ++i) {
+        Kingdom& target = kingdoms[states[i].kingdom_id];
+        const bool has_crown = crown_exists && !crown_lost && i == crown_target;
+        double legitimacy = has_crown ? 60.0 : -45.0;
+        if (states[i].seat != old_capital) legitimacy = std::min(legitimacy, -20.0);
+        target.politics.legitimacy = legitimacy;
+        target.politics.stability = std::min(target.politics.stability, has_crown ? 35.0 : 20.0);
+        target.politics.cohesion = 0.0;
+    }
+    kingdoms[mother_id].politics.stability = std::min(
+        kingdoms[mother_id].politics.stability, 15.0);
+
+    std::unordered_set<int> target_ids;
+    for (const ClaimantState& state : states) target_ids.insert(state.kingdom_id);
+    for (Person& person : ctx.persons) {
+        if (!person.is_alive || target_ids.find(person.kingdom_id) == target_ids.end()) {
+            continue;
+        }
+        person.pressure += 12.0;
+        person.defeat_pressure += 10.0;
+    }
+
+    for (size_t i = 1; i < states.size(); ++i) {
+        const int other = states[i].kingdom_id;
+        ctx.warMatrix[mother_id][other] = 1;
+        ctx.warMatrix[other][mother_id] = 1;
+        ctx.warStateMatrix[mother_id][other].start_turn = turn;
+        ctx.warStateMatrix[other][mother_id].start_turn = turn;
+        ctx.diplomacyMatrix[mother_id][other] = -100.0;
+        ctx.diplomacyMatrix[other][mother_id] = -100.0;
+    }
+
+    std::ostringstream crisis;
+    crisis << "[继承危机] 国王 [" << old_king_id << "] " << old_king_name
+           << " 死亡。检测到 " << strong.size() << " 名强力宣称者：";
+    for (size_t i = 0; i < strong.size(); ++i) {
+        const Person* p = ctx.find_person(strong[i].person_id);
+        if (i) crisis << "、";
+        crisis << "[" << (p == nullptr ? std::string("未知") : p->name) << "]";
+    }
+    crisis << "。因无法达成妥协，王国分裂为 " << states.size()
+           << " 个政权，各宣称者宣布独立。";
+    const std::string crisis_text = crisis.str();
+    EventRecord event(turn, format_time(turn), EventType::POLITICAL,
+                      mother_id, crisis_text, false);
+    event.involved_kingdom_ids = {mother_id};
+    for (size_t i = 1; i < states.size(); ++i) {
+        event.involved_kingdom_ids.push_back(states[i].kingdom_id);
+    }
+    ctx.globalEventLog.push_back(event);
+    std::cout << "[" << turn << "] " << crisis_text << std::endl;
+    for (const ClaimantState& state : states) {
+        PersonSystem::append_life_event(ctx, state.person_id, crisis_text);
+    }
+    return true;
+}
+
+}  // namespace
+
 void update_government(GameContext& ctx, Kingdom& k, int turn) {
     bool has_feudal = false;
     bool has_absolutism = false;
@@ -598,10 +1019,9 @@ void check_revolution(GameContext& ctx, Kingdom& k, int turn, bool forced) {
     ctx.globalEventLog.push_back(event);
     std::cout << "[" << turn << "] " << revolution_text << std::endl;
 }
-void check_king_death(GameContext& ctx, Kingdom& k, int turn) {
+void check_king_death(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdoms,
+                      const WorldData& world, int turn) {
     // 国王死亡概率 = 基础衰老 + 高龄惩罚 + 战争压力 + 低稳定度压力。
-    // 50 岁后每多 1 岁增加 KING_DEATH_AGE_PER_YEAR；80 岁后再叠加高龄项；
-    // 战争期间和稳定度低于 30 都会额外提高死亡概率。
     double death_prob = 0.0;
     if (k.ruler.age > kBalanceDefinitions.at(BalanceKey::KING_DEATH_AGE_BASE)) {
         int age_over = k.ruler.age - kBalanceDefinitions.at(BalanceKey::KING_DEATH_AGE_BASE);
@@ -620,27 +1040,63 @@ void check_king_death(GameContext& ctx, Kingdom& k, int turn) {
 
     std::uniform_real_distribution<double> prob(0.0, 1.0);
     if (prob(ctx.global_rng) >= death_prob) return;
-
-    // 判定死亡后立刻切换状态：本回合后续的战争、外交、经济读取的必须是新王。
-    // 讣告和继位文案只入队，由回合末 drain_internal_event_queue 统一打印。
-    apply_king_death(ctx, k, turn);
+    apply_king_death(ctx, k, kingdoms, world, turn);
 }
 
-void apply_king_death(GameContext& ctx, Kingdom& k, int turn) {
+void check_king_death(GameContext& ctx, Kingdom& k, int turn) {
+    std::vector<Kingdom> single;
+    single.push_back(k);
+    WorldData world(WORLD_WIDTH, WORLD_HEIGHT);
+    check_king_death(ctx, single[0], single, world, turn);
+    k = single[0];
+}
+
+void apply_king_death(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdoms,
+                      const WorldData& world, int turn) {
     int old_age = k.ruler.age;
     std::string old_name = k.ruler.name;
     const int old_king_id = k.ruler.person_id;
+    const int mother_id = k.id;
+    const bool crown_lost = ArtifactSystem::crown_is_lost(ctx, k);
+
+    std::vector<Claimant> claimants = collect_claimants(ctx, k, old_king_id);
+    std::vector<Claimant> strong;
+    std::vector<int> used_seats;
+    for (const Claimant& c : claimants) {
+        if (c.weight < 35.0 || c.seat.x < 0 || c.seat.y < 0) continue;
+        if (std::find(used_seats.begin(), used_seats.end(), c.settlement_id) !=
+            used_seats.end()) {
+            continue;
+        }
+        used_seats.push_back(c.settlement_id);
+        strong.push_back(c);
+    }
+
+    bool inheritance_split = false;
+    if (strong.size() >= 2) {
+        double max_distance = 0.0;
+        double max_inertia = 0.0;
+        for (size_t i = 0; i < strong.size(); ++i) {
+            max_inertia = std::max(max_inertia, strong[i].inertia);
+            for (size_t j = i + 1; j < strong.size(); ++j) {
+                const double d = NetworkSystem::total_distance(
+                    ctx, strong[i].person_id, strong[j].person_id);
+                if (std::isfinite(d)) max_distance = std::max(max_distance, d);
+            }
+        }
+        inheritance_split = max_distance >= 5.0;
+        if (strong.size() == 2 && max_distance <= 4.0 && max_inertia >= 6.0) {
+            inheritance_split = false;
+        }
+    }
 
     std::vector<std::string> log_lines;
-
-    // 讣告要在新王覆盖 ruler 之前生成，用的是老王在位期间的统计。
     if (!k.ruler.history.empty()) {
         int reign_start = k.ruler.history.back().reign_start_turn;
         int reign_length = turn - reign_start;
         int wars_during = k.war.total_wars;
         int max_territory = k.territory.max_territory_size;
         double gold_reserve = k.economy.gold;
-
         std::ostringstream gold_ss;
         gold_ss << std::fixed << gold_reserve;
         log_lines.push_back(NarrativeTranslator::get_narrative_random(
@@ -657,56 +1113,93 @@ void apply_king_death(GameContext& ctx, Kingdom& k, int turn) {
     if (!k.ruler.history.empty()) {
         k.ruler.history.back().reign_end_turn = turn;
     }
-
-    // 新王继承老王的性格基线，再由 generate_new_king 做随机扰动；
-    // 这里的 RNG 消耗必须发生在死亡判定当场，不能拖到回合末。
     PersonSystem::retire_ruler_person(ctx, k, turn, old_name + " 驾崩。");
 
     std::array<double,5> old_personality = {{
         k.personality.aggression, k.personality.greed, k.personality.caution,
         k.personality.industriousness, k.personality.diplomacy
     }};
-    generate_new_king(ctx, k, old_personality, false);
 
-    std::uniform_int_distribution<int> age_dist(18, 40);
-    k.ruler.age = age_dist(ctx.global_rng);
-
-    KingRecord new_record(k.ruler.name, turn);
-    k.ruler.history.push_back(new_record);
-
-    // 新王登基有 30% 概率带来一名新指挥官，和旧版行为保持一致。
-    std::uniform_real_distribution<double> cmd_prob(0.0, 1.0);
-    if (cmd_prob(ctx.global_rng) < 0.3) {
-        Commander new_cmd(generate_commander_name(ctx), 0.5, 0.5);
-        k.military.commanders.push_back(new_cmd);
+    if (inheritance_split &&
+        split_kingdom_by_claimants(ctx, mother_id, kingdoms, world, turn,
+                                   old_king_id, old_name, strong, crown_lost)) {
+        GameContext::InternalEvent ev;
+        ev.type = InternalEventType::KING_DEATH;
+        ev.kingdom_id = mother_id;
+        ev.target_id = -1;
+        ev.value = old_age;
+        ev.turn = turn;
+        ev.sub_type = 1;
+        for (size_t i = 0; i < log_lines.size(); ++i) {
+            if (i) ev.extra_data += '\x1f';
+            ev.extra_data += log_lines[i];
+        }
+        ctx.eventQueue.push(ev);
+        return;
     }
-    PersonSystem::sync_kingdom_persons(ctx, k, turn);
-    ArtifactSystem::on_king_succession(ctx, old_king_id, k.ruler.person_id,
-                                      old_name, k.ruler.name, turn);
 
-    log_lines.push_back(NarrativeTranslator::get_narrative_random(
-        "politics.king_death",
-        narrative_seed(turn, old_king_id, static_cast<int>(EventType::POLITICAL), 5),
-        {{"kingdom", k.name},
-         {"old", old_name},
-         {"age", std::to_string(old_age)},
-         {"ruler", k.ruler.name},
-         {"turn", std::to_string(turn)}}));
+    if (!strong.empty()) {
+        const int chosen = strong.front().person_id;
+        install_claimant_as_ruler(ctx, k, chosen, turn);
+        if (!crown_lost) {
+            assign_crown_to(ctx, k.id, chosen, k.id, turn);
+        }
+        k.politics.legitimacy = crown_lost ? -60.0 : 60.0;
+        k.politics.stability = std::min(k.politics.stability, 50.0);
+        std::ostringstream peaceful;
+        peaceful << "[继承危机] 国王 [" << old_king_id << "] " << old_name
+                 << " 死亡。检测到 " << strong.size()
+                 << " 名强力宣称者；因力量对比与网络距离未越过分裂阈值，"
+                 << "由 [" << k.ruler.name << "] 平稳继位。";
+        log_lines.push_back(peaceful.str());
+        std::cout << "[" << turn << "] " << peaceful.str() << std::endl;
+    } else {
+        generate_new_king(ctx, k, old_personality, false);
+        std::uniform_int_distribution<int> age_dist(18, 40);
+        k.ruler.age = age_dist(ctx.global_rng);
+        KingRecord new_record(k.ruler.name, turn);
+        k.ruler.history.push_back(new_record);
+        std::uniform_real_distribution<double> cmd_prob(0.0, 1.0);
+        if (cmd_prob(ctx.global_rng) < 0.3) {
+            Commander new_cmd(generate_commander_name(ctx), 0.5, 0.5);
+            k.military.commanders.push_back(new_cmd);
+        }
+        PersonSystem::sync_kingdom_persons(ctx, k, turn);
+        ArtifactSystem::on_king_succession(ctx, old_king_id, k.ruler.person_id,
+                                          old_name, k.ruler.name, turn);
+        k.politics.legitimacy = crown_lost ? -60.0 : 80.0;
+        log_lines.push_back(NarrativeTranslator::get_narrative_random(
+            "politics.king_death",
+            narrative_seed(turn, old_king_id, static_cast<int>(EventType::POLITICAL), 5),
+            {{"kingdom", k.name},
+             {"old", old_name},
+             {"age", std::to_string(old_age)},
+             {"ruler", k.ruler.name},
+             {"turn", std::to_string(turn)}}));
+    }
 
-    // 日志延迟到回合末输出，保证本回合所有即时状态已经生效。
     GameContext::InternalEvent ev;
     ev.type = InternalEventType::KING_DEATH;
     ev.kingdom_id = k.id;
     ev.target_id = -1;
     ev.value = old_age;
     ev.turn = turn;
-    ev.sub_type = 1;  // 1 = 状态已执行，仅打印日志
+    ev.sub_type = 1;
     for (size_t i = 0; i < log_lines.size(); ++i) {
         if (i) ev.extra_data += '\x1f';
         ev.extra_data += log_lines[i];
     }
     ctx.eventQueue.push(ev);
 }
+
+void apply_king_death(GameContext& ctx, Kingdom& k, int turn) {
+    std::vector<Kingdom> single;
+    single.push_back(k);
+    WorldData world(WORLD_WIDTH, WORLD_HEIGHT);
+    apply_king_death(ctx, single[0], single, world, turn);
+    k = single[0];
+}
+
 void update_civilization_level(GameContext& ctx, Kingdom& k, int turn) {
     // 文明等级由“文化健康度 + 科技 + 稳定度 + 人口 + 领土”综合评分驱动：
     // - 文化健康度目标值由文化建筑、稳定度、科技共同决定，并按 5% 平滑逼近；

@@ -110,3 +110,82 @@ TEST_CASE(king_death_event_triggers_succession) {
     CHECK(kingdoms[0].ruler.name != "老王");
     CHECK(kingdoms[0].ruler.history.size() >= 2);
 }
+
+TEST_CASE(inheritance_crisis_splits_kingdom_and_owner_map) {
+    init_data_registry();
+    GameContext ctx;
+    ctx.init_maps(WORLD_WIDTH, WORLD_HEIGHT);
+    ctx.resize_matrices(1);
+
+    std::vector<Kingdom> kingdoms(1);
+    Kingdom& k = kingdoms[0];
+    k.id = 0;
+    k.alive = true;
+    k.ruler.name = "老王";
+    k.ruler.age = 70;
+    k.ruler.history.push_back(KingRecord("老王", 0));
+
+    Settlement capital(10, 10, 100, true, "旧都", 0.8, 0.5);
+    capital.id = 0;
+    Settlement city(20, 10, 80, false, "边城", 0.6, 0.6);
+    city.id = 1;
+    k.territory.settlements.push_back(capital);
+    k.territory.settlements.push_back(city);
+    k.territory.tiles.insert(linear_index(10, 10, WORLD_WIDTH));
+    k.territory.tiles.insert(linear_index(20, 10, WORLD_WIDTH));
+    ctx.ownerMap[10][10] = 0;
+    ctx.ownerMap[10][20] = 0;
+    ctx.controlMap[10][10] = 1.0;
+    ctx.controlMap[10][20] = 1.0;
+
+    Person old_king;
+    old_king.id = 0;
+    old_king.name = "老王";
+    old_king.kingdom_id = 0;
+    old_king.settlement_id = 0;
+    old_king.age = 70;
+    old_king.martial = 50.0;
+    k.ruler.person_id = ctx.add_person(old_king);
+
+    Person heir_a;
+    heir_a.name = "长子";
+    heir_a.kingdom_id = 0;
+    heir_a.settlement_id = 0;
+    heir_a.father_id = 0;
+    heir_a.age = 35;
+    heir_a.martial = 80.0;
+    heir_a.pressure = 2.0;
+    const int heir_a_id = ctx.add_person(heir_a);
+
+    Person heir_b;
+    heir_b.name = "次子";
+    heir_b.kingdom_id = 0;
+    heir_b.settlement_id = 1;
+    heir_b.father_id = 0;
+    heir_b.age = 32;
+    heir_b.martial = 75.0;
+    heir_b.pressure = 2.0;
+    const int heir_b_id = ctx.add_person(heir_b);
+
+    ctx.find_person(0)->children_ids.push_back(heir_a_id);
+    ctx.find_person(0)->children_ids.push_back(heir_b_id);
+
+    WorldData world(WORLD_WIDTH, WORLD_HEIGHT);
+    apply_king_death(ctx, kingdoms[0], kingdoms, world, 50);
+
+    CHECK_EQ(kingdoms.size(), static_cast<size_t>(2));
+    CHECK(kingdoms[0].ruler.person_id == heir_a_id ||
+          kingdoms[0].ruler.person_id == heir_b_id);
+    CHECK_EQ(ctx.ownerMap[10][20], 1);
+    CHECK(kingdoms[0].politics.legitimacy < 0.0);
+    CHECK(kingdoms[1].politics.legitimacy < 0.0);
+    CHECK_EQ(ctx.warMatrix[0][1], 1);
+    CHECK_EQ(ctx.warMatrix[1][0], 1);
+    bool new_state_has_city = false;
+    for (const Settlement& s : kingdoms[1].territory.settlements) {
+        if (s.pos.x == 20 && s.pos.y == 10) new_state_has_city = true;
+    }
+    CHECK(new_state_has_city);
+    CHECK(kingdoms[1].ruler.person_id == heir_a_id ||
+          kingdoms[1].ruler.person_id == heir_b_id);
+}

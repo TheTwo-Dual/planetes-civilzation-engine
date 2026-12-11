@@ -37,6 +37,7 @@ TEST_CASE(serialize_politics_roundtrip) {
     source.stability = 61.5;
     source.tax_rate = 0.27;
     source.cohesion = 0.83;
+    source.legitimacy = -12.5;
     source.gov_type = GovernmentType::REPUBLICAN;
     source.religion_type = ReligionType::MONOTHEIST;
     source.has_heresy = true;
@@ -58,6 +59,7 @@ TEST_CASE(serialize_politics_roundtrip) {
     CHECK(std::abs(restored.stability - source.stability) < 1e-12);
     CHECK(std::abs(restored.tax_rate - source.tax_rate) < 1e-12);
     CHECK(std::abs(restored.cohesion - source.cohesion) < 1e-12);
+    CHECK(std::abs(restored.legitimacy - source.legitimacy) < 1e-12);
     CHECK(restored.gov_type == source.gov_type);
     CHECK(restored.religion_type == source.religion_type);
     CHECK(restored.has_heresy == source.has_heresy);
