@@ -982,8 +982,13 @@ void handle_rebellion(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdo
 
     const std::string rebel_name = rebel_person == nullptr
         ? std::string("无名者") : rebel_person->name;
-    const std::string rebel_cause = rebel_person == nullptr
-        ? std::string("税负与饥荒") : PersonDecision::rebellion_reason(*rebel_person);
+    std::string rebel_cause = "苛政与饥荒";
+    if (rebel_person != nullptr) {
+        const std::string reason = PersonDecision::rebellion_reason(*rebel_person);
+        if (reason.find("权力") != std::string::npos) rebel_cause = "权力争夺";
+        else if (reason.find("欠饷") != std::string::npos) rebel_cause = "欠饷";
+        else if (reason.find("战乱") != std::string::npos) rebel_cause = "战乱与瘟疫";
+    }
     const std::uint64_t class_seed = narrative_seed(
         turn, rebel_person_id, static_cast<int>(EventType::POLITICAL), 11);
     std::string class_narrative = NarrativeTranslator::get_narrative_random(
