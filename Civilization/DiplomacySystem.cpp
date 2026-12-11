@@ -27,6 +27,7 @@
 #include "WorldData.h"
 #include "DiplomacySystem.h"
 #include "PersonSystem.h"
+#include "PersonDecisionSystem.h"
 #include "NameGenerator.h"
 #include "SystemCalc.h"
 #include "GlobalState.h"
@@ -41,6 +42,400 @@
 
 static int global_international_event_counter = 0;
 constexpr int MAX_INTERNATIONAL_EVENTS_PER_TURN = 2;
+
+namespace {
+
+constexpr int kTreatyReviewInterval = 4;   // 每年一次（模拟每回合 3 个月）
+constexpr int kTreatyMinAgeForBetrayal = 16;
+
+std::string treaty_place_name(const Kingdom& k) {
+    for (const Settlement& s : k.territory.settlements) {
+        if (s.is_capital && !s.name.empty()) return s.name;
+    }
+    if (!k.territory.settlements.empty() && !k.territory.settlements.front().name.empty()) {
+        return k.territory.settlements.front().name;
+    }
+    return k.name.empty() ? std::string("无名之地") : k.name;
+}
+
+std::string make_treaty_name(const Kingdom& a, TreatyType type) {
+    const std::string place = treaty_place_name(a);
+    switch (type) {
+        case TreatyType::PEACE: return "《" + place + "停战协定》";
+        case TreatyType::ALLIANCE: return "《" + place + "同盟盟约》";
+        case TreatyType::TRADE: return "《" + place + "通商条约》";
+        case TreatyType::NON_AGGRESSION: return "《" + place + "互不侵犯条约》";
+    }
+    return "《" + place + "条约》";
+}
+
+bool is_high_intensity_memory(const EventRecord& event) {
+    if (event.name.empty()) return false;
+    if (event.type == EventType::WAR) return true;
+    if (event.name.find("大背叛") != std::string::npos) return true;
+    return event.description.find("大屠杀") != std::string::npos ||
+           event.description.find("尸山") != std::string::npos ||
+           event.description.find("血河") != std::string::npos;
+}
+
+int select_hawk(GameContext& ctx, const Kingdom& k) {
+    int best_id = -1;
+    double best = -1e9;
+    for (const Person& p : ctx.persons) {
+        if (!p.is_alive || p.kingdom_id != k.id || p.id == k.ruler.person_id) continue;
+        double score = p.pressure + PersonDecision::preference_value(p, NeedType::POWER) * 2.0;
+        if (score > best || (std::abs(score - best) < 1e-9 && (best_id < 0 || p.id < best_id))) {
+            best = score;
+            best_id = p.id;
+        }
+    }
+    return best_id;
+}
+
+double kingdom_power(const Kingdom& k) {
+    return k.military.army() + k.total_population() * 0.05 + std::max(0.0, k.economy.gold) * 0.2;
+}
+
+double treaty_betrayal_utility(const GameContext& ctx, const Kingdom& breaker,
+                               const Kingdom& victim, const Treaty& treaty, int turn) {
+    const double own = kingdom_power(breaker);
+    const double other = std::max(1.0, kingdom_power(victim));
+    const double ratio = own / other;
+    double utility = 0.0;
+    if (ratio > 1.50) utility += std::min(0.50, (ratio - 1.50) * 0.35);
+
+    const Person* ruler = ctx.find_person(breaker.ruler.person_id);
+    if (ruler != nullptr) {
+        utility += std::min(0.30, std::max(0.0, ruler->pressure - 1.5) * 0.05);
+        utility += std::max(0.0, PersonDecision::preference_value(*ruler, NeedType::POWER) - 1.0) * 0.08;
+        utility += std::max(0.0, 50.0 - ruler->loyalty) * 0.002;
+    }
+    const double hatred = AIDecision::king_memory_hatred(breaker, victim.id);
+    if (hatred < -8.0) utility += std::min(0.55, (-hatred - 8.0) * 0.012);
+    if (treaty.trust < 0.0) utility += std::min(0.30, -treaty.trust / 100.0 * 0.30);
+    if (treaty.type == TreatyType::ALLIANCE) utility += 0.08;
+    // 确定性微扰，避免所有满足条件的国家在同一回合同时背刺。
+    utility += static_cast<double>((turn * 17 + breaker.id * 31 + victim.id * 13) % 100) / 1000.0;
+    return utility;
+}
+
+void apply_forced_treaty_backlash(GameContext& ctx, Kingdom& a, Kingdom& b,
+                                  const Treaty& treaty, int turn) {
+    const int hawks[2] = {select_hawk(ctx, a), select_hawk(ctx, b)};
+    for (int hawk_id : hawks) {
+        Person* hawk = ctx.find_person(hawk_id);
+        if (hawk == nullptr) continue;
+        Kingdom& home = hawk->kingdom_id == a.id ? a : b;
+        Kingdom& other = hawk->kingdom_id == a.id ? b : a;
+        hawk->pressure += 4.0;
+        hawk->loyalty = std::max(0.0, hawk->loyalty - 8.0);
+        hawk->kingdom_relations[other.id] -= 18.0;
+        hawk->satisfaction[NeedType::SECURITY] =
+            std::max(0.0, hawk->satisfaction[NeedType::SECURITY] - 5.0);
+        hawk->life_events.push_back(
+            std::string("他拒绝承认") + treaty.name + "，认为这是对死者的背叛。");
+        EventRecord event(turn, format_time(turn), EventType::POLITICAL,
+                          home.id,
+                          "【主战派抗命】" + hawk->name + " 拒绝承认" + treaty.name +
+                              "，军中暗流涌动。",
+                          false);
+        event.involved_kingdom_ids = {home.id, other.id};
+        ctx.globalEventLog.push_back(event);
+        std::cout << "[" << turn << "] " << event.description << std::endl;
+    }
+}
+
+void break_treaties_for_war(GameContext& ctx, Kingdom& aggressor, Kingdom& victim, int turn) {
+    for (Treaty& treaty : ctx.active_treaties) {
+        if (treaty.breaker_id >= 0) continue;
+        const bool pair = (treaty.party_a == aggressor.id && treaty.party_b == victim.id) ||
+                          (treaty.party_a == victim.id && treaty.party_b == aggressor.id);
+        if (pair) break_treaty(ctx, treaty, aggressor, victim, turn, false);
+    }
+}
+
+bool has_recent_betrayal(const GameContext& ctx, int a, int b, int turn, int window = 36) {
+    for (const Treaty& treaty : ctx.active_treaties) {
+        if (treaty.breaker_id < 0) continue;
+        if (treaty.broken_turn < 0 || turn - treaty.broken_turn >= window) continue;
+        const bool pair = (treaty.party_a == a && treaty.party_b == b) ||
+                          (treaty.party_a == b && treaty.party_b == a);
+        if (pair) return true;
+    }
+    return false;
+}
+
+void mark_other_treaties_broken(GameContext& ctx, int breaker_id, int victim_id,
+                                int turn, int keep_id) {
+    for (Treaty& other : ctx.active_treaties) {
+        if (other.id == keep_id || other.breaker_id >= 0) continue;
+        const bool pair = (other.party_a == breaker_id && other.party_b == victim_id) ||
+                          (other.party_a == victim_id && other.party_b == breaker_id);
+        if (!pair) continue;
+        other.breaker_id = breaker_id;
+        other.broken_turn = turn;
+    }
+}
+
+void remove_active_treaty(GameContext& ctx, int a, int b, TreatyType type) {
+    ctx.active_treaties.erase(
+        std::remove_if(ctx.active_treaties.begin(), ctx.active_treaties.end(),
+                       [&](const Treaty& treaty) {
+                           if (treaty.breaker_id >= 0 || treaty.type != type) return false;
+                           return (treaty.party_a == a && treaty.party_b == b) ||
+                                  (treaty.party_a == b && treaty.party_b == a);
+                       }),
+        ctx.active_treaties.end());
+}
+
+}  // namespace
+
+const char* treaty_type_name(TreatyType type) {
+    switch (type) {
+        case TreatyType::PEACE: return "停战";
+        case TreatyType::ALLIANCE: return "同盟";
+        case TreatyType::TRADE: return "通商";
+        case TreatyType::NON_AGGRESSION: return "互不侵犯";
+    }
+    return "条约";
+}
+
+double compute_treaty_trust(const GameContext& ctx, const Kingdom& a, const Kingdom& b) {
+    double trust = 10.0;
+    if (a.id >= 0 && b.id >= 0 &&
+        a.id < static_cast<int>(ctx.diplomacyMatrix.size()) &&
+        b.id < static_cast<int>(ctx.diplomacyMatrix.size())) {
+        trust += (ctx.diplomacyMatrix[a.id][b.id] - Balance::DIPLOMACY_NEUTRAL_BASE) * 0.12;
+    }
+
+    // 双方国王/将领的旧仇恨会压低条约信任。
+    trust += AIDecision::king_memory_hatred(a, b.id) * 0.15;
+    trust += AIDecision::king_memory_hatred(b, a.id) * 0.15;
+
+    // Z22 记忆联动：找出双方 NPC 共同记住的高烈度战役。
+    std::unordered_set<int> a_memories;
+    for (const Person& p : ctx.persons) {
+        if (!p.is_alive || p.kingdom_id != a.id) continue;
+        for (int id : p.memory_event_ids) a_memories.insert(id);
+    }
+    std::unordered_set<int> shared;
+    for (const Person& p : ctx.persons) {
+        if (!p.is_alive || p.kingdom_id != b.id) continue;
+        for (int id : p.memory_event_ids) {
+            if (a_memories.find(id) != a_memories.end()) shared.insert(id);
+        }
+    }
+    for (int id : shared) {
+        const EventRecord* event = ctx.find_event(id);
+        if (event == nullptr || !is_high_intensity_memory(*event)) continue;
+        if (event->name.find("大背叛") != std::string::npos) {
+            trust -= 50.0;
+        } else if (event->primary_kingdom_id == a.id ||
+                   event->primary_kingdom_id == b.id) {
+            trust -= 24.0;
+        } else {
+            trust -= 10.0;
+        }
+    }
+    return std::max(-100.0, std::min(100.0, trust));
+}
+
+int sign_treaty(GameContext& ctx, Kingdom& a, Kingdom& b, TreatyType type, int turn,
+                int duration_turns) {
+    if (a.id < 0 || b.id < 0 || a.id == b.id) return -1;
+    if (has_recent_betrayal(ctx, a.id, b.id, turn)) return -1;
+    const Treaty* existing = ctx.find_active_treaty(a.id, b.id);
+    if (existing != nullptr && existing->type == type) return existing->id;
+
+    Treaty treaty;
+    treaty.type = type;
+    treaty.party_a = a.id;
+    treaty.party_b = b.id;
+    treaty.sign_turn = turn;
+    if (duration_turns >= 0) {
+        treaty.expire_turn = duration_turns == 0 ? -1 : turn + duration_turns;
+    } else {
+        switch (type) {
+            case TreatyType::PEACE: treaty.expire_turn = turn + 36; break;
+            case TreatyType::ALLIANCE: treaty.expire_turn = -1; break;
+            case TreatyType::TRADE: treaty.expire_turn = turn + 48; break;
+            case TreatyType::NON_AGGRESSION: treaty.expire_turn = turn + 36; break;
+        }
+    }
+    treaty.trust = compute_treaty_trust(ctx, a, b);
+    treaty.name = make_treaty_name(a, type);
+    const int id = ctx.add_treaty(treaty);
+    Treaty* stored = ctx.find_treaty(id);
+    if (stored == nullptr) return -1;
+
+    if (type == TreatyType::ALLIANCE &&
+        a.id < static_cast<int>(ctx.allianceMatrix.size()) &&
+        b.id < static_cast<int>(ctx.allianceMatrix.size())) {
+        ctx.allianceMatrix[a.id][b.id] = true;
+        ctx.allianceMatrix[b.id][a.id] = true;
+    }
+    if (type == TreatyType::PEACE &&
+        a.id < static_cast<int>(ctx.warMatrix.size()) &&
+        b.id < static_cast<int>(ctx.warMatrix.size())) {
+        ctx.warMatrix[a.id][b.id] = 0;
+        ctx.warMatrix[b.id][a.id] = 0;
+    }
+
+    const std::string trust_text = std::to_string(static_cast<int>(stored->trust));
+    EventRecord event(turn, format_time(turn), EventType::INTERNATIONAL, a.id,
+                      "【缔约】" + a.name + " 与 " + b.name + " 签订了" + stored->name +
+                          "（信任 " + trust_text + "）。",
+                      true);
+    event.name = stored->name;
+    event.involved_kingdom_ids = {a.id, b.id};
+    ctx.globalEventLog.push_back(event);
+    std::cout << "[" << turn << "] " << event.description << std::endl;
+
+    if (stored->trust < -10.0) {
+        apply_forced_treaty_backlash(ctx, a, b, *stored, turn);
+    }
+    return id;
+}
+
+bool break_treaty(GameContext& ctx, Treaty& treaty, Kingdom& breaker, Kingdom& victim,
+                  int turn, bool start_war) {
+    if (treaty.breaker_id >= 0 || breaker.id == victim.id) return false;
+    if (treaty.party_a != breaker.id && treaty.party_b != breaker.id) return false;
+
+    treaty.breaker_id = breaker.id;
+    treaty.broken_turn = turn;
+
+    if (treaty.type == TreatyType::ALLIANCE &&
+        breaker.id < static_cast<int>(ctx.allianceMatrix.size()) &&
+        victim.id < static_cast<int>(ctx.allianceMatrix.size())) {
+        ctx.allianceMatrix[breaker.id][victim.id] = false;
+        ctx.allianceMatrix[victim.id][breaker.id] = false;
+        breaker.diplomacy.allies.erase(
+            std::remove(breaker.diplomacy.allies.begin(), breaker.diplomacy.allies.end(), victim.id),
+            breaker.diplomacy.allies.end());
+        victim.diplomacy.allies.erase(
+            std::remove(victim.diplomacy.allies.begin(), victim.diplomacy.allies.end(), breaker.id),
+            victim.diplomacy.allies.end());
+    }
+
+    const std::string breaker_person =
+        breaker.ruler.name.empty() ? breaker.name : breaker.ruler.name;
+    const std::string victim_person =
+        victim.ruler.name.empty() ? victim.name : victim.ruler.name;
+    const std::string treaty_name =
+        treaty.name.empty() ? std::string("《无名条约》") : treaty.name;
+    std::string text = "[撕毁条约] " + breaker.name + " 背信弃义，撕毁了与 " +
+                       victim.name + " 签订的【" + treaty_name + "】。" +
+                       victim_person + " 发誓要让背叛者付出血的代价。";
+
+    EventRecord event(turn, format_time(turn), EventType::INTERNATIONAL, breaker.id,
+                      text, true);
+    event.name = breaker_person + "_" + victim.name + "_大背叛";
+    event.involved_kingdom_ids = {breaker.id, victim.id};
+    ctx.register_global_event(event);
+    ctx.globalEventLog.push_back(event);
+    std::cout << "[" << turn << "] " << text << std::endl;
+
+    for (Person& person : ctx.persons) {
+        if (!person.is_alive || person.kingdom_id != victim.id) continue;
+        PersonSystem::remember_event(ctx, person.id, event.id);
+        person.kingdom_relations[breaker.id] -= 60.0;
+        person.loyalty = std::max(0.0, person.loyalty - 25.0);
+        person.satisfaction[NeedType::SECURITY] =
+            std::max(0.0, person.satisfaction[NeedType::SECURITY] - 10.0);
+        person.pressure += 2.0;
+    }
+    const Person* victim_ruler = ctx.find_person(victim.ruler.person_id);
+    if (!ctx.globalEventLog.empty()) {
+        std::string memory_clause;
+        if (victim_ruler != nullptr) {
+            memory_clause = PersonSystem::memory_narrative(ctx, *victim_ruler, "betrayal");
+        }
+        if (memory_clause.empty()) {
+            memory_clause = "他永远无法忘记【" + event.name + "】。";
+        }
+        ctx.globalEventLog.back().description += " " + memory_clause;
+    }
+    MemoryEvent betrayal_memory(turn, breaker.id, text, -60.0);
+    betrayal_memory.target_name = breaker.name;
+    victim.ruler.memories.push_back(betrayal_memory);
+    for (Commander& commander : victim.military.commanders) {
+        if (commander.active) commander.memories.push_back(betrayal_memory);
+    }
+    PersonSystem::append_life_event(ctx, victim.ruler.person_id, text);
+    PersonSystem::append_life_event(ctx, breaker.ruler.person_id, text);
+
+    if (start_war) {
+        if (breaker.id < static_cast<int>(ctx.warMatrix.size()) &&
+            victim.id < static_cast<int>(ctx.warMatrix.size())) {
+            ctx.warMatrix[breaker.id][victim.id] = 1;
+            ctx.warMatrix[victim.id][breaker.id] = 1;
+            ctx.warStateMatrix[breaker.id][victim.id].start_turn = turn;
+            ctx.warStateMatrix[victim.id][breaker.id].start_turn = turn;
+            ctx.warStateMatrix[breaker.id][victim.id].exhaustion = 0.0;
+            ctx.warStateMatrix[victim.id][breaker.id].exhaustion = 0.0;
+            ctx.warStateMatrix[breaker.id][victim.id].offered_peace = false;
+            ctx.warStateMatrix[victim.id][breaker.id].offered_peace = false;
+        }
+        breaker.war.timer = 0;
+        victim.war.timer = 0;
+        breaker.war.peace_timer = 0;
+        victim.war.peace_timer = 0;
+        breaker.war.total_wars++;
+        victim.war.total_wars++;
+        EventRecord war_event(turn, format_time(turn), EventType::WAR, breaker.id,
+                              "【背刺】" + breaker.name + " 撕毁条约后向 " +
+                                  victim.name + " 宣战。",
+                              true);
+        war_event.involved_kingdom_ids = {breaker.id, victim.id};
+        ctx.globalEventLog.push_back(war_event);
+        std::cout << "[" << turn << "] " << war_event.description << std::endl;
+    }
+    mark_other_treaties_broken(ctx, breaker.id, victim.id, turn, treaty.id);
+    return true;
+}
+
+void review_treaties(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn) {
+    if (turn % kTreatyReviewInterval != 0) return;
+    for (Treaty& treaty : ctx.active_treaties) {
+        if (treaty.breaker_id >= 0) continue;
+        if (treaty.expire_turn >= 0 && turn >= treaty.expire_turn) continue;
+        Kingdom* a = nullptr;
+        Kingdom* b = nullptr;
+        for (Kingdom& k : kingdoms) {
+            if (k.id == treaty.party_a) a = &k;
+            if (k.id == treaty.party_b) b = &k;
+        }
+        if (a == nullptr || b == nullptr || !a->alive || !b->alive) continue;
+        if (turn - treaty.sign_turn < kTreatyMinAgeForBetrayal) continue;
+        if (SystemCalc::at_war(ctx, *a, *b)) {
+            break_treaty(ctx, treaty, *a, *b, turn, false);
+            continue;
+        }
+        const double utility_a = treaty_betrayal_utility(ctx, *a, *b, treaty, turn);
+        const double utility_b = treaty_betrayal_utility(ctx, *b, *a, treaty, turn);
+        constexpr double threshold = 0.85;
+        if (std::max(utility_a, utility_b) < threshold) continue;
+        if (utility_a >= utility_b) {
+            break_treaty(ctx, treaty, *a, *b, turn, true);
+        } else {
+            break_treaty(ctx, treaty, *b, *a, turn, true);
+        }
+    }
+    ctx.active_treaties.erase(
+        std::remove_if(ctx.active_treaties.begin(), ctx.active_treaties.end(),
+                       [&](const Treaty& treaty) {
+                           if (treaty.breaker_id >= 0) return false;
+                           if (treaty.expire_turn >= 0 && turn >= treaty.expire_turn) return true;
+                           for (const Kingdom& k : kingdoms) {
+                               if (!k.alive && (k.id == treaty.party_a || k.id == treaty.party_b)) {
+                                   return true;
+                               }
+                           }
+                           return false;
+                       }),
+        ctx.active_treaties.end());
+}
 
 // 从双方各找一个愿意开战、且有影响力的主战者；取 Utility_War 更高的一方。
 static bool pick_person_war(GameContext& ctx, Kingdom& a, Kingdom& b, int turn,
@@ -69,6 +464,7 @@ static bool pick_person_war(GameContext& ctx, Kingdom& a, Kingdom& b, int turn,
 static PersonSystem::WarLeader start_war_with_instigator(
         GameContext& ctx, Kingdom& aggressor, Kingdom& victim, int turn,
         const PersonSystem::WarLeader& instigator) {
+    break_treaties_for_war(ctx, aggressor, victim, turn);
     ctx.warMatrix[aggressor.id][victim.id] = 1;
     ctx.warMatrix[victim.id][aggressor.id] = 1;
     ctx.warStateMatrix[aggressor.id][victim.id].start_turn = turn;
@@ -99,6 +495,7 @@ void update_diplomacy(GameContext& ctx, std::vector<Kingdom>& kingdoms, const Wo
     size_t n = kingdoms.size();
     if (n < 2) return;
 
+    review_treaties(ctx, kingdoms, turn);
     WarQueryAdapter war(ctx);
 
     std::uniform_real_distribution<double> prob(0.0, 1.0);
@@ -210,6 +607,7 @@ void update_diplomacy(GameContext& ctx, std::vector<Kingdom>& kingdoms, const Wo
 	    			    // 清除战争状态
 	    			    ctx.warStateMatrix[i][j] = WarState();
 	    			    ctx.warStateMatrix[j][i] = WarState();
+	    			    sign_treaty(ctx, a, b, TreatyType::PEACE, turn);
 	    			    // 原稳定度惩罚等保留
 	    			    // ...
 	    			} else {
@@ -261,7 +659,11 @@ void update_alliances(GameContext& ctx, std::vector<Kingdom>& kingdoms, const Wo
         k.diplomacy.allies.clear();
         for (size_t j = 0; j < n; ++j) {
             if (j == static_cast<size_t>(k.id)) continue;
-            if (ctx.allianceMatrix[k.id][j]) {
+            const Treaty* alliance = ctx.find_active_treaty(k.id, static_cast<int>(j));
+            if (ctx.allianceMatrix[k.id][j] ||
+                (alliance != nullptr && alliance->type == TreatyType::ALLIANCE)) {
+                ctx.allianceMatrix[k.id][j] = true;
+                ctx.allianceMatrix[j][k.id] = true;
                 k.diplomacy.allies.push_back(static_cast<int>(j));
             }
         }
@@ -274,13 +676,20 @@ void update_alliances(GameContext& ctx, std::vector<Kingdom>& kingdoms, const Wo
             Kingdom& b = kingdoms[j];
             if (!a.alive || !b.alive) continue;
 
-            bool currently_allied = ctx.allianceMatrix[i][j];
+            const Treaty* alliance = ctx.find_active_treaty(static_cast<int>(i), static_cast<int>(j));
+            bool currently_allied = ctx.allianceMatrix[i][j] ||
+                                    (alliance != nullptr && alliance->type == TreatyType::ALLIANCE);
+            if (currently_allied) {
+                ctx.allianceMatrix[i][j] = true;
+                ctx.allianceMatrix[j][i] = true;
+            }
 
             // 若处于战争状态，强制解除联盟
             if (war.is_at_war(static_cast<int>(i), static_cast<int>(j))) {
                 if (currently_allied) {
                     ctx.allianceMatrix[i][j] = false;
                     ctx.allianceMatrix[j][i] = false;
+                    remove_active_treaty(ctx, a.id, b.id, TreatyType::ALLIANCE);
                     std::ostringstream oss;
                     oss << a.name << " 与 " << b.name << " 因战争联盟破裂。";
                     EventRecord event(turn, format_time(turn),
@@ -304,6 +713,7 @@ void update_alliances(GameContext& ctx, std::vector<Kingdom>& kingdoms, const Wo
                 if (prob(ctx.global_rng) < break_prob) {
                     ctx.allianceMatrix[i][j] = false;
                     ctx.allianceMatrix[j][i] = false;
+                    remove_active_treaty(ctx, a.id, b.id, TreatyType::ALLIANCE);
                     a.diplomacy.allies.erase(std::remove(a.diplomacy.allies.begin(), a.diplomacy.allies.end(), static_cast<int>(j)), a.diplomacy.allies.end());
                     b.diplomacy.allies.erase(std::remove(b.diplomacy.allies.begin(), b.diplomacy.allies.end(), static_cast<int>(i)), b.diplomacy.allies.end());
                     std::ostringstream oss;
@@ -329,6 +739,7 @@ void update_alliances(GameContext& ctx, std::vector<Kingdom>& kingdoms, const Wo
                         ctx.allianceMatrix[j][i] = true;
                         a.diplomacy.allies.push_back(static_cast<int>(j));
                         b.diplomacy.allies.push_back(static_cast<int>(i));
+                        sign_treaty(ctx, a, b, TreatyType::ALLIANCE, turn);
                         std::ostringstream oss;
                         oss << a.name << " 与 " << b.name << " 缔结意识形态同盟。";
                         EventRecord event(turn, format_time(turn),
@@ -354,6 +765,7 @@ void update_alliances(GameContext& ctx, std::vector<Kingdom>& kingdoms, const Wo
                             ctx.allianceMatrix[j][i] = true;
                             a.diplomacy.allies.push_back(static_cast<int>(j));
                             b.diplomacy.allies.push_back(static_cast<int>(i));
+                            sign_treaty(ctx, a, b, TreatyType::ALLIANCE, turn);
                             std::ostringstream oss;
                             oss << a.name << " 与 " << b.name << " 缔结同盟。";
                             EventRecord event(turn, format_time(turn),
@@ -473,6 +885,7 @@ void process_international_events(GameContext& ctx, std::vector<Kingdom>& kingdo
                     }
                     a.war.peace_timer = 20;
                     b.war.peace_timer = 20;
+                    sign_treaty(ctx, a, b, TreatyType::PEACE, turn, 24);
                     std::ostringstream oss;
                     oss << a.name << " 与 " << b.name << " 通过和亲达成和平。";
                     EventRecord event(turn, format_time(turn),
@@ -490,6 +903,7 @@ void process_international_events(GameContext& ctx, std::vector<Kingdom>& kingdo
                     b.war.peace_timer = 20;
                     a.politics.stability += 5.0;
                     b.politics.stability += 5.0;
+                    sign_treaty(ctx, a, b, TreatyType::NON_AGGRESSION, turn, 24);
                     std::ostringstream oss;
                     oss << a.name << " 与 " << b.name << " 会盟，互不侵犯。";
                     EventRecord event(turn, format_time(turn),
@@ -501,6 +915,7 @@ void process_international_events(GameContext& ctx, std::vector<Kingdom>& kingdo
                 else if (chosen == "trade_agreement") {
                     a.economy.gold += 20.0;
                     b.economy.gold += 20.0;
+                    sign_treaty(ctx, a, b, TreatyType::TRADE, turn, 48);
                     std::ostringstream oss;
                     oss << a.name << " 与 " << b.name << " 签订贸易协定。";
                     EventRecord event(turn, format_time(turn),
@@ -676,6 +1091,7 @@ void process_international_events(GameContext& ctx, std::vector<Kingdom>& kingdo
                         ctx.allianceMatrix[b.id][a.id] = true;
                         a.diplomacy.allies.push_back(b.id);
                         b.diplomacy.allies.push_back(a.id);
+                        sign_treaty(ctx, a, b, TreatyType::ALLIANCE, turn);
                         std::ostringstream oss;
                         oss << a.name << " 与 " << b.name << " 响应国际倡议，缔结同盟。";
                         EventRecord event(turn, format_time(turn),
@@ -694,6 +1110,7 @@ void process_international_events(GameContext& ctx, std::vector<Kingdom>& kingdo
                         a.war.peace_timer = 30;
                         b.war.peace_timer = 30;
                     }
+                    sign_treaty(ctx, a, b, TreatyType::NON_AGGRESSION, turn, 36);
                     std::ostringstream oss;
                     oss << a.name << " 与 " << b.name << " 通过政治联姻巩固关系。";
                     EventRecord event(turn, format_time(turn),

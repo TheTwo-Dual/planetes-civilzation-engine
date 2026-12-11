@@ -28,6 +28,10 @@ struct GameContext {
     std::vector<std::vector<double>> diplomacyMatrix;
     std::vector<EventRecord> globalEventLog;
     int next_global_event_id = 0;
+
+    // Z23: 具体外交条约。矩阵是条约状态的投影，条约才是可追溯的实体。
+    std::vector<Treaty> active_treaties;
+    int next_treaty_id = 0;
     struct InternalEvent {
         InternalEventType type;
         int kingdom_id;
@@ -76,6 +80,11 @@ struct GameContext {
     int register_global_event(EventRecord& event);
     EventRecord* find_event(int id);
     const EventRecord* find_event(int id) const;
+
+    int add_treaty(Treaty treaty);
+    Treaty* find_treaty(int id);
+    const Treaty* find_treaty(int id) const;
+    const Treaty* find_active_treaty(int party_a, int party_b) const;
 };
 
 #endif // CIVILIZATION_GAMECONTEXT_H

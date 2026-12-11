@@ -596,6 +596,7 @@ void compute_pressure_inertia(const Person& person, const Kingdom& k,
     pressure += (1.0 - wealth / 100.0) * wealth_pref;
     pressure += (1.0 - power / 100.0) * power_pref;
     pressure += (1.0 - security / 100.0) * security_pref;
+    pressure += std::max(0.0, 50.0 - person.loyalty) * 0.08;
 
     inertia = 1.0;
     inertia += (wealth / 100.0) * 2.0;

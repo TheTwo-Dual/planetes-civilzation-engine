@@ -117,6 +117,9 @@ std::string person_label(const GameContext& ctx, int person_id) {
 
 std::string classify_event(const EventRecord& ev) {
     const std::string& desc = ev.description;
+    if (desc.find("[撕毁条约]") != std::string::npos) return "betrayal";
+    if (desc.find("【背刺】") != std::string::npos) return "betrayal";
+    if (desc.find("【缔约】") != std::string::npos) return "treaty";
     if (ev.type == EventType::FOUNDATION) return "foundation";
     if (ev.type == EventType::EXTINCTION) return "extinction";
     if (desc.find("灭亡！") != std::string::npos) return "extinction";
@@ -412,6 +415,8 @@ void write_anchor(std::ostream& out, const GameContext& ctx,
     }
     else if (kind == "rebellion") title = name + "的叛乱与政变";
     else if (kind == "battle") title = name + "的战役";
+    else if (kind == "treaty") title = name + "的外交条约";
+    else if (kind == "betrayal") title = name + "的背信弃义";
     else if (kind == "black_death") title = name + "的黑死病爆发";
     else if (kind == "plague") title = name + "的瘟疫爆发";
     else if (kind == "famine") title = name + "的饥荒";
@@ -959,10 +964,20 @@ void write_world_history_file(const GameContext& ctx, const std::vector<Kingdom>
     };
     std::vector<Anchor> anchors;
     std::set<std::string> seen;
+    int treaty_anchors = 0;
+    int betrayal_anchors = 0;
     for (const EventRecord& ev : ctx.globalEventLog) {
         const std::string kind = classify_event(ev);
         if (kind.empty()) continue;
         if (kind == "king_death" && !is_abnormal_king_death(ctx, ev)) continue;
+        if (kind == "treaty") {
+            if (treaty_anchors >= 30) continue;
+            ++treaty_anchors;
+        }
+        if (kind == "betrayal") {
+            if (betrayal_anchors >= 60) continue;
+            ++betrayal_anchors;
+        }
         std::string key = kind + "|" + std::to_string(ev.turn) + "|" +
                           std::to_string(ev.primary_kingdom_id);
         if (kind == "battle") {

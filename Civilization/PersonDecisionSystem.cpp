@@ -55,7 +55,8 @@ double utility_loyal(const Person& person, const Kingdom& kingdom) {
 
     const double stability = clamp01(kingdom.politics.stability / 100.0);
     const double treasury = kingdom.economy.gold >= 0.0 ? 1.0 : 0.7;
-    return clamp01(base * (0.8 + 0.2 * stability) * treasury);
+    const double loyalty_factor = 0.7 + 0.3 * std::min(1.0, person.loyalty / 50.0);
+    return clamp01(base * (0.8 + 0.2 * stability) * treasury * loyalty_factor);
 }
 
 double utility_rebellion(const Person& person, const Kingdom& kingdom) {

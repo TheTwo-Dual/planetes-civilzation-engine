@@ -31,6 +31,7 @@
 #include "TechData.h"
 #include "BuildingData.h"
 #include "Common.h"
+#include "DiplomacySystem.h"
 #include "contracts/ContractAdapters.h"
 
 namespace {
@@ -268,6 +269,42 @@ void write_kingdom_file(GameContext& ctx, const Kingdom& k, const std::string& d
         first = false;
     }
     if (first) out << "无";
+    out << "\n外交条约: ";
+    bool first_treaty = true;
+    for (const Treaty& treaty : ctx.active_treaties) {
+        if (treaty.breaker_id >= 0) continue;
+        if (treaty.expire_turn >= 0 && ctx.current_turn >= treaty.expire_turn) continue;
+        if (treaty.party_a != k.id && treaty.party_b != k.id) continue;
+        const int other = treaty.party_a == k.id ? treaty.party_b : treaty.party_a;
+        if (!first_treaty) out << " | ";
+        out << treaty.name << "（" << treaty_type_name(treaty.type)
+            << "，对方王国 " << other << "，信任 " << static_cast<int>(treaty.trust + 0.5)
+            << "，签订回合 " << treaty.sign_turn;
+        if (treaty.expire_turn >= 0) out << "，到期回合 " << treaty.expire_turn;
+        else out << "，永久";
+        out << "）";
+        first_treaty = false;
+    }
+    if (first_treaty) out << "无";
+    out << "\n已撕毁条约: ";
+    bool first_broken = true;
+    int broken_shown = 0;
+    for (const Treaty& treaty : ctx.active_treaties) {
+        if (treaty.breaker_id < 0) continue;
+        if (treaty.party_a != k.id && treaty.party_b != k.id) continue;
+        if (broken_shown >= 12) {
+            out << " | ...";
+            break;
+        }
+        const int other = treaty.party_a == k.id ? treaty.party_b : treaty.party_a;
+        if (!first_broken) out << " | ";
+        out << treaty.name << "（" << treaty_type_name(treaty.type)
+            << "，撕毁国 " << treaty.breaker_id << "，对方王国 " << other
+            << "，撕毁回合 " << treaty.broken_turn << "）";
+        first_broken = false;
+        ++broken_shown;
+    }
+    if (first_broken) out << "无";
     out << "\n历史战争总数: " << k.war.total_wars << "\n";
     out << "----------------------------------------\n";
     out << "居住区数量: " << k.territory.settlements.size() << "\n";
@@ -385,7 +422,17 @@ void write_international_events_file(GameContext& ctx, const std::vector<EventRe
     if (ctx.market_cycle == MarketCycle::SELLERS) out << "卖方市场（物资紧缺）";
     else if (ctx.market_cycle == MarketCycle::BUYERS) out << "买方市场（产能过剩）";
     else out << "平衡";
-    out << "\n";
+    out << "\n当前有效条约:\n";
+    int active_count = 0;
+    for (const Treaty& treaty : ctx.active_treaties) {
+        if (treaty.breaker_id >= 0) continue;
+        if (treaty.expire_turn >= 0 && ctx.current_turn >= treaty.expire_turn) continue;
+        out << "  " << treaty.name << "（" << treaty_type_name(treaty.type)
+            << "，王国 " << treaty.party_a << " 与 " << treaty.party_b
+            << "，信任 " << static_cast<int>(treaty.trust + 0.5) << "）\n";
+        ++active_count;
+    }
+    if (active_count == 0) out << "  无\n";
     for (const auto& ev : events) {
         if (!ev.is_international) continue;
         out << "[" << ev.turn << "] " << ev.timestamp << " 类型: ";

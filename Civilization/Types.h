@@ -110,6 +110,7 @@ struct Person {
     double education = 0.5;  // 教育/知识倾向：影响启蒙政策投票
     double pressure = 0.0;   // 微观生存/权力压力 P
     double inertia = 0.0;    // 微观惯性 I：封地、关系、功勋与子嗣
+    double loyalty = 50.0;   // 对当前王国的忠诚；被盟友背叛时会被直接击穿
     double pref_raid = 0.0;  // 掠夺/暴力倾向，由经历与性格形成，不受器物影响
     bool dangerous_rebel = false;  // P >= theta_meta * I
     bool merchant_supply_cut = false;  // 战时富商断供，持续抽干国库
@@ -212,6 +213,22 @@ struct KingRecord {
     KingRecord() = default;
     KingRecord(const std::string& n, int start)
         : name(n), reign_start_turn(start), reign_end_turn(-1) {}
+};
+
+// 外交条约实体：外交关系不再只是布尔矩阵，而是可签订、可到期、可撕毁的具体契约。
+enum class TreatyType { PEACE, ALLIANCE, TRADE, NON_AGGRESSION };
+
+struct Treaty {
+    int id = -1;
+    TreatyType type = TreatyType::PEACE;
+    int party_a = -1;       // 发起国
+    int party_b = -1;       // 接受国
+    int sign_turn = 0;      // 签订回合
+    int expire_turn = -1;   // 过期回合（-1 为永久）
+    double trust = 0.0;     // 基于双方历史记忆与关系的信任度
+    int breaker_id = -1;    // 撕毁国 ID（若被撕毁）
+    int broken_turn = -1;   // 撕毁回合，用于外交档案追溯
+    std::string name;       // 例如《铁锤高地停战协定》
 };
 
 struct EventRecord {

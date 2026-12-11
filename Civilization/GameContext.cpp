@@ -92,6 +92,45 @@ const EventRecord* GameContext::find_event(int id) const {
     return nullptr;
 }
 
+int GameContext::add_treaty(Treaty treaty) {
+    if (treaty.id < 0) {
+        int candidate = next_treaty_id;
+        while (find_treaty(candidate) != nullptr) ++candidate;
+        treaty.id = candidate;
+        next_treaty_id = candidate + 1;
+    }
+    active_treaties.push_back(treaty);
+    return treaty.id;
+}
+
+Treaty* GameContext::find_treaty(int id) {
+    if (id < 0) return nullptr;
+    for (Treaty& treaty : active_treaties) {
+        if (treaty.id == id) return &treaty;
+    }
+    return nullptr;
+}
+
+const Treaty* GameContext::find_treaty(int id) const {
+    if (id < 0) return nullptr;
+    for (const Treaty& treaty : active_treaties) {
+        if (treaty.id == id) return &treaty;
+    }
+    return nullptr;
+}
+
+const Treaty* GameContext::find_active_treaty(int party_a, int party_b) const {
+    if (party_a < 0 || party_b < 0 || party_a == party_b) return nullptr;
+    for (const Treaty& treaty : active_treaties) {
+        if (treaty.breaker_id >= 0) continue;
+        if (treaty.expire_turn >= 0 && current_turn >= treaty.expire_turn) continue;
+        const bool forward = treaty.party_a == party_a && treaty.party_b == party_b;
+        const bool reverse = treaty.party_a == party_b && treaty.party_b == party_a;
+        if (forward || reverse) return &treaty;
+    }
+    return nullptr;
+}
+
 void GameContext::init_maps(int width, int height) {
     ownerMap.assign(height, std::vector<int>(width, -1));
     controlMap.assign(height, std::vector<double>(width, 0.0));
@@ -100,6 +139,8 @@ void GameContext::init_maps(int width, int height) {
     roadMap.assign(height, std::vector<int>(width, 0));
     warMatrix.clear();
     allianceMatrix.clear();
+    active_treaties.clear();
+    next_treaty_id = 0;
 }
 
 void GameContext::resize_matrices(size_t new_size) {

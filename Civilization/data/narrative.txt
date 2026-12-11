@@ -833,3 +833,10 @@ epic.disaster=【{name}】席卷 {settlement}，幸存者只能在灰烬里寻�
 epic.disaster=史官在 {settlement} 的废墟上写下【{name}】，那一年没有人再庆祝丰收。
 epic.extinction=【{name}】标志着 {kingdom} 的终结，王冠滚落在无人认领的台阶上。
 epic.extinction=后世只记得【{name}】：{kingdom} 的最后一夜，连钟声都哑了。
+
+# Z23: 条约实体化与背刺记忆。
+memory.betrayal=他仍记得【{event}】，如今背叛者的名字又添了一笔血债。
+memory.betrayal=【{event}】的旧伤还没结痂，新的背信就撕开了它。
+treaty.sign=【缔约】{kingdom_a} 与 {kingdom_b} 签订了{treaty_name}，纸面上的和平暂时压住了刀剑。
+treaty.forced=【强压下的条约】{kingdom_a} 与 {kingdom_b} 签下{treaty_name}，但主战派拒绝承认这份屈辱。
+treaty.betrayal=[撕毁条约] {kingdom_a} 背信弃义，撕毁了与 {kingdom_b} 签订的【{treaty_name}】。{person} 发誓要让背叛者付出血的代价。
