@@ -99,7 +99,7 @@ private:
 double economy_rating(const Kingdom& k) {
     int pop = k.total_population();
     if (pop <= 0) return 0.0;
-    return std::min(1.0, (k.economy.gold / pop) / 10.0);
+    return std::min(1.0, (k.economy.treasury / pop) / 10.0);
 }
 double tech_rating(const Kingdom& k) {
     return std::min(1.0, k.effective_tech() / MAX_TECH_LEVEL);
@@ -211,11 +211,11 @@ void write_kingdom_file(GameContext& ctx, const Kingdom& k, const std::string& d
     out << "政治评定: " << political_rating(k) << "\n";
     out << "军事评定: " << military_rating(k) << "\n";
     out << "文明等级: " << k.civilization.level << "\n";
-    out << "资源: 金币=" << k.economy.gold << ", 食物=" << k.population.food << ", 军队=" << k.military.army() << " (步:" << (int)k.military.infantry << ", 骑:" << (int)k.military.cavalry << ", 弓:" << (int)k.military.archers << ")"
+    out << "资源: 国库=" << k.economy.treasury << ", 食物=" << k.population.food << ", 军队=" << k.military.army() << " (步:" << (int)k.military.infantry << ", 骑:" << (int)k.military.cavalry << ", 弓:" << (int)k.military.archers << ")"
         << ", 稳定度=" << k.politics.stability << ", 税率=" << k.politics.tax_rate
         << ", 科技等级=" << k.tech.level << "\n";
-    if (k.economy.gold < 0) {
-        out << "财政状况: 负债 " << static_cast<int>(-k.economy.gold + 0.5) << " 金币（财政赤字！）\n";
+    if (k.economy.treasury < 0) {
+        out << "财政状况: 国库赤字 " << static_cast<int>(-k.economy.treasury + 0.5) << "（财政赤字！）\n";
     }
     out << "卫生状况: 卫生度 " << static_cast<int>(k.population.sanitation + 0.5)
         << " (״̬: "
@@ -760,6 +760,21 @@ void write_legends_file(GameContext& ctx, const std::vector<Kingdom>& kingdoms,
                 << " | 权力" << static_cast<int>(std::lround(need_sat(NeedType::POWER)))
                 << " | 安全" << static_cast<int>(std::lround(need_sat(NeedType::SECURITY)))
                 << " | 武勇" << static_cast<int>(std::lround(p.martial)) << "\n";
+            {
+                std::ostringstream money;
+                money << std::fixed << std::setprecision(2) << p.private_wealth;
+                out << "私产: " << money.str() << "\n";
+                if (!p.hidden_secrets.empty()) {
+                    out << "隐性账本(" << p.hidden_secrets.size() << "): ";
+                    const size_t begin = p.hidden_secrets.size() > 3
+                        ? p.hidden_secrets.size() - 3 : 0;
+                    for (size_t i = begin; i < p.hidden_secrets.size(); ++i) {
+                        if (i > begin) out << " | ";
+                        out << p.hidden_secrets[i];
+                    }
+                    out << "\n";
+                }
+            }
             auto format_pref = [](double value) -> std::string {
                 std::ostringstream ss;
                 ss << std::fixed << std::setprecision(2) << value;

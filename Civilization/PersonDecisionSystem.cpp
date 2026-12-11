@@ -54,7 +54,7 @@ double utility_loyal(const Person& person, const Kingdom& kingdom) {
     const double base = (wealth * 0.3 + power * 0.3 + security * 0.4) / 100.0;
 
     const double stability = clamp01(kingdom.politics.stability / 100.0);
-    const double treasury = kingdom.economy.gold >= 0.0 ? 1.0 : 0.7;
+    const double treasury = kingdom.economy.treasury >= 0.0 ? 1.0 : 0.7;
     const double loyalty_factor = 0.7 + 0.3 * std::min(1.0, person.loyalty / 50.0);
     return clamp01(base * (0.8 + 0.2 * stability) * treasury * loyalty_factor);
 }
@@ -78,7 +78,7 @@ int best_defect_target(const Person& person, const Kingdom& current,
     double best_score = -1e9;
     for (const Kingdom& target : kingdoms) {
         if (!target.alive || target.id == current.id) continue;
-        const double wealth = clamp01(target.economy.gold / 1000.0);
+        const double wealth = clamp01(target.economy.treasury / 1000.0);
         const double affinity = relation_to(person, target.id) / 200.0;
         const double score = wealth + affinity;
         if (score > best_score || (score == best_score && target.id < best_id)) {
@@ -94,7 +94,7 @@ double utility_defect(const Person& person, const Kingdom& current,
     const double hate = clamp01(-relation_to(person, current.id) / 100.0);
     const double security_gap =
         1.0 - need_value(person.satisfaction, NeedType::SECURITY, 50.0) / 100.0;
-    const double target_wealth = clamp01(target.economy.gold / 1000.0);
+    const double target_wealth = clamp01(target.economy.treasury / 1000.0);
     const double security_pref = preference_value(person, NeedType::SECURITY);
     const double wealth_pref = preference_value(person, NeedType::WEALTH);
 

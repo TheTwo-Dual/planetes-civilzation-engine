@@ -267,7 +267,7 @@ int create_kingdom(GameContext& ctx, std::vector<Kingdom>& kingdoms, const World
     new_kingdom.alive = true;
     new_kingdom.ruler.history.clear();
 
-    new_kingdom.economy.gold = Balance::INITIAL_GOLD;
+    new_kingdom.economy.treasury = Balance::INITIAL_GOLD;
     new_kingdom.population.food = Balance::INITIAL_FOOD;
     new_kingdom.military.infantry = Balance::INITIAL_ARMY;
     new_kingdom.politics.stability = Balance::INITIAL_STABILITY;
@@ -380,7 +380,7 @@ void check_for_new_kingdoms(GameContext& ctx, int turn, const WorldData& world, 
     std::uniform_int_distribution<size_t> pos_dist(0, candidates.size() - 1);
     Position pos = candidates[pos_dist(ctx.global_rng)];
     int new_id = create_kingdom(ctx, kingdoms, world, pos.x, pos.y, turn);
-    kingdoms[new_id].economy.gold = Balance::NEW_KINGDOM_GOLD;
+    kingdoms[new_id].economy.treasury = Balance::NEW_KINGDOM_GOLD;
     kingdoms[new_id].population.food = Balance::NEW_KINGDOM_FOOD;
     kingdoms[new_id].military.infantry = Balance::NEW_KINGDOM_ARMY;
     kingdoms[new_id].politics.stability = Balance::NEW_KINGDOM_STABILITY;

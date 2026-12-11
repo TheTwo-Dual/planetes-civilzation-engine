@@ -7,6 +7,7 @@
 
 struct Person;
 struct Kingdom;
+struct GameContext;
 
 // Z25-A: reflection center for script-visible properties.
 class PropertyResolver {
@@ -24,6 +25,9 @@ public:
     bool has_property(const std::string& prop_name) const;
     bool is_writable(const std::string& prop_name) const;
 
+    // OS1: 允许 script action 作用于全国人物，例如 kingdom.crown_tax = 0.1。
+    void set_context(GameContext* context) { context_ = context; }
+
     // Optional bridge for function-style properties such as
     // kingdom.has_treaty(TRADE). Without a bridge the value is false.
     void set_treaty_query(TreatyQuery query);
@@ -31,6 +35,7 @@ public:
 private:
     std::unordered_map<std::string, Getter> getters_;
     TreatyQuery treaty_query_;
+    GameContext* context_ = nullptr;
 };
 
 #endif  // CIVILIZATION_PROPERTYRESOLVER_H

@@ -2,6 +2,32 @@
 
 本文件记录 Planetes Civilization Engine 的版本变更。版本号使用四段式，日期为 UTC。
 
+## [2.8.1.0] - 2026-12-06
+
+### Added
+
+- OS1 微观财富流转：`Person.private_wealth` 成为 NPC 可征税、可积累的真实私产。
+- `Settlement.local_treasury` 与 `Settlement.local_issues`：城市暂存税款与隐性事件池。
+- 地方产出先进入同城 NPC 私产，再由地方税吏抽取税金；国库只汇总 `local_treasury`，不再直接生成金币。
+- 逃税与军饷贪污：高贪婪 NPC 可逃税/克扣军饷，写入 `hidden_secrets` 与城市 `local_issues`。
+- 隐性事件升格：城市 `local_issues` 达到阈值后生成可见的【抗税暴动】全局事件，提升同城 NPC 压力并降低稳定度。
+- 军饷从国库支付给将领；贪污会累积 `MilitaryState.corruption_penalty`，临时降低军队战斗力并逐回合衰减。
+- 属性反射新增 `person.private_wealth`、`settlement.local_treasury`、`settlement.local_issues_count`、`kingdom.treasury`，以及全国加冕税动作 `kingdom.crown_tax`。
+- `hook_king_death` 示例增加 10% 加冕税。
+- `legends.txt` 输出 NPC 私产与最近隐性账本；`world_history.txt` 将【抗税暴动】分类为 `rebellion`。
+- `timeline.csv` 的 `gold` 列更名为 `treasury`。
+
+### Changed
+
+- `EconomyState.gold` 降级为兼容别名，权威字段为 `EconomyState.treasury`。
+- 快照 schema 23 -> 24，同步序列化 `private_wealth`、`hidden_secrets`、`local_treasury`、`local_issues`、`corruption_penalty`。
+
+### Verification
+
+- `make clean && make test`
+- `checks=4639 failures=0 failed_cases=0`
+- baseline：`turns=500 sim_seed=12345 map_seed=12345 files=25 hash=48a3fe08eb7b7473`
+
 ## [2.7.9.0] - 2026-12-11
 
 ### Changed

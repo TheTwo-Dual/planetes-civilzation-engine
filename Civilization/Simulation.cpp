@@ -284,7 +284,7 @@ static void drain_internal_event_queue(GameContext& ctx, std::vector<Kingdom>& k
 }
 void run_simulation(GameContext& ctx, const std::string& world_file, const std::string& output_dir, int max_turns) {
     std::vector<std::string> csv_lines;
-    csv_lines.push_back("turn,kingdom_id,name,pop,gold,army,stability,tech_level");
+    csv_lines.push_back("turn,kingdom_id,name,pop,treasury,army,stability,tech_level");
     WorldData world;
     if (!load_world(world_file, world)) {
         std::cerr << "世界加载失败，模拟终止。" << std::endl;
@@ -346,7 +346,7 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
                 if (!k.alive) continue;
                 std::ostringstream csv_row;
                 csv_row << turn << "," << k.id << "," << k.name << ","
-                        << k.total_population() << "," << k.economy.gold << ","
+                        << k.total_population() << "," << k.economy.treasury << ","
                         << k.military.army() << "," << k.politics.stability << ","
                         << k.tech.level;
                 csv_lines.push_back(csv_row.str());

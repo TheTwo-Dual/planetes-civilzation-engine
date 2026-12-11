@@ -93,7 +93,7 @@ int select_hawk(GameContext& ctx, const Kingdom& k) {
 }
 
 double kingdom_power(const Kingdom& k) {
-    return k.military.army() + k.total_population() * 0.05 + std::max(0.0, k.economy.gold) * 0.2;
+    return k.military.army() + k.total_population() * 0.05 + std::max(0.0, k.economy.treasury) * 0.2;
 }
 
 double treaty_betrayal_utility(const GameContext& ctx, const Kingdom& breaker,
@@ -533,8 +533,8 @@ void update_diplomacy(GameContext& ctx, std::vector<Kingdom>& kingdoms, const Wo
                 start_war_with_instigator(ctx, aggressor, victim, turn, instigator);
 
                 // ===== 新增：宣战初期资源损耗 =====
-                    a.economy.gold = std::max(0.0, a.economy.gold - 50.0);
-                    b.economy.gold = std::max(0.0, b.economy.gold - 50.0);
+                    a.economy.treasury = std::max(0.0, a.economy.treasury - 50.0);
+                    b.economy.treasury = std::max(0.0, b.economy.treasury - 50.0);
                     a.population.food = std::max(0.0, a.population.food - 30.0);
                     b.population.food = std::max(0.0, b.population.food - 30.0);
 
@@ -917,8 +917,8 @@ void process_international_events(GameContext& ctx, std::vector<Kingdom>& kingdo
                     std::cout << "[" << turn << "] " << oss.str() << std::endl;
                 }
                 else if (chosen == "trade_agreement") {
-                    a.economy.gold += 20.0;
-                    b.economy.gold += 20.0;
+                    a.economy.treasury += 20.0;
+                    b.economy.treasury += 20.0;
                     sign_treaty(ctx, a, b, TreatyType::TRADE, turn, 48);
                     std::ostringstream oss;
                     oss << a.name << " 与 " << b.name << " 签订贸易协定。";
@@ -1024,8 +1024,8 @@ void process_international_events(GameContext& ctx, std::vector<Kingdom>& kingdo
 
                     a.politics.stability = std::max(MIN_STABILITY, a.politics.stability - 10.0);
                     b.politics.stability = std::max(MIN_STABILITY, b.politics.stability - 10.0);
-                    a.economy.gold = std::max(0.0, a.economy.gold - 50.0);
-                    b.economy.gold = std::max(0.0, b.economy.gold - 50.0);
+                    a.economy.treasury = std::max(0.0, a.economy.treasury - 50.0);
+                    b.economy.treasury = std::max(0.0, b.economy.treasury - 50.0);
                     const std::string plague_city = city_a != nullptr
                         ? city_a->name
                         : (city_b != nullptr ? city_b->name : a.name);
@@ -1056,8 +1056,8 @@ void process_international_events(GameContext& ctx, std::vector<Kingdom>& kingdo
                 else if (chosen == "golden_age") {
                     a.tech.level = std::min(MAX_TECH_LEVEL, a.tech.level + 0.2);
                     b.tech.level = std::min(MAX_TECH_LEVEL, b.tech.level + 0.2);
-                    a.economy.gold += 100.0;
-                    b.economy.gold += 100.0;
+                    a.economy.treasury += 100.0;
+                    b.economy.treasury += 100.0;
                     a.politics.stability = std::min(MAX_STABILITY, a.politics.stability + 10.0);
                     b.politics.stability = std::min(MAX_STABILITY, b.politics.stability + 10.0);
                     std::ostringstream oss;
@@ -1148,7 +1148,7 @@ void process_strong_aid(GameContext& ctx, std::vector<Kingdom>& kingdoms, const 
         if (!donor.alive) continue;
         // 条件：有效外交属性 > 0.7，且资源充足
         if (donor.effective_diplomacy() <= 0.7) continue;
-        if (donor.economy.gold < 2000.0 || donor.population.food < 2000.0) continue;
+        if (donor.economy.treasury < 2000.0 || donor.population.food < 2000.0) continue;
         // 本回合已援助过？跳过
         if (aided_this_turn.count(donor.id)) continue;
 
@@ -1179,11 +1179,11 @@ void process_strong_aid(GameContext& ctx, std::vector<Kingdom>& kingdoms, const 
         double gold_give = 200.0;
         double food_give = 100.0;
         // 检查捐助方是否能支付（可能有其他消耗，再检查一次）
-        if (donor.economy.gold < gold_give || donor.population.food < food_give) continue;
+        if (donor.economy.treasury < gold_give || donor.population.food < food_give) continue;
 
-        donor.economy.gold -= gold_give;
+        donor.economy.treasury -= gold_give;
         donor.population.food -= food_give;
-        recipient.economy.gold += 100.0;
+        recipient.economy.treasury += 100.0;
         recipient.population.food += 50.0;
         recipient.politics.stability = std::min(MAX_STABILITY, recipient.politics.stability + 10.0);
         // U1: aid recipient remembers gratitude toward the donor
@@ -1261,10 +1261,10 @@ void update_diplomacy_values(GameContext& ctx, std::vector<Kingdom>& kingdoms, i
     }
 }
 void adjust_tax_rate(GameContext& ctx, Kingdom& k) {
-    if (k.economy.gold < Balance::TAX_LOW_GOLD_THRESHOLD && k.politics.tax_rate < Balance::TAX_MAX_RATE) {
+    if (k.economy.treasury < Balance::TAX_LOW_GOLD_THRESHOLD && k.politics.tax_rate < Balance::TAX_MAX_RATE) {
         k.politics.tax_rate += Balance::TAX_INCREASE_STEP;
         k.politics.tax_rate = std::min(Balance::TAX_MAX_RATE, k.politics.tax_rate);
-    } else if (k.economy.gold > Balance::TAX_HIGH_GOLD_THRESHOLD && k.politics.tax_rate > Balance::TAX_MIN_RATE) {
+    } else if (k.economy.treasury > Balance::TAX_HIGH_GOLD_THRESHOLD && k.politics.tax_rate > Balance::TAX_MIN_RATE) {
         k.politics.tax_rate -= Balance::TAX_DECREASE_STEP;
         k.politics.tax_rate = std::max(Balance::TAX_MIN_RATE, k.politics.tax_rate);
     }

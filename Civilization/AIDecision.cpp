@@ -145,7 +145,7 @@ double war_utility(const Assessment& attacker_ai, const Kingdom& attacker,
         u -= Balance::AI_WAR_UNDERDOG_PENALTY;
     }
     // Q1: prey on troubles
-    if (defender.population.plague_timer > 0 || defender.economy.gold < 0.0) {
+    if (defender.population.plague_timer > 0 || defender.economy.treasury < 0.0) {
         u += Balance::AI_WAR_PREY_BONUS;
     }
     // U1: deep personal hatred against the defender greatly magnifies war intent

@@ -50,10 +50,10 @@ CommandResult GameCommandAdapter::recruit(int kingdom_id, int count, TroopType t
     if (type == TroopType::CAVALRY) unit_cost = Balance::COST_CAVALRY;
     else if (type == TroopType::ARCHERS) unit_cost = Balance::COST_ARCHERS;
     double cost = static_cast<double>(count) * unit_cost;
-    if (k->economy.gold < cost)
+    if (k->economy.treasury < cost)
         return CommandResult::rejected("insufficient gold");
 
-    k->economy.gold -= cost;
+    k->economy.treasury -= cost;
     if (type == TroopType::CAVALRY) k->military.cavalry += static_cast<double>(count);
     else if (type == TroopType::ARCHERS) k->military.archers += static_cast<double>(count);
     else k->military.infantry += static_cast<double>(count);

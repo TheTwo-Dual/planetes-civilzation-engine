@@ -112,6 +112,8 @@ struct Person {
     double inertia = 0.0;    // 微观惯性 I：封地、关系、功勋与子嗣
     double loyalty = 50.0;   // 对当前王国的忠诚；被盟友背叛时会被直接击穿
     double pref_raid = 0.0;  // 掠夺/暴力倾向，由经历与性格形成，不受器物影响
+    double private_wealth = 0.0;  // OS1: 个人可被征税、可被继承的私产
+    std::vector<std::string> hidden_secrets;  // OS1: 逃税、贪污等隐性账本
     bool dangerous_rebel = false;  // P >= theta_meta * I
     bool merchant_supply_cut = false;  // 战时富商断供，持续抽干国库
     double defeat_pressure = 0.0;      // 国家战败后，有野心者的短期机会压力
@@ -198,6 +200,9 @@ struct Settlement {
     bool has_construction() const;
     int get_build_turns_for_type(BuildingType bt) const;
     double happiness = Balance::INITIAL_HAPPINESS;
+    // OS1: 城市暂存税款与尚未升格的隐性事件池。
+    double local_treasury = 0.0;
+    std::vector<std::string> local_issues;
     // Z21: 灾害与卫生状态按聚落独立记录，避免全国一刀切。
     double sanitation = 100.0;
     int plague_timer = 0;

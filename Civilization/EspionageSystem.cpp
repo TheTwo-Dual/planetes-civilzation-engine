@@ -117,7 +117,7 @@ bool attempt_espionage_mission(GameContext& ctx, Kingdom& source, Kingdom& targe
             "rebellion.espionage", {{"source", source.name}, {"target", target.name}});
     } else {
         target.population.food = std::max(0.0, target.population.food - 100.0);
-        target.economy.gold = std::max(0.0, target.economy.gold - 50.0);
+        target.economy.treasury = std::max(0.0, target.economy.treasury - 50.0);
         oss << source.name << "国的间谍烧毁了" << target.name << "国的后勤粮草";
     }
 

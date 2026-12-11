@@ -639,7 +639,7 @@ void apply_disasters(GameContext& ctx, Kingdom& k, const WorldData& world, int t
                 // 根据定居点人口调整金币损失（大城损失更多）
                 double pop_factor = std::min(1.0, s.population / 100.0);
                 double loss = (-base_gold_loss) * gold_multiplier * (0.5 + 0.5 * pop_factor);
-                k.economy.gold = std::max(0.0, k.economy.gold - loss);
+                k.economy.treasury = std::max(0.0, k.economy.treasury - loss);
             }
             // 稳定度损失
             if (base_stab_loss < 0.0) {
@@ -712,7 +712,7 @@ namespace {
 double story_stat_value(const Kingdom& k, const std::string& stat) {
     if (stat == "population") return static_cast<double>(k.total_population());
     if (stat == "sanitation") return k.population.sanitation;
-    if (stat == "gold") return k.economy.gold;
+    if (stat == "gold") return k.economy.treasury;
     if (stat == "stability") return k.politics.stability;
     if (stat == "food") return k.population.food;
     if (stat == "army") return k.military.army();
@@ -795,9 +795,9 @@ void apply_story_effect(GameContext& ctx, Kingdom& k, const StoryEffect& effect)
                            k.story_research_mod + effect.value));
         k.mods.research_mod *= (1.0 + effect.value);
     } else if (effect.key == "gold_pct") {
-        k.economy.gold = std::max(0.0, k.economy.gold * (1.0 + effect.value));
+        k.economy.treasury = std::max(0.0, k.economy.treasury * (1.0 + effect.value));
     } else if (effect.key == "gold") {
-        k.economy.gold = std::max(0.0, k.economy.gold + effect.value);
+        k.economy.treasury = std::max(0.0, k.economy.treasury + effect.value);
     } else if (effect.key == "stability") {
         k.politics.stability = std::max(
             MIN_STABILITY, std::min(MAX_STABILITY, k.politics.stability + effect.value));

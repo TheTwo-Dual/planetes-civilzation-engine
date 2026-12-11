@@ -285,9 +285,9 @@ void apply_surrender(GameContext& ctx, Kingdom& loser, Kingdom& winner, int turn
             }
         }
     }
-    double transfer_gold = std::min(100.0, loser.economy.gold);
-    loser.economy.gold -= transfer_gold;
-    winner.economy.gold += transfer_gold;
+    double transfer_gold = std::min(100.0, loser.economy.treasury);
+    loser.economy.treasury -= transfer_gold;
+    winner.economy.treasury += transfer_gold;
     loser.politics.stability = std::min(MAX_STABILITY, loser.politics.stability + 15.0);
 
     Person* defeated = ctx.find_person(defeated_commander_id);
@@ -542,7 +542,8 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                        attacker.active_cmd_index < static_cast<int>(attacker.military.commanders.size())) {
                 in.attacker_aggression = attacker.military.commanders[attacker.active_cmd_index].aggression;
             }
-            in.attacker_military_mod = attacker.mods.military_mod;
+            in.attacker_military_mod = attacker.mods.military_mod *
+                std::max(0.0, 1.0 - attacker.military.corruption_penalty);
             // 统帅对敌国的私人仇恨 < -30：攻击力 +20%。
             in.attacker_attack_bonus = attacker.mods.attack_bonus +
                                        (atk_ws.private_grudge ? 0.2 : 0.0);
@@ -604,7 +605,8 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                        defender.active_cmd_index < static_cast<int>(defender.military.commanders.size())) {
                 in.defender_caution = defender.military.commanders[defender.active_cmd_index].caution;
             }
-            in.defender_military_mod = defender.mods.military_mod;
+            in.defender_military_mod = defender.mods.military_mod *
+                std::max(0.0, 1.0 - defender.military.corruption_penalty);
             in.defender_defense_bonus = defender.mods.defense_bonus;
             in.defender_capital_x = def_cap.x;
             in.defender_capital_y = def_cap.y;
@@ -973,13 +975,13 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                         }
                     }
 
-                    defender.economy.gold = std::max(0.0, defender.economy.gold + cas.defender_gold_delta);
-                    attacker.economy.gold = std::max(0.0, attacker.economy.gold + cas.attacker_gold_delta);
+                    defender.economy.treasury = std::max(0.0, defender.economy.treasury + cas.defender_gold_delta);
+                    attacker.economy.treasury = std::max(0.0, attacker.economy.treasury + cas.attacker_gold_delta);
 
                 } else {
                     ctx.controlMap[ty][tx] = new_control;
-                    defender.economy.gold = std::max(0.0, defender.economy.gold - 10.0);
-                    attacker.economy.gold = std::max(0.0, attacker.economy.gold - 10.0);
+                    defender.economy.treasury = std::max(0.0, defender.economy.treasury - 10.0);
+                    attacker.economy.treasury = std::max(0.0, attacker.economy.treasury - 10.0);
                 }
                 const bool enemy_commander_killed =
                     maybe_kill_enemy_commander(ctx, attacker, defender,
@@ -1004,8 +1006,8 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                 attacker.military.infantry = std::max(0.0, attacker.military.infantry - cas.attacker_loss - cas.attacker_percent_loss);
                 defender.military.infantry = std::max(0.0, defender.military.infantry - cas.defender_loss - cas.defender_percent_loss);
 
-                attacker.economy.gold = std::max(0.0, attacker.economy.gold + cas.attacker_gold_delta);
-                defender.economy.gold = std::max(0.0, defender.economy.gold + cas.defender_gold_delta);
+                attacker.economy.treasury = std::max(0.0, attacker.economy.treasury + cas.attacker_gold_delta);
+                defender.economy.treasury = std::max(0.0, defender.economy.treasury + cas.defender_gold_delta);
                 const bool attacker_commander_killed =
                     maybe_kill_enemy_commander(ctx, defender, attacker,
                                                def_ws.commander_person_id,

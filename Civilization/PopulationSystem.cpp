@@ -350,7 +350,7 @@ void remove_deserted_settlements(GameContext& ctx, Kingdom& k) {
 }
 void manage_settlements(GameContext& ctx, Kingdom& k, const std::vector<Kingdom>& kingdoms, const WorldData& world, int turn) {
     double food_ratio = (k.total_population() > 0) ? (k.population.food / k.total_population()) : 1.5;
-    bool gold_shortage = (k.economy.gold < 50.0);
+    bool gold_shortage = (k.economy.treasury < 50.0);
     bool food_shortage = (food_ratio < 1.0);
     bool army_shortage = (k.military.army() < 30.0 && k.total_population() > 100);
     bool stability_low = (k.politics.stability < 50.0);
@@ -411,7 +411,7 @@ for (const auto& s : k.territory.settlements) {
             }
             if (bd.max_per_settlement > 0 && existing_count >= bd.max_per_settlement) continue;
             double cost = bd.cost * k.mods.building_cost_mod;
-            if (k.economy.gold < cost) continue;
+            if (k.economy.treasury < cost) continue;
     // Q1: wood/metal building cost checks
     if (bd.category == "tech" || bd.category == "culture") {
         if (total_wood < Balance::WOOD_BUILDING_COST) continue;
@@ -494,9 +494,9 @@ for (const auto& s : k.territory.settlements) {
 
         double gold_cost = bd_ptr->cost * k.mods.building_cost_mod;
         double food_cost = gold_cost * 0.8;
-        if (k.economy.gold < gold_cost || k.population.food < food_cost) continue;
+        if (k.economy.treasury < gold_cost || k.population.food < food_cost) continue;
 
-        k.economy.gold -= gold_cost;
+        k.economy.treasury -= gold_cost;
         k.population.food -= food_cost;
         s.population -= 1;
         s.construction_queue.push_back(cand.type);
@@ -515,7 +515,7 @@ for (const auto& s : k.territory.settlements) {
             if (taken) break;
         }
         if (taken) continue;
-        if (k.economy.gold <= 15000.0) continue;
+        if (k.economy.treasury <= 15000.0) continue;
         bool has_all_flags = true;
         for (const auto& flag : bd.required_flags) {
             if (!k.has_flag(flag)) { has_all_flags = false; break; }
@@ -528,7 +528,7 @@ for (const auto& s : k.territory.settlements) {
         }
         Settlement& s = k.territory.settlements[wonder_site];
         double cost = bd.cost * k.mods.building_cost_mod;
-        if (k.economy.gold < cost) continue;
+        if (k.economy.treasury < cost) continue;
         double desire = 0.0;
         if (k.personality.industriousness > 0.5) desire += 10.0;
         if (k.personality.greed > 0.75 && k.war.timer > 0) desire -= 5.0;
@@ -536,7 +536,7 @@ for (const auto& s : k.territory.settlements) {
         double food_cost = cost * 0.8;
         if (k.population.food < food_cost) continue;
         if (s.population <= 1) continue;
-        k.economy.gold -= cost;
+        k.economy.treasury -= cost;
         k.population.food -= food_cost;
         s.population -= 1;
         s.construction_queue.push_back(bd.type);

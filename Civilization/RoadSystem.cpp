@@ -103,9 +103,9 @@ bool build_supply_station(GameContext& ctx, Kingdom& k, const WorldData& world, 
     if (!is_land(world, x, y)) return false;
     double cost = Balance::SUPPLY_STATION_BUILD_COST +
                   static_cast<double>(k.supply_stations.size()) * Balance::SUPPLY_STATION_BUILD_COST_INCREASE;
-    if (k.economy.gold < cost) return false;
+    if (k.economy.treasury < cost) return false;
 
-    k.economy.gold -= cost;
+    k.economy.treasury -= cost;
     k.supply_stations.insert(idx);
 
     std::ostringstream oss;
@@ -131,11 +131,11 @@ void destroy_supply_station_if_occupied(GameContext& ctx, Kingdom& k, const Worl
 void maintain_supply_stations(GameContext& ctx, Kingdom& k, int turn) {
     if (k.supply_stations.empty()) return;
     double total_maintenance = k.supply_stations.size() * Balance::SUPPLY_STATION_MAINTENANCE;
-    if (k.economy.gold >= total_maintenance) { k.economy.gold -= total_maintenance; return; }
+    if (k.economy.treasury >= total_maintenance) { k.economy.treasury -= total_maintenance; return; }
     std::vector<int> stations(k.supply_stations.begin(), k.supply_stations.end());
     std::shuffle(stations.begin(), stations.end(), ctx.global_rng);
     for (int idx : stations) {
-        if (k.economy.gold >= k.supply_stations.size() * Balance::SUPPLY_STATION_MAINTENANCE) break;
+        if (k.economy.treasury >= k.supply_stations.size() * Balance::SUPPLY_STATION_MAINTENANCE) break;
         if (k.supply_stations.find(idx) == k.supply_stations.end()) continue;
         int x = idx % WORLD_WIDTH, y = idx / WORLD_WIDTH;
         k.supply_stations.erase(idx);
@@ -148,7 +148,7 @@ void maintain_supply_stations(GameContext& ctx, Kingdom& k, int turn) {
     }
 }
 void ai_build_supply_stations(GameContext& ctx, Kingdom& k, const WorldData& world, int turn) {
-    if (k.economy.gold < Balance::SUPPLY_STATION_AI_BUILD_THRESHOLD_GOLD) return;
+    if (k.economy.treasury < Balance::SUPPLY_STATION_AI_BUILD_THRESHOLD_GOLD) return;
     if (k.military.army() < Balance::SUPPLY_STATION_AI_BUILD_THRESHOLD_ARMY) return;
     if (k.supply_stations.size() >= Balance::SUPPLY_STATION_MAX_PER_KINGDOM) return;
 	AIDecision::Assessment ai = AIDecision::assess(ctx, k);
@@ -298,7 +298,7 @@ bool astar_find_path(GameContext& ctx, int start_x, int start_y, int goal_x, int
 }
 void build_roads(GameContext& ctx, Kingdom& k, const WorldData& world, int turn) {
     if (!FeatureToggle::ROADS) return;
-    if (k.economy.gold < Balance::ROAD_COST_BASE) return;
+    if (k.economy.treasury < Balance::ROAD_COST_BASE) return;
     if (k.personality.industriousness <= 0.3) return;
 
     WorldQueryAdapter world_q(ctx);
@@ -340,9 +340,9 @@ void build_roads(GameContext& ctx, Kingdom& k, const WorldData& world, int turn)
 
         double slope = world.get(LAYER_SLOPE, build_pos.x, build_pos.y);
         double cost = Balance::ROAD_COST_BASE + slope * Balance::ROAD_COST_SLOPE;
-        if (k.economy.gold < cost) return;
+        if (k.economy.treasury < cost) return;
 
-        k.economy.gold -= cost;
+        k.economy.treasury -= cost;
         ctx.roadMap[build_pos.y][build_pos.x] = k.id;
         k.road_tiles.insert(linear_index(build_pos.x, build_pos.y, WORLD_WIDTH));
 
@@ -356,7 +356,7 @@ void build_roads(GameContext& ctx, Kingdom& k, const WorldData& world, int turn)
     }
 
         // S2: 根据金币多少调整筑路优先级
-    bool gold_low = k.economy.gold < Balance::ROAD_COST_BASE * 2.0;
+    bool gold_low = k.economy.treasury < Balance::ROAD_COST_BASE * 2.0;
 
     if (gold_low) {
         // 优先建造要塞道路（聚落相邻道路）
@@ -370,9 +370,9 @@ void build_roads(GameContext& ctx, Kingdom& k, const WorldData& world, int turn)
                 if (world_q.road_at(nx, ny) != 0) continue;
                 double slope = world.get(LAYER_SLOPE, nx, ny);
                 double cost = Balance::ROAD_COST_BASE + slope * Balance::ROAD_COST_SLOPE;
-                if (k.economy.gold < cost) continue;
+                if (k.economy.treasury < cost) continue;
 
-                k.economy.gold -= cost;
+                k.economy.treasury -= cost;
                 ctx.roadMap[ny][nx] = k.id;
                 k.road_tiles.insert(linear_index(nx, ny, WORLD_WIDTH));
 
@@ -407,9 +407,9 @@ void build_roads(GameContext& ctx, Kingdom& k, const WorldData& world, int turn)
             if (!is_border) continue;
             double slope = world.get(LAYER_SLOPE, x, y);
             double cost = Balance::ROAD_COST_BASE + slope * Balance::ROAD_COST_SLOPE;
-            if (k.economy.gold < cost) continue;
+            if (k.economy.treasury < cost) continue;
 
-            k.economy.gold -= cost;
+            k.economy.treasury -= cost;
             ctx.roadMap[y][x] = k.id;
             k.road_tiles.insert(linear_index(x, y, WORLD_WIDTH));
 
@@ -438,9 +438,9 @@ void build_roads(GameContext& ctx, Kingdom& k, const WorldData& world, int turn)
 
     double slope = world.get(LAYER_SLOPE, x, y);
     double cost = Balance::ROAD_COST_BASE + slope * Balance::ROAD_COST_SLOPE;
-    if (k.economy.gold < cost) return;
+    if (k.economy.treasury < cost) return;
 
-    k.economy.gold -= cost;
+    k.economy.treasury -= cost;
     ctx.roadMap[y][x] = k.id;
     k.road_tiles.insert(idx);
 
@@ -455,13 +455,13 @@ void maintain_roads(GameContext& ctx, Kingdom& k, int turn) {
     if (k.road_tiles.empty()) return;
 
     double total_maintenance = k.road_tiles.size() * Balance::ROAD_MAINTENANCE;
-    if (k.economy.gold >= total_maintenance) return;
+    if (k.economy.treasury >= total_maintenance) return;
 
     std::vector<int> road_list(k.road_tiles.begin(), k.road_tiles.end());
     std::shuffle(road_list.begin(), road_list.end(), ctx.global_rng);
 
     for (int idx : road_list) {
-        if (k.economy.gold >= k.road_tiles.size() * Balance::ROAD_MAINTENANCE) break;
+        if (k.economy.treasury >= k.road_tiles.size() * Balance::ROAD_MAINTENANCE) break;
         int x = idx % WORLD_WIDTH;
         int y = idx / WORLD_WIDTH;
         ctx.roadMap[y][x] = 0;

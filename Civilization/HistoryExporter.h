@@ -20,6 +20,7 @@ struct PersonHistoryState {
     std::string name;
     double pressure = 0.0;
     double inertia = 0.0;
+    double private_wealth = 0.0;
     double wealth_satisfaction = 0.0;
     double power_satisfaction = 0.0;
     double security_satisfaction = 0.0;

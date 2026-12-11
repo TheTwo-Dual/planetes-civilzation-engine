@@ -50,7 +50,7 @@ public:
     int total_population() const override { return k_.total_population(); }
     double army() const override { return k_.military.army(); }
     double food() const override { return k_.population.food; }
-    double gold() const override { return k_.economy.gold; }
+    double gold() const override { return k_.economy.treasury; }
     double stability() const override { return k_.politics.stability; }
     double tech_level() const override { return k_.tech.level; }
 

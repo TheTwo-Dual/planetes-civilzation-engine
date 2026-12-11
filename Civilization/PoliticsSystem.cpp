@@ -509,15 +509,15 @@ void update_government(GameContext& ctx, Kingdom& k, int turn) {
     if (has_republican) next = GovernmentType::REPUBLICAN;
     if (has_democracy) next = GovernmentType::DEMOCRACY;
     if (next == k.politics.gov_type) return;
-    if (k.economy.gold < 500.0) return;
+    if (k.economy.treasury < 500.0) return;
     if (k.politics.stability >= 60.0) {
-        k.economy.gold -= 500.0;
+        k.economy.treasury -= 500.0;
         k.politics.gov_type = next;
         return;
     }
     std::uniform_real_distribution<double> prob(0.0, 1.0);
     if (prob(ctx.global_rng) >= 0.30) return;
-    k.economy.gold -= 500.0;
+    k.economy.treasury -= 500.0;
     k.politics.gov_type = next;
     k.politics.stability = std::max(MIN_STABILITY, k.politics.stability - 20.0);
     GameContext::InternalEvent ev;
@@ -816,9 +816,9 @@ void update_personality_dynamics(GameContext& ctx, Kingdom& k) {
         }
 
         double& wealth = p->satisfaction[NeedType::WEALTH];
-        if (k.economy.gold < 0.0 || k.politics.tax_rate > 0.3) {
+        if (k.economy.treasury < 0.0 || k.politics.tax_rate > 0.3) {
             wealth -= 2.0;
-        } else if (k.economy.gold > 0.0 && k.won_battle_this_turn) {
+        } else if (k.economy.treasury > 0.0 && k.won_battle_this_turn) {
             wealth += 1.0;
         }
         if (wartime_merchant) wealth -= 2.0;
@@ -869,7 +869,7 @@ void update_personality_dynamics(GameContext& ctx, Kingdom& k) {
                 ctx.globalEventLog.push_back(event);
                 std::cout << "[" << ctx.current_turn << "] " << text << std::endl;
             }
-            k.economy.gold = std::max(0.0, k.economy.gold - 4.0);
+            k.economy.treasury = std::max(0.0, k.economy.treasury - 4.0);
             k.politics.stability = std::max(MIN_STABILITY, k.politics.stability - 1.0);
         }
         if (p->defeat_pressure > 0.0) {
@@ -1152,7 +1152,7 @@ void apply_king_death(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdo
         int reign_length = turn - reign_start;
         int wars_during = k.war.total_wars;
         int max_territory = k.territory.max_territory_size;
-        double gold_reserve = k.economy.gold;
+        double gold_reserve = k.economy.treasury;
         std::ostringstream gold_ss;
         gold_ss << std::fixed << gold_reserve;
         log_lines.push_back(NarrativeTranslator::get_narrative_random(

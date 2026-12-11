@@ -106,13 +106,13 @@ std::unordered_map<std::string, double> tech_domain_urgency(
         const Kingdom& k, double threat, bool at_war, bool expanding, const WorldData& world) {
     int total_pop = k.total_population();
     double food_per_pop = (total_pop > 0) ? (k.population.food / total_pop) : Balance::DEFAULT_FOOD_PER_POP;
-    double gold_per_pop = (total_pop > 0) ? (k.economy.gold / total_pop) : Balance::DEFAULT_GOLD_PER_POP;
+    double gold_per_pop = (total_pop > 0) ? (k.economy.treasury / total_pop) : Balance::DEFAULT_GOLD_PER_POP;
     double mortality = k.get_mortality_rate();
 
     std::unordered_map<std::string, double> U;
     U["General"]     = Balance::URGENCY_BASE + std::max(0.0, Balance::URGENCY_LOW_TECH_LEVEL - k.tech.level) * Balance::URGENCY_LOW_TECH_SCALE;
     U["Agriculture"] = Balance::URGENCY_BASE + std::max(0.0, Balance::URGENCY_FOOD_TARGET - food_per_pop) * Balance::URGENCY_FOOD_SCALE;
-    U["Industry"]    = Balance::URGENCY_INDUSTRY_BASE + (k.economy.gold > Balance::URGENCY_GOLD_RICH_THRESHOLD ? Balance::URGENCY_GOLD_RICH_BONUS : 0.0) + (expanding ? Balance::URGENCY_EXPANDING_BONUS : 0.0);
+    U["Industry"]    = Balance::URGENCY_INDUSTRY_BASE + (k.economy.treasury > Balance::URGENCY_GOLD_RICH_THRESHOLD ? Balance::URGENCY_GOLD_RICH_BONUS : 0.0) + (expanding ? Balance::URGENCY_EXPANDING_BONUS : 0.0);
     U["Military"]    = Balance::URGENCY_BASE + threat * Balance::URGENCY_THREAT_SCALE + (at_war ? Balance::URGENCY_WAR_BONUS : 0.0);
     U["Naval"]       = k.has_coastal_settlement(world) ? (Balance::URGENCY_NAVAL_BASE + std::max(0.0, Balance::URGENCY_NAVAL_GOLD_TARGET - gold_per_pop) * Balance::URGENCY_NAVAL_SCALE) : Balance::URGENCY_NAVAL_LAND;
     U["Economy"]     = Balance::URGENCY_BASE + std::max(0.0, Balance::URGENCY_ECONOMY_GOLD_TARGET - gold_per_pop) * Balance::URGENCY_ECONOMY_SCALE;

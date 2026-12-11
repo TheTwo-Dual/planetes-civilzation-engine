@@ -4,6 +4,7 @@
 #include <cctype>
 #include <utility>
 
+#include "GameContext.h"
 #include "Kingdom.h"
 #include "Types.h"
 
@@ -19,6 +20,14 @@ std::string trim(const std::string& value) {
         --end;
     }
     return value.substr(begin, end - begin);
+}
+
+const Settlement* settlement_for(const Person* person, const Kingdom* kingdom) {
+    if (person == nullptr || kingdom == nullptr || person->settlement_id < 0) return nullptr;
+    for (const Settlement& settlement : kingdom->territory.settlements) {
+        if (settlement.id == person->settlement_id) return &settlement;
+    }
+    return nullptr;
 }
 
 }  // namespace
@@ -48,9 +57,29 @@ PropertyResolver::PropertyResolver() {
     register_property("person.dangerous_rebel", [](const Person* p, const Kingdom*) {
         return p != nullptr && p->dangerous_rebel ? 1.0 : 0.0;
     });
+    register_property("person.private_wealth", [](const Person* p, const Kingdom*) {
+        return p != nullptr ? p->private_wealth : 0.0;
+    });
+
+    register_property("settlement.local_treasury", [](const Person* p, const Kingdom* k) {
+        const Settlement* settlement = settlement_for(p, k);
+        return settlement != nullptr ? settlement->local_treasury : 0.0;
+    });
+    register_property("settlement.local_issues_count", [](const Person* p, const Kingdom* k) {
+        const Settlement* settlement = settlement_for(p, k);
+        return settlement != nullptr
+            ? static_cast<double>(settlement->local_issues.size()) : 0.0;
+    });
 
     register_property("kingdom.gold", [](const Person*, const Kingdom* k) {
-        return k != nullptr ? k->economy.gold : 0.0;
+        return k != nullptr ? k->economy.treasury : 0.0;
+    });
+    register_property("kingdom.treasury", [](const Person*, const Kingdom* k) {
+        return k != nullptr ? k->economy.treasury : 0.0;
+    });
+    // 写入时表示“加冕税”税率：对全国存活 NPC 的私产征收该比例。
+    register_property("kingdom.crown_tax", [](const Person*, const Kingdom*) {
+        return 0.0;
     });
     register_property("kingdom.stability", [](const Person*, const Kingdom* k) {
         return k != nullptr ? k->politics.stability : 0.0;
@@ -130,9 +159,26 @@ void PropertyResolver::set_property(const std::string& prop_name, Person* person
         person->dangerous_rebel = value != 0.0;
         return;
     }
+    if (name == "person.private_wealth" && person != nullptr) {
+        person->private_wealth = clamp(value, 0.0, 1000000000.0);
+        return;
+    }
 
-    if (name == "kingdom.gold" && kingdom != nullptr) {
-        kingdom->economy.gold = clamp(value, 0.0, MAX_GOLD);
+    if ((name == "kingdom.gold" || name == "kingdom.treasury") && kingdom != nullptr) {
+        kingdom->economy.treasury = clamp(value, 0.0, MAX_GOLD);
+        return;
+    }
+    if (name == "kingdom.crown_tax" && kingdom != nullptr && context_ != nullptr) {
+        const double rate = clamp(value, 0.0, 1.0);
+        double collected = 0.0;
+        for (Person& person : context_->persons) {
+            if (!person.is_alive || person.kingdom_id != kingdom->id) continue;
+            const double tax = person.private_wealth * rate;
+            person.private_wealth -= tax;
+            collected += tax;
+        }
+        kingdom->economy.treasury = clamp(kingdom->economy.treasury + collected,
+                                          0.0, MAX_GOLD);
         return;
     }
     if (name == "kingdom.stability" && kingdom != nullptr) {
@@ -162,9 +208,10 @@ bool PropertyResolver::is_writable(const std::string& prop_name) const {
     return name == "person.pressure" || name == "person.inertia" ||
            name == "person.loyalty" || name == "person.martial" ||
            name == "person.age" || name == "person.is_commoner" ||
-           name == "person.dangerous_rebel" || name == "kingdom.gold" ||
-           name == "kingdom.stability" || name == "kingdom.tax_rate" ||
-           name == "kingdom.legitimacy";
+           name == "person.dangerous_rebel" || name == "person.private_wealth" ||
+           name == "kingdom.gold" || name == "kingdom.treasury" ||
+           name == "kingdom.crown_tax" || name == "kingdom.stability" ||
+           name == "kingdom.tax_rate" || name == "kingdom.legitimacy";
 }
 
 void PropertyResolver::set_treaty_query(TreatyQuery query) {

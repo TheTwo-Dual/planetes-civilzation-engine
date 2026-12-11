@@ -121,6 +121,7 @@ std::string classify_event(const EventRecord& ev) {
     if (desc.find("【背刺】") != std::string::npos) return "betrayal";
     if (desc.find("【缔约】") != std::string::npos) return "treaty";
     if (desc.find("【商路被劫】") != std::string::npos) return "caravan_raid";
+    if (desc.find("【抗税暴动】") != std::string::npos) return "rebellion";
     if (ev.type == EventType::FOUNDATION) return "foundation";
     if (ev.type == EventType::EXTINCTION) return "extinction";
     if (desc.find("灭亡！") != std::string::npos) return "extinction";
@@ -865,7 +866,7 @@ void capture_turn(const GameContext& ctx, const std::vector<Kingdom>& kingdoms, 
         state.settlements = static_cast<int>(k.territory.settlements.size());
         state.sanitation = k.population.sanitation;
         state.stability = k.politics.stability;
-        state.gold = k.economy.gold;
+        state.gold = k.economy.treasury;
         state.ruler_person_id = k.ruler.person_id;
         state.ruler_name = k.ruler.name;
 
@@ -905,6 +906,7 @@ void capture_turn(const GameContext& ctx, const std::vector<Kingdom>& kingdoms, 
         state.name = person.name;
         state.pressure = person.pressure;
         state.inertia = person.inertia;
+        state.private_wealth = person.private_wealth;
         state.wealth_satisfaction = PersonDecision::need_value(
             person.satisfaction, NeedType::WEALTH, 50.0);
         state.power_satisfaction = PersonDecision::need_value(

@@ -94,7 +94,7 @@ void apply_effects(GameContext& ctx, Kingdom& k, const std::vector<Effect>& effe
             k.population.food += eff.value;
             break;
         case EffectStat::GOLD:
-            k.economy.gold += eff.value;
+            k.economy.treasury += eff.value;
             break;
         case EffectStat::STABILITY:
             k.politics.stability = std::max(MIN_STABILITY, std::min(MAX_STABILITY, k.politics.stability + eff.value));
@@ -167,7 +167,7 @@ bool evaluate_condition(const Kingdom& k, const Condition& cond, int turn) {
         actual_value = k.population.food;
         break;
     case ConditionStat::GOLD:
-        actual_value = k.economy.gold;
+        actual_value = k.economy.treasury;
         break;
     case ConditionStat::POPULATION:
         actual_value = static_cast<double>(k.total_population());

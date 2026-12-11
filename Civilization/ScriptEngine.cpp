@@ -97,11 +97,13 @@ void collect_operands(const std::string& expression,
 
 ScriptEngine::ScriptEngine()
     : resolver_(), evaluator_(&resolver_), executor_(resolver_) {
+    resolver_.set_context(context_);
     install_event_callback();
 }
 
 ScriptEngine::ScriptEngine(GameContext* context)
     : resolver_(), evaluator_(&resolver_), executor_(resolver_), context_(context) {
+    resolver_.set_context(context_);
     install_event_callback();
 }
 
@@ -111,6 +113,7 @@ void ScriptEngine::install_event_callback() {
 
 void ScriptEngine::set_context(GameContext* context) {
     context_ = context;
+    resolver_.set_context(context_);
 }
 
 void ScriptEngine::set_event_callback(ActionExecutor::EventCallback callback) {

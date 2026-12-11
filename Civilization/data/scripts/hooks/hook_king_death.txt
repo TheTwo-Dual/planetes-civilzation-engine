@@ -6,4 +6,5 @@ trigger_all:
     kingdom.stability < 40
 
 effect_all:
+    kingdom.crown_tax = 0.1
     spawn_event = "老国王的驾崩让本就动荡的局势彻底失控，城头变换大王旗。"

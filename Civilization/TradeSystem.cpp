@@ -415,8 +415,8 @@ static double route_profit(const Goods& flow, const TradeState& trade) {
 }
 
 static void add_trade_gold(Kingdom& k, double amount) {
-    k.economy.gold += amount;
-    if (k.economy.gold > MAX_GOLD) k.economy.gold = MAX_GOLD;
+    k.economy.treasury += amount;
+    if (k.economy.treasury > MAX_GOLD) k.economy.treasury = MAX_GOLD;
 }
 
 static void settle_active_routes(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn) {
@@ -540,7 +540,7 @@ static void apply_market_cycle_effects(GameContext& ctx, std::vector<Kingdom>& k
     } else if (ctx.market_cycle == MarketCycle::BUYERS) {
         for (auto& k : kingdoms) {
             if (!k.alive) continue;
-            if (k.economy.gold < 100.0 && k.politics.stability > 40.0) {
+            if (k.economy.treasury < 100.0 && k.politics.stability > 40.0) {
                 k.politics.stability = std::max(MIN_STABILITY, k.politics.stability - 5.0);
                 EventRecord event(turn, format_time(turn), EventType::ECONOMIC, k.id,
                                  k.name + "因买方市场导致贸易收入锐减!", false);

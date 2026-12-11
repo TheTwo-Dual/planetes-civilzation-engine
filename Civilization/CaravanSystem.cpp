@@ -293,7 +293,7 @@ void update_caravans(GameContext& ctx, std::vector<Kingdom>& kingdoms,
         caravan.progress += kCaravanSpeed;
         if (caravan.progress >= 100) {
             const double profit = caravan.cargo_value * kCargoProfitFactor;
-            owner->economy.gold = std::min(MAX_GOLD, owner->economy.gold + profit);
+            owner->economy.treasury = std::min(MAX_GOLD, owner->economy.treasury + profit);
             ctx.active_caravans.erase(ctx.active_caravans.begin() + static_cast<std::ptrdiff_t>(i));
             continue;
         }
@@ -399,12 +399,12 @@ bool raid_caravan(GameContext& ctx, std::vector<Kingdom>& kingdoms,
     ctx.globalEventLog.push_back(event);
     std::cout << "[" << turn << "] " << event.description << std::endl;
 
-    victim->economy.gold = std::max(0.0, victim->economy.gold -
+    victim->economy.treasury = std::max(0.0, victim->economy.treasury -
                                          caravan.cargo_value * kCargoLossFactor);
     victim->politics.stability = std::max(MIN_STABILITY, victim->politics.stability - 3.0);
     if (attacker != nullptr) {
-        attacker->economy.gold = std::min(
-            MAX_GOLD, attacker->economy.gold + caravan.cargo_value * kCargoLossFactor);
+        attacker->economy.treasury = std::min(
+            MAX_GOLD, attacker->economy.treasury + caravan.cargo_value * kCargoLossFactor);
     }
     if (attacker != nullptr && victim->id >= 0 && attacker->id >= 0 &&
         victim->id < static_cast<int>(ctx.diplomacyMatrix.size()) &&

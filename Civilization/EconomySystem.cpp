@@ -36,15 +36,103 @@
 #include "DataRegistry.h"
 #include "contracts/ContractAdapters.h"
 
+namespace {
+
+constexpr double kLocalOutputPerPop = 1.0;
+
+double preference_value(const Person& person, NeedType type) {
+    const auto it = person.preference.find(type);
+    return it == person.preference.end() ? 1.0 : it->second;
+}
+
+Settlement* find_settlement(Kingdom& kingdom, int settlement_id) {
+    if (settlement_id < 0) return nullptr;
+    for (Settlement& settlement : kingdom.territory.settlements) {
+        if (settlement.id == settlement_id) return &settlement;
+    }
+    return nullptr;
+}
+
+void resolve_local_crises(GameContext& ctx, Kingdom& k, int turn) {
+    for (Settlement& s : k.territory.settlements) {
+        if (s.local_issues.size() < 3) continue;
+        std::ostringstream oss;
+        oss << "【抗税暴动】" << s.name
+            << " 因逃税、贪污等隐性怨气积累，市民冲击税署，地方秩序失控。";
+        EventRecord event(turn, format_time(turn), EventType::POLITICAL, k.id,
+                          oss.str(), false, s.pos.x, s.pos.y);
+        event.name = s.name + "抗税暴动";
+        event.involved_kingdom_ids = {k.id};
+        ctx.register_global_event(event);
+        ctx.globalEventLog.push_back(event);
+        std::cout << "[" << turn << "] " << event.description << std::endl;
+        for (Person& person : ctx.persons) {
+            if (!person.is_alive || person.kingdom_id != k.id ||
+                person.settlement_id != s.id) continue;
+            person.pressure = std::min(100.0, person.pressure + 15.0);
+            person.life_events.push_back("第 " + std::to_string(turn) + " 年，" +
+                                         s.name + " 爆发抗税暴动。");
+        }
+        k.politics.stability = std::max(MIN_STABILITY, k.politics.stability - 2.0);
+        s.local_issues.erase(s.local_issues.begin(), s.local_issues.begin() + 2);
+    }
+}
+
+void pay_army(GameContext& ctx, Kingdom& k, double payroll, int turn) {
+    if (payroll <= 0.0) return;
+    std::vector<Commander*> active;
+    for (Commander& commander : k.military.commanders) {
+        if (commander.active) active.push_back(&commander);
+    }
+    if (active.empty()) return;
+    double available = std::max(0.0, k.economy.treasury - Balance::GOLD_DEBT_FLOOR);
+    double paid = std::min(payroll, available);
+    if (paid <= 0.0) return;
+    k.economy.treasury -= paid;
+    double share = paid / static_cast<double>(active.size());
+    std::uniform_real_distribution<double> roll(0.0, 1.0);
+    for (Commander* commander : active) {
+        Person* person = ctx.find_person(commander->person_id);
+        if (person == nullptr || !person->is_alive) continue;
+        person->private_wealth += share;
+        double greed = preference_value(*person, NeedType::WEALTH);
+        double corruption_chance =
+            std::min(0.45, std::max(0.0, 0.02 + std::max(0.0, greed - 1.0) * 0.12));
+        if (roll(ctx.global_rng) >= corruption_chance) continue;
+        person->hidden_secrets.push_back(
+            "第 " + std::to_string(turn) + " 年，克扣了 30% 的军饷。");
+        Settlement* settlement = find_settlement(k, person->settlement_id);
+        if (settlement != nullptr) {
+            settlement->local_issues.push_back("军饷贪污：" + person->name);
+        }
+        k.military.corruption_penalty =
+            std::min(0.25, k.military.corruption_penalty + 0.06);
+        for (Person& soldier : ctx.persons) {
+            if (!soldier.is_alive || soldier.kingdom_id != k.id ||
+                !soldier.is_commoner || soldier.martial < 50.0) continue;
+            soldier.pressure = std::min(100.0, soldier.pressure + 5.0);
+        }
+    }
+}
+
+}  // namespace
+
 void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn) {
+    k.military.corruption_penalty =
+        std::max(0.0, k.military.corruption_penalty * 0.7 - 0.002);
+    // OS1: 上一回合的地方税款已汇入国库；本回合重新暂存，便于属性反射读取。
+    for (Settlement& settlement : k.territory.settlements) {
+        settlement.local_treasury = 0.0;
+    }
     // 经济系统主入口：先更新缓存加成，再结算收入与支出。
     // 收入侧：
     // - 逐领土格读取 NPP 折算粮食，叠加气候纪元、灾害和领土控制度修正；
     // - 矿产与野生动物提供金币；
     // - 建筑按工人到位比例为食物/金币加成；
-    // - 人口 × 税率形成税收，再乘腐败、稳定度、识字率、城市化等级修正。
+    // - OS1: 地方产出进入 NPC 私产，地方税吏再从私产抽取税金；
+    // - 城市 local_treasury 汇总后才进入国家 treasury。
     // 支出侧：
-    // - 建筑维护、道路维护、军队食物/金币、战争额外倍率、行政成本；
+    // - 建筑维护由城市产出承担，道路/行政/军饷从国库支出；
     // - 国库允许为负，但不得低于 GOLD_DEBT_FLOOR。
     k.update_cached_effects(ctx);
 
@@ -106,8 +194,10 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
     }
 
     double building_food = 0.0;
-    double building_gold = 0.0;
-    for (const auto& s : k.territory.settlements) {
+    std::vector<double> settlement_building_gold(k.territory.settlements.size(), 0.0);
+    std::vector<double> settlement_building_maintenance(k.territory.settlements.size(), 0.0);
+    for (size_t si = 0; si < k.territory.settlements.size(); ++si) {
+        const Settlement& s = k.territory.settlements[si];
         double required = kBalanceCounts.at(BalanceCountKey::WORKERS_PER_BUILDING);
         for (BuildingType bt : s.buildings) {
             int assigned = s.get_assigned_workers(bt);
@@ -115,9 +205,13 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
             for (const auto& bd : globalBuildingData) {
                 if (bd.type == bt) {
                     for (const Effect& eff : bd.effects) {
-                        if (eff.stat == EffectStat::FOOD) building_food += eff.value * ratio;
-                        else if (eff.stat == EffectStat::GOLD) building_gold += eff.value * ratio;
+                        if (eff.stat == EffectStat::FOOD) {
+                            building_food += eff.value * ratio;
+                        } else if (eff.stat == EffectStat::GOLD) {
+                            settlement_building_gold[si] += eff.value * ratio;
+                        }
                     }
+                    settlement_building_maintenance[si] += bd.maintenance;
                     break;
                 }
             }
@@ -126,25 +220,22 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
 
     double corruption_factor = 1.0 / (1.0 + static_cast<double>(k.territory.tiles.size()) / 1000.0);
     double stability_tax_factor = 0.5 + (k.politics.stability / 200.0);
-    double tax_income = k.total_population() * k.politics.tax_rate * k.mods.tax_mod 
-                        * corruption_factor * stability_tax_factor;
+    double tax_efficiency = k.mods.tax_mod * corruption_factor * stability_tax_factor;
 
-    // S1: 识字率反哺经济 - 提高商人阶级的税收管理效率
     if (k.population.literacy > 0.5) {
         double literacy_tax_bonus = std::min(0.3, (k.population.literacy - 0.5) * 0.4);
-        tax_income *= (1.0 + literacy_tax_bonus);
+        tax_efficiency *= (1.0 + literacy_tax_bonus);
     }
     if (k.politics.merchant_power > 60.0) {
-        tax_income *= (1.0 - 0.2);
+        tax_efficiency *= 0.8;
         std::ostringstream oss;
         oss << k.name << " 商人阶级议会拒绝缴纳重税，国库收入锐减。";
         EventRecord event(turn, format_time(turn), EventType::ECONOMIC, k.id, oss.str(), false);
         ctx.globalEventLog.push_back(event);
         std::cout << "[" << turn << "] " << oss.str() << std::endl;
     }
-    // Q1: merchant strike
     if (k.politics.merchant_power > 60.0 && k.politics.tax_rate > 0.35) {
-        tax_income *= 0.5;
+        tax_efficiency *= 0.5;
         std::ostringstream oss;
         oss << k.name << " 商业资本因高税率而外流。";
         EventRecord event(turn, format_time(turn), EventType::ECONOMIC, k.id, oss.str(), false);
@@ -154,9 +245,7 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
 
     double industriousness_factor = 0.8 + k.personality.industriousness * 0.4;
     double total_food = base_food * k.mods.food_mod * industriousness_factor + building_food;
-    double total_gold = base_gold * k.mods.gold_mod * industriousness_factor + building_gold + tax_income;
 
-    // S1: 城市化奖励 - 高等级聚落提升商业税收效率
     double avg_tier = 0.0;
     int settlement_count = 0;
     for (const auto& s : k.territory.settlements) {
@@ -165,35 +254,22 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
     }
     if (settlement_count > 0) {
         avg_tier /= settlement_count;
-        // 等级加成：平均等级每高1级，税收+5%，上限20%
         double tier_tax_bonus = std::min(0.2, (avg_tier - 1) * 0.05);
-        total_gold *= (1.0 + tier_tax_bonus);
+        tax_efficiency *= (1.0 + tier_tax_bonus);
     }
+    const double effective_tax_rate =
+        std::max(0.0, std::min(0.8, k.politics.tax_rate * tax_efficiency));
 
-    double building_maintenance = 0.0;
-    for (const auto& s : k.territory.settlements) {
-        for (BuildingType bt : s.buildings) {
-            for (const auto& bd : globalBuildingData) {
-                if (bd.type == bt) {
-                    building_maintenance += bd.maintenance;
-                    break;
-                }
-            }
-        }
-    }
-    building_maintenance *= k.mods.maintenance_mod;
-    
     double road_maintenance = 0.0;
     if (FeatureToggle::ROADS) {
         road_maintenance = k.road_tiles.size() * kBalanceDefinitions.at(BalanceKey::ROAD_MAINTENANCE);
     }
-    
+
     double army_food_cost = k.military.army() * kBalanceDefinitions.at(BalanceKey::ARMY_FOOD_PER_UNIT);
     double army_gold_cost = k.military.army() * kBalanceDefinitions.at(BalanceKey::ARMY_GOLD_PER_UNIT);
     if (k.war.timer > 0) {
         army_food_cost *= kBalanceDefinitions.at(BalanceKey::WAR_ARMY_COST_MULTIPLIER);
         army_gold_cost *= kBalanceDefinitions.at(BalanceKey::WAR_ARMY_COST_MULTIPLIER);
-        // Q1: noble inefficiency
         if (k.politics.noble_power > 60.0) {
             army_food_cost *= 1.2;
             army_gold_cost *= 1.2;
@@ -205,10 +281,71 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
         }
     }
     k.population.food -= army_food_cost;
-    k.economy.gold -= army_gold_cost;
+
+    const int total_pop = k.total_population();
+    const double base_gold_pool = base_gold * k.mods.gold_mod * industriousness_factor;
+    std::uniform_real_distribution<double> evasion_roll(0.0, 1.0);
+    for (size_t si = 0; si < k.territory.settlements.size(); ++si) {
+        Settlement& s = k.territory.settlements[si];
+        double local_output = settlement_building_gold[si];
+        if (total_pop > 0) {
+            local_output += base_gold_pool * static_cast<double>(s.population) / total_pop;
+        }
+        local_output += static_cast<double>(s.population) * kLocalOutputPerPop;
+        double local_maintenance = settlement_building_maintenance[si] * k.mods.maintenance_mod;
+        double net_output = std::max(0.0, local_output - local_maintenance);
+
+        std::vector<Person*> residents;
+        double total_weight = 0.0;
+        for (Person& p : ctx.persons) {
+            if (!p.is_alive || p.kingdom_id != k.id || p.settlement_id != s.id) continue;
+            double wealth_pref = preference_value(p, NeedType::WEALTH);
+            double weight = 1.0 + std::max(0.0, wealth_pref - 1.0) * 1.5;
+            if (!p.is_commoner) weight += 0.5;
+            residents.push_back(&p);
+            total_weight += weight;
+        }
+
+        if (residents.empty()) {
+            s.local_treasury += net_output;
+        } else if (total_weight > 0.0) {
+            for (Person* p : residents) {
+                double wealth_pref = preference_value(*p, NeedType::WEALTH);
+                double weight = 1.0 + std::max(0.0, wealth_pref - 1.0) * 1.5;
+                if (!p->is_commoner) weight += 0.5;
+                double share = net_output * weight / total_weight;
+                p->private_wealth += share;
+                double tax = share * effective_tax_rate;
+                if (tax <= 1e-9) continue;
+                double evasion_chance = std::min(
+                    0.35, std::max(0.0, 0.01 + std::max(0.0, wealth_pref - 1.0) * 0.08 +
+                                             (p->is_commoner ? 0.02 : 0.0)));
+                if (evasion_roll(ctx.global_rng) < evasion_chance) {
+                    p->hidden_secrets.push_back(
+                        "第 " + std::to_string(turn) +
+                        " 年，向王室隐瞒了十车货物的税款。");
+                    s.local_issues.push_back("逃税：" + p->name + " 隐瞒税款");
+                } else {
+                    double paid_tax = std::min(tax, p->private_wealth);
+                    p->private_wealth -= paid_tax;
+                    s.local_treasury += paid_tax;
+                }
+            }
+        }
+    }
+
+    resolve_local_crises(ctx, k, turn);
+
+    double local_tax_total = 0.0;
+    for (Settlement& s : k.territory.settlements) {
+        local_tax_total += s.local_treasury;
+    }
+    k.economy.treasury += local_tax_total;
+    pay_army(ctx, k, army_gold_cost, turn);
+    resolve_local_crises(ctx, k, turn);
+
     double admin_cost = static_cast<double>(k.territory.tiles.size()) * kBalanceDefinitions.at(BalanceKey::ADMIN_COST_PER_TILE);
-    k.economy.gold -= admin_cost;
-    if (k.economy.gold < Balance::GOLD_DEBT_FLOOR) k.economy.gold = Balance::GOLD_DEBT_FLOOR;
+    k.economy.treasury -= admin_cost;
 
     double avg_dist = 0.0;
     double total_dist = 0.0;
@@ -228,9 +365,7 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
         total_dist += dist;
         tile_count++;
     }
-    if (tile_count > 0) {
-        avg_dist = total_dist / tile_count;
-    }
+    if (tile_count > 0) avg_dist = total_dist / tile_count;
 
     double extra_food_cost = 0.0;
     double extra_gold_cost = 0.0;
@@ -239,14 +374,11 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
         extra_gold_cost = k.military.army() * kBalanceDefinitions.at(BalanceKey::ARMY_EXTRA_GOLD_COST_PER_DIST) * avg_dist;
     }
 
-    int total_pop = k.total_population();
     double population_food_consumption = total_pop * 0.15;
-
     double king_squander = k.personality.greed * 0.1 * total_pop;
-    king_squander = std::min(king_squander, k.economy.gold * 0.1);
-
+    king_squander = std::min(king_squander, k.economy.treasury * 0.1);
     double corruption_cost = static_cast<double>(k.territory.tiles.size()) * 0.05;
-    corruption_cost = std::min(corruption_cost, k.economy.gold * 0.15);
+    corruption_cost = std::min(corruption_cost, k.economy.treasury * 0.15);
 
     constexpr double FOOD_SPOILAGE_THRESHOLD = 5000.0;
     constexpr double FOOD_SPOILAGE_RATE = 0.05;
@@ -272,12 +404,12 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
     }
 
     k.population.food += total_food - extra_food_cost - population_food_consumption - food_spoilage;
-    k.economy.gold += total_gold - extra_gold_cost - building_maintenance - road_maintenance - king_squander - corruption_cost;
+    k.economy.treasury -= extra_gold_cost + road_maintenance + king_squander + corruption_cost;
 
     if (k.population.food > MAX_FOOD) k.population.food = MAX_FOOD;
     if (k.population.food < 0.0) k.population.food = 0.0;
-    if (k.economy.gold > MAX_GOLD) k.economy.gold = MAX_GOLD;
-    if (k.economy.gold < Balance::GOLD_DEBT_FLOOR) k.economy.gold = Balance::GOLD_DEBT_FLOOR;
+    if (k.economy.treasury > MAX_GOLD) k.economy.treasury = MAX_GOLD;
+    if (k.economy.treasury < Balance::GOLD_DEBT_FLOOR) k.economy.treasury = Balance::GOLD_DEBT_FLOOR;
 
     constexpr double SURPLUS_THRESHOLD = 90000.0;
     constexpr double DECAY_RATE = 0.05;
@@ -285,17 +417,17 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
         double excess = k.population.food - SURPLUS_THRESHOLD;
         k.population.food -= excess * DECAY_RATE;
     }
-    if (k.economy.gold > SURPLUS_THRESHOLD) {
-        double excess = k.economy.gold - SURPLUS_THRESHOLD;
-        k.economy.gold -= excess * DECAY_RATE;
+    if (k.economy.treasury > SURPLUS_THRESHOLD) {
+        double excess = k.economy.treasury - SURPLUS_THRESHOLD;
+        k.economy.treasury -= excess * DECAY_RATE;
     }
 
     if (k.population.food > MAX_FOOD) k.population.food = MAX_FOOD;
     if (k.population.food < 0.0) k.population.food = 0.0;
-    if (k.economy.gold > MAX_GOLD) k.economy.gold = MAX_GOLD;
-    if (k.economy.gold < Balance::GOLD_DEBT_FLOOR) k.economy.gold = Balance::GOLD_DEBT_FLOOR;
+    if (k.economy.treasury > MAX_GOLD) k.economy.treasury = MAX_GOLD;
+    if (k.economy.treasury < Balance::GOLD_DEBT_FLOOR) k.economy.treasury = Balance::GOLD_DEBT_FLOOR;
 
-    if (k.economy.gold < 0.0) {
+    if (k.economy.treasury < 0.0) {
         k.military.infantry *= Balance::DESERTION_RATE;
         k.military.cavalry *= Balance::DESERTION_RATE;
         k.military.archers *= Balance::DESERTION_RATE;
@@ -307,7 +439,7 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
         std::cout << "[" << turn << "] " << oss.str() << std::endl;
     }
 
-    if (k.economy.gold <= -2000.0) {
+    if (k.economy.treasury <= -2000.0) {
         GameContext::InternalEvent ev;
         ev.type = InternalEventType::REBELLION;
         ev.kingdom_id = k.id;
@@ -318,8 +450,8 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
         ctx.eventQueue.push(ev);
     }
 
-    if (k.economy.gold > Balance::FESTIVAL_GOLD_TRIGGER && k.politics.stability < 70.0) {
-        k.economy.gold -= Balance::FESTIVAL_GOLD_COST;
+    if (k.economy.treasury > Balance::FESTIVAL_GOLD_TRIGGER && k.politics.stability < 70.0) {
+        k.economy.treasury -= Balance::FESTIVAL_GOLD_COST;
         k.politics.stability = std::min(MAX_STABILITY, k.politics.stability + 15.0);
         std::ostringstream oss;
         oss << k.name << " 国王下令举办盛大庆典，普天同庆，民心大悦。";
@@ -409,7 +541,7 @@ void recruit_army(GameContext& ctx, Kingdom& k, int turn) {
     double max_recruitable = std::min(max_army - k.military.army(), base_recruit);
 
     double gold_cost_multiplier = 1.0 - (k.personality.greed * 0.5);
-    double gold_limit = (k.economy.gold * gold_cost_multiplier) / 2.0;
+    double gold_limit = (k.economy.treasury * gold_cost_multiplier) / 2.0;
     double possible = std::min(max_recruitable, std::max(1.0, gold_limit));
     if (possible < 1.0) return;
 
@@ -418,7 +550,7 @@ void recruit_army(GameContext& ctx, Kingdom& k, int turn) {
     int count = static_cast<int>(std::floor(recruited));
     if (count <= 0) count = 1;
 
-    bool want_cav = (k.personality.aggression > 0.6) || (k.economy.gold > 2000.0);
+    bool want_cav = (k.personality.aggression > 0.6) || (k.economy.treasury > 2000.0);
     bool want_arc = ai.at_war || (ai.threat > 0.5);
     int w_inf = 6;
     int w_cav = 2;
@@ -444,7 +576,7 @@ void recruit_army(GameContext& ctx, Kingdom& k, int turn) {
     auto gold_needed = [&](int i, int c, int a) {
         return i * cost_inf + c * cost_cav + a * cost_arc;
     };
-    while ((cav > 0 || arc > 0) && gold_needed(inf, cav, arc) > k.economy.gold) {
+    while ((cav > 0 || arc > 0) && gold_needed(inf, cav, arc) > k.economy.treasury) {
         if (cav > 0) {
             --cav;
             ++inf;
@@ -453,13 +585,13 @@ void recruit_army(GameContext& ctx, Kingdom& k, int turn) {
             ++inf;
         }
     }
-    while (inf > 0 && gold_needed(inf, cav, arc) > k.economy.gold) {
+    while (inf > 0 && gold_needed(inf, cav, arc) > k.economy.treasury) {
         --inf;
     }
     int total = inf + cav + arc;
     if (total <= 0) return;
     double gold_cost = gold_needed(inf, cav, arc);
-    k.economy.gold -= gold_cost;
+    k.economy.treasury -= gold_cost;
     k.military.infantry += inf;
     k.military.cavalry += cav;
     k.military.archers += arc;

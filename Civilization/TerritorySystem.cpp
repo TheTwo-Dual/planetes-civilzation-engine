@@ -99,10 +99,10 @@ void expand_territory(GameContext& ctx, Kingdom& k, const WorldData& world, int 
         double food_cost = Balance::EXPAND_COST_FOOD * size_multiplier;
 
         // 检查资源是否足够
-        if (k.economy.gold < gold_cost || k.population.food < food_cost) break;  // 资源不足停止扩张
+        if (k.economy.treasury < gold_cost || k.population.food < food_cost) break;  // 资源不足停止扩张
 
         // 扣除资源
-        k.economy.gold -= gold_cost;
+        k.economy.treasury -= gold_cost;
         k.population.food -= food_cost;
 
         // 占领格子
@@ -121,7 +121,7 @@ void expand_territory(GameContext& ctx, Kingdom& k, const WorldData& world, int 
 void build_new_settlement(GameContext& ctx, Kingdom& k, const WorldData& world, int turn) {
     // ---------- 基础条件检查 ----------
     if (k.territory.settlements.size() >= MAX_SETTLEMENTS_PER_KINGDOM) return;
-    if (k.economy.gold < Balance::NEW_SETTLEMENT_COST) return;
+    if (k.economy.treasury < Balance::NEW_SETTLEMENT_COST) return;
     if (k.personality.greed <= 0.05) return;
 
     // 找到首都位置
@@ -185,10 +185,10 @@ void build_new_settlement(GameContext& ctx, Kingdom& k, const WorldData& world, 
         // 3. 计算建城成本（基础费用 + 额外消耗）
         double total_gold_cost = Balance::NEW_SETTLEMENT_COST + Balance::AUTO_SETTLE_EXTRA_COST_GOLD;
         double total_food_cost = Balance::NEW_SETTLEMENT_COST * 0.8 + Balance::AUTO_SETTLE_EXTRA_COST_FOOD;
-        if (k.economy.gold < total_gold_cost || k.population.food < total_food_cost) return;
+        if (k.economy.treasury < total_gold_cost || k.population.food < total_food_cost) return;
 
         // 4. 扣除资源
-        k.economy.gold -= total_gold_cost;
+        k.economy.treasury -= total_gold_cost;
         k.population.food -= total_food_cost;
 
         // 5. 计算新定居点的人口（动态：基础50 + 随机偏移0~50，且与领土密度正相关，但不超过100）
@@ -329,7 +329,7 @@ void build_new_settlement(GameContext& ctx, Kingdom& k, const WorldData& world, 
     }
 
     // 扣除基础费用
-    k.economy.gold -= Balance::NEW_SETTLEMENT_COST;
+    k.economy.treasury -= Balance::NEW_SETTLEMENT_COST;
 
     // 计算评分建城的人口（同样动态，但比自动建城略低）
     int base_pop = Balance::NEW_SETTLEMENT_POP;
@@ -379,7 +379,7 @@ void explore_ruins(GameContext& ctx, Kingdom& k, int turn) {
             if (prob(ctx.global_rng) < 0.05) {
                 double success = 1.0 - r.danger;
                 if (prob(ctx.global_rng) < success) {
-                    k.economy.gold += r.wealth;
+                    k.economy.treasury += r.wealth;
                     std::ostringstream oss;
                     oss << k.name << " 探索遗迹，获得财富 " << r.wealth << " 金币！";
                     EventRecord event(turn, format_time(turn), EventType::CULTURAL, k.id, oss.str(), false, r.x, r.y);

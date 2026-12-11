@@ -103,12 +103,18 @@ struct MilitaryState {
     double cavalry = 0.0;
     double archers = 0.0;
     std::vector<Commander> commanders;
+    // OS1: 军饷被克扣后，军队战斗力临时下降；每回合自然衰减。
+    double corruption_penalty = 0.0;
 
     double army() const { return infantry + cavalry + archers; }
 };
 
 struct EconomyState {
-    double gold = 0.0;
+    // OS1: gold 保留为旧代码/旧快照兼容别名，权威语义是国库 treasury。
+    union {
+        double treasury = 0.0;
+        double gold;
+    };
 };
 
 struct PoliticsState {

@@ -43,6 +43,17 @@ inline void read_double_vector(SnapshotReader& in, std::vector<double>& values) 
     for (uint32_t i = 0; i < count; ++i) values.push_back(in.read_double());
 }
 
+inline void write_string_vector(SnapshotWriter& out, const std::vector<std::string>& values) {
+    out.write_u32(static_cast<uint32_t>(values.size()));
+    for (const std::string& value : values) out.write_string(value);
+}
+
+inline void read_string_vector(SnapshotReader& in, std::vector<std::string>& values) {
+    values.clear();
+    uint32_t count = in.read_u32();
+    for (uint32_t i = 0; i < count; ++i) values.push_back(in.read_string());
+}
+
 template <typename Enum>
 inline void write_enum_vector(SnapshotWriter& out, const std::vector<Enum>& values) {
     out.write_u32(static_cast<uint32_t>(values.size()));
@@ -208,6 +219,8 @@ inline void write_person(SnapshotWriter& out, const Person& p) {
     out.write_double(p.pref_raid);
     out.write_u32(static_cast<uint32_t>(p.memory_event_ids.size()));
     for (int event_id : p.memory_event_ids) out.write_i64(event_id);
+    out.write_double(p.private_wealth);
+    write_string_vector(out, p.hidden_secrets);
 }
 
 inline Person read_person(SnapshotReader& in) {
@@ -250,6 +263,8 @@ inline Person read_person(SnapshotReader& in) {
     uint32_t memory_count = in.read_u32();
     for (uint32_t i = 0; i < memory_count; ++i)
         p.memory_event_ids.push_back(static_cast<int>(in.read_i64()));
+    p.private_wealth = in.read_double();
+    read_string_vector(in, p.hidden_secrets);
     return p;
 }
 
@@ -319,6 +334,8 @@ inline void write_settlement(SnapshotWriter& out, const Settlement& s) {
     out.write_i64(s.plague_timer);
     out.write_i64(s.plague_cooldown_until);
     out.write_i64(s.famine_cooldown_until);
+    out.write_double(s.local_treasury);
+    write_string_vector(out, s.local_issues);
 }
 
 inline Settlement read_settlement(SnapshotReader& in) {
@@ -353,6 +370,8 @@ inline Settlement read_settlement(SnapshotReader& in) {
     s.plague_timer = static_cast<int>(in.read_i64());
     s.plague_cooldown_until = static_cast<int>(in.read_i64());
     s.famine_cooldown_until = static_cast<int>(in.read_i64());
+    s.local_treasury = in.read_double();
+    read_string_vector(in, s.local_issues);
     return s;
 }
 
@@ -442,11 +461,11 @@ public:
     uint32_t schema_version() const override { return kSnapshotSchemaVersion; }
 
     void serialize_into(SnapshotWriter& out) const override {
-        out.write_double(state_.gold);
+        out.write_double(state_.treasury);
     }
 
     void deserialize_from(SnapshotReader& in) override {
-        state_.gold = in.read_double();
+        state_.treasury = in.read_double();
     }
 
 private:
@@ -587,6 +606,7 @@ public:
         out.write_u32(static_cast<uint32_t>(state_.commanders.size()));
         for (const Commander& c : state_.commanders)
             snapshot_detail::write_commander(out, c);
+        out.write_double(state_.corruption_penalty);
     }
 
     void deserialize_from(SnapshotReader& in) override {
@@ -597,6 +617,7 @@ public:
         uint32_t count = in.read_u32();
         for (uint32_t i = 0; i < count; ++i)
             state_.commanders.push_back(snapshot_detail::read_commander(in));
+        state_.corruption_penalty = in.read_double();
     }
 
 private:
