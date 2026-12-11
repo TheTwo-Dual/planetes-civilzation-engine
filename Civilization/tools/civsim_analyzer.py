@@ -58,7 +58,8 @@ DEATH_CAUSES = (
 )
 
 DISASTER_GROUPS = (
-    ("黑死病", "Plague", ("黑死病", "瘟疫")),
+    ("黑死病", "Black Death", ("黑死病",)),
+    ("瘟疫", "Epidemic", ("瘟疫",)),
     ("饥荒", "Famine", ("饥荒",)),
     ("内战/政变", "Civil war / coup", ("内战", "政变", "政权更替")),
     ("叛乱", "Rebellion", ("叛乱",)),

@@ -953,30 +953,36 @@ static void init_event_templates() {
         {EffectStat::POPULATION, -0.1}, {EffectStat::GOLD, -100.0}
     },
     true, false, "{kingdom} 发生火山爆发，造成巨大灾难！");
+    globalEventTemplates.back().cooldown = 40;
     globalEventTemplates.emplace_back(201, "地震", EventType::DISASTER, 0.002, "domestic",
                                       std::vector<Condition> {},
     std::vector<Effect> { {EffectStat::STABILITY, -15.0}, {EffectStat::GOLD, -80.0},
         {EffectStat::POPULATION, -0.05}
     },
     true, false, "{kingdom} 遭遇强烈地震，房屋倒塌。");
+    globalEventTemplates.back().cooldown = 50;
     globalEventTemplates.emplace_back(202, "洪水", EventType::DISASTER, 0.003, "domestic",
                                       std::vector<Condition> {},
     std::vector<Effect> { {EffectStat::FOOD, -50.0}, {EffectStat::STABILITY, -10.0},
         {EffectStat::POPULATION, -0.03}
     },
     true, false, "{kingdom} 洪水泛滥，农田被淹。");
+    globalEventTemplates.back().cooldown = 30;
     globalEventTemplates.emplace_back(203, "干旱", EventType::DISASTER, 0.004, "domestic",
                                       std::vector<Condition> {},
     std::vector<Effect> { {EffectStat::FOOD, -80.0}, {EffectStat::STABILITY, -12.0} },
     true, false, "{kingdom} 长期干旱，庄稼枯死。");
+    globalEventTemplates.back().cooldown = 40;
     globalEventTemplates.emplace_back(204, "瘟疫", EventType::DISASTER, 0.002, "domestic",
                                       std::vector<Condition> {},
     std::vector<Effect> { {EffectStat::POPULATION, -0.15}, {EffectStat::STABILITY, -15.0} },
     true, false, "{kingdom} 爆发瘟疫，人口锐减。");
+    globalEventTemplates.back().cooldown = 120;
     globalEventTemplates.emplace_back(205, "暴风雪", EventType::DISASTER, 0.002, "domestic",
                                       std::vector<Condition> {},
     std::vector<Effect> { {EffectStat::FOOD, -30.0}, {EffectStat::STABILITY, -8.0} },
     true, false, "{kingdom} 遭遇罕见暴风雪，交通中断。");
+    globalEventTemplates.back().cooldown = 30;
 }
 
 void init_global_events(GameContext& ctx) {

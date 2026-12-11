@@ -106,4 +106,16 @@ void destroy_buildings_prioritized(GameContext& ctx, Settlement& s, int count);
 bool is_settlement_affected_by_disaster(const Settlement& s, const WorldData& world,
                                         const EventTemplate& ev, double& intensity);
 
+// Z21: settlement-scoped disasters. These are deliberately separate from the
+// kingdom-wide event templates so one bad harvest or plague outbreak cannot
+// become a nationwide event every turn.
+double settlement_sanitation_score(const Kingdom& k, const Settlement& s);
+double settlement_carrying_capacity(const Settlement& s);
+bool trigger_settlement_famine(GameContext& ctx, Kingdom& k, int turn,
+                               const std::string& cause);
+bool trigger_settlement_plague(GameContext& ctx, Kingdom& k, Settlement& s, int turn,
+                               bool announce = true);
+void progress_settlement_plague(GameContext& ctx, Kingdom& k, int turn);
+void apply_settlement_plague_wave(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn);
+
 #endif // CIVILIZATION_EVENTSYSTEM_H

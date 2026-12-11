@@ -549,6 +549,8 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
             }
             global_events_this_year = 0;
             check_global_events(ctx, kingdoms, world, turn);
+            // Z21: 大瘟疫每年全图只掷一次骰子，命中后挑选卫生度最低的少数城市。
+            apply_settlement_plague_wave(ctx, kingdoms, turn);
         }
 
         if (months_until_next_event <= 0) {

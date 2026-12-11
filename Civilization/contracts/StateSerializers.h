@@ -307,6 +307,10 @@ inline void write_settlement(SnapshotWriter& out, const Settlement& s) {
     write_enum_vector(out, s.construction_queue);
     write_int_vector(out, s.construction_progress);
     out.write_double(s.happiness);
+    out.write_double(s.sanitation);
+    out.write_i64(s.plague_timer);
+    out.write_i64(s.plague_cooldown_until);
+    out.write_i64(s.famine_cooldown_until);
 }
 
 inline Settlement read_settlement(SnapshotReader& in) {
@@ -337,6 +341,10 @@ inline Settlement read_settlement(SnapshotReader& in) {
     read_enum_vector(in, s.construction_queue);
     read_int_vector(in, s.construction_progress);
     s.happiness = in.read_double();
+    s.sanitation = in.read_double();
+    s.plague_timer = static_cast<int>(in.read_i64());
+    s.plague_cooldown_until = static_cast<int>(in.read_i64());
+    s.famine_cooldown_until = static_cast<int>(in.read_i64());
     return s;
 }
 

@@ -12,6 +12,7 @@
 #include "Constants.h"
 #include "Enums.h"
 #include "Common.h"
+#include "EventSystem.h"
 #include "contracts/ContractAdapters.h"
 
 // Static helper: check if two positions are connected via roads.
@@ -529,10 +530,11 @@ static void apply_market_cycle_effects(GameContext& ctx, std::vector<Kingdom>& k
             double food_needed = pop * 0.5;
             if (k.population.food < food_needed) {
                 k.population.food = 0;
-                k.politics.stability = std::max(MIN_STABILITY, k.politics.stability - 5.0);
-                EventRecord event(turn, format_time(turn), EventType::DISASTER, k.id,
-                                 k.name + "因卖方市场导致饥荒!", false);
-                ctx.globalEventLog.push_back(event);
+                // Z21: 卖方市场只压垮最脆弱的一座城市，不再让整个王国每回合
+                // 重复记录同一条“因卖方市场导致饥荒”事件。
+                if (!trigger_settlement_famine(ctx, k, turn, "卖方市场")) {
+                    k.politics.stability = std::max(MIN_STABILITY, k.politics.stability - 5.0);
+                }
             }
         }
     } else if (ctx.market_cycle == MarketCycle::BUYERS) {

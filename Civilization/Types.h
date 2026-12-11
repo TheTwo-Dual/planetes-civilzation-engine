@@ -196,6 +196,11 @@ struct Settlement {
     bool has_construction() const;
     int get_build_turns_for_type(BuildingType bt) const;
     double happiness = Balance::INITIAL_HAPPINESS;
+    // Z21: 灾害与卫生状态按聚落独立记录，避免全国一刀切。
+    double sanitation = 100.0;
+    int plague_timer = 0;
+    int plague_cooldown_until = -1;
+    int famine_cooldown_until = -1;
     void update_happiness(const Kingdom& k, const GameContext& ctx);
 };
 

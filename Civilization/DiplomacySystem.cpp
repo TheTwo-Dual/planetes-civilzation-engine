@@ -569,20 +569,50 @@ void process_international_events(GameContext& ctx, std::vector<Kingdom>& kingdo
                     std::cout << "[" << turn << "] " << oss.str() << std::endl;
                 }
                 else if (chosen == "great_plague") {
-                    for (auto& s : a.territory.settlements) {
-                        s.population = std::max(Balance::MIN_SETTLEMENT_POP,
-                                                static_cast<int>(s.population * 0.85));
+                    // Z21: 国际大瘟疫也必须有冷却，并且只落在双方卫生度最差的
+                    // 少数聚落上；否则每场外交事件都会变成两国同时“全国瘟疫”。
+                    constexpr int GREAT_PLAGUE_EVENT_ID = 9001;
+                    if (event_on_cooldown(GREAT_PLAGUE_EVENT_ID, -1, turn, 200) ||
+                        event_on_cooldown(GREAT_PLAGUE_EVENT_ID, a.id, turn, 120) ||
+                        event_on_cooldown(GREAT_PLAGUE_EVENT_ID, b.id, turn, 120)) {
+                        continue;
                     }
-                    for (auto& s : b.territory.settlements) {
-                        s.population = std::max(Balance::MIN_SETTLEMENT_POP,
-                                                static_cast<int>(s.population * 0.85));
+                    mark_event_triggered(GREAT_PLAGUE_EVENT_ID, -1, turn);
+                    mark_event_triggered(GREAT_PLAGUE_EVENT_ID, a.id, turn);
+                    mark_event_triggered(GREAT_PLAGUE_EVENT_ID, b.id, turn);
+
+                    auto pick_worst_city = [&](Kingdom& k) -> Settlement* {
+                        Settlement* worst = nullptr;
+                        double worst_sanitation = 1e9;
+                        for (Settlement& s : k.territory.settlements) {
+                            if (s.plague_timer > 0 || s.plague_cooldown_until > turn) continue;
+                            if (s.sanitation < worst_sanitation) {
+                                worst_sanitation = s.sanitation;
+                                worst = &s;
+                            }
+                        }
+                        return worst;
+                    };
+                    Settlement* city_a = pick_worst_city(a);
+                    Settlement* city_b = pick_worst_city(b);
+                    if (city_a != nullptr) {
+                        trigger_settlement_plague(ctx, a, *city_a, turn, false);
                     }
+                    if (city_b != nullptr) {
+                        trigger_settlement_plague(ctx, b, *city_b, turn, false);
+                    }
+
                     a.politics.stability = std::max(MIN_STABILITY, a.politics.stability - 10.0);
                     b.politics.stability = std::max(MIN_STABILITY, b.politics.stability - 10.0);
                     a.economy.gold = std::max(0.0, a.economy.gold - 50.0);
                     b.economy.gold = std::max(0.0, b.economy.gold - 50.0);
                     std::ostringstream oss;
                     oss << "大瘟疫席卷 " << a.name << " 与 " << b.name << "，人口锐减。";
+                    if (city_a != nullptr) oss << "（" << a.name << " 的 " << city_a->name;
+                    if (city_b != nullptr) {
+                        oss << (city_a != nullptr ? "、" : "（") << b.name << " 的 " << city_b->name;
+                    }
+                    if (city_a != nullptr || city_b != nullptr) oss << " 沦为疫城）";
                     EventRecord event(turn, format_time(turn),
                                       EventType::DISASTER, -1, oss.str(), true);
                     event.involved_kingdom_ids = std::vector<int>{a.id, b.id};

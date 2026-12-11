@@ -202,6 +202,10 @@ TEST_CASE(serialize_territory_roundtrip) {
     a.construction_queue.push_back(static_cast<BuildingType>(5));
     a.construction_progress.push_back(3);
     a.happiness = 0.75;
+    a.sanitation = 42.5;
+    a.plague_timer = 2;
+    a.plague_cooldown_until = 99;
+    a.famine_cooldown_until = 88;
     source.settlements.push_back(a);
 
     Settlement b(9, 8, 60, false, "beta", 0.2, 0.1);
@@ -242,6 +246,10 @@ TEST_CASE(serialize_territory_roundtrip) {
     CHECK_EQ(ra.construction_queue.size(), static_cast<size_t>(1));
     CHECK_EQ(ra.construction_progress[0], 3);
     CHECK(std::abs(ra.happiness - 0.75) < 1e-12);
+    CHECK(std::abs(ra.sanitation - 42.5) < 1e-12);
+    CHECK_EQ(ra.plague_timer, 2);
+    CHECK_EQ(ra.plague_cooldown_until, 99);
+    CHECK_EQ(ra.famine_cooldown_until, 88);
 
     const Settlement& rb = restored.settlements[1];
     CHECK_EQ(rb.id, 23);

@@ -10,7 +10,7 @@
 id=black_death
 type=disaster
 min_turn=50
-cooldown=50
+cooldown=400
 condition_population_gt=2000
 condition_sanitation_lt=40
 effect_population_pct=-0.2

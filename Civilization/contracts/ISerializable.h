@@ -15,7 +15,7 @@
 
 // Global schema version understood by this build. A snapshot whose
 // header records a higher version is rejected (see read_snapshot_header).
-static constexpr uint32_t kSnapshotSchemaVersion = 20;
+static constexpr uint32_t kSnapshotSchemaVersion = 21;
 
 class SnapshotWriter {
 public:

@@ -97,6 +97,8 @@ void process_domestic_events(GameContext& ctx, Kingdom& k, int turn) {
     for (EventTemplate& ev : globalEventTemplates) {
         if (triggered >= MAX_DOMESTIC_EVENTS_PER_TURN) break;
         if (ev.is_story) continue;
+        // 瘟疫由年度聚落波次统一处理；其他灾害仍保留原有事件通道。
+        if (ev.name == "瘟疫") continue;
         if (ev.scope != "domestic") continue;
         if (!ev.record) continue;
         if (event_on_cooldown(ev.id, k.id, turn, ev.cooldown)) continue;
@@ -131,6 +133,7 @@ void process_hidden_events(GameContext& ctx, Kingdom& k, int turn) {
     for (EventTemplate& ev : globalEventTemplates) {
         if (triggered >= MAX_HIDDEN_EVENTS_PER_TURN) break;
         if (ev.is_story) continue;
+        if (ev.name == "瘟疫") continue;
         if (ev.scope != "hidden") continue;
         if (event_on_cooldown(ev.id, k.id, turn, ev.cooldown)) continue;
 
@@ -204,10 +207,9 @@ bool is_settlement_affected_by_disaster(const Settlement& s, const WorldData& wo
         return (intensity > 0.3);  // 只有强度>0.3才视为受灾
     }
     else if (ev.name == "瘟疫") {
-        // 瘟疫与人口密度相关（定居点人口/该格承载力？简化使用人口数）
-        int pop = s.population;
-        if (pop > 100) {
-            intensity = std::min(1.0, (pop - 100) / 400.0 * 0.8 + 0.2);
+        // Z21: 瘟疫只由聚落自身的卫生度决定，不再把全国人口当成一个整体。
+        if (s.population > 100 && s.sanitation < 45.0) {
+            intensity = std::min(1.0, (45.0 - s.sanitation) / 45.0);
             return true;
         }
         return false;
@@ -333,6 +335,207 @@ void destroy_buildings_prioritized(GameContext& ctx, Settlement& s, int count) {
         }
     }
 }
+namespace {
+
+double settlement_building_capacity_bonus(const Settlement& s) {
+    double bonus = 0.0;
+    for (BuildingType bt : s.buildings) {
+        switch (bt) {
+            case BuildingType::FARM:             bonus += 140.0; break;
+            case BuildingType::GRANARY:          bonus += 100.0; break;
+            case BuildingType::IRRIGATION_DITCH: bonus += 100.0; break;
+            case BuildingType::GREENHOUSE:       bonus += 120.0; break;
+            case BuildingType::WINDMILL:         bonus += 60.0;  break;
+            case BuildingType::FISHERY:          bonus += 100.0; break;
+            default: break;
+        }
+    }
+    return bonus;
+}
+
+}  // namespace
+
+double settlement_carrying_capacity(const Settlement& s) {
+    // 小城靠周边农田即可养活；大城市需要更多仓储、灌溉与渔业设施。
+    return std::max(100.0, 500.0 + s.tier * 500.0 + settlement_building_capacity_bonus(s));
+}
+
+double settlement_sanitation_score(const Kingdom& k, const Settlement& s) {
+    // 城市卫生不能高于王国整体公共卫生水平太多；全国性缺医少药会拖累每座城。
+    double score = std::min(100.0, k.population.sanitation + 5.0);
+    const double density_threshold = 450.0 + std::max(0, s.tier - 1) * 250.0;
+    if (s.population > density_threshold) {
+        score -= (s.population - density_threshold) / 5.0;
+    } else if (s.population > 350) {
+        score -= (s.population - 350) / 25.0;
+    }
+    // 绝对人口也会压低卫生：即便城市等级高，人口密集的城区仍更易滋生疫病。
+    score -= std::min(60.0, s.population / 8.0);
+
+    double positive_bonus = 0.0;
+    for (BuildingType bt : s.buildings) {
+        if (bt == BuildingType::AQUEDUCT)  positive_bonus += 20.0;
+        if (bt == BuildingType::BATHHOUSE) positive_bonus += 15.0;
+        if (bt == BuildingType::HOSPITAL)  positive_bonus += 20.0;
+    }
+    for (TechID tid : k.tech.owned) {
+        if (tid == TechID::PUBLIC_SANITATION) positive_bonus += 15.0;
+        if (tid == TechID::EPIDEMIOLOGY)      positive_bonus += 15.0;
+    }
+    score += std::min(45.0, positive_bonus);
+    score -= std::max(0, s.tier - 1) * 12.0;
+    return std::max(0.0, std::min(100.0, score));
+}
+
+bool trigger_settlement_famine(GameContext& ctx, Kingdom& k, int turn,
+                               const std::string& cause) {
+    if (k.territory.settlements.empty()) return false;
+    const int total_pop = k.total_population();
+    if (total_pop <= 0) return false;
+    const double food_ratio = k.population.food / static_cast<double>(total_pop);
+
+    int best_index = -1;
+    double best_severity = 0.0;
+    for (size_t i = 0; i < k.territory.settlements.size(); ++i) {
+        Settlement& s = k.territory.settlements[i];
+        if (s.famine_cooldown_until > turn) continue;
+        const double pressure = s.population / settlement_carrying_capacity(s);
+        const double supply_gap = std::max(0.0, 0.65 - food_ratio) / 0.65;
+        const double capacity_gap = std::max(0.0, pressure - 1.0);
+        const double severity = std::max(supply_gap, capacity_gap);
+        if (severity <= 0.0) continue;
+        if (severity > best_severity) {
+            best_severity = severity;
+            best_index = static_cast<int>(i);
+        }
+    }
+    if (best_index < 0) return false;
+
+    Settlement& s = k.territory.settlements[best_index];
+    const double loss_ratio = std::min(0.10, 0.03 + 0.04 * best_severity);
+    int reduction = static_cast<int>(std::llround(s.population * loss_ratio));
+    reduction = std::min(reduction, s.population - Balance::MIN_SETTLEMENT_POP);
+    reduction = std::max(0, reduction);
+    if (reduction <= 0) return false;
+    s.population -= reduction;
+    if (!s.age_groups.empty()) s.sync_age_groups_to_population(ctx);
+    s.happiness = std::max(0.0, s.happiness - 8.0);
+    k.politics.stability = std::max(MIN_STABILITY, k.politics.stability - 1.5);
+    s.famine_cooldown_until = turn + Balance::SETTLEMENT_FAMINE_COOLDOWN;
+
+    const std::uint64_t seed =
+        static_cast<std::uint64_t>(turn) * 131u +
+        static_cast<std::uint64_t>(k.id + 1) * 7u +
+        static_cast<std::uint64_t>(s.id + 1) * 17u +
+        static_cast<std::uint64_t>(std::hash<std::string>{}(cause));
+    std::string desc = NarrativeTranslator::get_narrative_random(
+        "tpl.disaster", seed,
+        {{"kingdom", k.name},
+         {"settlement", s.name},
+         {"turn", std::to_string(turn)},
+         {"cause", cause},
+         {"dead", std::to_string(reduction)}});
+    desc = "【饥荒】" + desc + "（" + s.name + " 断粮，" +
+           std::to_string(reduction) + " 人死亡）";
+    EventRecord event(turn, format_time(turn), EventType::DISASTER, k.id, desc, false);
+    ctx.globalEventLog.push_back(event);
+    std::cout << "[" << turn << "] " << desc << std::endl;
+    return true;
+}
+
+bool trigger_settlement_plague(GameContext& ctx, Kingdom& k, Settlement& s, int turn,
+                               bool announce) {
+    if (s.plague_timer > 0 || s.plague_cooldown_until > turn) return false;
+    std::uniform_int_distribution<int> duration(3, 5);
+    s.plague_timer = duration(ctx.global_rng);
+    s.plague_cooldown_until = turn + Balance::SETTLEMENT_PLAGUE_COOLDOWN;
+    s.sanitation = std::max(0.0, s.sanitation - 10.0);
+
+    int loss = static_cast<int>(std::llround(s.population * 0.02));
+    loss = std::min(loss, s.population - Balance::MIN_SETTLEMENT_POP);
+    loss = std::max(0, loss);
+    s.population -= loss;
+    if (!s.age_groups.empty()) s.sync_age_groups_to_population(ctx);
+    s.happiness = std::max(0.0, s.happiness - 10.0);
+    k.politics.stability = std::max(MIN_STABILITY, k.politics.stability - 2.0);
+
+    if (announce) {
+        const std::string desc = "【黑死病】" + k.name + " 的 " + s.name +
+                                 " 爆发严重瘟疫，卫生系统崩溃！";
+        EventRecord event(turn, format_time(turn), EventType::DISASTER, k.id, desc, false);
+        ctx.globalEventLog.push_back(event);
+        std::cout << "[" << turn << "] " << desc << std::endl;
+    }
+    return true;
+}
+
+void progress_settlement_plague(GameContext& ctx, Kingdom& k, int turn) {
+    int max_timer = 0;
+    for (Settlement& s : k.territory.settlements) {
+        if (s.plague_timer <= 0) continue;
+        int loss = static_cast<int>(std::llround(s.population * 0.02));
+        loss = std::min(loss, s.population - Balance::MIN_SETTLEMENT_POP);
+        loss = std::max(0, loss);
+        s.population -= loss;
+        if (!s.age_groups.empty()) s.sync_age_groups_to_population(ctx);
+        s.plague_timer--;
+        max_timer = std::max(max_timer, s.plague_timer);
+        if (s.plague_timer == 0) {
+            const std::string desc = k.name + " 的 " + s.name +
+                                     " 的瘟疫终于平息，人口锐减。";
+            EventRecord event(turn, format_time(turn), EventType::DISASTER, k.id, desc, false);
+            ctx.globalEventLog.push_back(event);
+            std::cout << "[" << turn << "] " << desc << std::endl;
+        }
+    }
+    // 兼容旧系统：王国级字段只作为“是否有聚落正在瘟疫”的汇总标记。
+    k.population.plague_timer = max_timer;
+}
+
+void apply_settlement_plague_wave(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn) {
+    if (turn < Balance::PLAGUE_WAVE_MIN_TURN || turn % 4 != 0) return;
+
+    struct Candidate {
+        Kingdom* kingdom;
+        Settlement* settlement;
+        double sanitation;
+    };
+    std::vector<Candidate> candidates;
+    for (Kingdom& k : kingdoms) {
+        if (!k.alive) continue;
+        for (Settlement& s : k.territory.settlements) {
+            if (s.plague_timer > 0 || s.plague_cooldown_until > turn) continue;
+            const double effective_sanitation = std::min(s.sanitation, k.population.sanitation);
+            if (effective_sanitation >= 50.0) continue;
+            candidates.push_back({&k, &s, effective_sanitation});
+        }
+    }
+    if (candidates.empty()) return;
+
+    double probability = Balance::PLAGUE_WAVE_BASE_PROB;
+    const double lowest_sanitation = candidates.front().sanitation;
+    if (lowest_sanitation < 45.0) probability = std::max(probability, 0.8);
+    if (lowest_sanitation < 35.0) probability = 1.0;
+    if (ctx.climate_epoch == ClimateEpoch::GLOBAL_WARMING) probability *= 1.5;
+    std::uniform_real_distribution<double> roll(0.0, 1.0);
+    if (roll(ctx.global_rng) >= probability) return;
+
+    std::sort(candidates.begin(), candidates.end(),
+              [](const Candidate& a, const Candidate& b) {
+                  return a.sanitation < b.sanitation;
+              });
+    std::uniform_int_distribution<int> extra(0, 100);
+    const int extra_roll = extra(ctx.global_rng);
+    int count = 1;
+    if (extra_roll < 25) count = 2;
+    if (extra_roll < 8) count = 3;
+    count = std::min(count, static_cast<int>(candidates.size()));
+    for (int i = 0; i < count; ++i) {
+        trigger_settlement_plague(ctx, *candidates[i].kingdom,
+                                  *candidates[i].settlement, turn);
+    }
+}
+
 void apply_disasters(GameContext& ctx, Kingdom& k, const WorldData& world, int turn) {
     if (turn < 20) return;
     int triggered = 0;
@@ -344,6 +547,8 @@ void apply_disasters(GameContext& ctx, Kingdom& k, const WorldData& world, int t
         if (ev.is_story) continue;
         if (ev.type != EventType::DISASTER) continue;
         if (ev.scope != "domestic") continue;
+        // Z21: 瘟疫由年度聚落波次统一判定，避免每国每回合再掷一次骰子。
+        if (ev.name == "瘟疫") continue;
         if (event_on_cooldown(ev.id, k.id, turn, ev.cooldown)) continue;
 
         // 检查王国整体条件（如果有）
