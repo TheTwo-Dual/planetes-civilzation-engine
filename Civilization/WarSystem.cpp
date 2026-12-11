@@ -37,6 +37,7 @@
 #include "PersonSystem.h"
 #include "PersonDecisionSystem.h"
 #include "NarrativeSystem.h"
+#include "NameGenerator.h"
 #include "ArtifactSystem.h"
 #include "RoadSystem.h"
 #include "contracts/ContractAdapters.h"
@@ -198,6 +199,12 @@ static void report_battle_deaths(GameContext& ctx, const Kingdom& attacker,
          {"person", commander_name},
          {"dead", std::to_string(total_deaths)}});
     if (!commander_clause.empty()) report += commander_clause;
+    const Person* defender_ruler = ctx.find_person(defender.ruler.person_id);
+    if (defender_ruler != nullptr) {
+        const std::string memory_clause =
+            PersonSystem::memory_narrative(ctx, *defender_ruler, "war");
+        if (!memory_clause.empty()) report += " " + memory_clause;
+    }
 
     EventRecord event(turn, format_time(turn), EventType::WAR,
                       primary_id, report, true);
@@ -206,6 +213,42 @@ static void report_battle_deaths(GameContext& ctx, const Kingdom& attacker,
     event.y = y;
     ctx.globalEventLog.push_back(event);
     std::cout << "[" << turn << "] " << report << std::endl;
+
+    if (total_deaths >= Balance::EPIC_WAR_DEATH_THRESHOLD) {
+        std::string epic_place = place;
+        if (epic_place.find("边境") != std::string::npos) epic_place = "边境";
+        const std::string epic_name = NameGenerator::generate_epic_event_name(
+            commander_name, epic_place, "war");
+        const std::string epic_text = NarrativeTranslator::get_narrative_random(
+            "epic.war", seed + 3,
+            {{"name", epic_name},
+             {"attacker", attacker.name},
+             {"defender", defender.name},
+             {"settlement", epic_place},
+             {"person", commander_name},
+             {"dead", std::to_string(total_deaths)},
+             {"turn", std::to_string(turn)}});
+        EventRecord epic(turn, format_time(turn), EventType::WAR,
+                         primary_id, epic_text, true);
+        epic.name = epic_name;
+        epic.involved_kingdom_ids = {attacker.id, defender.id};
+        epic.x = x;
+        epic.y = y;
+        ctx.register_global_event(epic);
+        ctx.globalEventLog.push_back(epic);
+        std::cout << "[" << turn << "] " << epic.description << std::endl;
+
+        PersonSystem::remember_event(ctx, attacker.ruler.person_id, epic.id);
+        PersonSystem::remember_event(ctx, defender.ruler.person_id, epic.id);
+        for (const Commander& commander : attacker.military.commanders) {
+            if (commander.active) PersonSystem::remember_event(ctx, commander.person_id, epic.id);
+        }
+        for (const Commander& commander : defender.military.commanders) {
+            if (commander.active) PersonSystem::remember_event(ctx, commander.person_id, epic.id);
+        }
+        PersonSystem::append_life_event(ctx, attacker.ruler.person_id, epic.description);
+        PersonSystem::append_life_event(ctx, defender.ruler.person_id, epic.description);
+    }
 }
 
 void apply_surrender(GameContext& ctx, Kingdom& loser, Kingdom& winner, int turn) {
@@ -597,9 +640,11 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                     bool captured_capital = false;
                     int captured_pop = 0;
                     if (settlement_idx != -1) {
-                        captured_settlement = defender.territory.settlements[settlement_idx].name;
                         captured_capital = defender.territory.settlements[settlement_idx].is_capital;
                         captured_pop = defender.territory.settlements[settlement_idx].population;
+                        captured_settlement = generate_npc_settlement_name(
+                            ctx, attacker, world, tx, ty, false);
+                        defender.territory.settlements[settlement_idx].name = captured_settlement;
                         if (captured_capital) {
                             ArtifactSystem::on_capital_captured(ctx, attacker, defender, turn);
                         }
@@ -767,8 +812,13 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                             pev.y = ty;
                             ctx.globalEventLog.push_back(pev);
                         }
+                        Settlement transferred_city =
+                            defender.territory.settlements[settlement_idx];
+                        transferred_city.is_capital = false;
+                        attacker.territory.settlements.push_back(transferred_city);
                         defender.territory.settlements.erase(defender.territory.settlements.begin() + settlement_idx);
                         defender.update_cached_effects(ctx);
+                        attacker.update_cached_effects(ctx);
 
                         // U1/U2: defender king & commanders remember hatred toward the attacker.
                         // Capital fall or a huge city loss is an undying grudge (-50); a normal city is -20.

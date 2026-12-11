@@ -150,7 +150,8 @@ TEST_CASE(narrative_z18_war_disaster_split_corpus_is_resolved) {
         {"attacker", "甲国"}, {"defender", "乙国"}, {"kingdom", "乙国"},
         {"settlement", "边城"}, {"person", "A"}, {"dead", "120"},
         {"turn", "50"}, {"cause", "权力争夺"}, {"new_kingdom", "丙国"},
-        {"target", "老王"}, {"ally_count", "120"}};
+        {"target", "老王"}, {"ally_count", "120"},
+        {"event", "黑沼要塞大屠杀"}, {"name", "黑沼要塞大屠杀"}};
 
     for (int seed = 0; seed < 32; ++seed) {
         for (const char* key : {"grammar.war.attacker", "grammar.war.defender",
@@ -166,7 +167,9 @@ TEST_CASE(narrative_z18_war_disaster_split_corpus_is_resolved) {
                                 "grammar.disaster.climate",
                                 "grammar.inherit.cause", "grammar.inherit.claimant",
                                 "grammar.inherit.split", "tpl.class_rebellion",
-                                "tpl.inheritance_split", "tpl.local_disaster"}) {
+                                "tpl.inheritance_split", "tpl.local_disaster",
+                                "memory.revenge", "memory.rebellion", "memory.war",
+                                "epic.war", "epic.disaster", "epic.extinction"}) {
             const std::string text =
                 NarrativeTranslator::get_narrative_random(key, seed, args);
             CHECK(!text.empty());

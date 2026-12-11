@@ -5,6 +5,7 @@
 #include "ArtifactSystem.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <cmath>
 #include <random>
 #include <set>
@@ -103,6 +104,53 @@ Person make_commoner(GameContext& ctx, const Kingdom& k, int turn) {
 void append_life_event(GameContext& ctx, int person_id, const std::string& text) {
     Person* p = ctx.find_person(person_id);
     if (p != nullptr && !text.empty()) p->life_events.push_back(text);
+}
+
+void remember_event(GameContext& ctx, int person_id, int event_id) {
+    if (event_id < 0) return;
+    Person* person = ctx.find_person(person_id);
+    if (person == nullptr) return;
+    if (std::find(person->memory_event_ids.begin(), person->memory_event_ids.end(),
+                  event_id) == person->memory_event_ids.end()) {
+        person->memory_event_ids.push_back(event_id);
+    }
+}
+
+void remember_event_for_settlement(GameContext& ctx, int settlement_id, int event_id) {
+    if (settlement_id < 0 || event_id < 0) return;
+    for (const Person& person : ctx.persons) {
+        if (person.settlement_id == settlement_id) {
+            remember_event(ctx, person.id, event_id);
+        }
+    }
+}
+
+void remember_event_for_kingdom(GameContext& ctx, int kingdom_id, int event_id) {
+    if (kingdom_id < 0 || event_id < 0) return;
+    for (const Person& person : ctx.persons) {
+        if (person.kingdom_id == kingdom_id) {
+            remember_event(ctx, person.id, event_id);
+        }
+    }
+}
+
+std::string memory_narrative(const GameContext& ctx, const Person& person,
+                             const std::string& context) {
+    for (auto it = person.memory_event_ids.rbegin();
+         it != person.memory_event_ids.rend(); ++it) {
+        const EventRecord* event = ctx.find_event(*it);
+        if (event == nullptr || event->name.empty()) continue;
+        const std::string key = "memory." + context;
+        const std::string text = NarrativeTranslator::get_narrative_random(
+            key, static_cast<std::uint64_t>(event->id),
+            {{"event", event->name}, {"name", event->name}});
+        if (!text.empty() && text != "An event happened.") return text;
+        const std::string fallback = NarrativeTranslator::get_narrative_random(
+            "memory.revenge", static_cast<std::uint64_t>(event->id),
+            {{"event", event->name}, {"name", event->name}});
+        if (!fallback.empty() && fallback != "An event happened.") return fallback;
+    }
+    return "";
 }
 
 void mark_person_dead(GameContext& ctx, int person_id, int turn, const std::string& reason) {

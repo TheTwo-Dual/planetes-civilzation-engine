@@ -1,6 +1,7 @@
 #include "DataRegistry.h"
 #include "Constants.h"
 #include "KingdomFactory.h"
+#include "NameGenerator.h"
 #include "WorldData.h"
 #include "Kingdom.h"
 #include "GlobalState.h"
@@ -1247,4 +1248,5 @@ void init_data_registry() {
     init_event_templates();
     load_story_events_default();
     load_name_registry();
+    NameGenerator::load();
 }

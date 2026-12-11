@@ -17,6 +17,7 @@
 #include "Kingdom.h"
 #include "KingdomFactory.h"
 #include "NarrativeSystem.h"
+#include "NameGenerator.h"
 #include "PersonDecisionSystem.h"
 #include "PersonSystem.h"
 #include "WorldData.h"
@@ -109,7 +110,7 @@ void apply_resonance_rebellion(GameContext& ctx, std::vector<Kingdom>& kingdoms,
 
     const Settlement& city = mother.territory.settlements[city_idx];
     const Position city_pos = city.pos;
-    const std::string city_name = city.name;
+    std::string city_name = city.name;
     const int city_pop = city.population;
     const int old_kingdom_id = mother.id;
 
@@ -126,6 +127,12 @@ void apply_resonance_rebellion(GameContext& ctx, std::vector<Kingdom>& kingdoms,
     Kingdom& rebel = kingdoms[new_id];
     if (rebel.territory.settlements.empty()) return;
     if (!PersonSystem::promote_rebel(ctx, mother_after, rebel, leader, turn)) return;
+    if (!rebel.territory.settlements.empty()) {
+        Settlement& rebel_city = rebel.territory.settlements.front();
+        rebel_city.name = generate_npc_settlement_name(
+            ctx, rebel, world, rebel_city.pos.x, rebel_city.pos.y, false);
+        city_name = rebel_city.name;
+    }
 
     for (int id : members) {
         Person* person = ctx.find_person(id);
@@ -169,12 +176,18 @@ void apply_resonance_rebellion(GameContext& ctx, std::vector<Kingdom>& kingdoms,
         mother_after.politics.cohesion -
             kBalanceDefinitions.at(BalanceKey::COHESION_REBELLION_PENALTY));
 
-    const std::string narrative = NarrativeTranslator::get_narrative(
+    std::string narrative = NarrativeTranslator::get_narrative(
         "rebellion.resonance",
         {{"city_name", city_name},
          {"names", joined_names(ctx, members, 3)},
          {"count", std::to_string(members.size())},
          {"cause", cause}});
+    const Person* leader_person = ctx.find_person(leader);
+    if (leader_person != nullptr) {
+        const std::string memory_clause =
+            PersonSystem::memory_narrative(ctx, *leader_person, "rebellion");
+        if (!memory_clause.empty()) narrative += " " + memory_clause;
+    }
 
     EventRecord event(turn, format_time(turn), EventType::POLITICAL,
                       old_kingdom_id, narrative, false, city_pos.x, city_pos.y);
@@ -213,6 +226,25 @@ double cultural_distance(const Person& a, const Person& b) {
                     static_cast<int>(b.religion_type)) * 3.0;
 }
 
+int shared_memory_count(const Person& a, const Person& b) {
+    if (a.memory_event_ids.empty() || b.memory_event_ids.empty()) return 0;
+    int count = 0;
+    for (int event_id : a.memory_event_ids) {
+        if (std::find(b.memory_event_ids.begin(), b.memory_event_ids.end(), event_id) !=
+            b.memory_event_ids.end()) {
+            ++count;
+        }
+    }
+    return count;
+}
+
+double memory_adjusted_distance(double base, const Person& a, const Person& b) {
+    if (!std::isfinite(base)) return base;
+    const int shared = shared_memory_count(a, b);
+    if (shared <= 0) return base;
+    return std::max(0.5, base - Balance::MEMORY_NETWORK_BONUS * shared);
+}
+
 double total_distance(const GameContext& ctx, int a, int b) {
     if (a < 0 || b < 0 || a == b) return 0.0;
     auto it = ctx.network_distance.find(distance_key(a, b));
@@ -220,8 +252,9 @@ double total_distance(const GameContext& ctx, int a, int b) {
     const Person* pa = ctx.find_person(a);
     const Person* pb = ctx.find_person(b);
     if (pa == nullptr || pb == nullptr) return std::numeric_limits<double>::infinity();
-    return physical_distance(*pa, *pb) + social_distance(*pa, *pb) +
-           cultural_distance(*pa, *pb);
+    const double base = physical_distance(*pa, *pb) + social_distance(*pa, *pb) +
+                        cultural_distance(*pa, *pb);
+    return memory_adjusted_distance(base, *pa, *pb);
 }
 
 void update_distances(GameContext& ctx, const std::vector<Kingdom>& kingdoms, int turn) {
@@ -237,9 +270,11 @@ void update_distances(GameContext& ctx, const std::vector<Kingdom>& kingdoms, in
         for (size_t j = i + 1; j < ids.size(); ++j) {
             const Person* b = ctx.find_person(ids[j]);
             if (b == nullptr) continue;
+            const double base = physical_distance(*a, *b) +
+                                social_distance(*a, *b) +
+                                cultural_distance(*a, *b);
             ctx.network_distance[distance_key(ids[i], ids[j])] =
-                physical_distance(*a, *b) + social_distance(*a, *b) +
-                cultural_distance(*a, *b);
+                memory_adjusted_distance(base, *a, *b);
         }
     }
     (void)kingdoms;

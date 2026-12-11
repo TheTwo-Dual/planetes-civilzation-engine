@@ -126,6 +126,7 @@ struct Person {
     std::unordered_map<int, double> relations;          // 目标 PersonID -> 好感/仇恨
     std::unordered_map<int, double> kingdom_relations;  // 目标 KingdomID -> 好感/仇恨
     std::vector<std::string> life_events;               // 个人传记流水账
+    std::vector<int> memory_event_ids;                  // 亲历的史诗事件 GlobalEventRecord ID
 };
 
 // 稀有物品：拥有独立的历史轨迹，会随人物死亡、政变与亡国而流转。
@@ -214,6 +215,8 @@ struct KingRecord {
 };
 
 struct EventRecord {
+    int id = -1;                 // 史诗事件唯一 ID；普通事件保持 -1
+    std::string name;            // NPC 生成的专属事件名
     int turn;
     std::string timestamp;
     EventType type;
@@ -228,6 +231,9 @@ struct EventRecord {
         : turn(t), timestamp(ts), type(ty), primary_kingdom_id(k),
           description(desc), is_international(intl), x(_x), y(_y) {}
 };
+
+// Z22: 带唯一 ID 与专属名的全局史诗事件记录。
+using GlobalEventRecord = EventRecord;
 
 struct Ruin {
     int x, y;

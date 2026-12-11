@@ -205,6 +205,8 @@ inline void write_person(SnapshotWriter& out, const Person& p) {
     out.write_i64(p.settlement_id);
     out.write_i64(static_cast<int>(p.religion_type));
     out.write_double(p.pref_raid);
+    out.write_u32(static_cast<uint32_t>(p.memory_event_ids.size()));
+    for (int event_id : p.memory_event_ids) out.write_i64(event_id);
 }
 
 inline Person read_person(SnapshotReader& in) {
@@ -242,6 +244,10 @@ inline Person read_person(SnapshotReader& in) {
     p.settlement_id = static_cast<int>(in.read_i64());
     p.religion_type = static_cast<ReligionType>(in.read_i64());
     p.pref_raid = in.read_double();
+    p.memory_event_ids.clear();
+    uint32_t memory_count = in.read_u32();
+    for (uint32_t i = 0; i < memory_count; ++i)
+        p.memory_event_ids.push_back(static_cast<int>(in.read_i64()));
     return p;
 }
 

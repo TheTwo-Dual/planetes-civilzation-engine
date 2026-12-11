@@ -27,6 +27,7 @@ struct GameContext {
     std::vector<std::vector<bool>> allianceMatrix;
     std::vector<std::vector<double>> diplomacyMatrix;
     std::vector<EventRecord> globalEventLog;
+    int next_global_event_id = 0;
     struct InternalEvent {
         InternalEventType type;
         int kingdom_id;
@@ -71,6 +72,10 @@ struct GameContext {
     int add_artifact(Artifact artifact);
     Artifact* find_artifact(int id);
     const Artifact* find_artifact(int id) const;
+
+    int register_global_event(EventRecord& event);
+    EventRecord* find_event(int id);
+    const EventRecord* find_event(int id) const;
 };
 
 #endif // CIVILIZATION_GAMECONTEXT_H

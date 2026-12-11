@@ -33,6 +33,8 @@
 #include "DataRegistry.h"
 #include "PersonDecisionSystem.h"
 #include "NarrativeSystem.h"
+#include "NameGenerator.h"
+#include "PersonSystem.h"
 
 static std::unordered_map<int, std::unordered_map<int, int>> event_cooldowns;
 
@@ -438,8 +440,14 @@ bool trigger_settlement_famine(GameContext& ctx, Kingdom& k, int turn,
     desc = "【饥荒】" + desc + "（" + s.name + " 断粮，" +
            std::to_string(reduction) + " 人死亡）";
     EventRecord event(turn, format_time(turn), EventType::DISASTER, k.id, desc, false);
+    if (reduction >= Balance::EPIC_DISASTER_DEATH_THRESHOLD) {
+        event.name = NameGenerator::generate_epic_event_name("", s.name, "famine");
+        event.description += "，史称【" + event.name + "】";
+        ctx.register_global_event(event);
+        PersonSystem::remember_event_for_settlement(ctx, s.id, event.id);
+    }
     ctx.globalEventLog.push_back(event);
-    std::cout << "[" << turn << "] " << desc << std::endl;
+    std::cout << "[" << turn << "] " << event.description << std::endl;
     return true;
 }
 
@@ -473,8 +481,12 @@ bool trigger_settlement_plague(GameContext& ctx, Kingdom& k, Settlement& s, int 
         desc = "【黑死病】" + desc + "（" + s.name + " 死亡 " +
                std::to_string(loss) + " 人）";
         EventRecord event(turn, format_time(turn), EventType::DISASTER, k.id, desc, false);
+        event.name = NameGenerator::generate_epic_event_name("", s.name, "plague");
+        event.description += "，史称【" + event.name + "】";
+        ctx.register_global_event(event);
+        PersonSystem::remember_event_for_settlement(ctx, s.id, event.id);
         ctx.globalEventLog.push_back(event);
-        std::cout << "[" << turn << "] " << desc << std::endl;
+        std::cout << "[" << turn << "] " << event.description << std::endl;
     }
     return true;
 }

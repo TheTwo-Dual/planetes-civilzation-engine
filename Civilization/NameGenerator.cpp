@@ -1,0 +1,224 @@
+#include "NameGenerator.h"
+
+#include <cstdlib>
+#include <cstdint>
+#include <fstream>
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
+
+#include <unistd.h>
+
+#include "Enums.h"
+#include "GameContext.h"
+#include "Kingdom.h"
+#include "Types.h"
+#include "WorldData.h"
+
+namespace {
+
+struct ToponymyData {
+    std::vector<std::string> noble_prefixes;
+    std::vector<std::string> commoner_prefixes;
+    std::vector<std::string> terrain_suffixes;
+    std::vector<std::string> war_suffixes;
+    std::vector<std::string> disaster_suffixes;
+    std::vector<std::string> extinction_suffixes;
+};
+
+ToponymyData g_data;
+bool g_loaded = false;
+unsigned long long g_geo_counter = 0;
+std::set<std::string> g_epic_names;
+
+std::string trim(const std::string& text) {
+    const std::string whitespace = " \t\r\n";
+    const size_t first = text.find_first_not_of(whitespace);
+    if (first == std::string::npos) return "";
+    const size_t last = text.find_last_not_of(whitespace);
+    return text.substr(first, last - first + 1);
+}
+
+std::string executable_directory() {
+    char buffer[4096];
+    const ssize_t length = readlink("/proc/self/exe", buffer, sizeof(buffer) - 1);
+    if (length <= 0) return "";
+    buffer[length] = '\0';
+    std::string path(buffer);
+    const size_t slash = path.find_last_of('/');
+    return slash == std::string::npos ? "" : path.substr(0, slash);
+}
+
+std::vector<std::string> candidate_paths() {
+    std::vector<std::string> paths;
+    const char* env_path = std::getenv("CIV_TOPONYMY_PATH");
+    if (env_path != nullptr && env_path[0] != '\0') paths.push_back(env_path);
+    paths.push_back("data/toponymy.txt");
+    paths.push_back("../data/toponymy.txt");
+    const std::string exe_dir = executable_directory();
+    if (!exe_dir.empty()) {
+        paths.push_back(exe_dir + "/data/toponymy.txt");
+        paths.push_back(exe_dir + "/../data/toponymy.txt");
+    }
+    return paths;
+}
+
+ToponymyData fallback_data() {
+    ToponymyData data;
+    data.noble_prefixes = {"圣光", "皇家", "白银", "苍鹰"};
+    data.commoner_prefixes = {"血斧", "铁锤", "黑沼", "断头"};
+    data.terrain_suffixes = {"平原", "山脉", "河谷", "要塞"};
+    data.war_suffixes = {"血战", "大屠杀", "围城战", "大捷"};
+    data.disaster_suffixes = {"黑色瘟疫", "大饥荒", "天火"};
+    data.extinction_suffixes = {"亡国", "覆灭", "末日"};
+    return data;
+}
+
+bool load_file(const std::string& path, ToponymyData& data) {
+    std::ifstream input(path.c_str());
+    if (!input.is_open()) return false;
+
+    std::map<std::string, std::vector<std::string>> sections;
+    std::string current;
+    std::string line;
+    while (std::getline(input, line)) {
+        line = trim(line);
+        if (line.empty() || line[0] == '#') continue;
+        if (line.front() == '[' && line.back() == ']') {
+            current = line.substr(1, line.size() - 2);
+            sections[current];
+            continue;
+        }
+        if (!current.empty()) sections[current].push_back(line);
+    }
+
+    auto assign = [&](const char* name, std::vector<std::string>& target) {
+        auto it = sections.find(name);
+        if (it != sections.end() && !it->second.empty()) target = it->second;
+    };
+    data = fallback_data();
+    assign("geo_noble_prefix", data.noble_prefixes);
+    assign("geo_commoner_prefix", data.commoner_prefixes);
+    assign("geo_terrain_suffix", data.terrain_suffixes);
+    assign("event_war_suffix", data.war_suffixes);
+    assign("event_disaster_suffix", data.disaster_suffixes);
+    assign("event_extinction_suffix", data.extinction_suffixes);
+    return true;
+}
+
+void ensure_loaded() {
+    if (g_loaded) return;
+    NameGenerator::load();
+}
+
+std::uint64_t stable_hash(const std::string& text) {
+    std::uint64_t hash = 1469598103934665603ULL;
+    for (unsigned char c : text) {
+        hash ^= static_cast<std::uint64_t>(c);
+        hash *= 1099511628211ULL;
+    }
+    return hash;
+}
+
+const std::string& pick(const std::vector<std::string>& values,
+                        std::uint64_t seed) {
+    static const std::string empty;
+    if (values.empty()) return empty;
+    return values[static_cast<size_t>(seed % values.size())];
+}
+
+}  // namespace
+
+void NameGenerator::load(const std::string& path) {
+    g_loaded = true;
+    g_geo_counter = 0;
+    g_epic_names.clear();
+    g_data = fallback_data();
+    if (!path.empty()) {
+        load_file(path, g_data);
+        return;
+    }
+    for (const std::string& candidate : candidate_paths()) {
+        if (load_file(candidate, g_data)) return;
+    }
+}
+
+void NameGenerator::reset() {
+    g_data = fallback_data();
+    g_loaded = true;
+    g_geo_counter = 0;
+    g_epic_names.clear();
+}
+
+std::string NameGenerator::generate_geo_name(bool is_commoner,
+                                             const std::string& terrain) {
+    ensure_loaded();
+    const std::vector<std::string>& prefixes =
+        is_commoner ? g_data.commoner_prefixes : g_data.noble_prefixes;
+    const std::string& prefix = pick(prefixes, stable_hash(
+        terrain + "|" + std::to_string(g_geo_counter++)));
+    const std::string suffix = terrain.empty()
+        ? pick(g_data.terrain_suffixes, stable_hash(prefix + "|" + terrain))
+        : terrain;
+    if (prefix.empty() && suffix.empty()) return terrain.empty() ? "无名地" : terrain;
+    if (prefix.empty()) return suffix;
+    if (suffix.empty()) return prefix;
+    return prefix + suffix;
+}
+
+std::string NameGenerator::generate_epic_event_name(const std::string& attacker,
+                                                    const std::string& settlement,
+                                                    const std::string& type) {
+    ensure_loaded();
+    const std::vector<std::string>* suffixes = &g_data.war_suffixes;
+    if (type == "disaster" || type == "plague" || type == "famine") {
+        suffixes = &g_data.disaster_suffixes;
+    } else if (type == "extinction" || type == "fall") {
+        suffixes = &g_data.extinction_suffixes;
+    }
+    const std::string& suffix = pick(*suffixes,
+                                     stable_hash(attacker + "|" + settlement + "|" + type));
+    const std::string place = settlement.empty() ? "无名之地" : settlement;
+    const std::string base = attacker.empty()
+        ? place + "_" + suffix
+        : attacker + "_" + place + "_" + suffix;
+    if (g_epic_names.insert(base).second) return base;
+    for (int suffix_index = 2; ; ++suffix_index) {
+        const std::string candidate = base + "·" + std::to_string(suffix_index);
+        if (g_epic_names.insert(candidate).second) return candidate;
+    }
+}
+
+std::string NameGenerator::terrain_suffix_from_class(int terrain_class,
+                                                     bool is_capital) {
+    ensure_loaded();
+    const TerrainClass terrain = static_cast<TerrainClass>(terrain_class);
+    if (is_capital) return "要塞";
+    if (terrain == TerrainClass::MOUNTAIN || terrain == TerrainClass::HIGH_MOUNTAIN) {
+        return "山脉";
+    }
+    if (terrain == TerrainClass::HILL || terrain == TerrainClass::PLATEAU) {
+        return "高地";
+    }
+    if (terrain == TerrainClass::COASTAL_PLAIN) return "港口";
+    return "平原";
+}
+
+std::string generate_npc_settlement_name(GameContext& ctx, const Kingdom& kingdom,
+                                         const WorldData& world, int x, int y,
+                                         bool is_capital) {
+    bool is_commoner = false;
+    for (const Commander& commander : kingdom.military.commanders) {
+        if (commander.active && commander.is_commoner) {
+            is_commoner = true;
+            break;
+        }
+    }
+    const Person* ruler = ctx.find_person(kingdom.ruler.person_id);
+    if (!is_commoner && ruler != nullptr) is_commoner = ruler->is_commoner;
+    const int terrain_class = static_cast<int>(world.get(LAYER_TERRAIN, x, y));
+    const std::string terrain =
+        NameGenerator::terrain_suffix_from_class(terrain_class, is_capital);
+    return NameGenerator::generate_geo_name(is_commoner, terrain);
+}

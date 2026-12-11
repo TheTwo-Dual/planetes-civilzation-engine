@@ -27,6 +27,7 @@
 #include "WorldData.h"
 #include "DiplomacySystem.h"
 #include "PersonSystem.h"
+#include "NameGenerator.h"
 #include "SystemCalc.h"
 #include "GlobalState.h"
 #include "WarSystem.h"
@@ -606,8 +607,14 @@ void process_international_events(GameContext& ctx, std::vector<Kingdom>& kingdo
                     b.politics.stability = std::max(MIN_STABILITY, b.politics.stability - 10.0);
                     a.economy.gold = std::max(0.0, a.economy.gold - 50.0);
                     b.economy.gold = std::max(0.0, b.economy.gold - 50.0);
+                    const std::string plague_city = city_a != nullptr
+                        ? city_a->name
+                        : (city_b != nullptr ? city_b->name : a.name);
+                    const std::string plague_name =
+                        NameGenerator::generate_epic_event_name("", plague_city, "plague");
                     std::ostringstream oss;
-                    oss << "大瘟疫席卷 " << a.name << " 与 " << b.name << "，人口锐减。";
+                    oss << "【" << plague_name << "】大瘟疫席卷 "
+                        << a.name << " 与 " << b.name << "，人口锐减。";
                     if (city_a != nullptr) oss << "（" << a.name << " 的 " << city_a->name;
                     if (city_b != nullptr) {
                         oss << (city_a != nullptr ? "、" : "（") << b.name << " 的 " << city_b->name;
@@ -615,7 +622,15 @@ void process_international_events(GameContext& ctx, std::vector<Kingdom>& kingdo
                     if (city_a != nullptr || city_b != nullptr) oss << " 沦为疫城）";
                     EventRecord event(turn, format_time(turn),
                                       EventType::DISASTER, -1, oss.str(), true);
+                    event.name = plague_name;
                     event.involved_kingdom_ids = std::vector<int>{a.id, b.id};
+                    ctx.register_global_event(event);
+                    if (city_a != nullptr) {
+                        PersonSystem::remember_event_for_settlement(ctx, city_a->id, event.id);
+                    }
+                    if (city_b != nullptr) {
+                        PersonSystem::remember_event_for_settlement(ctx, city_b->id, event.id);
+                    }
                     ctx.globalEventLog.push_back(event);
                     std::cout << "[" << turn << "] " << oss.str() << std::endl;
                 }

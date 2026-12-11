@@ -25,6 +25,7 @@
 #include "Types.h"
 #include "Kingdom.h"
 #include "WorldData.h"
+#include "NameGenerator.h"
 #include "TerritorySystem.h"
 #include "GlobalState.h"
 #include "BuildingData.h"
@@ -199,7 +200,10 @@ void build_new_settlement(GameContext& ctx, Kingdom& k, const WorldData& world, 
 
         // 6. 创建定居点
         Settlement new_sett(best_pos.x, best_pos.y, final_pop,
-                            false, generate_settlement_name(ctx, false), 0.3, 0.4);
+                            false,
+                            generate_npc_settlement_name(ctx, k, world,
+                                                         best_pos.x, best_pos.y, false),
+                            0.3, 0.4);
         new_sett.init_workers(ctx);
         new_sett.init_age_groups(new_sett.population, ctx);
         found_settlement(ctx, new_sett, k.id, turn);
@@ -333,7 +337,10 @@ void build_new_settlement(GameContext& ctx, Kingdom& k, const WorldData& world, 
     int final_pop = std::max(30, std::min(80, base_pop + random_offset));
 
     Settlement new_sett(best.pos.x, best.pos.y, final_pop,
-                        false, generate_settlement_name(ctx, false), 0.3, 0.4);
+                        false,
+                        generate_npc_settlement_name(ctx, k, world,
+                                                     best.pos.x, best.pos.y, false),
+                        0.3, 0.4);
     new_sett.init_workers(ctx);
     new_sett.init_age_groups(new_sett.population, ctx);
     found_settlement(ctx, new_sett, k.id, turn);

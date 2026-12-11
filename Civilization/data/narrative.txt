@@ -819,3 +819,17 @@ tpl.local_disaster=第 {turn} 年的冬天格外难熬：{grammar.disaster.clima
 tpl.local_disaster=灾难是从天上来的：第 {turn} 年，{grammar.disaster.climate}，紧接着 {grammar.disaster.local_famine}。
 tpl.local_disaster=第 {turn} 年，{grammar.disaster.climate}，紧接着 {grammar.disaster.local_famine}，再往后就没人记得了。
 tpl.local_disaster=史官在 {turn} 年写道：{grammar.disaster.climate}，紧接着 {grammar.disaster.local_famine}。
+
+# Z22: 史诗事件记忆与专属事件名。
+memory.revenge=他永远无法忘记【{event}】。
+memory.revenge=【{event}】的死者一直在他梦里。
+memory.rebellion=为了【{event}】复仇，他不再相信任何承诺。
+memory.rebellion=每当有人提起【{event}】，他的手就会按在刀柄上。
+memory.war=【{event}】的阴影仍笼罩着战场。
+memory.war=士兵们低声念着【{event}】，仿佛那名字本身就会带来死亡。
+epic.war=【{name}】爆发于 {settlement}，{dead} 人倒下，{attacker} 与 {defender} 的仇恨再深一层。
+epic.war=后世将这场血战称为【{name}】，{person} 的名字与 {settlement} 的尸骨一起被记住。
+epic.disaster=【{name}】席卷 {settlement}，幸存者只能在灰烬里寻找亲人。
+epic.disaster=史官在 {settlement} 的废墟上写下【{name}】，那一年没有人再庆祝丰收。
+epic.extinction=【{name}】标志着 {kingdom} 的终结，王冠滚落在无人认领的台阶上。
+epic.extinction=后世只记得【{name}】：{kingdom} 的最后一夜，连钟声都哑了。

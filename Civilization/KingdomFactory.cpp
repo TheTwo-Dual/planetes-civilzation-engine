@@ -26,6 +26,7 @@
 #include "Kingdom.h"
 #include "WorldData.h"
 #include "KingdomFactory.h"
+#include "NameGenerator.h"
 #include "PersonSystem.h"
 #include "ArtifactSystem.h"
 #include "GlobalState.h"
@@ -261,7 +262,6 @@ int create_kingdom(GameContext& ctx, std::vector<Kingdom>& kingdoms, const World
                    int capital_x, int capital_y, int turn) {
     Kingdom new_kingdom;
     new_kingdom.id = static_cast<int>(kingdoms.size());
-    new_kingdom.name = generate_settlement_name(ctx, true) + "王国";
     new_kingdom.culture.values = generate_initial_culture(ctx);
     new_kingdom.establish_turn = turn;
     new_kingdom.alive = true;
@@ -276,6 +276,9 @@ int create_kingdom(GameContext& ctx, std::vector<Kingdom>& kingdoms, const World
 
     std::array<double, 5> dummy = {{-1.0, -1.0, -1.0, -1.0, -1.0}};
     generate_new_king(ctx, new_kingdom, dummy, true);
+    const std::string capital_name = generate_npc_settlement_name(
+        ctx, new_kingdom, world, capital_x, capital_y, true);
+    new_kingdom.name = capital_name + "王国";
     KingRecord record(new_kingdom.ruler.name, turn);
     new_kingdom.ruler.history.push_back(record);
     add_initial_commander(ctx, new_kingdom);
@@ -283,7 +286,7 @@ int create_kingdom(GameContext& ctx, std::vector<Kingdom>& kingdoms, const World
     ArtifactSystem::seed_founding_artifacts(ctx, new_kingdom, turn);
 
     Settlement capital(capital_x, capital_y, NEW_SETTLEMENT_INITIAL_POP,
-                       true, generate_settlement_name(ctx, true), 0.8, 0.5);
+                       true, capital_name, 0.8, 0.5);
     capital.init_age_groups(capital.population, ctx);
     capital.init_workers(ctx);
     found_settlement(ctx, capital, new_kingdom.id, turn);

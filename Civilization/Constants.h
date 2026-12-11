@@ -143,6 +143,10 @@ namespace Balance {
 	constexpr int    SETTLEMENT_PLAGUE_COOLDOWN = 180;
 	constexpr double PLAGUE_WAVE_BASE_PROB      = 0.015;
 	constexpr int    PLAGUE_WAVE_MIN_TURN       = 40;
+	// Z22: 史诗事件阈值与共享记忆的网络拉近强度。
+	constexpr int    EPIC_WAR_DEATH_THRESHOLD   = 500;
+	constexpr int    EPIC_DISASTER_DEATH_THRESHOLD = 10;
+	constexpr double MEMORY_NETWORK_BONUS       = 2.0;
 	constexpr double INTERNATIONAL_EVENT_BASE = 0.005;
 
 	constexpr double ROAD_MAINTENANCE      = 0.1;

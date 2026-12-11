@@ -104,6 +104,15 @@ void retire_kingdom_persons(GameContext& ctx, Kingdom& k, int turn, const std::s
 // 追加一条个人传记；person_id 无效时静默忽略。
 void append_life_event(GameContext& ctx, int person_id, const std::string& text);
 
+// Z22: 把史诗事件 ID 记入人物记忆，供叙事引用与网络共振使用。
+void remember_event(GameContext& ctx, int person_id, int event_id);
+void remember_event_for_settlement(GameContext& ctx, int settlement_id, int event_id);
+void remember_event_for_kingdom(GameContext& ctx, int kingdom_id, int event_id);
+
+// 从人物记忆中取出最近一件有名字的史诗事件，按 context 选择模板。
+std::string memory_narrative(const GameContext& ctx, const Person& person,
+                             const std::string& context);
+
 // 统一死亡入口：标记死亡、记录死因，并结算子嗣的忠诚与仇恨继承。
 void mark_person_dead(GameContext& ctx, int person_id, int turn, const std::string& reason);
 

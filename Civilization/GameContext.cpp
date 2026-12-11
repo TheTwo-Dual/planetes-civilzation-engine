@@ -67,6 +67,31 @@ const Artifact* GameContext::find_artifact(int id) const {
     return nullptr;
 }
 
+int GameContext::register_global_event(EventRecord& event) {
+    if (event.id >= 0 && find_event(event.id) == nullptr) return event.id;
+    int candidate = next_global_event_id;
+    while (find_event(candidate) != nullptr) ++candidate;
+    event.id = candidate;
+    next_global_event_id = candidate + 1;
+    return event.id;
+}
+
+EventRecord* GameContext::find_event(int id) {
+    if (id < 0) return nullptr;
+    for (EventRecord& event : globalEventLog) {
+        if (event.id == id) return &event;
+    }
+    return nullptr;
+}
+
+const EventRecord* GameContext::find_event(int id) const {
+    if (id < 0) return nullptr;
+    for (const EventRecord& event : globalEventLog) {
+        if (event.id == id) return &event;
+    }
+    return nullptr;
+}
+
 void GameContext::init_maps(int width, int height) {
     ownerMap.assign(height, std::vector<int>(width, -1));
     controlMap.assign(height, std::vector<double>(width, 0.0));

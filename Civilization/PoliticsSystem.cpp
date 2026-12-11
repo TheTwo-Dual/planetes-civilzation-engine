@@ -31,6 +31,7 @@
 #include "PersonDecisionSystem.h"
 #include "NetworkSystem.h"
 #include "NarrativeSystem.h"
+#include "NameGenerator.h"
 #include "ArtifactSystem.h"
 #include "GlobalState.h"
 #include "TechData.h"
@@ -934,7 +935,7 @@ void handle_rebellion(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdo
     Settlement& rebel_sett = k.territory.settlements[idx];
     Position rebel_pos = rebel_sett.pos;
     int rebel_pop = rebel_sett.population;
-    const std::string rebel_settlement_name = rebel_sett.name;
+    std::string rebel_settlement_name = rebel_sett.name;
     int old_kingdom_id = k.id;
 
     if (static_cast<int>(kingdoms.size()) >= MAX_KINGDOM_COUNT) {
@@ -951,6 +952,12 @@ void handle_rebellion(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdo
         return;
     }
     PersonSystem::purge_rebel_family(ctx, mother, rebel_person_id, turn);
+    if (!rebel_kingdom.territory.settlements.empty()) {
+        Settlement& rebel_city = rebel_kingdom.territory.settlements.front();
+        rebel_city.name = generate_npc_settlement_name(
+            ctx, rebel_kingdom, world, rebel_city.pos.x, rebel_city.pos.y, false);
+        rebel_settlement_name = rebel_city.name;
+    }
     const Person* rebel_person = ctx.find_person(rebel_person_id);
     std::string narrative;
     if (rebel_person != nullptr) {
@@ -1001,6 +1008,11 @@ void handle_rebellion(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdo
          {"ally_count", std::to_string(std::max(1, rebel_pop / 10))}});
     if (class_narrative.empty() || class_narrative == "An event happened.") {
         class_narrative = narrative;
+    }
+    if (rebel_person != nullptr) {
+        const std::string memory_clause =
+            PersonSystem::memory_narrative(ctx, *rebel_person, "rebellion");
+        if (!memory_clause.empty()) class_narrative += " " + memory_clause;
     }
     EventRecord event(turn, format_time(turn),
                       EventType::POLITICAL, mother.id, class_narrative, false,
@@ -1452,8 +1464,14 @@ void check_extinction(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdo
     extinction_text += "（" + k.death_reason + "）";
     EventRecord event(turn, format_time(turn), EventType::EXTINCTION,
                       k.id, extinction_text, false);
+    event.name = NameGenerator::generate_epic_event_name(
+        extinction_ruler, extinction_settlement, "extinction");
+    event.description = "【" + event.name + "】" + event.description;
+    ctx.register_global_event(event);
+    PersonSystem::remember_event_for_kingdom(ctx, k.id, event.id);
+    PersonSystem::append_life_event(ctx, k.ruler.person_id, event.description);
     ctx.globalEventLog.push_back(event);
-    std::cout << "[" << turn << "] " << extinction_text << std::endl;
+    std::cout << "[" << turn << "] " << event.description << std::endl;
     for (int idx : k.territory.tiles) {
         int x = idx % WORLD_WIDTH;
         int y = idx / WORLD_WIDTH;
