@@ -157,6 +157,7 @@ struct Kingdom {
     int death_turn = -1;
     std::string death_reason;
     int last_auto_settlement_turn = -999;
+    int last_failed_coup_turn = -999;
 
     WarDomainState war;
     int active_cmd_index = 0;

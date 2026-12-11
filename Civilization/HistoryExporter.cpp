@@ -9,6 +9,7 @@
 #include <iomanip>
 #include <iostream>
 #include <limits>
+#include <map>
 #include <set>
 #include <sstream>
 #include <string>
@@ -18,6 +19,7 @@
 
 #include "GameContext.h"
 #include "Kingdom.h"
+#include "NarrativeSystem.h"
 #include "NetworkSystem.h"
 #include "PersonDecisionSystem.h"
 #include "Types.h"
@@ -119,6 +121,10 @@ std::string classify_event(const EventRecord& ev) {
         }
     }
     if (ev.type == EventType::POLITICAL) {
+        if (desc.find("发生阶级冲突") != std::string::npos ||
+            desc.find("煽动叛乱") != std::string::npos) {
+            return "rebellion";
+        }
         if (desc.find("驾崩") != std::string::npos ||
             desc.find(" 崩。") != std::string::npos ||
             desc.find("崩，") != std::string::npos) {
@@ -164,6 +170,124 @@ bool is_abnormal_king_death(const GameContext& ctx, const EventRecord& ev) {
         }
     }
     return false;
+}
+
+std::string trim_text(const std::string& text) {
+    const size_t first = text.find_first_not_of(" \t\r\n\xA0");
+    if (first == std::string::npos) return "";
+    const size_t last = text.find_last_not_of(" \t\r\n\xA0");
+    return text.substr(first, last - first + 1);
+}
+
+bool is_resonance_event(const EventRecord& ev) {
+    return ev.description.find("串联起事") != std::string::npos ||
+           ev.description.find("关系网") != std::string::npos;
+}
+
+std::string extract_resonance_cause(const EventRecord& ev) {
+    const std::string& desc = ev.description;
+    const size_t begin = desc.find("因 ");
+    if (begin == std::string::npos) return "";
+    const size_t end = desc.find(" 串联起事", begin);
+    if (end == std::string::npos || end <= begin + 2) return "";
+    return trim_text(desc.substr(begin + 2, end - begin - 2));
+}
+
+std::string cause_from_person(const HistoryExporter::PersonHistoryState* person) {
+    if (person == nullptr) return "长期积压的怨愤";
+    if (person->wealth_satisfaction <= person->power_satisfaction &&
+        person->wealth_satisfaction <= person->security_satisfaction) {
+        return "财富分配失衡";
+    }
+    if (person->power_satisfaction <= person->security_satisfaction) {
+        return "权力被剥夺";
+    }
+    return "战乱与恐惧";
+}
+
+std::string event_cause_text(const GameContext& ctx, const EventRecord& ev,
+                             int before_turn, int leader_id) {
+    const std::string extracted = extract_resonance_cause(ev);
+    if (!extracted.empty()) return extracted;
+    const auto* person = person_state_at(before_turn, leader_id);
+    if (person == nullptr) person = person_state_at(ev.turn, leader_id);
+    (void)ctx;
+    return cause_from_person(person);
+}
+
+std::vector<int> event_participant_ids(const GameContext& ctx, const EventRecord& ev) {
+    std::vector<int> ids;
+    if (ev.description.empty()) return ids;
+    for (const Person& person : ctx.persons) {
+        for (const std::string& life : person.life_events) {
+            if (life.find(ev.description) != std::string::npos) {
+                ids.push_back(person.id);
+                break;
+            }
+        }
+    }
+    std::sort(ids.begin(), ids.end());
+    ids.erase(std::unique(ids.begin(), ids.end()), ids.end());
+    return ids;
+}
+
+int event_allies_count(const GameContext& ctx, const EventRecord& ev, int leader_id) {
+    std::vector<int> ids = event_participant_ids(ctx, ev);
+    if (!ids.empty()) return static_cast<int>(ids.size());
+    return leader_id >= 0 ? 1 : 1;
+}
+
+const Kingdom* find_new_kingdom_for_event(const GameContext& ctx,
+                                          const std::vector<Kingdom>& kingdoms,
+                                          const EventRecord& ev,
+                                          const std::vector<int>& ids) {
+    const Kingdom* matched = nullptr;
+    for (const Kingdom& k : kingdoms) {
+        if (k.establish_turn != ev.turn || k.id == ev.primary_kingdom_id) continue;
+        if (std::find(ids.begin(), ids.end(), k.ruler.person_id) != ids.end()) {
+            matched = &k;
+            break;
+        }
+    }
+    if (matched != nullptr) return matched;
+
+    for (const EventRecord& foundation : ctx.globalEventLog) {
+        if (foundation.turn != ev.turn ||
+            foundation.type != EventType::FOUNDATION ||
+            foundation.primary_kingdom_id == ev.primary_kingdom_id) {
+            continue;
+        }
+        const Kingdom* k = find_kingdom(kingdoms, foundation.primary_kingdom_id);
+        if (k == nullptr) continue;
+        for (int id : ids) {
+            if (k->ruler.name == person_label(ctx, id)) return k;
+        }
+    }
+
+    for (const Kingdom& k : kingdoms) {
+        if (k.establish_turn == ev.turn && k.id != ev.primary_kingdom_id) {
+            return &k;
+        }
+    }
+    return nullptr;
+}
+
+std::vector<std::string> new_kingdom_names_for_event(const GameContext& ctx,
+                                                     const std::vector<Kingdom>& kingdoms,
+                                                     const EventRecord& ev) {
+    std::vector<std::string> names;
+    for (const EventRecord& foundation : ctx.globalEventLog) {
+        if (foundation.turn != ev.turn ||
+            foundation.type != EventType::FOUNDATION ||
+            foundation.primary_kingdom_id == ev.primary_kingdom_id) {
+            continue;
+        }
+        const Kingdom* k = find_kingdom(kingdoms, foundation.primary_kingdom_id);
+        if (k != nullptr) {
+            names.push_back(k->name + "（ID " + std::to_string(k->id) + "）");
+        }
+    }
+    return names;
 }
 
 std::vector<int> key_person_ids(const GameContext& ctx, const EventRecord& ev,
@@ -248,7 +372,7 @@ void write_anchor(std::ostream& out, const GameContext& ctx,
     else if (kind == "extinction") title = name + "的覆灭";
     else if (kind == "king_death") title = name + "的统治者死亡与继位";
     else if (kind == "revolution") title = name + "的政权被推翻";
-    else if (kind == "rebellion") title = name + "的分离与叛乱";
+    else if (kind == "rebellion") title = name + "的叛乱与政变";
     else if (kind == "black_death") title = name + "的黑死病爆发";
     else if (kind == "plague") title = name + "的瘟疫爆发";
     else if (kind == "golden_age") title = name + "的黄金时代";
@@ -275,86 +399,81 @@ void write_anchor(std::ostream& out, const GameContext& ctx,
 
     const std::vector<int> ids = key_person_ids(ctx, ev, kind);
     if (kind == "rebellion") {
-        bool wrote_person = false;
-        for (size_t i = 0; i < ids.size() && i < 2; ++i) {
-            const auto* p = person_state_at(before_turn, ids[i]);
-            if (p == nullptr) p = person_state_at(ev.turn, ids[i]);
-            if (p == nullptr) continue;
-            wrote_person = true;
-            out << "底层相变：" << p->name << "（ID " << p->person_id << "）"
-                << "财富偏好 " << fixed2(p->wealth_preference)
-                << "，财富满足度 " << fixed1(p->wealth_satisfaction)
-                << "；P=" << fixed1(p->pressure)
-                << "，I=" << fixed1(p->inertia)
-                << "，P/I=" << ratio_text(p->pressure, p->inertia)
-                << "；与统治者网络距离 " << distance_text(p->distance_to_ruler)
-                << "，同国最大网络距离 " << distance_text(p->max_same_kingdom_distance)
-                << "。";
-            if (p->pressure > p->inertia) {
-                out << " P 已越过 I，个人叛乱判据成立。\n";
-            } else {
-                out << " P 未越过 I；事件由网络连通与群体压力传导触发。\n";
-            }
+        const int leader_id = ids.empty() ? -1 : ids.front();
+        const auto* p = person_state_at(before_turn, leader_id);
+        if (p == nullptr) p = person_state_at(ev.turn, leader_id);
+        const bool is_actual_coup =
+            ev.description.find("阶级冲突") == std::string::npos &&
+            ev.description.find("煽动叛乱") == std::string::npos &&
+            ev.description.find("镇压") == std::string::npos &&
+            ev.description.find("被平息") == std::string::npos;
+        const Kingdom* new_kingdom = is_actual_coup
+            ? find_new_kingdom_for_event(ctx, kingdoms, ev, ids) : nullptr;
+        const bool success = new_kingdom != nullptr;
+        const int allies_count = event_allies_count(ctx, ev, leader_id);
+        const std::string cause = event_cause_text(ctx, ev, before_turn, leader_id);
+
+        std::string leader_name = p != nullptr ? p->name : "";
+        if (leader_name.empty()) {
+            if (ev.description.find("贵族") != std::string::npos) leader_name = "贵族集团";
+            else if (ev.description.find("商人") != std::string::npos) leader_name = "商人集团";
+            else if (ev.description.find("教士") != std::string::npos) leader_name = "教士集团";
+            else if (ev.description.find("间谍") != std::string::npos) leader_name = "间谍网络";
+            else leader_name = "匿名党羽";
         }
-        if (!wrote_person) {
-            if (before != nullptr) {
-                out << "底层相变：事件前该国平均 P=" << fixed1(before->average_pressure)
-                    << "，平均生存满足度 "
-                    << fixed2(before->average_survival_satisfaction / 100.0)
-                    << "；事件记录显示需求缺口与网络结构同时越过阈值。\n";
-            } else {
-                out << "底层相变：事件记录显示需求缺口与网络结构同时越过阈值；无可用个人快照。\n";
-            }
+        const std::string new_name = success ? new_kingdom->name : "未建立";
+        const std::string pressure_text = p != nullptr
+            ? fixed1(p->pressure)
+            : (before != nullptr ? fixed1(before->average_pressure) : "n/a");
+
+        std::map<std::string, std::string> args = {
+            {"person", leader_name},
+            {"allies_count", std::to_string(allies_count)},
+            {"kingdom", name},
+            {"cause", cause},
+            {"new_kingdom", new_name},
+            {"P", pressure_text}
+        };
+        out << NarrativeTranslator::get_narrative(
+            success ? "chronicle.coup_success" : "chronicle.coup_fail", args) << "\n";
+
+        if (p != nullptr) {
+            std::map<std::string, std::string> metrics = {
+                {"person", p->name},
+                {"person_id", std::to_string(p->person_id)},
+                {"wealth_pref", fixed2(p->wealth_preference)},
+                {"wealth_sat", fixed1(p->wealth_satisfaction)},
+                {"P", fixed1(p->pressure)},
+                {"I", fixed1(p->inertia)},
+                {"ratio", ratio_text(p->pressure, p->inertia)},
+                {"distance", distance_text(p->distance_to_ruler)},
+                {"max_distance", distance_text(p->max_same_kingdom_distance)}
+            };
+            out << NarrativeTranslator::get_narrative("chronicle.rebellion_metrics", metrics) << "\n";
+        } else if (before != nullptr) {
+            out << "底层读数：事件前该国平均 P=" << fixed1(before->average_pressure)
+                << "，平均生存满足度 "
+                << fixed2(before->average_survival_satisfaction / 100.0) << "。\n";
         }
-        const Kingdom* new_kingdom = nullptr;
-        for (const Kingdom& k : kingdoms) {
-            if (k.establish_turn != ev.turn || k.id == ev.primary_kingdom_id) continue;
-            if (std::find(ids.begin(), ids.end(), k.ruler.person_id) != ids.end()) {
-                new_kingdom = &k;
-                break;
+
+        std::map<std::string, std::string> verdict = {
+            {"gt_i", (p != nullptr && p->pressure > p->inertia) ? "已越过" : "尚未越过"},
+            {"allies_count", std::to_string(allies_count)},
+            {"cause", cause},
+            {"outcome", success ? "成功建立新政权" : "被王室镇压"}
+        };
+        out << NarrativeTranslator::get_narrative("chronicle.rebellion_verdict", verdict) << "\n";
+
+        const std::vector<std::string> new_names =
+            success ? new_kingdom_names_for_event(ctx, kingdoms, ev)
+                    : std::vector<std::string>();
+        if (!new_names.empty()) {
+            out << (new_names.size() == 1 ? "新政权：" : "同回合新生政权：");
+            for (size_t i = 0; i < new_names.size(); ++i) {
+                if (i > 0) out << "；";
+                out << new_names[i];
             }
-        }
-        if (new_kingdom == nullptr) {
-            for (const EventRecord& foundation : ctx.globalEventLog) {
-                if (foundation.turn != ev.turn ||
-                    foundation.type != EventType::FOUNDATION ||
-                    foundation.primary_kingdom_id == ev.primary_kingdom_id) {
-                    continue;
-                }
-                const Kingdom* k = find_kingdom(kingdoms, foundation.primary_kingdom_id);
-                if (k == nullptr) continue;
-                for (int id : ids) {
-                    if (k->ruler.name == person_label(ctx, id)) {
-                        new_kingdom = k;
-                        break;
-                    }
-                }
-                if (new_kingdom != nullptr) break;
-            }
-        }
-        if (new_kingdom != nullptr) {
-            out << "新政权：" << new_kingdom->name << "（ID " << new_kingdom->id << "）。\n";
-        } else {
-            std::vector<std::string> names;
-            for (const EventRecord& foundation : ctx.globalEventLog) {
-                if (foundation.turn != ev.turn ||
-                    foundation.type != EventType::FOUNDATION ||
-                    foundation.primary_kingdom_id == ev.primary_kingdom_id) {
-                    continue;
-                }
-                const Kingdom* k = find_kingdom(kingdoms, foundation.primary_kingdom_id);
-                if (k != nullptr) {
-                    names.push_back(k->name + "（ID " + std::to_string(k->id) + "）");
-                }
-            }
-            if (!names.empty()) {
-                out << "同回合新生政权：";
-                for (size_t i = 0; i < names.size(); ++i) {
-                    if (i > 0) out << "；";
-                    out << names[i];
-                }
-                out << "。\n";
-            }
+            out << "。\n";
         }
     } else if (kind == "king_death" || kind == "revolution") {
         bool wrote_person = false;
@@ -394,15 +513,32 @@ void write_anchor(std::ostream& out, const GameContext& ctx,
         }
     } else if (kind == "black_death" || kind == "plague") {
         if (before != nullptr && after != nullptr) {
-            out << "底层相变：人口 " << before->population << " -> " << after->population
-                << "（" << percent_change(before->population, after->population) << "）"
-                << "；卫生度 " << fixed1(before->sanitation) << " -> "
-                << fixed1(after->sanitation)
-                << "；平均生存满足度 "
-                << fixed2(before->average_survival_satisfaction / 100.0) << " -> "
-                << fixed2(after->average_survival_satisfaction / 100.0)
-                << "；平均 P " << fixed1(before->average_pressure) << " -> "
-                << fixed1(after->average_pressure) << "。\n";
+            const int loss = std::max(0, before->population - after->population);
+            const double loss_ratio = before->population > 0
+                ? static_cast<double>(loss) / before->population : 0.0;
+            const bool resisted = loss_ratio <= 0.10;
+            const double survived_ratio = before->population > 0
+                ? static_cast<double>(after->population) / before->population : 0.0;
+            std::map<std::string, std::string> args = {
+                {"kingdom", name},
+                {"sat_survival", fixed2(before->average_survival_satisfaction / 100.0)},
+                {"population_loss", std::to_string(loss)},
+                {"survived_ratio", fixed2(survived_ratio)}
+            };
+            out << NarrativeTranslator::get_narrative(
+                resisted ? "chronicle.plague_resisted" : "chronicle.plague_chaos", args) << "\n";
+            std::map<std::string, std::string> metrics = {
+                {"pop_before", std::to_string(before->population)},
+                {"pop_after", std::to_string(after->population)},
+                {"loss_pct", percent_change(before->population, after->population)},
+                {"san_before", fixed1(before->sanitation)},
+                {"san_after", fixed1(after->sanitation)},
+                {"sat_before", fixed2(before->average_survival_satisfaction / 100.0)},
+                {"sat_after", fixed2(after->average_survival_satisfaction / 100.0)},
+                {"p_before", fixed1(before->average_pressure)},
+                {"p_after", fixed1(after->average_pressure)}
+            };
+            out << NarrativeTranslator::get_narrative("chronicle.plague_metrics", metrics) << "\n";
         } else {
             out << "底层相变：事件已写入日志，但缺少相邻回合的完整人口/卫生快照。\n";
         }
@@ -423,6 +559,95 @@ void write_anchor(std::ostream& out, const GameContext& ctx,
             << "，稳定度 " << fixed1(after->stability)
             << "，平均 P " << fixed1(after->average_pressure) << "。\n";
     }
+}
+
+double snapshot_total_gold(const HistoryExporter::TurnHistorySnapshot& snapshot) {
+    double total = 0.0;
+    for (const auto& kingdom : snapshot.kingdoms) total += kingdom.gold;
+    return total;
+}
+
+double snapshot_total_pressure(const HistoryExporter::TurnHistorySnapshot& snapshot) {
+    double total = 0.0;
+    for (const auto& person : snapshot.persons) total += person.pressure;
+    return total;
+}
+
+int count_extinctions_in_window(const GameContext& ctx, int start, int end) {
+    int count = 0;
+    for (const EventRecord& ev : ctx.globalEventLog) {
+        if (ev.turn < start || ev.turn > end) continue;
+        if (classify_event(ev) == "extinction") ++count;
+    }
+    return count;
+}
+
+void write_final_summary(std::ostream& out, const GameContext& ctx,
+                         const std::vector<Kingdom>& kingdoms) {
+    if (g_snapshots.empty()) return;
+
+    const auto& first = g_snapshots.front();
+    const auto& last = g_snapshots.back();
+    const double first_gold = snapshot_total_gold(first);
+    const double last_gold = snapshot_total_gold(last);
+    const double first_pressure = snapshot_total_pressure(first);
+    const double last_pressure = snapshot_total_pressure(last);
+    const std::string wealth_growth = std::abs(first_gold) < 1e-9
+        ? "n/a" : fixed1((last_gold - first_gold) / first_gold * 100.0);
+    const std::string p_growth = std::abs(first_pressure) < 1e-9
+        ? "n/a" : fixed1((last_pressure - first_pressure) / first_pressure * 100.0);
+
+    int resonance_count = 0;
+    int success_count = 0;
+    for (const EventRecord& ev : ctx.globalEventLog) {
+        if (!is_resonance_event(ev)) continue;
+        ++resonance_count;
+        const std::string kind = classify_event(ev);
+        if (kind != "rebellion") continue;
+        const std::vector<int> ids = key_person_ids(ctx, ev, kind);
+        if (find_new_kingdom_for_event(ctx, kingdoms, ev, ids) != nullptr) ++success_count;
+    }
+
+    int peak_start = 0;
+    int peak_end = 0;
+    double peak_pressure = -1.0;
+    int peak_extinctions = 0;
+    const int final_turn = last.turn;
+    for (int window_start = 0; window_start <= final_turn; ++window_start) {
+        const int window_end = std::min(final_turn, window_start + 9);
+        int samples = 0;
+        double pressure_sum = 0.0;
+        for (const auto& snapshot : g_snapshots) {
+            if (snapshot.turn < window_start || snapshot.turn > window_end) continue;
+            pressure_sum += snapshot_total_pressure(snapshot);
+            samples += static_cast<int>(snapshot.persons.size());
+        }
+        if (samples == 0) continue;
+        const double average = pressure_sum / samples;
+        if (average > peak_pressure) {
+            peak_pressure = average;
+            peak_start = window_start;
+            peak_end = window_end;
+            peak_extinctions = count_extinctions_in_window(ctx, window_start, window_end);
+        }
+    }
+
+    std::map<std::string, std::string> args = {
+        {"total_turns", std::to_string(final_turn + 1)},
+        {"wealth_growth", wealth_growth},
+        {"p_growth", p_growth},
+        {"resonance_count", std::to_string(resonance_count)},
+        {"success_count", std::to_string(success_count)},
+        {"peak_start", std::to_string(peak_start)},
+        {"peak_end", std::to_string(peak_end)},
+        {"peak_P", fixed1(peak_pressure)},
+        {"peak_extinctions", std::to_string(peak_extinctions)}
+    };
+    out << "\n========================================\n";
+    out << NarrativeTranslator::get_narrative("chronicle.final_header") << "\n";
+    out << "========================================\n";
+    out << NarrativeTranslator::get_narrative("chronicle.final_summary", args) << "\n";
+    out << NarrativeTranslator::get_narrative("chronicle.final_peak_decade", args) << "\n";
 }
 
 void write_key_person_summary(std::ostream& out, const GameContext& ctx,
@@ -534,14 +759,17 @@ void capture_turn(const GameContext& ctx, const std::vector<Kingdom>& kingdoms, 
         state.stability = k.politics.stability;
         state.gold = k.economy.gold;
         state.ruler_person_id = k.ruler.person_id;
+        state.ruler_name = k.ruler.name;
 
         double pressure_sum = 0.0;
+        double inertia_sum = 0.0;
         double survival_sum = 0.0;
         double wealth_sum = 0.0;
         int count = 0;
         for (const Person& person : ctx.persons) {
             if (!person.is_alive || person.kingdom_id != k.id) continue;
             pressure_sum += person.pressure;
+            inertia_sum += person.inertia;
             survival_sum += PersonDecision::need_value(
                 person.satisfaction, NeedType::SECURITY, 50.0);
             wealth_sum += PersonDecision::need_value(
@@ -550,6 +778,7 @@ void capture_turn(const GameContext& ctx, const std::vector<Kingdom>& kingdoms, 
         }
         if (count > 0) {
             state.average_pressure = pressure_sum / count;
+            state.average_inertia = inertia_sum / count;
             state.average_survival_satisfaction = survival_sum / count;
             state.average_wealth_satisfaction = wealth_sum / count;
         }
@@ -655,16 +884,22 @@ void write_world_history_file(const GameContext& ctx, const std::vector<Kingdom>
         int kingdom_samples = 0;
         double survival_sum = 0.0;
         double pressure_sum = 0.0;
+        double inertia_sum = 0.0;
         double wealth_sum = 0.0;
         double sanitation_sum = 0.0;
         int end_population = 0;
+        int start_population = 0;
         int end_alive_kingdoms = 0;
+        int era_extinctions = 0;
+        int era_foundings = 0;
+        int era_rebellions = 0;
 
         for (const TurnHistorySnapshot& snapshot : g_snapshots) {
             if (snapshot.turn < start || snapshot.turn > end) continue;
             for (const PersonHistoryState& person : snapshot.persons) {
                 survival_sum += person.security_satisfaction;
                 pressure_sum += person.pressure;
+                inertia_sum += person.inertia;
                 wealth_sum += person.wealth_satisfaction;
                 ++person_samples;
             }
@@ -675,6 +910,12 @@ void write_world_history_file(const GameContext& ctx, const std::vector<Kingdom>
             }
         }
 
+        const TurnHistorySnapshot* first = snapshot_at(start);
+        if (first != nullptr) {
+            for (const KingdomHistoryState& kingdom : first->kingdoms) {
+                if (kingdom.alive) start_population += kingdom.population;
+            }
+        }
         const TurnHistorySnapshot* last = snapshot_at(end);
         if (last != nullptr) {
             for (const KingdomHistoryState& kingdom : last->kingdoms) {
@@ -683,8 +924,54 @@ void write_world_history_file(const GameContext& ctx, const std::vector<Kingdom>
                 end_population += kingdom.population;
             }
         }
+        for (const Anchor& anchor : anchors) {
+            if (anchor.event->turn < start || anchor.event->turn > end) continue;
+            if (anchor.kind == "extinction") ++era_extinctions;
+            if (anchor.kind == "foundation") ++era_foundings;
+            if (anchor.kind == "rebellion") ++era_rebellions;
+        }
 
-        out << "\n=== 纪元：第 " << start << " - " << end << " 回合 ===\n";
+        const double avg_pressure = person_samples > 0 ? pressure_sum / person_samples : 0.0;
+        const double avg_inertia = person_samples > 0 ? inertia_sum / person_samples : 0.0;
+        const double avg_survival = person_samples > 0
+            ? survival_sum / person_samples / 100.0 : 0.0;
+        const bool era_decline = (start_population > 0 && end_population < start_population) ||
+                                 era_extinctions > era_foundings ||
+                                 era_rebellions > era_foundings + 2 ||
+                                 avg_survival < 0.40 ||
+                                 avg_pressure > 60.0;
+        std::string leader = "无人";
+        if (last != nullptr) {
+            const KingdomHistoryState* top = nullptr;
+            for (const KingdomHistoryState& kingdom : last->kingdoms) {
+                if (!kingdom.alive) continue;
+                if (top == nullptr || kingdom.population > top->population) top = &kingdom;
+            }
+            if (top != nullptr) {
+                leader = top->ruler_name.empty() ? top->name : top->ruler_name;
+            }
+        }
+        std::string extra_key = "chronicle.epoch_extra_quiet";
+        if (era_extinctions > era_foundings ||
+            (start_population > 0 && end_population < start_population)) {
+            extra_key = "chronicle.epoch_extra_collapse";
+        } else if (era_decline || avg_pressure > 50.0) {
+            extra_key = "chronicle.epoch_extra_pressure";
+        } else if (start_population > 0 && end_population > start_population * 1.15) {
+            extra_key = "chronicle.epoch_extra_growth";
+        }
+        const std::string extra_desc = NarrativeTranslator::get_narrative(extra_key);
+        std::map<std::string, std::string> epoch_args = {
+            {"start", std::to_string(start)},
+            {"end", std::to_string(end)},
+            {"leader", leader},
+            {"avg_P", fixed1(avg_pressure)},
+            {"avg_I", fixed1(avg_inertia)},
+            {"extra_desc", extra_desc}
+        };
+        out << "\n" << NarrativeTranslator::get_narrative(
+            era_decline ? "chronicle.epoch_fall" : "chronicle.epoch_rise", epoch_args) << "\n";
+        out << NarrativeTranslator::get_narrative("chronicle.epoch_desc", epoch_args) << "\n";
         out << "【系统状态分析】\n";
         if (person_samples > 0) {
             out << "人物样本 " << person_samples
@@ -738,10 +1025,11 @@ void write_world_history_file(const GameContext& ctx, const std::vector<Kingdom>
             wrote_anchor = true;
         }
         if (!wrote_anchor) {
-            out << "本纪元未记录到结构性转折点。\n";
+            out << NarrativeTranslator::get_narrative("chronicle.no_anchors") << "\n";
         }
     }
 
+    write_final_summary(out, ctx, kingdoms);
     write_key_person_summary(out, ctx, kingdoms);
     out << "\n========================================\n";
     out << "快照结束。\n";

@@ -43,3 +43,26 @@ war.victory_life=率军攻占 {settlement}，军功与财富大增。
 war.defeat_life=在 {kingdom} 战败割地中声望暴跌。
 war.defeat_opportunity=看到国家战败割地，觉得有机可乘，野心滋长。
 war.surrender={loser} 向 {winner} 投降！割让 {tiles} 格领土，赔款 {gold} 金币。
+
+# Z13 动态史官引擎：纪元、政变、瘟疫与总评
+chronicle.epoch_rise=== 纪元 {start}-{end}：黄金时代 ===
+chronicle.epoch_fall=== 纪元 {start}-{end}：王权陨落 ===
+chronicle.epoch_desc=此时帝国由 {leader} 统治。全国平均社会压力P={avg_P}，惯性I={avg_I}。{extra_desc}
+chronicle.epoch_extra_growth=人口与国库仍在扩张，网络距离暂时被贸易和道路压平；但压力正沿关系网向边缘积累。
+chronicle.epoch_extra_pressure=社会平均压力长期高于惯性，危险关系网正在跨过共振半径；中央对边缘的汲取依赖越来越脆弱的个人纽带。
+chronicle.epoch_extra_collapse=政权更替频率超过新建速度，网络断裂与财政枯竭同时出现；帝国的边缘正在从权力中心脱钩。
+chronicle.epoch_extra_quiet=没有出现结构性转折；微观压力仍在沉默中积累。
+
+chronicle.coup_success=【顺应天命】{person} 与 {allies_count} 位核心将领串联，因无法忍受 {kingdom} 的 {cause}，成功推翻旧主，建立了 {new_kingdom}。
+chronicle.coup_fail=【犯上作乱】叛贼 {person} 因野心极度膨胀（P={P}），纠集 {allies_count} 名党羽发动叛乱，最终被忠于王室的军队无情镇压。
+chronicle.rebellion_metrics=底层读数：{person}（ID {person_id}）财富偏好 {wealth_pref}，财富满足度 {wealth_sat}；P={P}，I={I}，P/I={ratio}；与统治者网络距离 {distance}，同国最大网络距离 {max_distance}。
+chronicle.rebellion_verdict=判据：P {gt_i} I；网络规模 {allies_count} 人，起因被归类为 {cause}；事件结果：{outcome}。
+
+chronicle.plague_chaos=【天灾人祸】由于国内长期财富分配不均（平均生存满足度跌至 {sat_survival}），卫生系统的崩溃引发了史无前例的瘟疫，{kingdom} 人口锐减。
+chronicle.plague_resisted=【众志成城】虽然卫生度跌破阈值，但 {kingdom} 凭借雄厚的医疗建筑，成功将瘟疫的死亡人数控制在了 {population_loss} 人以内。
+chronicle.plague_metrics=底层读数：人口 {pop_before} -> {pop_after}（{loss_pct}），卫生度 {san_before} -> {san_after}，平均生存满足度 {sat_before} -> {sat_after}，平均 P {p_before} -> {p_after}。
+
+chronicle.final_header=【社会物理学总评】
+chronicle.final_summary=在这 {total_turns} 年中，社会总财富虽然增长了 {wealth_growth}%，但社会总压力（P）却增长了 {p_growth}%。最终，庞大的帝国不是因为外敌而亡，而是因为底层的网络距离（Distance）断裂，导致权力中心无法汲取边缘的资源。历史上共发生了 {resonance_count} 次微观网络串联，其中 {success_count} 次成功改变了政体。
+chronicle.final_peak_decade=平均 P 最高的十年是第 {peak_start}-{peak_end} 回合，平均 P={peak_P}；该窗口内记录到 {peak_extinctions} 个政权灭亡。
+chronicle.no_anchors=本纪元未记录到结构性转折点。

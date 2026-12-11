@@ -430,6 +430,23 @@ void update_person_satisfaction(GameContext& ctx, Kingdom& k) {
     update_personality_dynamics(ctx, k);
 }
 
+void log_failed_coup(GameContext& ctx, Kingdom& k, int person_id, int turn,
+                     const std::string& reason) {
+    if (turn - k.last_failed_coup_turn < 50) return;
+    k.last_failed_coup_turn = turn;
+    const Person* person = ctx.find_person(person_id);
+    const std::string name = person != nullptr ? person->name : "无名者";
+    std::ostringstream oss;
+    oss << k.name << " 的 " << name << " 起兵叛乱，因" << reason
+        << "，被忠于王室的军队镇压。";
+    if (person != nullptr) {
+        PersonSystem::append_life_event(ctx, person_id, oss.str());
+    }
+    EventRecord event(turn, format_time(turn), EventType::POLITICAL, k.id, oss.str(), false);
+    ctx.globalEventLog.push_back(event);
+    std::cout << "[" << turn << "] " << oss.str() << std::endl;
+}
+
 void handle_rebellion(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdoms, const WorldData& world, int turn) {
     if (k.territory.settlements.empty()) return;
 
@@ -451,7 +468,10 @@ void handle_rebellion(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdo
             non_capital_indices.push_back(static_cast<int>(i));
         }
     }
-    if (non_capital_indices.empty()) return;
+    if (non_capital_indices.empty()) {
+        log_failed_coup(ctx, k, rebel_person_id, turn, "没有可割据的非首都聚落");
+        return;
+    }
 
     std::uniform_int_distribution<size_t> dist(0, non_capital_indices.size() - 1);
     int idx = non_capital_indices[dist(ctx.global_rng)];
@@ -460,13 +480,17 @@ void handle_rebellion(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdo
     int rebel_pop = rebel_sett.population;
     int old_kingdom_id = k.id;
 
-    if (static_cast<int>(kingdoms.size()) >= MAX_KINGDOM_COUNT) return;
+    if (static_cast<int>(kingdoms.size()) >= MAX_KINGDOM_COUNT) {
+        log_failed_coup(ctx, k, rebel_person_id, turn, "王国数量已达上限");
+        return;
+    }
     int new_id = create_kingdom(ctx, kingdoms, world, rebel_pos.x, rebel_pos.y, turn);
     ctx.resize_matrices(kingdoms.size());
 
     Kingdom& mother = kingdoms[old_kingdom_id];
     Kingdom& rebel_kingdom = kingdoms[new_id];
     if (!PersonSystem::promote_rebel(ctx, mother, rebel_kingdom, rebel_person_id, turn)) {
+        log_failed_coup(ctx, k, rebel_person_id, turn, "核心党羽临阵倒戈");
         return;
     }
     PersonSystem::purge_rebel_family(ctx, mother, rebel_person_id, turn);

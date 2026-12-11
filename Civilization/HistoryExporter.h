@@ -42,9 +42,11 @@ struct KingdomHistoryState {
     double stability = 0.0;
     double gold = 0.0;
     double average_pressure = 0.0;
+    double average_inertia = 0.0;
     double average_survival_satisfaction = 0.0;
     double average_wealth_satisfaction = 0.0;
     int ruler_person_id = -1;
+    std::string ruler_name;
 };
 
 struct TurnHistorySnapshot {

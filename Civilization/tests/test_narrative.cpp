@@ -33,3 +33,19 @@ TEST_CASE(narrative_missing_file_uses_fallback) {
           "An event happened.");
     NarrativeTranslator::load_narrative_file("data/narrative.txt");
 }
+
+TEST_CASE(narrative_chronicle_templates_are_loadable) {
+    NarrativeTranslator::load_narrative_file("data/narrative.txt");
+    const std::string success = NarrativeTranslator::get_narrative(
+        "chronicle.coup_success",
+        {{"person", "A"}, {"allies_count", "2"}, {"kingdom", "B"},
+         {"cause", "C"}, {"new_kingdom", "D"}});
+    CHECK(success.find("【顺应天命】") != std::string::npos);
+    CHECK(success.find("A") != std::string::npos);
+    CHECK(NarrativeTranslator::get_narrative("chronicle.coup_fail").find("【犯上作乱】") !=
+          std::string::npos);
+    CHECK(NarrativeTranslator::get_narrative("chronicle.plague_chaos").find("【天灾人祸】") !=
+          std::string::npos);
+    CHECK(NarrativeTranslator::get_narrative("chronicle.plague_resisted").find("【众志成城】") !=
+          std::string::npos);
+}
