@@ -54,6 +54,31 @@ inline void read_string_vector(SnapshotReader& in, std::vector<std::string>& val
     for (uint32_t i = 0; i < count; ++i) values.push_back(in.read_string());
 }
 
+inline void write_religion_map(
+    SnapshotWriter& out, const std::unordered_map<ReligionType, double>& values) {
+    std::vector<std::pair<int, double>> sorted;
+    sorted.reserve(values.size());
+    for (const auto& entry : values) {
+        sorted.push_back(std::make_pair(static_cast<int>(entry.first), entry.second));
+    }
+    std::sort(sorted.begin(), sorted.end());
+    out.write_u32(static_cast<uint32_t>(sorted.size()));
+    for (const auto& entry : sorted) {
+        out.write_i64(entry.first);
+        out.write_double(entry.second);
+    }
+}
+
+inline void read_religion_map(SnapshotReader& in,
+                              std::unordered_map<ReligionType, double>& values) {
+    values.clear();
+    uint32_t count = in.read_u32();
+    for (uint32_t i = 0; i < count; ++i) {
+        const int key = static_cast<int>(in.read_i64());
+        values[static_cast<ReligionType>(key)] = in.read_double();
+    }
+}
+
 template <typename Enum>
 inline void write_enum_vector(SnapshotWriter& out, const std::vector<Enum>& values) {
     out.write_u32(static_cast<uint32_t>(values.size()));
@@ -336,6 +361,9 @@ inline void write_settlement(SnapshotWriter& out, const Settlement& s) {
     out.write_i64(s.famine_cooldown_until);
     out.write_double(s.local_treasury);
     write_string_vector(out, s.local_issues);
+    for (int i = 0; i < CULTURE_DIM; ++i) out.write_double(s.local_culture[i]);
+    write_religion_map(out, s.local_religions);
+    out.write_i64(s.culture_clash_cooldown_until);
 }
 
 inline Settlement read_settlement(SnapshotReader& in) {
@@ -372,6 +400,9 @@ inline Settlement read_settlement(SnapshotReader& in) {
     s.famine_cooldown_until = static_cast<int>(in.read_i64());
     s.local_treasury = in.read_double();
     read_string_vector(in, s.local_issues);
+    for (int i = 0; i < CULTURE_DIM; ++i) s.local_culture[i] = in.read_double();
+    read_religion_map(in, s.local_religions);
+    s.culture_clash_cooldown_until = static_cast<int>(in.read_i64());
     return s;
 }
 

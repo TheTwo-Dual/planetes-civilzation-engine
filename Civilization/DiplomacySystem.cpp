@@ -26,6 +26,7 @@
 #include "Kingdom.h"
 #include "WorldData.h"
 #include "DiplomacySystem.h"
+#include "CultureWeight.h"
 #include "PersonSystem.h"
 #include "PersonDecisionSystem.h"
 #include "NameGenerator.h"
@@ -931,11 +932,13 @@ void process_international_events(GameContext& ctx, std::vector<Kingdom>& kingdo
                 else if (chosen == "cultural_exchange") {
                     a.tech.level = std::min(MAX_TECH_LEVEL, a.tech.level + 0.05);
                     b.tech.level = std::min(MAX_TECH_LEVEL, b.tech.level + 0.05);
+                    std::array<double, CULTURE_DIM> exchange_culture{};
                     for (int c = 0; c < CULTURE_DIM; ++c) {
-                        double avg = (a.culture.values[c] + b.culture.values[c]) / 2.0;
-                        a.culture.values[c] = a.culture.values[c] * 0.95 + avg * 0.05;
-                        b.culture.values[c] = b.culture.values[c] * 0.95 + avg * 0.05;
+                        exchange_culture[c] =
+                            (a.culture.values[c] + b.culture.values[c]) / 2.0;
                     }
+                    CultureWeightSystem::blend_local_culture(a, exchange_culture, 0.05);
+                    CultureWeightSystem::blend_local_culture(b, exchange_culture, 0.05);
                     std::ostringstream oss;
                     oss << a.name << " 与 " << b.name << " 进行文化交流。";
                     EventRecord event(turn, format_time(turn),
@@ -975,11 +978,13 @@ void process_international_events(GameContext& ctx, std::vector<Kingdom>& kingdo
                 else if (chosen == "religious_revival") {
                     a.politics.stability = std::min(MAX_STABILITY, a.politics.stability + 15.0);
                     b.politics.stability = std::min(MAX_STABILITY, b.politics.stability + 15.0);
+                    std::array<double, CULTURE_DIM> revival_culture{};
                     for (int c = 0; c < CULTURE_DIM; ++c) {
-                        double avg = (a.culture.values[c] + b.culture.values[c]) / 2.0;
-                        a.culture.values[c] = a.culture.values[c] * 0.8 + avg * 0.2;
-                        b.culture.values[c] = b.culture.values[c] * 0.8 + avg * 0.2;
+                        revival_culture[c] =
+                            (a.culture.values[c] + b.culture.values[c]) / 2.0;
                     }
+                    CultureWeightSystem::blend_local_culture(a, revival_culture, 0.2);
+                    CultureWeightSystem::blend_local_culture(b, revival_culture, 0.2);
                     std::ostringstream oss;
                     oss << a.name << " 与 " << b.name << " 地区宗教复兴，民心凝聚。";
                     EventRecord event(turn, format_time(turn),

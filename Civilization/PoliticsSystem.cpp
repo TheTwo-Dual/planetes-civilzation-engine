@@ -27,6 +27,7 @@
 #include "Kingdom.h"
 #include "WorldData.h"
 #include "PoliticsSystem.h"
+#include "CultureWeight.h"
 #include "PersonSystem.h"
 #include "ScriptHooks.h"
 #include "PersonDecisionSystem.h"
@@ -80,6 +81,63 @@ int settlement_index_by_id(const Kingdom& k, int settlement_id) {
         if (k.territory.settlements[i].id == settlement_id) return static_cast<int>(i);
     }
     return -1;
+}
+
+int find_heresy_rebellion_settlement(const Kingdom& kingdom) {
+    const double threshold = culture_weight_separatist_threshold(kingdom);
+    int best_index = -1;
+    double best_score = -1.0;
+    for (size_t i = 0; i < kingdom.territory.settlements.size(); ++i) {
+        const Settlement& settlement = kingdom.territory.settlements[i];
+        if (settlement.is_capital) continue;
+        const double weight = CultureWeightSystem::settlement_weight(settlement);
+        if (weight < threshold) continue;
+        const double heresy = CultureWeightSystem::heresy_rate(
+            settlement, kingdom.politics.religion_type);
+        if (heresy <= 0.5) continue;
+        const double score = weight * heresy;
+        if (score > best_score) {
+            best_score = score;
+            best_index = static_cast<int>(i);
+        }
+    }
+    return best_index;
+}
+
+int choose_heresy_leader(GameContext& ctx, const Kingdom& kingdom,
+                         const Settlement& settlement) {
+    auto score_of = [](const Person& person) {
+        double score = person.pressure;
+        if (!person.is_commoner) score += 20.0;
+        if (person.dangerous_rebel) score += 30.0;
+        score += PersonDecision::preference_value(person, NeedType::POWER) * 5.0;
+        return score;
+    };
+
+    int best_id = -1;
+    double best_score = -1.0;
+    for (const Person& person : ctx.persons) {
+        if (!person.is_alive || person.kingdom_id != kingdom.id ||
+            person.settlement_id != settlement.id) continue;
+        const double score = score_of(person);
+        if (score > best_score) {
+            best_score = score;
+            best_id = person.id;
+        }
+    }
+    if (best_id >= 0) return best_id;
+
+    // 新城市可能还没有分配居民；从全国精英中挑选一个异端领袖。
+    for (const Person& person : ctx.persons) {
+        if (!person.is_alive || person.kingdom_id != kingdom.id ||
+            person.id == kingdom.ruler.person_id) continue;
+        const double score = score_of(person);
+        if (score > best_score) {
+            best_score = score;
+            best_id = person.id;
+        }
+    }
+    return best_id;
 }
 
 int claimant_settlement_id(const Kingdom& k, const Person& p) {
@@ -551,21 +609,52 @@ void update_religion(GameContext& ctx, Kingdom& k, int turn) {
             next = ReligionType::MONOTHEIST;
         }
     }
-    k.politics.religion_type = next;
-    if (next == ReligionType::HUMANIST) {
-        k.politics.has_heresy = false;
+    if (static_cast<int>(next) < static_cast<int>(k.politics.religion_type)) {
+        next = k.politics.religion_type;
+    }
+    bool has_local_religion = false;
+    for (const Settlement& settlement : k.territory.settlements) {
+        if (!settlement.local_religions.empty()) {
+            has_local_religion = true;
+            break;
+        }
+    }
+
+    if (!has_local_religion) {
+        k.politics.religion_type = next;
+        if (next == ReligionType::HUMANIST) {
+            k.politics.has_heresy = false;
+            return;
+        }
+        if (k.politics.religion_type == ReligionType::MONOTHEIST && !k.politics.has_heresy) {
+            std::uniform_real_distribution<double> prob(0.0, 1.0);
+            if (prob(ctx.global_rng) < 0.05) {
+                k.politics.has_heresy = true;
+                k.politics.stability = std::max(MIN_STABILITY, k.politics.stability - 10.0);
+                std::ostringstream oss;
+                oss << k.name << " 内部爆发宗教异端运动，社会陷入动荡！";
+                EventRecord event(turn, format_time(turn), EventType::RELIGIOUS, k.id, oss.str(), false);
+                ctx.globalEventLog.push_back(event);
+            }
+        }
         return;
     }
-    if (k.politics.religion_type == ReligionType::MONOTHEIST && !k.politics.has_heresy) {
-        std::uniform_real_distribution<double> prob(0.0, 1.0);
-        if (prob(ctx.global_rng) < 0.05) {
-            k.politics.has_heresy = true;
-            k.politics.stability = std::max(MIN_STABILITY, k.politics.stability - 10.0);
-            std::ostringstream oss;
-            oss << k.name << " 内部爆发宗教异端运动，社会陷入动荡！";
-            EventRecord event(turn, format_time(turn), EventType::RELIGIOUS, k.id, oss.str(), false);
-            ctx.globalEventLog.push_back(event);
+
+    // OS2: 官方信仰不是直接赋值，而是由城市权重汇总。
+    // 国家机器只能通过首都/重镇慢慢推动改宗，商业巨城可以长期保留旧信仰。
+    if (next != k.politics.religion_type) {
+        for (Settlement& settlement : k.territory.settlements) {
+            if (!settlement.is_capital && settlement.tier < 3) continue;
+            for (auto& entry : settlement.local_religions) {
+                entry.second *= 0.7;
+            }
+            settlement.local_religions[next] += 0.3;
+            CultureWeightSystem::normalize_religion_map(settlement.local_religions);
         }
+    }
+    CultureWeightSystem::recompute_official(k);
+    if (k.politics.religion_type == ReligionType::HUMANIST) {
+        k.politics.has_heresy = false;
     }
 }
 
@@ -908,35 +997,65 @@ void log_failed_coup(GameContext& ctx, Kingdom& k, int person_id, int turn,
 void handle_rebellion(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdoms, const WorldData& world, int turn) {
     if (k.territory.settlements.empty()) return;
 
-    // 没有 P >= theta_meta * I 的个人，就不发生叛乱；稳定度本身不再是触发器。
-    int rebel_person_id = PersonSystem::find_rebel_candidate(ctx, k, kingdoms);
-    if (rebel_person_id < 0) return;
-
-    // 网络层已经形成共振群体时，由 NetworkSystem 统一发动集体叛乱。
-    std::vector<int> resonance_members;
-    if (NetworkSystem::find_resonance_group(ctx, k, resonance_members) &&
-        std::find(resonance_members.begin(), resonance_members.end(), rebel_person_id) !=
-            resonance_members.end()) {
-        return;
-    }
-
-    std::vector<int> non_capital_indices;
-    for (size_t i = 0; i < k.territory.settlements.size(); ++i) {
-        if (!k.territory.settlements[i].is_capital) {
-            non_capital_indices.push_back(static_cast<int>(i));
+    CultureWeightSystem::recompute_official(k);
+    const int heresy_index = find_heresy_rebellion_settlement(k);
+    bool heresy_rebellion = false;
+    int rebel_person_id = -1;
+    int idx = -1;
+    if (heresy_index >= 0) {
+        rebel_person_id = choose_heresy_leader(
+            ctx, k, k.territory.settlements[heresy_index]);
+        if (rebel_person_id >= 0) {
+            idx = heresy_index;
+            heresy_rebellion = true;
         }
     }
-    if (non_capital_indices.empty()) {
-        log_failed_coup(ctx, k, rebel_person_id, turn, "没有可割据的非首都聚落");
-        return;
-    }
 
-    std::uniform_int_distribution<size_t> dist(0, non_capital_indices.size() - 1);
-    int idx = non_capital_indices[dist(ctx.global_rng)];
+    // 没有 P >= theta_meta * I 的个人，就不发生叛乱；稳定度本身不再是触发器。
+    if (rebel_person_id < 0) {
+        rebel_person_id = PersonSystem::find_rebel_candidate(ctx, k, kingdoms);
+    }
+    if (rebel_person_id < 0) return;
+
+    if (!heresy_rebellion) {
+        // 网络层已经形成共振群体时，由 NetworkSystem 统一发动集体叛乱。
+        std::vector<int> resonance_members;
+        if (NetworkSystem::find_resonance_group(ctx, k, resonance_members) &&
+            std::find(resonance_members.begin(), resonance_members.end(), rebel_person_id) !=
+                resonance_members.end()) {
+            return;
+        }
+
+        std::vector<int> non_capital_indices;
+        for (size_t i = 0; i < k.territory.settlements.size(); ++i) {
+            if (!k.territory.settlements[i].is_capital) {
+                non_capital_indices.push_back(static_cast<int>(i));
+            }
+        }
+        if (non_capital_indices.empty()) {
+            log_failed_coup(ctx, k, rebel_person_id, turn, "没有可割据的非首都聚落");
+            return;
+        }
+        std::uniform_int_distribution<size_t> dist(0, non_capital_indices.size() - 1);
+        idx = non_capital_indices[dist(ctx.global_rng)];
+    }
     Settlement& rebel_sett = k.territory.settlements[idx];
     Position rebel_pos = rebel_sett.pos;
     int rebel_pop = rebel_sett.population;
     std::string rebel_settlement_name = rebel_sett.name;
+    const int rebel_tier = rebel_sett.tier;
+    const double rebel_weight = CultureWeightSystem::settlement_weight(rebel_sett);
+    double kingdom_weight = 0.0;
+    for (const Settlement& settlement : k.territory.settlements) {
+        kingdom_weight += CultureWeightSystem::settlement_weight(settlement);
+    }
+    const double average_weight = k.territory.settlements.empty()
+        ? 0.0 : kingdom_weight / static_cast<double>(k.territory.settlements.size());
+    const double rebel_heresy = CultureWeightSystem::heresy_rate(
+        rebel_sett, k.politics.religion_type);
+    const std::array<double, CULTURE_DIM> rebel_culture = rebel_sett.local_culture;
+    const std::unordered_map<ReligionType, double> rebel_religions =
+        rebel_sett.local_religions;
     int old_kingdom_id = k.id;
 
     if (static_cast<int>(kingdoms.size()) >= MAX_KINGDOM_COUNT) {
@@ -949,7 +1068,8 @@ void handle_rebellion(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdo
     Kingdom& mother = kingdoms[old_kingdom_id];
     Kingdom& rebel_kingdom = kingdoms[new_id];
     if (!PersonSystem::promote_rebel(ctx, mother, rebel_kingdom, rebel_person_id, turn)) {
-        log_failed_coup(ctx, k, rebel_person_id, turn, "核心党羽临阵倒戈");
+        log_failed_coup(ctx, kingdoms[old_kingdom_id], rebel_person_id, turn,
+                        "核心党羽临阵倒戈");
         return;
     }
     PersonSystem::purge_rebel_family(ctx, mother, rebel_person_id, turn);
@@ -958,7 +1078,19 @@ void handle_rebellion(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdo
         rebel_city.name = generate_npc_settlement_name(
             ctx, rebel_kingdom, world, rebel_city.pos.x, rebel_city.pos.y, false);
         rebel_settlement_name = rebel_city.name;
+        rebel_city.tier = rebel_tier;
+        double culture_total = 0.0;
+        for (double value : rebel_culture) culture_total += std::abs(value);
+        rebel_city.local_culture = culture_total > 1e-9
+            ? rebel_culture : mother.culture.values;
+        rebel_city.local_religions = rebel_religions;
+        if (rebel_city.local_religions.empty()) {
+            rebel_city.local_religions[mother.politics.religion_type] = 1.0;
+        }
+        CultureWeightSystem::normalize_religion_map(rebel_city.local_religions);
     }
+    CultureWeightSystem::recompute_official(rebel_kingdom);
+    CultureWeightSystem::recompute_official(mother);
     const Person* rebel_person = ctx.find_person(rebel_person_id);
     std::string narrative;
     if (rebel_person != nullptr) {
@@ -970,6 +1102,7 @@ void handle_rebellion(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdo
     rebel_kingdom.territory.settlements[0].population = transferred_pop;
     rebel_kingdom.territory.settlements[0].init_age_groups(transferred_pop, ctx);
     rebel_kingdom.politics.stability = 50.0;
+    CultureWeightSystem::recompute_official(rebel_kingdom);
 
     int center_idx = linear_index(rebel_pos.x, rebel_pos.y, WORLD_WIDTH);
     mother.territory.tiles.erase(center_idx);
@@ -990,7 +1123,7 @@ void handle_rebellion(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdo
 
     const std::string rebel_name = rebel_person == nullptr
         ? std::string("无名者") : rebel_person->name;
-    std::string rebel_cause = "苛政与饥荒";
+    std::string rebel_cause = heresy_rebellion ? "宗教撕裂" : "苛政与饥荒";
     if (rebel_person != nullptr) {
         const std::string reason = PersonDecision::rebellion_reason(*rebel_person);
         if (reason.find("权力") != std::string::npos) rebel_cause = "权力争夺";
@@ -1010,14 +1143,25 @@ void handle_rebellion(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdo
     if (class_narrative.empty() || class_narrative == "An event happened.") {
         class_narrative = narrative;
     }
+    if (heresy_rebellion) {
+        std::ostringstream heresy_text;
+        heresy_text << "【异端起义】" << rebel_settlement_name
+                    << "（人口 " << rebel_pop << "，等级 " << rebel_tier
+                    << "，权重 " << std::fixed << std::setprecision(1)
+                    << rebel_weight << "（全国平均 " << average_weight
+                    << "），异端比例 " << std::setprecision(2)
+                    << rebel_heresy << "）的异端多数派拒绝国教，拥立 "
+                    << rebel_name << " 建立新政权；新国家继承该城的文化与信仰。";
+        class_narrative = heresy_text.str() + " " + class_narrative;
+    }
     if (rebel_person != nullptr) {
         const std::string memory_clause =
             PersonSystem::memory_narrative(ctx, *rebel_person, "rebellion");
         if (!memory_clause.empty()) class_narrative += " " + memory_clause;
     }
     EventRecord event(turn, format_time(turn),
-                      EventType::POLITICAL, mother.id, class_narrative, false,
-                      rebel_pos.x, rebel_pos.y);
+                      heresy_rebellion ? EventType::RELIGIOUS : EventType::POLITICAL,
+                      mother.id, class_narrative, false, rebel_pos.x, rebel_pos.y);
     ctx.globalEventLog.push_back(event);
     std::cout << "[" << turn << "] " << class_narrative << std::endl;
 }

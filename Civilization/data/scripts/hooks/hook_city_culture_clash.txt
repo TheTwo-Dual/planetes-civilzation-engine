@@ -1,0 +1,12 @@
+[script]
+id = city_culture_clash
+scope = person
+
+trigger_all:
+    settlement.heresy_rate > 0.5
+    settlement.culture_diff_to_capital > 0.25
+    settlement.culture_weight > 5000
+
+effect_all:
+    settlement.culture_clash_pressure = 15
+    spawn_event = "人口与等级权重极高的大城拒绝首都正统，文化撕裂正在把地方精英推向公开对抗。"

@@ -36,6 +36,15 @@
 
 namespace {
 
+const char* religion_short_name(ReligionType religion) {
+    switch (religion) {
+    case ReligionType::POLYTHEIST: return "多神教";
+    case ReligionType::MONOTHEIST: return "一神教";
+    case ReligionType::HUMANIST: return "人文主义";
+    default: return "泛灵论";
+    }
+}
+
 std::vector<std::string> output_paths(const std::string& dir, const std::string& base) {
     std::vector<std::string> paths;
     const int mode = FeatureToggle::DEBUG_MODE;
@@ -311,7 +320,43 @@ void write_kingdom_file(GameContext& ctx, const Kingdom& k, const std::string& d
     for (const auto& s : k.territory.settlements) {
         out << "  " << s.name << " (" << s.pos.x << ", " << s.pos.y << ")";
         if (s.is_capital) out << " [首都]";
-        out << "\n    人口: " << s.population << ", 幸福度: " << s.happiness << ", 政治权重: " << s.political_weight << ", 军事权重: " << s.military_weight << "\n";
+        out << "\n    人口: " << s.population << ", 等级: " << s.tier
+            << ", 幸福度: " << s.happiness << ", 政治权重: " << s.political_weight
+            << ", 军事权重: " << s.military_weight << "\n";
+        out << "    地方文化: [";
+        for (int c = 0; c < CULTURE_DIM; ++c) {
+            if (c) out << ", ";
+            out << s.local_culture[c];
+        }
+        out << "], 地方宗教: ";
+        if (s.local_religions.empty()) {
+            out << "未记录";
+        } else {
+            std::vector<std::pair<int, double>> religions;
+            for (const auto& entry : s.local_religions) {
+                religions.push_back(std::make_pair(static_cast<int>(entry.first), entry.second));
+            }
+            std::sort(religions.begin(), religions.end());
+            bool first_religion = true;
+            for (const auto& entry : religions) {
+                if (!first_religion) out << " / ";
+                out << religion_short_name(static_cast<ReligionType>(entry.first))
+                    << " " << static_cast<int>(entry.second * 100.0 + 0.5) << "%";
+                first_religion = false;
+            }
+        }
+        out << "\n";
+        if (!s.local_issues.empty()) {
+            out << "    隐性事件(" << s.local_issues.size() << "): ";
+            const size_t begin = s.local_issues.size() > 3
+                ? s.local_issues.size() - 3 : 0;
+            for (size_t i = begin; i < s.local_issues.size(); ++i) {
+                if (i > begin) out << " | ";
+                out << s.local_issues[i];
+            }
+            out << "\n";
+        }
+        out << "\n";
         std::map<BuildingType, int> bcount;
         for (BuildingType bt : s.buildings) bcount[bt]++;
         if (!bcount.empty()) {

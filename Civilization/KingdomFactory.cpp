@@ -26,6 +26,7 @@
 #include "Kingdom.h"
 #include "WorldData.h"
 #include "KingdomFactory.h"
+#include "CultureWeight.h"
 #include "NameGenerator.h"
 #include "PersonSystem.h"
 #include "ArtifactSystem.h"
@@ -287,10 +288,12 @@ int create_kingdom(GameContext& ctx, std::vector<Kingdom>& kingdoms, const World
 
     Settlement capital(capital_x, capital_y, NEW_SETTLEMENT_INITIAL_POP,
                        true, capital_name, 0.8, 0.5);
+    CultureWeightSystem::initialize_settlement_culture(capital, new_kingdom);
     capital.init_age_groups(capital.population, ctx);
     capital.init_workers(ctx);
     found_settlement(ctx, capital, new_kingdom.id, turn);
     new_kingdom.territory.settlements.push_back(capital);
+    CultureWeightSystem::recompute_official(new_kingdom);
 
     int cap_idx = linear_index(capital_x, capital_y, WORLD_WIDTH);
     ctx.ownerMap[capital_y][capital_x] = new_kingdom.id;

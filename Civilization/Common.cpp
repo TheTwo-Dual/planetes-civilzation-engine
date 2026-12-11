@@ -25,6 +25,7 @@
 #include "Types.h"
 #include "Kingdom.h"
 #include "Common.h"
+#include "CultureWeight.h"
 #include "TechData.h"
 #include "BuildingData.h"
 #include "GlobalState.h"
@@ -127,8 +128,20 @@ void apply_effects(GameContext& ctx, Kingdom& k, const std::vector<Effect>& effe
             k.tech.level = std::max(0.0, std::min(MAX_TECH_LEVEL, k.tech.level));
             break;
         case EffectStat::CULTURE_CHANGE_MOD:
-            for (int i = 0; i < CULTURE_DIM; ++i) {
-                k.culture.values[i] = std::max(0.0, std::min(1.0, k.culture.values[i] + eff.value * 0.1));
+            if (k.territory.settlements.empty()) {
+                for (int i = 0; i < CULTURE_DIM; ++i) {
+                    k.culture.values[i] = std::max(
+                        0.0, std::min(1.0, k.culture.values[i] + eff.value * 0.1));
+                }
+            } else {
+                for (Settlement& settlement : k.territory.settlements) {
+                    for (int i = 0; i < CULTURE_DIM; ++i) {
+                        settlement.local_culture[i] = std::max(
+                            0.0, std::min(1.0,
+                                settlement.local_culture[i] + eff.value * 0.1));
+                    }
+                }
+                CultureWeightSystem::recompute_official(k);
             }
             break;
         case EffectStat::UNLOCK_FLAG:

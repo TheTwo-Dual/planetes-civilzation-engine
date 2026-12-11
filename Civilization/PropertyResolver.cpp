@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "GameContext.h"
+#include "CultureWeight.h"
 #include "Kingdom.h"
 #include "Types.h"
 
@@ -70,6 +71,46 @@ PropertyResolver::PropertyResolver() {
         return settlement != nullptr
             ? static_cast<double>(settlement->local_issues.size()) : 0.0;
     });
+    register_property("settlement.heresy_rate", [](const Person* p, const Kingdom* k) {
+        const Settlement* settlement = settlement_for(p, k);
+        if (settlement == nullptr || k == nullptr) return 0.0;
+        return CultureWeightSystem::heresy_rate(*settlement, k->politics.religion_type);
+    });
+    register_property("settlement.culture_diff_to_capital",
+                      [](const Person* p, const Kingdom* k) {
+        const Settlement* settlement = settlement_for(p, k);
+        if (settlement == nullptr || k == nullptr) return 0.0;
+        return CultureWeightSystem::culture_diff_to_capital(*k, *settlement);
+    });
+    register_property("settlement.demographic_weight",
+                      [](const Person* p, const Kingdom* k) {
+        const Settlement* settlement = settlement_for(p, k);
+        return settlement != nullptr
+            ? CultureWeightSystem::settlement_weight(*settlement) : 0.0;
+    });
+    register_property("settlement.culture_weight", [](const Person* p, const Kingdom* k) {
+        const Settlement* settlement = settlement_for(p, k);
+        return settlement != nullptr
+            ? CultureWeightSystem::settlement_weight(*settlement) : 0.0;
+    });
+    register_property("settlement.religion_weight", [](const Person* p, const Kingdom* k) {
+        const Settlement* settlement = settlement_for(p, k);
+        return settlement != nullptr
+            ? CultureWeightSystem::settlement_weight(*settlement) : 0.0;
+    });
+    register_property("settlement.elite_weight", [](const Person* p, const Kingdom* k) {
+        const Settlement* settlement = settlement_for(p, k);
+        return settlement != nullptr
+            ? CultureWeightSystem::elite_settlement_weight(*settlement) : 0.0;
+    });
+    register_property("settlement.dominant_religion", [](const Person* p, const Kingdom* k) {
+        const Settlement* settlement = settlement_for(p, k);
+        if (settlement == nullptr || k == nullptr) return 0.0;
+        return static_cast<double>(CultureWeightSystem::dominant_local_religion(
+            *settlement, k->politics.religion_type));
+    });
+    register_property("settlement.culture_clash_pressure",
+                      [](const Person*, const Kingdom*) { return 0.0; });
 
     register_property("kingdom.gold", [](const Person*, const Kingdom* k) {
         return k != nullptr ? k->economy.treasury : 0.0;
@@ -89,6 +130,17 @@ PropertyResolver::PropertyResolver() {
     });
     register_property("kingdom.legitimacy", [](const Person*, const Kingdom* k) {
         return k != nullptr ? k->politics.legitimacy : 0.0;
+    });
+    register_property("kingdom.official_religion", [](const Person*, const Kingdom* k) {
+        return k != nullptr ? static_cast<double>(k->politics.religion_type) : 0.0;
+    });
+    register_property("kingdom.culture_weight_total", [](const Person*, const Kingdom* k) {
+        if (k == nullptr) return 0.0;
+        double total = 0.0;
+        for (const Settlement& settlement : k->territory.settlements) {
+            total += CultureWeightSystem::settlement_weight(settlement);
+        }
+        return total;
     });
     register_property("kingdom.alive", [](const Person*, const Kingdom* k) {
         return k != nullptr && k->alive ? 1.0 : 0.0;
@@ -164,6 +216,20 @@ void PropertyResolver::set_property(const std::string& prop_name, Person* person
         return;
     }
 
+    if (name == "settlement.culture_clash_pressure" && person != nullptr &&
+        kingdom != nullptr && context_ != nullptr) {
+        for (Settlement& settlement : kingdom->territory.settlements) {
+            if (settlement.id != person->settlement_id) continue;
+            const double amount = clamp(value, 0.0, 100.0);
+            for (Person& resident : context_->persons) {
+                if (!resident.is_alive || resident.kingdom_id != kingdom->id ||
+                    resident.settlement_id != settlement.id) continue;
+                resident.pressure = std::min(100.0, resident.pressure + amount);
+            }
+            break;
+        }
+        return;
+    }
     if ((name == "kingdom.gold" || name == "kingdom.treasury") && kingdom != nullptr) {
         kingdom->economy.treasury = clamp(value, 0.0, MAX_GOLD);
         return;
@@ -211,7 +277,8 @@ bool PropertyResolver::is_writable(const std::string& prop_name) const {
            name == "person.dangerous_rebel" || name == "person.private_wealth" ||
            name == "kingdom.gold" || name == "kingdom.treasury" ||
            name == "kingdom.crown_tax" || name == "kingdom.stability" ||
-           name == "kingdom.tax_rate" || name == "kingdom.legitimacy";
+           name == "kingdom.tax_rate" || name == "kingdom.legitimacy" ||
+           name == "settlement.culture_clash_pressure";
 }
 
 void PropertyResolver::set_treaty_query(TreatyQuery query) {

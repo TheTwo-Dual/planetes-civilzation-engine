@@ -27,6 +27,7 @@
 #include "WorldData.h"
 #include "NameGenerator.h"
 #include "TerritorySystem.h"
+#include "CultureWeight.h"
 #include "GlobalState.h"
 #include "BuildingData.h"
 #include "Common.h"
@@ -204,10 +205,12 @@ void build_new_settlement(GameContext& ctx, Kingdom& k, const WorldData& world, 
                             generate_npc_settlement_name(ctx, k, world,
                                                          best_pos.x, best_pos.y, false),
                             0.3, 0.4);
+        CultureWeightSystem::initialize_new_settlement_culture(new_sett, k);
         new_sett.init_workers(ctx);
         new_sett.init_age_groups(new_sett.population, ctx);
         found_settlement(ctx, new_sett, k.id, turn);
         k.territory.settlements.push_back(new_sett);
+        CultureWeightSystem::recompute_official(k);
         k.update_cached_effects(ctx);
 
         // 7. 记录冷却回合
@@ -341,10 +344,12 @@ void build_new_settlement(GameContext& ctx, Kingdom& k, const WorldData& world, 
                         generate_npc_settlement_name(ctx, k, world,
                                                      best.pos.x, best.pos.y, false),
                         0.3, 0.4);
+    CultureWeightSystem::initialize_new_settlement_culture(new_sett, k);
     new_sett.init_workers(ctx);
     new_sett.init_age_groups(new_sett.population, ctx);
     found_settlement(ctx, new_sett, k.id, turn);
     k.territory.settlements.push_back(new_sett);
+    CultureWeightSystem::recompute_official(k);
     k.update_cached_effects(ctx);
 
     std::ostringstream oss;

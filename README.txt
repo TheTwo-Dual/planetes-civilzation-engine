@@ -1,6 +1,6 @@
 # Planetes Civilization Engine — Quick Start
 
-当前版本：v2.8.1.0（2026-12-06）
+当前版本：v2.9.0.0（2026-12-06）
 
 变更记录见 `CHANGELOG.md`。
 
@@ -18,7 +18,7 @@ C++14 程序化文明模拟器，为文字 RPG「Planetes」提供世界史引�
 # 构建 civsim
 make -C Civilization app
 
-# 运行测试（当前 4639 checks / 0 failures）
+# 运行测试（当前 4668 checks / 0 failures）
 make -C Civilization test
 
 # 校验黄金基线
@@ -38,9 +38,9 @@ Civilization/build/civsim 12345 500 --no-log
 
 ## 当前状态
 
-- 测试：4639 checks / 0 failures
-- 金标准：25 文件（含 `timeline.csv` / `legends.txt`），指纹
-  `turns=500 sim_seed=12345 map_seed=12345 files=25 hash=48a3fe08eb7b7473`
+- 测试：4668 checks / 0 failures
+- 金标准：21 文件（含 `timeline.csv` / `legends.txt`），指纹
+  `turns=500 sim_seed=12345 map_seed=12345 files=21 hash=2ae0a49bd4ed1db1`
 
 ## 改动前必读（硬约束）
 
@@ -60,6 +60,6 @@ Civilization/build/civsim 12345 500 --no-log
 
 ## 状态
 
-- 最后更新：OS1 微观财富流转与隐性事件池
-- 生成状态：4639 checks / 0 failures
-- 黄金指纹：`turns=500 sim_seed=12345 map_seed=12345 files=25 hash=48a3fe08eb7b7473`
+- 最后更新：OS2 文化宗教下沉与局部撕裂（权重系统）
+- 生成状态：4668 checks / 0 failures
+- 黄金指纹：`turns=500 sim_seed=12345 map_seed=12345 files=21 hash=2ae0a49bd4ed1db1`

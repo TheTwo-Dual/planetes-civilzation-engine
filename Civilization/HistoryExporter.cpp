@@ -122,6 +122,8 @@ std::string classify_event(const EventRecord& ev) {
     if (desc.find("【缔约】") != std::string::npos) return "treaty";
     if (desc.find("【商路被劫】") != std::string::npos) return "caravan_raid";
     if (desc.find("【抗税暴动】") != std::string::npos) return "rebellion";
+    if (desc.find("【异端起义】") != std::string::npos) return "heresy_rebellion";
+    if (desc.find("【文化冲突】") != std::string::npos) return "culture_clash";
     if (ev.type == EventType::FOUNDATION) return "foundation";
     if (ev.type == EventType::EXTINCTION) return "extinction";
     if (desc.find("灭亡！") != std::string::npos) return "extinction";

@@ -50,6 +50,7 @@
 #include "EspionageSystem.h"
 #include "RoadSystem.h"
 #include "CultureSystem.h"
+#include "CultureWeight.h"
 #include "OutputSystem.h"
 #include "Simulation.h"
 #include "Logger.h"
@@ -539,8 +540,18 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
             for (auto& k : kingdoms) {
                 if (!k.alive) continue;
                 double culture_change_mod = 1.0 + k.mods.culture_change_mod;
-                for (int c = 0; c < CULTURE_DIM; ++c) {
-                    k.culture.values[c] += (0.5 - k.culture.values[c]) * 0.01 * culture_change_mod;
+                if (k.territory.settlements.empty()) {
+                    for (int c = 0; c < CULTURE_DIM; ++c) {
+                        k.culture.values[c] += (0.5 - k.culture.values[c]) * 0.01 * culture_change_mod;
+                    }
+                } else {
+                    for (Settlement& settlement : k.territory.settlements) {
+                        for (int c = 0; c < CULTURE_DIM; ++c) {
+                            settlement.local_culture[c] +=
+                                (0.5 - settlement.local_culture[c]) * 0.001 * culture_change_mod;
+                        }
+                    }
+                    CultureWeightSystem::recompute_official(k);
                 }
                 double pop_adjust = 0.005 * (k.politics.stability / 100.0 - 0.5);
                 for (auto& s : k.territory.settlements) {

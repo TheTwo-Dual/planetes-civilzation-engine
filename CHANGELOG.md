@@ -2,6 +2,32 @@
 
 本文件记录 Planetes Civilization Engine 的版本变更。版本号使用四段式，日期为 UTC。
 
+## [2.9.0.0] - 2026-12-06
+
+### Added
+
+- OS2 文化宗教下沉：`Settlement.local_culture` 与 `Settlement.local_religions` 成为城市级权威状态，`Kingdom` 的文化与国教改为全城加权汇总，不再由单一事件直接赋值。
+- 通用权重系统 `CultureWeightSystem`：城市权重 = `population * (1 + tier * 0.5)`；首都精英、国王与贵族提供额外权重；提供 `recompute_official`、`culture_diff_to_capital`、`heresy_rate`、`blend_local_culture` 等接口。
+- 局部文化撕裂：城市异端比例与首都文化差异超过阈值时生成【文化冲突】事件；小城只积累隐性异端聚落，高权重城市进入冷却并公开对抗。
+- 异端脱离：高权重异端城市可拥立本地领袖建立新政权，新国家继承该城的 `local_culture`、`local_religions` 与城市等级，不再回落到旧国正统。
+- 宗教扩散：城市间按人口与等级权重传播文化/宗教；新城市从最近城市继承并随距离产生文化漂移，偏远城市更容易形成异端多数。
+- 脚本反射新增 `settlement.heresy_rate`、`settlement.culture_diff_to_capital`、`settlement.demographic_weight`、`settlement.culture_weight`、`settlement.religion_weight`、`settlement.elite_weight`、`settlement.dominant_religion`、`kingdom.official_religion`、`kingdom.culture_weight_total`，以及可写动作 `settlement.culture_clash_pressure`。
+- 新增示例 Hook `data/scripts/hooks/hook_city_culture_clash.txt`，展示用权重属性触发城市文化冲突。
+- 城市输出新增地方文化、地方宗教构成、城市等级与最近隐性事件；`world_history` 将【文化冲突】分类为 `culture_clash`，将【异端起义】分类为 `heresy_rebellion`。
+
+### Changed
+
+- `Simulation` 年度文化变化、`Common` 文化效果、`DiplomacySystem` 文化交流/宗教复兴改为修改城市文化后重新汇总，避免国家层直接覆盖地方差异。
+- `WarSystem` 割让城市保留 `local_culture` 与 `local_religions`，宗教惩罚按加权城市状态计算。
+- 快照 schema 24 -> 25，同步序列化城市文化、宗教构成与冲突冷却。
+
+### Verification
+
+- `make clean && make test`
+- `checks=4668 failures=0 failed_cases=0`
+- baseline：`turns=500 sim_seed=12345 map_seed=12345 files=21 hash=2ae0a49bd4ed1db1`
+- 500 回合样例包含 5 次【文化冲突】与 1 次【异端起义】；异端起义城市输出人口、等级、权重与异端比例，新国家继承该城信仰。
+
 ## [2.8.1.0] - 2026-12-06
 
 ### Added

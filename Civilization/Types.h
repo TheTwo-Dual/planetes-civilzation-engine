@@ -203,6 +203,10 @@ struct Settlement {
     // OS1: 城市暂存税款与尚未升格的隐性事件池。
     double local_treasury = 0.0;
     std::vector<std::string> local_issues;
+    // OS2: 城市级文化与宗教构成；国家层面只做加权汇总。
+    std::array<double, CULTURE_DIM> local_culture{};
+    std::unordered_map<ReligionType, double> local_religions;
+    int culture_clash_cooldown_until = -1;
     // Z21: 灾害与卫生状态按聚落独立记录，避免全国一刀切。
     double sanitation = 100.0;
     int plague_timer = 0;

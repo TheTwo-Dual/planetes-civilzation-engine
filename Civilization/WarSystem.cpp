@@ -28,6 +28,7 @@
 #include "WorldData.h"
 #include "AIDecision.h"
 #include "WarSystem.h"
+#include "CultureWeight.h"
 #include "GlobalState.h"
 #include "TechSystem.h"
 #include "EventSystem.h"
@@ -289,6 +290,8 @@ void apply_surrender(GameContext& ctx, Kingdom& loser, Kingdom& winner, int turn
     loser.economy.treasury -= transfer_gold;
     winner.economy.treasury += transfer_gold;
     loser.politics.stability = std::min(MAX_STABILITY, loser.politics.stability + 15.0);
+    CultureWeightSystem::recompute_official(loser);
+    CultureWeightSystem::recompute_official(winner);
 
     Person* defeated = ctx.find_person(defeated_commander_id);
     if (defeated != nullptr && defeated->is_alive) {
@@ -820,6 +823,8 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                         transferred_city.is_capital = false;
                         attacker.territory.settlements.push_back(transferred_city);
                         defender.territory.settlements.erase(defender.territory.settlements.begin() + settlement_idx);
+                        CultureWeightSystem::recompute_official(attacker);
+                        CultureWeightSystem::recompute_official(defender);
                         defender.update_cached_effects(ctx);
                         attacker.update_cached_effects(ctx);
 

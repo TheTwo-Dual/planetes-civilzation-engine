@@ -83,7 +83,7 @@ struct PopulationState {
 };
 
 struct CultureState {
-    std::array<double, CULTURE_DIM> values;
+    std::array<double, CULTURE_DIM> values{};
 };
 
 struct TechState {
