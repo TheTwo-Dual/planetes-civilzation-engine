@@ -1,5 +1,5 @@
 # Civilization Simulator build / test
-# NOTE: source files are GBK encoded; build a copy in an ASCII path if your
+# NOTE: source files are UTF-8 encoded; build a copy in an ASCII path if your
 # toolchain has trouble with non-ASCII directories.
 
 CXX ?= g++

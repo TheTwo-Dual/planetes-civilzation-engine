@@ -1,0 +1,10 @@
+[script]
+id = test_rule
+scope = person
+
+trigger_all:
+    person.pressure > 80
+    person.is_commoner == true
+    trigger_any:
+        kingdom.gold < 500
+        kingdom.has_treaty(TRADE) == true
