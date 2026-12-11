@@ -83,6 +83,7 @@ enum class NeedType { WEALTH, POWER, SECURITY };
 struct Person {
     int id = -1;
     std::string name;
+    bool is_commoner = false;  // 名字池阶级：true=平民/叛乱者，false=贵族/王室
     int kingdom_id = -1;
     int settlement_id = -1;  // 所在 Settlement::id，-1 表示尚未分配
     ReligionType religion_type = ReligionType::PAGAN;
@@ -153,10 +154,11 @@ struct Commander {
     int death_turn = -1;      // 死亡/退役回合
     std::string epithet;      // 称号（如“铁血将军”、“常胜侯”）
     int battles_won = 0;      // 夺取城池的次数
+    bool is_commoner = false; // 平民出身的将领
     std::vector<MemoryEvent> memories;  // 个人记忆（仇恨/羁绊）
     Commander() = default;
-    Commander(const std::string& n, double agg, double cau)
-        : name(n), aggression(agg), caution(cau) {}
+    Commander(const std::string& n, double agg, double cau, bool commoner = false)
+        : name(n), aggression(agg), caution(cau), is_commoner(commoner) {}
 };
 
 struct Settlement {

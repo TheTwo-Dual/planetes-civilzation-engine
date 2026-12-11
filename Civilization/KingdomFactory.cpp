@@ -39,9 +39,19 @@
 
 namespace {
 
-const std::vector<std::string>& human_name_pool() {
+const std::vector<std::string>& noble_name_pool() {
     static const std::vector<std::string> fallback = {"无名者"};
-    return HUMAN_NAMES.empty() ? fallback : HUMAN_NAMES;
+    return NOBLE_NAMES.empty() ? fallback : NOBLE_NAMES;
+}
+
+const std::vector<std::string>& commoner_name_pool() {
+    static const std::vector<std::string> fallback = {"约翰"};
+    return COMMONER_NAMES.empty() ? fallback : COMMONER_NAMES;
+}
+
+const std::vector<std::string>& commoner_title_pool() {
+    static const std::vector<std::string> fallback = {"铁锤"};
+    return COMMONER_TITLES.empty() ? fallback : COMMONER_TITLES;
 }
 
 const std::vector<std::string>& king_title_pool() {
@@ -107,35 +117,50 @@ std::string generate_settlement_name(GameContext& ctx, bool is_capital) {
 
     return name;
 }
-std::string generate_king_name(GameContext& ctx) {
-    // 选择名字池（人类）
-    const std::vector<std::string>* name_pool = &human_name_pool();
-    std::uniform_int_distribution<size_t> dist_name(0, name_pool->size() - 1);
+std::string generate_noble_name(GameContext& ctx) {
+    const std::vector<std::string>& names = noble_name_pool();
+    std::uniform_int_distribution<size_t> dist_name(0, names.size() - 1);
     std::uniform_real_distribution<double> prob(0.0, 1.0);
 
-    // 基础名字
-    std::string name = (*name_pool)[dist_name(ctx.global_rng)];
-
-    // 有概率添加称号/姓氏（增加变体）
+    std::string name = names[dist_name(ctx.global_rng)];
     if (prob(ctx.global_rng) < Balance::KING_NAME_USE_PROBABILITY) {
         std::uniform_int_distribution<size_t> dist_title(0, king_title_pool().size() - 1);
-        std::string title = king_title_pool()[dist_title(ctx.global_rng)];
-        name = name + "·" + title;  // 用间隔符连接
+        name += "·" + king_title_pool()[dist_title(ctx.global_rng)];
     }
     return name;
 }
-std::string generate_commander_name(GameContext& ctx) {
-    // 先取一个国王名作为基础（复用名字池）
-    std::string base_name = generate_king_name(ctx);  // 可能带称号
-    // 但指挥官称号更偏向军事，所以重新随机一个军事称号
+
+std::string generate_king_name(GameContext& ctx) {
+    return generate_noble_name(ctx);
+}
+
+std::string generate_commoner_name(GameContext& ctx) {
+    const std::vector<std::string>& names = commoner_name_pool();
+    const std::vector<std::string>& titles = commoner_title_pool();
+    std::uniform_int_distribution<size_t> dist_name(0, names.size() - 1);
+    std::uniform_int_distribution<size_t> dist_title(0, titles.size() - 1);
+    std::uniform_real_distribution<double> prob(0.0, 1.0);
+
+    const std::string base = names[dist_name(ctx.global_rng)];
+    if (std::find(titles.begin(), titles.end(), base) != titles.end()) {
+        return base + names[dist_name(ctx.global_rng)];
+    }
+    if (prob(ctx.global_rng) < 0.75) {
+        return titles[dist_title(ctx.global_rng)] + base;
+    }
+    return base;
+}
+
+std::string generate_commander_name(GameContext& ctx, bool commoner) {
+    if (commoner) return generate_commoner_name(ctx);
+    std::string base_name = generate_noble_name(ctx);
     std::uniform_int_distribution<size_t> dist_title(0, commander_title_pool().size() - 1);
-    std::string title = commander_title_pool()[dist_title(ctx.global_rng)];
-    // 如果 base_name 已经包含 "·"，则替换原有称号，否则追加
-    size_t pos = base_name.find("·");
+    const std::string title = commander_title_pool()[dist_title(ctx.global_rng)];
+    const size_t pos = base_name.find("·");
     if (pos != std::string::npos) {
         base_name = base_name.substr(0, pos) + "·" + title;
     } else {
-        base_name = base_name + "·" + title;
+        base_name += "·" + title;
     }
     return base_name;
 }
@@ -167,8 +192,8 @@ void generate_new_king(GameContext& ctx, Kingdom& k, const std::array<double, 5>
     }
 
     // ---------- 生成国王名字（带去重） ----------
-    // 1. 选择名字池（人类）
-    const std::vector<std::string>* name_pool = &human_name_pool();
+    // 1. 选择贵族名字池
+    const std::vector<std::string>* name_pool = &noble_name_pool();
 
     // 2. 建立排除名单（最近 N 任国王的基础名字，不含称号）
     std::unordered_set<std::string> exclude_set;

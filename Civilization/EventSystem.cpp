@@ -498,15 +498,26 @@ double story_stat_value(const Kingdom& k, const std::string& stat) {
     return 0.0;
 }
 
-bool story_condition_met(const Kingdom& k, const StoryCondition& cond) {
-    const double actual = story_stat_value(k, cond.stat);
-    if (cond.op == ">") return actual > cond.value;
-    if (cond.op == ">=") return actual >= cond.value;
-    if (cond.op == "<") return actual < cond.value;
-    if (cond.op == "<=") return actual <= cond.value;
-    if (cond.op == "==") return std::abs(actual - cond.value) < 1e-9;
-    if (cond.op == "!=") return std::abs(actual - cond.value) >= 1e-9;
+bool compare_story_value(double actual, const std::string& op, double expected) {
+    if (op == ">") return actual > expected;
+    if (op == ">=") return actual >= expected;
+    if (op == "<") return actual < expected;
+    if (op == "<=") return actual <= expected;
+    if (op == "==") return std::abs(actual - expected) < 1e-9;
+    if (op == "!=") return std::abs(actual - expected) >= 1e-9;
     return false;
+}
+
+bool story_condition_met(const GameContext& ctx, const Kingdom& k,
+                         const StoryCondition& cond) {
+    if (cond.stat == "person_pressure") {
+        for (const Person& p : ctx.persons) {
+            if (!p.is_alive || p.kingdom_id != k.id) continue;
+            if (compare_story_value(p.pressure, cond.op, cond.value)) return true;
+        }
+        return false;
+    }
+    return compare_story_value(story_stat_value(k, cond.stat), cond.op, cond.value);
 }
 
 void replace_kingdom_token(std::string& text, const std::string& kingdom_name) {
@@ -589,7 +600,7 @@ void process_story_events(GameContext& ctx, Kingdom& k, int turn) {
 
         bool conditions_met = true;
         for (const StoryCondition& cond : ev.story_conditions) {
-            if (!story_condition_met(k, cond)) {
+            if (!story_condition_met(ctx, k, cond)) {
                 conditions_met = false;
                 break;
             }
@@ -604,44 +615,53 @@ void process_story_events(GameContext& ctx, Kingdom& k, int turn) {
         const int pop_after = k.total_population();
         mark_event_triggered(ev.id, k.id, turn);
 
+        std::string settlement = k.name;
+        for (const Settlement& s : k.territory.settlements) {
+            if (s.is_capital) { settlement = s.name; break; }
+        }
+        if (settlement == k.name && !k.territory.settlements.empty()) {
+            settlement = k.territory.settlements.front().name;
+        }
+        const int dead = std::max(0, pop_before - pop_after);
+        const std::string ruler_name = k.ruler.name.empty() ? k.name : k.ruler.name;
+
         std::string desc;
-        if (ev.script_id == "black_death" || ev.script_id == "plague" ||
-            ev.script_id == "famine") {
-            std::string settlement = k.name;
-            for (const Settlement& s : k.territory.settlements) {
-                if (s.is_capital) { settlement = s.name; break; }
-            }
-            if (settlement == k.name && !k.territory.settlements.empty()) {
-                settlement = k.territory.settlements.front().name;
-            }
-            const int dead = std::max(0, pop_before - pop_after);
+        if (!ev.narrative_key.empty()) {
             const std::uint64_t seed =
                 static_cast<std::uint64_t>(turn) * 131u +
                 static_cast<std::uint64_t>(ev.id) * 17u +
                 static_cast<std::uint64_t>(k.id + 1) * 7u;
-            desc = NarrativeTranslator::get_narrative_random(
-                "tpl.disaster", seed,
-                {{"kingdom", k.name}, {"settlement", settlement},
-                 {"turn", std::to_string(turn)}, {"cause", ev.script_id},
-                 {"dead", std::to_string(dead)}});
-            desc = (ev.script_id == "famine" ? "【饥荒】" : "【黑死病】") + desc;
-            desc += "（" + std::to_string(dead) + " 人死亡）";
-        } else if (ev.script_id == "golden_age") {
-            std::string settlement = k.name;
-            for (const Settlement& s : k.territory.settlements) {
-                if (s.is_capital) { settlement = s.name; break; }
+            std::map<std::string, std::string> args = {
+                {"kingdom", k.name},
+                {"settlement", settlement},
+                {"place", settlement},
+                {"turn", std::to_string(turn)},
+                {"cause", ev.script_id},
+                {"reason", ev.script_id},
+                {"dead", std::to_string(dead)},
+                {"person", ruler_name},
+                {"name", ruler_name},
+                {"target", ruler_name},
+                {"victim", ruler_name},
+                {"new_kingdom", k.name},
+                {"attacker", k.name},
+                {"defender", k.name},
+                {"allies_count", "0"},
+                {"ally_count", "0"},
+                {"start", std::to_string(turn)},
+                {"end", std::to_string(turn)},
+                {"avg_P", "0"},
+                {"avg_I", "0"},
+                {"extra_desc", ""}
+            };
+            desc = NarrativeTranslator::get_narrative_random(ev.narrative_key, seed, args);
+            if (ev.script_id == "black_death" || ev.script_id == "plague") {
+                desc = "【黑死病】" + desc;
+            } else if (ev.script_id == "famine") {
+                desc = "【饥荒】" + desc;
+            } else if (ev.script_id == "golden_age") {
+                desc = "【黄金时代】" + desc;
             }
-            if (settlement == k.name && !k.territory.settlements.empty()) {
-                settlement = k.territory.settlements.front().name;
-            }
-            const std::uint64_t seed =
-                static_cast<std::uint64_t>(turn) * 131u +
-                static_cast<std::uint64_t>(ev.id) * 17u +
-                static_cast<std::uint64_t>(k.id + 1) * 7u;
-            desc = "【黄金时代】" + NarrativeTranslator::get_narrative_random(
-                "grammar.disaster.golden", seed,
-                {{"kingdom", k.name}, {"settlement", settlement},
-                 {"turn", std::to_string(turn)}});
         } else {
             desc = ev.narrative;
             replace_kingdom_token(desc, k.name);

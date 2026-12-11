@@ -2,6 +2,8 @@
 # 修改本文件后无需重新编译，下一次运行即生效。
 # 条件：condition_<stat>_<gt|ge|lt|le|eq|ne>=<数值>
 # 效果：effect_<key>=<数值>
+# 叙事：narrative_key 直接引用 narrative.txt 的模板键；旧 narrative= 文本仍兼容。
+# 条件：condition_person_pressure_gt=80 可检查本国是否存在高压力微观人物。
 # 人口密度与城市化会压低卫生度；大城市更容易跌到 40 以下。
 
 [event]
@@ -13,7 +15,7 @@ condition_population_gt=2000
 condition_sanitation_lt=40
 effect_population_pct=-0.2
 effect_pressure_bonus=15.0
-narrative=可怕的瘟疫席卷了 {kingdom}。城门外堆满了尸体，活人已经来不及掩埋死者。人们开始质疑国王的权威。
+narrative_key=tpl.disaster
 
 [event]
 id=golden_age
@@ -24,4 +26,4 @@ condition_gold_gt=5000
 condition_stability_gt=80
 effect_research_pct=0.5
 effect_sat_wealth_bonus=8.0
-narrative={kingdom} 迎来了前所未有的黄金时代。市场上挤满了异国商队，学者们在大图书馆里日夜辩论。
+narrative_key=grammar.disaster.golden

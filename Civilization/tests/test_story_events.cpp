@@ -207,8 +207,12 @@ TEST_CASE(story_events_missing_or_malformed_file_does_not_crash) {
 
 TEST_CASE(story_events_default_file_contains_black_death_and_golden_age) {
     CHECK(load_story_events_default());
-    CHECK(find_story_event("black_death") != nullptr);
-    CHECK(find_story_event("golden_age") != nullptr);
+    const EventTemplate* black = find_story_event("black_death");
+    const EventTemplate* golden = find_story_event("golden_age");
+    CHECK(black != nullptr);
+    CHECK(golden != nullptr);
+    if (black != nullptr) CHECK_EQ(black->narrative_key, std::string("tpl.disaster"));
+    if (golden != nullptr) CHECK_EQ(golden->narrative_key, std::string("grammar.disaster.golden"));
     clear_story_events();
 }
 
@@ -222,7 +226,7 @@ TEST_CASE(story_black_death_uses_epic_disaster_lore) {
         "cooldown=20\n"
         "condition_population_gt=10\n"
         "effect_population_pct=-0.2\n"
-        "narrative=old plague text {kingdom}\n");
+        "narrative_key=tpl.disaster\n");
 
     NarrativeTranslator::load_narrative_file("data/narrative.txt");
     CHECK(load_story_events_file(path));
@@ -237,6 +241,76 @@ TEST_CASE(story_black_death_uses_epic_disaster_lore) {
               desc.find("王都") != std::string::npos);
         CHECK(desc.find('{') == std::string::npos);
         CHECK(desc.find("old plague text") == std::string::npos);
+    }
+
+    remove_events_file(path);
+    clear_story_events();
+}
+
+TEST_CASE(story_narrative_key_loads_and_resolves_grammar) {
+    const char* path = "story_events_narrative_key_test.txt";
+    write_events_file(path,
+        "[event]\n"
+        "id=test_lore_key\n"
+        "type=disaster\n"
+        "min_turn=0\n"
+        "cooldown=20\n"
+        "condition_population_gt=10\n"
+        "effect_population_pct=-0.1\n"
+        "narrative_key=tpl.disaster\n");
+
+    NarrativeTranslator::load_narrative_file("data/narrative.txt");
+    CHECK(load_story_events_file(path));
+    const EventTemplate* ev = find_story_event("test_lore_key");
+    CHECK(ev != nullptr);
+    if (ev != nullptr) {
+        CHECK_EQ(ev->narrative_key, std::string("tpl.disaster"));
+        CHECK(ev->narrative.empty());
+    }
+    GameContext ctx;
+    Kingdom k = make_story_kingdom();
+    process_story_events(ctx, k, 10);
+    CHECK_EQ(ctx.globalEventLog.size(), static_cast<size_t>(1));
+    if (!ctx.globalEventLog.empty()) {
+        const std::string& desc = ctx.globalEventLog.back().description;
+        CHECK(desc.find("测试王国") != std::string::npos ||
+              desc.find("王都") != std::string::npos);
+        CHECK(desc.find('{') == std::string::npos);
+    }
+
+    remove_events_file(path);
+    clear_story_events();
+}
+
+TEST_CASE(story_person_pressure_condition_triggers_on_micro_state) {
+    const char* path = "story_events_person_pressure_test.txt";
+    write_events_file(path,
+        "[event]\n"
+        "id=test_pressure\n"
+        "type=political\n"
+        "min_turn=0\n"
+        "cooldown=20\n"
+        "condition_person_pressure_gt=80\n"
+        "effect_stability=-1.0\n"
+        "narrative_key=grammar.disaster.golden\n");
+
+    NarrativeTranslator::load_narrative_file("data/narrative.txt");
+    CHECK(load_story_events_file(path));
+    GameContext ctx;
+    Kingdom k = make_story_kingdom();
+    Person calm;
+    calm.name = "平静者";
+    calm.kingdom_id = k.id;
+    calm.pressure = 10.0;
+    ctx.add_person(calm);
+    process_story_events(ctx, k, 10);
+    CHECK(ctx.globalEventLog.empty());
+
+    ctx.persons[0].pressure = 90.0;
+    process_story_events(ctx, k, 20);
+    CHECK_EQ(ctx.globalEventLog.size(), static_cast<size_t>(1));
+    if (!ctx.globalEventLog.empty()) {
+        CHECK(ctx.globalEventLog.back().description.find('{') == std::string::npos);
     }
 
     remove_events_file(path);

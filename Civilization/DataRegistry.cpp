@@ -1122,6 +1122,22 @@ std::vector<std::string> HUMAN_NAMES = {
     "玛丽", "安妮", "凯瑟琳", "伊丽莎白", "维多利亚", "亚瑟", "埃德蒙", "奥利弗"
 };
 
+std::vector<std::string> NOBLE_NAMES = {
+    "阿尔弗雷德", "爱德华", "威廉", "亨利", "理查德", "罗伯特", "威廉明娜", "伊莎贝拉",
+    "乔治", "查理", "菲利普", "路易", "弗朗西斯", "詹姆斯",
+    "玛丽", "安妮", "凯瑟琳", "伊丽莎白", "维多利亚", "亚瑟", "埃德蒙", "奥利弗"
+};
+
+std::vector<std::string> COMMONER_NAMES = {
+    "约翰", "托马斯", "杰克", "汤姆", "格里高利", "汉斯", "皮埃尔", "米格尔",
+    "阿里", "伊万", "彼得", "马丁", "西蒙", "雅各布", "卢卡", "若望"
+};
+
+std::vector<std::string> COMMONER_TITLES = {
+    "铁锤", "瘸腿", "独眼", "赤脚", "大嗓门", "老狼", "铁匠", "牧羊人",
+    "酒鬼", "灰狗", "秃头", "长臂", "石匠", "渔夫", "屠夫", "拾荒者"
+};
+
 std::vector<std::string> KING_TITLES = {
     "大帝", "征服者", "智者", "公正者", "勇者", "铁腕", "仁王", "雄狮",
     "鹰眼", "圣王", "大公", "元帅", "炼金术师", "龙裔", "星行者", "暗影",
@@ -1157,7 +1173,9 @@ bool load_name_file(const std::string& path) {
     std::ifstream input(path.c_str());
     if (!input.is_open()) return false;
 
-    std::vector<std::string> humans;
+    std::vector<std::string> nobles;
+    std::vector<std::string> commoners;
+    std::vector<std::string> commoner_titles;
     std::vector<std::string> kings;
     std::vector<std::string> commanders;
     std::vector<std::string>* current = nullptr;
@@ -1177,7 +1195,9 @@ bool load_name_file(const std::string& path) {
         if (line.empty() || line[0] == '#' || line[0] == ';') continue;
         if (line.front() == '[' && line.back() == ']') {
             const std::string section = line.substr(1, line.size() - 2);
-            if (section == "human_names") current = &humans;
+            if (section == "human_names" || section == "noble_names") current = &nobles;
+            else if (section == "commoner_names") current = &commoners;
+            else if (section == "commoner_titles") current = &commoner_titles;
             else if (section == "king_titles") current = &kings;
             else if (section == "commander_titles") current = &commanders;
             else current = nullptr;
@@ -1186,7 +1206,12 @@ bool load_name_file(const std::string& path) {
         if (current != nullptr) current->push_back(line);
     }
 
-    if (!humans.empty()) HUMAN_NAMES = humans;
+    if (!nobles.empty()) {
+        NOBLE_NAMES = nobles;
+        HUMAN_NAMES = nobles;
+    }
+    if (!commoners.empty()) COMMONER_NAMES = commoners;
+    if (!commoner_titles.empty()) COMMONER_TITLES = commoner_titles;
     if (!kings.empty()) KING_TITLES = kings;
     if (!commanders.empty()) COMMANDER_TITLES = commanders;
     return true;

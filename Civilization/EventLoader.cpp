@@ -64,7 +64,8 @@ bool parse_int(const std::string& text, int& value) {
 bool known_condition_stat(const std::string& stat) {
     return stat == "population" || stat == "sanitation" || stat == "gold" ||
            stat == "stability" || stat == "food" || stat == "army" ||
-           stat == "tech_level" || stat == "civilization_level" || stat == "tax_rate";
+           stat == "tech_level" || stat == "civilization_level" || stat == "tax_rate" ||
+           stat == "person_pressure";
 }
 
 bool known_effect_key(const std::string& key) {
@@ -115,15 +116,17 @@ std::string executable_directory() {
 }
 
 void append_event(EventTemplate& ev, const std::string& id, bool has_id,
-                  bool has_narrative, int start_line,
+                  bool has_narrative, bool has_narrative_key, int start_line,
                   std::vector<EventTemplate>& loaded,
                   std::set<std::string>& seen_ids) {
     if (!has_id || id.empty()) {
         std::cerr << "[EventLoader] line " << start_line << ": missing id; event skipped" << std::endl;
         return;
     }
-    if (!has_narrative || ev.narrative.empty()) {
-        std::cerr << "[EventLoader] event '" << id << "': missing narrative; event skipped" << std::endl;
+    if ((!has_narrative || ev.narrative.empty()) &&
+        (!has_narrative_key || ev.narrative_key.empty())) {
+        std::cerr << "[EventLoader] event '" << id
+                  << "': missing narrative/narrative_key; event skipped" << std::endl;
         return;
     }
     if (!ev.valid) {
@@ -137,7 +140,7 @@ void append_event(EventTemplate& ev, const std::string& id, bool has_id,
     ev.id = 10000 + static_cast<int>(loaded.size());
     ev.script_id = id;
     ev.name = id;
-    ev.message = ev.narrative;
+    ev.message = ev.narrative.empty() ? ev.narrative_key : ev.narrative;
     ev.scope = "story";
     ev.probability = 1.0;
     ev.record = true;
@@ -154,6 +157,7 @@ bool parse_file(const std::string& path, std::vector<EventTemplate>& loaded) {
     bool in_event = false;
     bool has_id = false;
     bool has_narrative = false;
+    bool has_narrative_key = false;
     int start_line = 0;
     std::string current_id;
 
@@ -165,12 +169,13 @@ bool parse_file(const std::string& path, std::vector<EventTemplate>& loaded) {
         current.record = true;
         has_id = false;
         has_narrative = false;
+        has_narrative_key = false;
         current_id.clear();
     };
 
     auto finish_current = [&]() {
         if (in_event) append_event(current, current_id, has_id, has_narrative,
-                                   start_line, loaded, seen_ids);
+                                   has_narrative_key, start_line, loaded, seen_ids);
         reset_current();
     };
 
@@ -222,6 +227,9 @@ bool parse_file(const std::string& path, std::vector<EventTemplate>& loaded) {
         } else if (key == "narrative") {
             current.narrative = value;
             has_narrative = !value.empty();
+        } else if (key == "narrative_key") {
+            current.narrative_key = value;
+            has_narrative_key = !value.empty();
         } else if (key == "min_turn") {
             int parsed = 0;
             if (parse_int(value, parsed) && parsed >= 0) current.min_turn = parsed;

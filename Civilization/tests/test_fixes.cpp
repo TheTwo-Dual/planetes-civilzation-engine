@@ -9,6 +9,7 @@
 #include "Constants.h"
 #include "DiplomacySystem.h"
 #include "DataRegistry.h"
+#include "KingdomFactory.h"
 #include "PoliticsSystem.h"
 #include "Enums.h"
 #include "GameContext.h"
@@ -204,19 +205,37 @@ TEST_CASE(name_registry_loads_external_sections_and_keeps_fallback) {
     const char* path = "names_registry_test.txt";
     {
         std::ofstream out(path);
-        out << "[human_names]\nAlice\nBob\n";
+        out << "[noble_names]\nAlice\nBob\n";
+        out << "[commoner_names]\nJohn\nTom\n";
+        out << "[commoner_titles]\nHammer\nLimp\n";
         out << "[king_titles]\nThe Great\n";
         out << "[commander_titles]\nThe Bold\n";
     }
 
     load_name_registry(path);
+    CHECK_EQ(NOBLE_NAMES.size(), static_cast<size_t>(2));
+    CHECK_EQ(NOBLE_NAMES[0], std::string("Alice"));
+    CHECK_EQ(NOBLE_NAMES[1], std::string("Bob"));
     CHECK_EQ(HUMAN_NAMES.size(), static_cast<size_t>(2));
-    CHECK_EQ(HUMAN_NAMES[0], std::string("Alice"));
-    CHECK_EQ(HUMAN_NAMES[1], std::string("Bob"));
+    CHECK_EQ(COMMONER_NAMES.size(), static_cast<size_t>(2));
+    CHECK_EQ(COMMONER_NAMES[0], std::string("John"));
+    CHECK_EQ(COMMONER_TITLES.size(), static_cast<size_t>(2));
+    CHECK_EQ(COMMONER_TITLES[0], std::string("Hammer"));
     CHECK_EQ(KING_TITLES.size(), static_cast<size_t>(1));
     CHECK_EQ(KING_TITLES[0], std::string("The Great"));
     CHECK_EQ(COMMANDER_TITLES.size(), static_cast<size_t>(1));
     CHECK_EQ(COMMANDER_TITLES[0], std::string("The Bold"));
+
+    GameContext name_ctx;
+    const std::string noble = generate_noble_name(name_ctx);
+    const std::string commoner = generate_commoner_name(name_ctx);
+    CHECK(noble.find("Alice") != std::string::npos ||
+          noble.find("Bob") != std::string::npos);
+    CHECK(commoner.find("John") != std::string::npos ||
+          commoner.find("Tom") != std::string::npos);
+    CHECK(commoner.find("Hammer") != std::string::npos ||
+          commoner.find("Limp") != std::string::npos ||
+          commoner == "John" || commoner == "Tom");
 
     const std::vector<std::string> before = HUMAN_NAMES;
     load_name_registry("names_registry_missing.txt");
@@ -224,7 +243,9 @@ TEST_CASE(name_registry_loads_external_sections_and_keeps_fallback) {
 
     std::remove(path);
     load_name_registry("data/names.txt");
-    CHECK(HUMAN_NAMES.size() >= static_cast<size_t>(24));
-    CHECK(std::find(HUMAN_NAMES.begin(), HUMAN_NAMES.end(), "罗兰") != HUMAN_NAMES.end());
+    CHECK(NOBLE_NAMES.size() >= static_cast<size_t>(24));
+    CHECK(std::find(NOBLE_NAMES.begin(), NOBLE_NAMES.end(), "罗兰") != NOBLE_NAMES.end());
+    CHECK(std::find(COMMONER_NAMES.begin(), COMMONER_NAMES.end(), "约翰") != COMMONER_NAMES.end());
+    CHECK(std::find(COMMONER_TITLES.begin(), COMMONER_TITLES.end(), "铁锤") != COMMONER_TITLES.end());
     CHECK(std::find(KING_TITLES.begin(), KING_TITLES.end(), "万民之父") != KING_TITLES.end());
 }

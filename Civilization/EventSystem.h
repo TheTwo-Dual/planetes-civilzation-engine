@@ -57,6 +57,7 @@ struct EventTemplate {
     std::vector<StoryCondition> story_conditions;
     std::vector<StoryEffect> story_effects;
     std::string narrative;
+    std::string narrative_key;  // 直接引用 narrative.txt 中的语法树键
     EventTemplate() = default;
     EventTemplate(int _id, const std::string& _name, EventType _type,
                   double _prob, const std::string& _scope,

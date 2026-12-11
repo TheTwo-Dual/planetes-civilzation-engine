@@ -16,8 +16,10 @@
 #include "GameContext.h"
 
 std::string generate_settlement_name(GameContext& ctx, bool is_capital);
+std::string generate_noble_name(GameContext& ctx);
 std::string generate_king_name(GameContext& ctx);
-std::string generate_commander_name(GameContext& ctx);
+std::string generate_commoner_name(GameContext& ctx);
+std::string generate_commander_name(GameContext& ctx, bool commoner = false);
 std::array<double, CULTURE_DIM> generate_initial_culture(GameContext& ctx);
 std::array<double, 5> generate_personality(GameContext& ctx);
 void generate_new_king(GameContext& ctx, Kingdom& k, const std::array<double, 5>& old_personality,

@@ -45,6 +45,7 @@ Person make_noble(GameContext& ctx, const Kingdom& k, int turn, bool ambitious) 
 
     Person p;
     p.name = generate_commander_name(ctx);
+    p.is_commoner = false;
     p.kingdom_id = k.id;
     p.age = age_dist(ctx.global_rng);
     p.birth_turn = std::max(0, turn - p.age);
@@ -70,6 +71,30 @@ Person make_noble(GameContext& ctx, const Kingdom& k, int turn, bool ambitious) 
     p.is_alive = true;
     p.last_idle_turn = turn;
     p.life_events.push_back(year_prefix(turn) + "作为贵族加入 " + k.name + "。");
+    return p;
+}
+
+Person make_commoner(GameContext& ctx, const Kingdom& k, int turn) {
+    std::uniform_int_distribution<int> age_dist(18, 50);
+    std::uniform_real_distribution<double> jitter(0.0, 1.0);
+
+    Person p;
+    p.name = generate_commoner_name(ctx);
+    p.is_commoner = true;
+    p.kingdom_id = k.id;
+    p.age = age_dist(ctx.global_rng);
+    p.birth_turn = std::max(0, turn - p.age);
+    p.preference[NeedType::POWER] = 0.6 + jitter(ctx.global_rng) * 0.4;
+    p.preference[NeedType::WEALTH] = 1.1 + jitter(ctx.global_rng) * 0.5;
+    p.preference[NeedType::SECURITY] = 1.2 + jitter(ctx.global_rng) * 0.4;
+    p.satisfaction[NeedType::POWER] = 25.0 + jitter(ctx.global_rng) * 15.0;
+    p.satisfaction[NeedType::WEALTH] = 18.0 + jitter(ctx.global_rng) * 15.0;
+    p.satisfaction[NeedType::SECURITY] = 62.0 + jitter(ctx.global_rng) * 18.0;
+    p.martial = 45.0 + jitter(ctx.global_rng) * 30.0;
+    p.education = 0.05 + jitter(ctx.global_rng) * 0.15;
+    p.is_alive = true;
+    p.last_idle_turn = turn;
+    p.life_events.push_back(year_prefix(turn) + "作为平民加入 " + k.name + "。");
     return p;
 }
 
@@ -224,6 +249,7 @@ int sync_commander_person(GameContext& ctx, Kingdom& k, Commander& c, int turn) 
     if (p == nullptr) {
         Person person;
         person.name = c.name;
+        person.is_commoner = c.is_commoner;
         person.kingdom_id = k.id;
         person.age = commander_age(c, turn);
         person.birth_turn = std::max(0, turn - person.age);
@@ -299,9 +325,9 @@ void seed_founding_people(GameContext& ctx, Kingdom& k, int turn) {
         }
     }
 
-    // 一名野心家 + 一名忠臣，保证叛乱有人可依，同时保留性格差异。
+    // 一名贵族野心家 + 一名平民忠臣：让叛乱者与正统王军拥有不同命名风格。
     ctx.add_person(make_noble(ctx, k, turn, true));
-    ctx.add_person(make_noble(ctx, k, turn, false));
+    ctx.add_person(make_commoner(ctx, k, turn));
 
     refresh_notable_people(ctx, k);
 }
@@ -772,7 +798,10 @@ void annual_reproduction(GameContext& ctx, Kingdom& k, int turn) {
         std::string mother_name = mother->name;
 
         Person child;
-        child.name = generate_commander_name(ctx);
+        const bool commoner_child = father->is_commoner && mother->is_commoner;
+        child.name = commoner_child ? generate_commoner_name(ctx)
+                                    : generate_commander_name(ctx);
+        child.is_commoner = commoner_child;
         child.kingdom_id = k.id;
         child.age = 0;
         child.birth_turn = turn;

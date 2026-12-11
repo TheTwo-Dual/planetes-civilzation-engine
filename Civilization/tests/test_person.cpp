@@ -112,7 +112,9 @@ TEST_CASE(person_founding_seeds_king_two_nobles_and_general) {
 
     int ambitious = 0;
     int loyal = 0;
+    int commoners = 0;
     for (const Person& p : k.notable_people) {
+        if (p.is_commoner) ++commoners;
         if (p.preference.at(NeedType::POWER) > 1.5 &&
             p.satisfaction.at(NeedType::POWER) < 50.0) ambitious++;
         if (p.preference.at(NeedType::SECURITY) > 1.2 &&
@@ -120,6 +122,7 @@ TEST_CASE(person_founding_seeds_king_two_nobles_and_general) {
     }
     CHECK_EQ(ambitious, 1);
     CHECK(loyal >= 1);
+    CHECK_EQ(commoners, 1);
 
     PersonSystem::seed_founding_people(ctx, k, 11);
     CHECK_EQ(ctx.persons.size(), static_cast<size_t>(4));
