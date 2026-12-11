@@ -54,6 +54,7 @@
 #include "Simulation.h"
 #include "Logger.h"
 #include "TradeSystem.h"
+#include "CaravanSystem.h"
 #include "contracts/ContractAdapters.h"
 
 
@@ -530,6 +531,7 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
         check_world_war(ctx, kingdoms, turn);
         check_for_new_kingdoms(ctx, turn, world, kingdoms);
         update_trade(ctx, kingdoms, world, turn);
+        CaravanSystem::update_caravans(ctx, kingdoms, world, turn);
         process_climate_refugees(ctx, kingdoms, turn, climate_refugee_cooldown);
         drain_internal_event_queue(ctx, kingdoms, world, turn);
 
@@ -579,6 +581,7 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
     write_territory_file(kingdoms, output_dir);
     write_history_file(ctx.globalEventLog, output_dir);
     write_trade_file(ctx, output_dir);
+    CaravanSystem::write_caravan_file(ctx, output_dir);
     write_chronicle_file(ctx.globalEventLog, output_dir);
     write_legends_file(ctx, kingdoms, output_dir);
     HistoryExporter::write_world_history_file(ctx, kingdoms, output_dir);

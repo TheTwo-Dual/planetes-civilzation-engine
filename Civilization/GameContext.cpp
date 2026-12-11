@@ -141,6 +141,10 @@ void GameContext::init_maps(int width, int height) {
     allianceMatrix.clear();
     active_treaties.clear();
     next_treaty_id = 0;
+    trade_routes.clear();
+    next_trade_route_id = 0;
+    active_caravans.clear();
+    next_caravan_id = 0;
 }
 
 void GameContext::resize_matrices(size_t new_size) {

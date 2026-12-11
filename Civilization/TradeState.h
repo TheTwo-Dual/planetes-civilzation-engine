@@ -60,7 +60,7 @@ struct SettlementRecord {
     int last_calc_turn = -1;
 };
 
-struct TradeRoute {
+struct TradeLane {
     int id = -1;
     int from_id = -1;
     int to_id = -1;
@@ -88,7 +88,7 @@ struct TradeState {
     int next_settlement_id = 1;
     int next_route_id = 1;
     std::unordered_map<int, SettlementRecord> records;
-    std::vector<TradeRoute> routes;
+    std::vector<TradeLane> routes;
     std::vector<TradeEvent> events;
     double price_food = 1.0;
     double price_metal = 1.0;

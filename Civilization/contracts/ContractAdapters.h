@@ -88,7 +88,7 @@ public:
 
     int route_count() const override;
     int settlement_count() const override;
-    const TradeRoute* route_between(int from_id, int to_id) const override;
+    const TradeLane* route_between(int from_id, int to_id) const override;
     const SettlementRecord* settlement(int id) const override;
 
 private:

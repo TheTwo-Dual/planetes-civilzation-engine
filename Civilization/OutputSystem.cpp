@@ -927,6 +927,9 @@ void write_chronicle_file(const std::vector<EventRecord>& events, const std::str
             ev.description.find("异端") != std::string::npos) {
             major = true;
         }
+        if (!major && ev.description.find("【商路被劫】") != std::string::npos) {
+            major = true;
+        }
         if (!major) continue;
         int epoch = ev.turn / epoch_turns;
         if (epoch != current_epoch) {

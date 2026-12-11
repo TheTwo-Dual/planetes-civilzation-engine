@@ -142,7 +142,7 @@ bool goods_are_complementary(const Goods& a, const Goods& b) {
            (a.wood > b.wood) || (b.wood > a.wood);
 }
 
-const TradeRoute* find_trade_route(const TradeState& trade, int a, int b) {
+const TradeLane* find_trade_route(const TradeState& trade, int a, int b) {
     for (const auto& r : trade.routes) {
         if (r.status == RouteStatus::Closed) continue;
         if ((r.from_id == a && r.to_id == b) || (r.from_id == b && r.to_id == a)) {
@@ -185,7 +185,7 @@ CommandResult establish_trade_route(GameContext& ctx, int from_id, int to_id, in
     // S2: Road connectivity check for trade route
     bool road_connected = settlements_connected_via_roads(from.pos, to.pos, ctx.roadMap);
 
-    TradeRoute route;
+    TradeLane route;
     route.id = ctx.trade.next_route_id++;
     route.from_id = from_id;
     route.to_id = to_id;
@@ -254,7 +254,7 @@ static bool maybe_recalc_production(GameContext& ctx, const WorldData& world, in
     return updated;
 }
 
-static InterruptReason route_block_reason(const GameContext& ctx, const TradeRoute& route) {
+static InterruptReason route_block_reason(const GameContext& ctx, const TradeLane& route) {
     auto it_from = ctx.trade.records.find(route.from_id);
     auto it_to = ctx.trade.records.find(route.to_id);
     if (it_from == ctx.trade.records.end() || it_to == ctx.trade.records.end()) {

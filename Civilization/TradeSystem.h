@@ -23,7 +23,7 @@ Goods compute_settlement_production(const SettlementRecord& rec,
                                     const WorldData& world,
                                     const GameContext& ctx);
 bool goods_are_complementary(const Goods& a, const Goods& b);
-const TradeRoute* find_trade_route(const TradeState& trade, int a, int b);
+const TradeLane* find_trade_route(const TradeState& trade, int a, int b);
 CommandResult establish_trade_route(GameContext& ctx, int from_id, int to_id, int turn);
 
 Settlement* find_settlement_by_id(Kingdom& k, int id);

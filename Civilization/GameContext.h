@@ -32,6 +32,12 @@ struct GameContext {
     // Z23: 具体外交条约。矩阵是条约状态的投影，条约才是可追溯的实体。
     std::vector<Treaty> active_treaties;
     int next_treaty_id = 0;
+
+    // Z24: 地图上真实存在的商路与商队。条约/贸易额是生成条件，商队才是可劫掠实体。
+    std::vector<TradeRoute> trade_routes;
+    int next_trade_route_id = 0;
+    std::vector<Caravan> active_caravans;
+    int next_caravan_id = 0;
     struct InternalEvent {
         InternalEventType type;
         int kingdom_id;

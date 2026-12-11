@@ -151,7 +151,7 @@ TEST_CASE(contracts_trade_query_adapter) {
     rec.id = 7;
     rec.name = "Hub";
     ctx.trade.records[7] = rec;
-    TradeRoute r;
+    TradeLane r;
     r.id = 1;
     r.from_id = 7;
     r.to_id = 8;

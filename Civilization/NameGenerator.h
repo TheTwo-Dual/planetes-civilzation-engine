@@ -19,6 +19,10 @@ public:
     static std::string generate_epic_event_name(const std::string& attacker,
                                                 const std::string& settlement,
                                                 const std::string& type);
+    // Z24: 用两端城市名与商品类型生成商路名。
+    static std::string generate_trade_route_name(const std::string& city_a,
+                                                 const std::string& city_b,
+                                                 const std::string& good);
     static std::string terrain_suffix_from_class(int terrain_class,
                                                  bool is_capital);
 };

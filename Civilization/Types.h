@@ -231,6 +231,25 @@ struct Treaty {
     std::string name;       // 例如《铁锤高地停战协定》
 };
 
+// Z24: 地图上的实体商路。城市 ID 对应 Settlement::id，而非王国 ID。
+struct TradeRoute {
+    int id = -1;
+    int city_a = -1;         // 起点聚落 ID
+    int city_b = -1;         // 终点聚落 ID
+    std::string name;        // 动态生成的商路名，如“铁锤高地-王都贸易线”
+    double wealth = 0.0;     // 商路富庶度，决定商队规模和利润
+    bool is_active = true;
+};
+
+// Z24: 在地图上往返的商队。progress 为 0-100 的路线进度。
+struct Caravan {
+    int id = -1;
+    int route_id = -1;
+    int owner_kingdom = -1;
+    double cargo_value = 0.0;
+    int progress = 0;
+};
+
 struct EventRecord {
     int id = -1;                 // 史诗事件唯一 ID；普通事件保持 -1
     std::string name;            // NPC 生成的专属事件名

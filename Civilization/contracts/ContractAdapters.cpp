@@ -117,7 +117,7 @@ int TradeQueryAdapter::settlement_count() const {
     return static_cast<int>(ctx_.trade.records.size());
 }
 
-const TradeRoute* TradeQueryAdapter::route_between(int from_id, int to_id) const {
+const TradeLane* TradeQueryAdapter::route_between(int from_id, int to_id) const {
     return find_trade_route(ctx_.trade, from_id, to_id);
 }
 

@@ -145,7 +145,7 @@ void apply_forced_treaty_backlash(GameContext& ctx, Kingdom& a, Kingdom& b,
     }
 }
 
-void break_treaties_for_war(GameContext& ctx, Kingdom& aggressor, Kingdom& victim, int turn) {
+void break_treaties_for_war_internal(GameContext& ctx, Kingdom& aggressor, Kingdom& victim, int turn) {
     for (Treaty& treaty : ctx.active_treaties) {
         if (treaty.breaker_id >= 0) continue;
         const bool pair = (treaty.party_a == aggressor.id && treaty.party_b == victim.id) ||
@@ -189,6 +189,10 @@ void remove_active_treaty(GameContext& ctx, int a, int b, TreatyType type) {
 }
 
 }  // namespace
+
+void break_treaties_for_war(GameContext& ctx, Kingdom& aggressor, Kingdom& victim, int turn) {
+    break_treaties_for_war_internal(ctx, aggressor, victim, turn);
+}
 
 const char* treaty_type_name(TreatyType type) {
     switch (type) {
@@ -464,7 +468,7 @@ static bool pick_person_war(GameContext& ctx, Kingdom& a, Kingdom& b, int turn,
 static PersonSystem::WarLeader start_war_with_instigator(
         GameContext& ctx, Kingdom& aggressor, Kingdom& victim, int turn,
         const PersonSystem::WarLeader& instigator) {
-    break_treaties_for_war(ctx, aggressor, victim, turn);
+    break_treaties_for_war_internal(ctx, aggressor, victim, turn);
     ctx.warMatrix[aggressor.id][victim.id] = 1;
     ctx.warMatrix[victim.id][aggressor.id] = 1;
     ctx.warStateMatrix[aggressor.id][victim.id].start_turn = turn;

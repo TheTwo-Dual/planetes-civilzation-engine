@@ -190,6 +190,26 @@ std::string NameGenerator::generate_epic_event_name(const std::string& attacker,
     }
 }
 
+std::string NameGenerator::generate_trade_route_name(const std::string& city_a,
+                                                     const std::string& city_b,
+                                                     const std::string& good) {
+    ensure_loaded();
+    std::vector<std::string> suffixes;
+    if (good == "food") {
+        suffixes = {"粮道", "丰饶商路", "谷物之路"};
+    } else if (good == "metal") {
+        suffixes = {"铁流商道", "铜铁之路", "矿脉商路"};
+    } else if (good == "wood") {
+        suffixes = {"林海商路", "木材之道", "青木商路"};
+    } else {
+        suffixes = {"贸易线", "商道", "通商之路"};
+    }
+    const std::string a = city_a.empty() ? "无名城" : city_a;
+    const std::string b = city_b.empty() ? "无名城" : city_b;
+    const std::string& suffix = pick(suffixes, stable_hash(a + "|" + b + "|" + good));
+    return a + "-" + b + suffix;
+}
+
 std::string NameGenerator::terrain_suffix_from_class(int terrain_class,
                                                      bool is_capital) {
     ensure_loaded();

@@ -369,6 +369,44 @@ inline void read_int_set(SnapshotReader& in, std::unordered_set<int>& values) {
     for (int value : sorted) values.insert(value);
 }
 
+inline void write_trade_route(SnapshotWriter& out, const TradeRoute& route) {
+    out.write_i64(route.id);
+    out.write_i64(route.city_a);
+    out.write_i64(route.city_b);
+    out.write_string(route.name);
+    out.write_double(route.wealth);
+    out.write_u32(route.is_active ? 1u : 0u);
+}
+
+inline TradeRoute read_trade_route(SnapshotReader& in) {
+    TradeRoute route;
+    route.id = static_cast<int>(in.read_i64());
+    route.city_a = static_cast<int>(in.read_i64());
+    route.city_b = static_cast<int>(in.read_i64());
+    route.name = in.read_string();
+    route.wealth = in.read_double();
+    route.is_active = in.read_u32() != 0;
+    return route;
+}
+
+inline void write_caravan(SnapshotWriter& out, const Caravan& caravan) {
+    out.write_i64(caravan.id);
+    out.write_i64(caravan.route_id);
+    out.write_i64(caravan.owner_kingdom);
+    out.write_double(caravan.cargo_value);
+    out.write_i64(caravan.progress);
+}
+
+inline Caravan read_caravan(SnapshotReader& in) {
+    Caravan caravan;
+    caravan.id = static_cast<int>(in.read_i64());
+    caravan.route_id = static_cast<int>(in.read_i64());
+    caravan.owner_kingdom = static_cast<int>(in.read_i64());
+    caravan.cargo_value = in.read_double();
+    caravan.progress = static_cast<int>(in.read_i64());
+    return caravan;
+}
+
 } // namespace snapshot_detail
 
 class PopulationStateSerializer : public ISerializable {
@@ -671,6 +709,48 @@ public:
 
 private:
     std::vector<Artifact>& state_;
+};
+
+class TradeRouteRegistrySerializer : public ISerializable {
+public:
+    explicit TradeRouteRegistrySerializer(std::vector<TradeRoute>& state) : state_(state) {}
+
+    uint32_t schema_version() const override { return kSnapshotSchemaVersion; }
+
+    void serialize_into(SnapshotWriter& out) const override {
+        out.write_u32(static_cast<uint32_t>(state_.size()));
+        for (const TradeRoute& route : state_) snapshot_detail::write_trade_route(out, route);
+    }
+
+    void deserialize_from(SnapshotReader& in) override {
+        state_.clear();
+        uint32_t count = in.read_u32();
+        for (uint32_t i = 0; i < count; ++i) state_.push_back(snapshot_detail::read_trade_route(in));
+    }
+
+private:
+    std::vector<TradeRoute>& state_;
+};
+
+class CaravanRegistrySerializer : public ISerializable {
+public:
+    explicit CaravanRegistrySerializer(std::vector<Caravan>& state) : state_(state) {}
+
+    uint32_t schema_version() const override { return kSnapshotSchemaVersion; }
+
+    void serialize_into(SnapshotWriter& out) const override {
+        out.write_u32(static_cast<uint32_t>(state_.size()));
+        for (const Caravan& caravan : state_) snapshot_detail::write_caravan(out, caravan);
+    }
+
+    void deserialize_from(SnapshotReader& in) override {
+        state_.clear();
+        uint32_t count = in.read_u32();
+        for (uint32_t i = 0; i < count; ++i) state_.push_back(snapshot_detail::read_caravan(in));
+    }
+
+private:
+    std::vector<Caravan>& state_;
 };
 
 #endif // CIVILIZATION_STATESERIALIZERS_H

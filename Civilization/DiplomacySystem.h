@@ -19,6 +19,7 @@ double compute_treaty_trust(const GameContext& ctx, const Kingdom& a, const King
 void review_treaties(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn);
 bool break_treaty(GameContext& ctx, Treaty& treaty, Kingdom& breaker, Kingdom& victim,
                   int turn, bool start_war = true);
+void break_treaties_for_war(GameContext& ctx, Kingdom& aggressor, Kingdom& victim, int turn);
 const char* treaty_type_name(TreatyType type);
 bool has_common_enemy(GameContext& ctx, const Kingdom& a, const Kingdom& b);
 void update_alliances(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldData& world, int turn);
