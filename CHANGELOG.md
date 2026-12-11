@@ -2,6 +2,14 @@
 
 本文件记录 Planetes Civilization Engine 的版本变更。版本号使用四段式，日期为 UTC。
 
+## [2.7.9.0] - 2026-12-11
+
+### Changed
+
+- 将 Z25-C 脚本挂钩与规则注入内容按 `v2.7.9.0` 重新发布。
+- 功能提交：`d05123d feat(script): Z25-C - script hooks and rule injection`。
+- 该版本与 `v2.8.0.0` 功能内容一致，版本号按 2.7.x 发布线重发。
+
 ## [2.8.0.0] - 2026-12-11
 
 ### Added
