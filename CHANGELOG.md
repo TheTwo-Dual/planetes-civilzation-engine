@@ -2,6 +2,22 @@
 
 本文件记录 Planetes Civilization Engine 的版本变更。版本号使用四段式，日期为 UTC。
 
+## [2.7.0.0] - 2026-12-11
+
+### Added
+
+- 实体商路 `TradeRoute`：城市对、动态地理命名、财富度与活跃状态；旧的抽象路线重命名为 `TradeLane`。
+- 地图商队 `Caravan`：定期发车、按路线进度移动、抵达后结算利润，可在交战区、叛乱区和条约伙伴的假扮盗匪行动中被劫掠。
+- `CaravanSystem`：商路投影、商队生成/移动、劫掠结算、商队档案输出。
+- 劫掠联动：货物全损、金币转移、稳定度下降、目击者压力 P/忠诚/安全满足度变化、人物记忆、外交关系冰点、撕毁条约或宣战。
+- `trade_routes.txt` 输出实体商路、活跃状态、财富和在途商队坐标。
+- 商路/商队快照序列化与往返测试。
+
+### Verification
+
+- `checks=4469 failures=0 failed_cases=0`
+- baseline：`turns=500 sim_seed=12345 map_seed=12345 files=17 hash=e0881bc219ae746d`
+
 ## [Unreleased]
 
 ### V3 Added
