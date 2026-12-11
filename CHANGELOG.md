@@ -2,6 +2,21 @@
 
 本文件记录 Planetes Civilization Engine 的版本变更。版本号使用四段式，日期为 UTC。
 
+## [2.7.3.0] - 2026-12-11
+
+### Added
+
+- 微脚本引擎第一阶段：`ScriptLexer`、`ScriptParser`、`PropertyResolver`、`ScriptEvaluator`。
+- 支持 `trigger_all:` / `trigger_any:` 嵌套条件树，以及 `>`、`<`、`>=`、`<=`、`==`、`!=` 比较。
+- 属性反射支持 `person.pressure`、`person.inertia`、`person.is_commoner`、`kingdom.gold`、`kingdom.stability` 等。
+- 支持 `kingdom.has_treaty(TRADE)` 函数式属性，并提供 `set_treaty_query()` 扩展桥接。
+- 新增 `data/scripts/test_rule.txt` 示例规则与 `tests/test_script_engine.cpp` 测试。
+
+### Verification
+
+- `checks=4521 failures=0 failed_cases=0`
+- baseline：`turns=500 sim_seed=12345 map_seed=12345 files=17 hash=e0881bc219ae746d`
+
 ## [2.7.0.0] - 2026-12-11
 
 ### Added
