@@ -1,0 +1,51 @@
+#ifndef CIVILIZATION_SCRIPTENGINE_H
+#define CIVILIZATION_SCRIPTENGINE_H
+
+#include <string>
+
+#include "ActionExecutor.h"
+#include "PropertyResolver.h"
+#include "ScriptEvaluator.h"
+#include "ScriptParser.h"
+
+struct GameContext;
+struct Person;
+struct Kingdom;
+
+// Z25-B: unified script entry point: parse -> evaluate trigger -> execute effect.
+class ScriptEngine {
+public:
+    ScriptEngine();
+    explicit ScriptEngine(GameContext* context);
+
+    void set_context(GameContext* context);
+    void set_event_callback(ActionExecutor::EventCallback callback);
+
+    bool load_file(const std::string& path);
+    bool load_text(const std::string& source);
+
+    bool run(Person* person, Kingdom* kingdom);
+    bool run(const std::string& path, Person* person, Kingdom* kingdom);
+    bool run_file(const std::string& path, Person* person, Kingdom* kingdom);
+    bool run_text(const std::string& source, Person* person, Kingdom* kingdom);
+    bool run_program(const ScriptProgram& program, Person* person, Kingdom* kingdom);
+
+    const ScriptProgram& program() const { return program_; }
+    PropertyResolver& resolver() { return resolver_; }
+    const PropertyResolver& resolver() const { return resolver_; }
+    ActionExecutor& executor() { return executor_; }
+
+private:
+    void install_event_callback();
+    void on_event(const std::string& text);
+
+    PropertyResolver resolver_;
+    ScriptEvaluator evaluator_;
+    ActionExecutor executor_;
+    ScriptProgram program_;
+    GameContext* context_ = nullptr;
+    int active_kingdom_id_ = -1;
+    bool loaded_ = false;
+};
+
+#endif  // CIVILIZATION_SCRIPTENGINE_H

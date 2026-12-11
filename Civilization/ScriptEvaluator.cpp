@@ -60,10 +60,13 @@ bool split_comparison(const std::string& expression, std::string& lhs, std::stri
 
 }  // namespace
 
-ScriptEvaluator::ScriptEvaluator() : resolver_() {}
+ScriptEvaluator::ScriptEvaluator() : owned_resolver_(), resolver_(&owned_resolver_) {}
 
 ScriptEvaluator::ScriptEvaluator(PropertyResolver resolver)
-    : resolver_(std::move(resolver)) {}
+    : owned_resolver_(std::move(resolver)), resolver_(&owned_resolver_) {}
+
+ScriptEvaluator::ScriptEvaluator(PropertyResolver* resolver)
+    : owned_resolver_(), resolver_(resolver != nullptr ? resolver : &owned_resolver_) {}
 
 double ScriptEvaluator::operand_value(const std::string& operand, const Person* person,
                                       const Kingdom* kingdom) const {
@@ -77,7 +80,7 @@ double ScriptEvaluator::operand_value(const std::string& operand, const Person* 
         const double number = std::strtod(value.c_str(), &end);
         if (end != nullptr && *end == '\0') return number;
     }
-    return resolver_.resolve_property(value, person, kingdom);
+    return resolver_->resolve_property(value, person, kingdom);
 }
 
 bool ScriptEvaluator::evaluate_compare(const std::string& expression, const Person* person,

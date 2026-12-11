@@ -12,6 +12,7 @@ class ScriptEvaluator {
 public:
     ScriptEvaluator();
     explicit ScriptEvaluator(PropertyResolver resolver);
+    explicit ScriptEvaluator(PropertyResolver* resolver);
 
     bool evaluate(const ScriptNode& node, const Person* person, const Kingdom* kingdom) const;
     bool evaluate(const ScriptNode* node, const Person* person, const Kingdom* kingdom) const;
@@ -20,8 +21,8 @@ public:
     bool evaluate(const ScriptProgram* program, const Person* person,
                   const Kingdom* kingdom) const;
 
-    const PropertyResolver& resolver() const { return resolver_; }
-    PropertyResolver& resolver() { return resolver_; }
+    const PropertyResolver& resolver() const { return *resolver_; }
+    PropertyResolver& resolver() { return *resolver_; }
 
 private:
     double operand_value(const std::string& operand, const Person* person,
@@ -29,7 +30,8 @@ private:
     bool evaluate_compare(const std::string& expression, const Person* person,
                           const Kingdom* kingdom) const;
 
-    PropertyResolver resolver_;
+    PropertyResolver owned_resolver_;
+    PropertyResolver* resolver_;
 };
 
 #endif  // CIVILIZATION_SCRIPTEVALUATOR_H

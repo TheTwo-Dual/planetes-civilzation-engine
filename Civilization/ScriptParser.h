@@ -11,12 +11,16 @@
 enum class NodeType {
     ALL,
     ANY,
-    COMPARE
+    COMPARE,
+    ACTION
 };
 
 struct ScriptNode {
     NodeType type = NodeType::ALL;
-    std::string expression;  // COMPARE only
+    std::string expression;  // COMPARE or ACTION source text
+    std::string action_target;
+    std::string action_operator;  // +=, -=, =
+    std::string action_value;
     std::vector<std::unique_ptr<ScriptNode>> children;
 
     explicit ScriptNode(NodeType node_type = NodeType::ALL) : type(node_type) {}
@@ -25,7 +29,8 @@ struct ScriptNode {
 struct ScriptProgram {
     std::string id;
     std::string scope;
-    std::unique_ptr<ScriptNode> root;
+    std::unique_ptr<ScriptNode> root;        // trigger tree
+    std::unique_ptr<ScriptNode> effect_root; // effect_all tree
 };
 
 class ScriptParser {

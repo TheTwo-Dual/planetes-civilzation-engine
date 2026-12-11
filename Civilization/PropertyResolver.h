@@ -19,6 +19,8 @@ public:
     void register_property(const std::string& name, Getter getter);
     double resolve_property(const std::string& prop_name, const Person* person,
                             const Kingdom* kingdom) const;
+    void set_property(const std::string& prop_name, Person* person, Kingdom* kingdom,
+                      double value);
     bool has_property(const std::string& prop_name) const;
 
     // Optional bridge for function-style properties such as

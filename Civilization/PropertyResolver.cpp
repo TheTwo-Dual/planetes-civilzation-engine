@@ -1,5 +1,6 @@
 #include "PropertyResolver.h"
 
+#include <algorithm>
 #include <cctype>
 #include <utility>
 
@@ -92,6 +93,68 @@ double PropertyResolver::resolve_property(const std::string& prop_name, const Pe
         return 0.0;
     }
     return 0.0;
+}
+
+void PropertyResolver::set_property(const std::string& prop_name, Person* person,
+                                    Kingdom* kingdom, double value) {
+    const std::string name = trim(prop_name);
+    const auto clamp = [](double v, double low, double high) {
+        return std::max(low, std::min(high, v));
+    };
+
+    if (name == "person.pressure" && person != nullptr) {
+        person->pressure = clamp(value, 0.0, 100.0);
+        return;
+    }
+    if (name == "person.inertia" && person != nullptr) {
+        person->inertia = clamp(value, 0.0, 100.0);
+        return;
+    }
+    if (name == "person.loyalty" && person != nullptr) {
+        person->loyalty = clamp(value, 0.0, 100.0);
+        return;
+    }
+    if (name == "person.martial" && person != nullptr) {
+        person->martial = clamp(value, 0.0, 100.0);
+        return;
+    }
+    if (name == "person.age" && person != nullptr) {
+        person->age = static_cast<int>(clamp(value, 0.0, 200.0));
+        return;
+    }
+    if (name == "person.is_commoner" && person != nullptr) {
+        person->is_commoner = value != 0.0;
+        return;
+    }
+    if (name == "person.is_alive" && person != nullptr) {
+        person->is_alive = value != 0.0;
+        return;
+    }
+    if (name == "person.dangerous_rebel" && person != nullptr) {
+        person->dangerous_rebel = value != 0.0;
+        return;
+    }
+
+    if (name == "kingdom.gold" && kingdom != nullptr) {
+        kingdom->economy.gold = clamp(value, 0.0, MAX_GOLD);
+        return;
+    }
+    if (name == "kingdom.stability" && kingdom != nullptr) {
+        kingdom->politics.stability = clamp(value, MIN_STABILITY, MAX_STABILITY);
+        return;
+    }
+    if (name == "kingdom.tax_rate" && kingdom != nullptr) {
+        kingdom->politics.tax_rate = clamp(value, 0.0, 1.0);
+        return;
+    }
+    if (name == "kingdom.legitimacy" && kingdom != nullptr) {
+        kingdom->politics.legitimacy = clamp(value, -100.0, 100.0);
+        return;
+    }
+    if (name == "kingdom.alive" && kingdom != nullptr) {
+        kingdom->alive = value != 0.0;
+        return;
+    }
 }
 
 bool PropertyResolver::has_property(const std::string& prop_name) const {

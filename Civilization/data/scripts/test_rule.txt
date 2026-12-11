@@ -8,3 +8,9 @@ trigger_all:
     trigger_any:
         kingdom.gold < 500
         kingdom.has_treaty(TRADE) == true
+
+effect_all:
+    person.pressure += 20
+    kingdom.gold -= 500
+    person.loyalty = 0
+    spawn_event = "平民砸毁了市场"

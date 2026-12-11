@@ -3,8 +3,11 @@
 
 #include <cmath>
 
+#include "ActionExecutor.h"
+#include "GameContext.h"
 #include "Kingdom.h"
 #include "PropertyResolver.h"
+#include "ScriptEngine.h"
 #include "ScriptEvaluator.h"
 #include "ScriptLexer.h"
 #include "ScriptParser.h"
@@ -200,4 +203,123 @@ TEST_CASE(script_engine_boolean_property_is_truthy) {
 
     person.is_commoner = false;
     CHECK(!evaluator.evaluate(program, &person, &kingdom));
+}
+
+namespace {
+
+const char* kEffectRule =
+    "[script]\n"
+    "id = effect_rule\n"
+    "scope = person\n"
+    "\n"
+    "trigger_all:\n"
+    "    person.pressure > 80\n"
+    "    person.is_commoner == true\n"
+    "\n"
+    "effect_all:\n"
+    "    person.pressure += 20\n"
+    "    kingdom.gold -= 500\n"
+    "    person.loyalty = 0\n"
+    "    spawn_event = \"平民砸毁了市场\"\n";
+
+}  // namespace
+
+TEST_CASE(script_parser_builds_effect_action_tree) {
+    const ScriptProgram program = ScriptParser::parse_text(kEffectRule);
+
+    CHECK(program.effect_root != nullptr);
+    CHECK(program.effect_root->type == NodeType::ALL);
+    CHECK_EQ(program.effect_root->children.size(), static_cast<size_t>(4));
+    CHECK(program.effect_root->children[0]->type == NodeType::ACTION);
+    CHECK(program.effect_root->children[0]->action_target == "person.pressure");
+    CHECK(program.effect_root->children[0]->action_operator == "+=");
+    CHECK(program.effect_root->children[0]->action_value == "20");
+    CHECK(program.effect_root->children[1]->action_target == "kingdom.gold");
+    CHECK(program.effect_root->children[1]->action_operator == "-=");
+    CHECK(program.effect_root->children[2]->action_target == "person.loyalty");
+    CHECK(program.effect_root->children[2]->action_operator == "=");
+    CHECK(program.effect_root->children[3]->action_target == "spawn_event");
+    CHECK(program.effect_root->children[3]->action_value == "\"平民砸毁了市场\"");
+}
+
+TEST_CASE(property_resolver_set_property_clamps_values) {
+    Person person;
+    Kingdom kingdom;
+    PropertyResolver resolver;
+
+    resolver.set_property("person.pressure", &person, &kingdom, 105.0);
+    CHECK(std::fabs(person.pressure - 100.0) < 1e-12);
+    resolver.set_property("person.pressure", &person, &kingdom, -5.0);
+    CHECK(std::fabs(person.pressure) < 1e-12);
+
+    kingdom.economy.gold = 1000.0;
+    resolver.set_property("kingdom.gold", &person, &kingdom, -500.0);
+    CHECK(std::fabs(kingdom.economy.gold) < 1e-12);
+
+    resolver.set_property("kingdom.stability", &person, &kingdom, 150.0);
+    CHECK(std::fabs(kingdom.politics.stability - 100.0) < 1e-12);
+    resolver.set_property("kingdom.stability", &person, &kingdom, -10.0);
+    CHECK(std::fabs(kingdom.politics.stability) < 1e-12);
+}
+
+TEST_CASE(script_engine_executes_effects_with_clamps_and_event) {
+    GameContext context;
+    context.current_turn = 7;
+
+    Person person;
+    person.pressure = 85.0;
+    person.is_commoner = true;
+    person.loyalty = 50.0;
+
+    Kingdom kingdom;
+    kingdom.id = 3;
+    kingdom.economy.gold = 1000.0;
+
+    ScriptEngine engine(&context);
+    CHECK(engine.load_text(kEffectRule));
+    CHECK(engine.run(&person, &kingdom));
+
+    CHECK(std::fabs(person.pressure - 100.0) < 1e-12);
+    CHECK(std::fabs(kingdom.economy.gold - 500.0) < 1e-12);
+    CHECK(std::fabs(person.loyalty) < 1e-12);
+    CHECK_EQ(context.globalEventLog.size(), static_cast<size_t>(1));
+    CHECK(context.globalEventLog.back().description == "平民砸毁了市场");
+    CHECK_EQ(context.globalEventLog.back().primary_kingdom_id, 3);
+    CHECK_EQ(context.globalEventLog.back().turn, 7);
+}
+
+TEST_CASE(script_engine_does_not_execute_when_trigger_false) {
+    GameContext context;
+    Person person;
+    person.pressure = 50.0;
+    person.is_commoner = true;
+    Kingdom kingdom;
+    kingdom.economy.gold = 1000.0;
+
+    ScriptEngine engine(&context);
+    CHECK(engine.load_text(kEffectRule));
+    CHECK(!engine.run(&person, &kingdom));
+    CHECK(std::fabs(person.pressure - 50.0) < 1e-12);
+    CHECK(std::fabs(kingdom.economy.gold - 1000.0) < 1e-12);
+    CHECK(context.globalEventLog.empty());
+}
+
+TEST_CASE(script_engine_loads_effect_script_from_data_file) {
+    GameContext context;
+    Person person;
+    person.pressure = 85.0;
+    person.is_commoner = true;
+    Kingdom kingdom;
+    kingdom.id = 4;
+    kingdom.economy.gold = 1000.0;
+
+    ScriptEngine engine(&context);
+    engine.resolver().set_treaty_query([](const Kingdom*, const std::string& type) {
+        return type == "TRADE";
+    });
+    CHECK(engine.load_file("data/scripts/test_rule.txt"));
+    CHECK(engine.run(&person, &kingdom));
+    CHECK(std::fabs(person.pressure - 100.0) < 1e-12);
+    CHECK(std::fabs(kingdom.economy.gold - 500.0) < 1e-12);
+    CHECK_EQ(context.globalEventLog.size(), static_cast<size_t>(1));
 }
