@@ -21,6 +21,8 @@ struct ScriptNode {
     std::string action_target;
     std::string action_operator;  // +=, -=, =
     std::string action_value;
+    int line_number = 0;
+    bool valid = true;
     std::vector<std::unique_ptr<ScriptNode>> children;
 
     explicit ScriptNode(NodeType node_type = NodeType::ALL) : type(node_type) {}

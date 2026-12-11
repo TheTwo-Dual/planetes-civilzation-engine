@@ -2,6 +2,13 @@
 #include "test_framework.h"
 
 #include <cmath>
+#include <cstdio>
+#include <fstream>
+#include <iostream>
+#include <sstream>
+#include <stdexcept>
+#include <string>
+#include <type_traits>
 
 #include "ActionExecutor.h"
 #include "GameContext.h"
@@ -322,4 +329,151 @@ TEST_CASE(script_engine_loads_effect_script_from_data_file) {
     CHECK(std::fabs(person.pressure - 100.0) < 1e-12);
     CHECK(std::fabs(kingdom.economy.gold - 500.0) < 1e-12);
     CHECK_EQ(context.globalEventLog.size(), static_cast<size_t>(1));
+}
+
+static_assert(!std::is_copy_constructible<ScriptEvaluator>::value,
+              "ScriptEvaluator must not be copyable");
+static_assert(!std::is_copy_assignable<ScriptEvaluator>::value,
+              "ScriptEvaluator must not be copy assignable");
+static_assert(!std::is_copy_constructible<ActionExecutor>::value,
+              "ActionExecutor must not be copyable");
+static_assert(!std::is_copy_assignable<ActionExecutor>::value,
+              "ActionExecutor must not be copy assignable");
+
+TEST_CASE(property_resolver_rejects_alive_writes) {
+    Person person;
+    person.is_alive = true;
+    Kingdom kingdom;
+    kingdom.alive = true;
+    PropertyResolver resolver;
+
+    resolver.set_property("person.is_alive", &person, &kingdom, 0.0);
+    resolver.set_property("kingdom.alive", &person, &kingdom, 0.0);
+
+    CHECK(person.is_alive);
+    CHECK(kingdom.alive);
+    CHECK(!resolver.is_writable("person.is_alive"));
+    CHECK(!resolver.is_writable("kingdom.alive"));
+    CHECK(resolver.is_writable("person.pressure"));
+    CHECK(resolver.is_writable("kingdom.gold"));
+}
+
+TEST_CASE(script_engine_warns_and_skips_unknown_action_property) {
+    GameContext context;
+    Person person;
+    person.pressure = 10.0;
+    person.loyalty = 50.0;
+    Kingdom kingdom;
+
+    const std::string source =
+        "[script]\n"
+        "id = bad_action\n"
+        "scope = person\n"
+        "\n"
+        "trigger_all:\n"
+        "    person.pressure > 0\n"
+        "\n"
+        "effect_all:\n"
+        "    person.pressur += 10\n"
+        "    person.loyalty = 0\n";
+
+    std::ostringstream warnings;
+    std::streambuf* old_buffer = std::cerr.rdbuf(warnings.rdbuf());
+    ScriptEngine engine(&context);
+    const bool loaded = engine.load_text(source);
+    std::cerr.rdbuf(old_buffer);
+
+    CHECK(loaded);
+    CHECK(warnings.str().find("person.pressur") != std::string::npos);
+    CHECK(warnings.str().find("<text>:9") != std::string::npos);
+    CHECK(engine.run(&person, &kingdom));
+    CHECK(std::fabs(person.pressure - 10.0) < 1e-12);
+    CHECK(std::fabs(person.loyalty) < 1e-12);
+}
+
+TEST_CASE(script_engine_warns_unknown_trigger_property) {
+    GameContext context;
+    Person person;
+    Kingdom kingdom;
+
+    const std::string source =
+        "[script]\n"
+        "trigger_all:\n"
+        "    person.pressur > 0\n"
+        "effect_all:\n"
+        "    spawn_event = \"should not happen\"\n";
+
+    std::ostringstream warnings;
+    std::streambuf* old_buffer = std::cerr.rdbuf(warnings.rdbuf());
+    ScriptEngine engine(&context);
+    const bool loaded = engine.load_text(source);
+    std::cerr.rdbuf(old_buffer);
+
+    CHECK(loaded);
+    CHECK(warnings.str().find("person.pressur") != std::string::npos);
+    CHECK(warnings.str().find("<text>:3") != std::string::npos);
+    CHECK(!engine.run(&person, &kingdom));
+    CHECK(context.globalEventLog.empty());
+}
+
+TEST_CASE(script_engine_rejects_readonly_alive_action) {
+    GameContext context;
+    Person person;
+    person.is_alive = true;
+    Kingdom kingdom;
+
+    const std::string source =
+        "[script]\n"
+        "trigger_all:\n"
+        "    person.pressure >= 0\n"
+        "effect_all:\n"
+        "    person.is_alive = 0\n";
+
+    std::ostringstream warnings;
+    std::streambuf* old_buffer = std::cerr.rdbuf(warnings.rdbuf());
+    ScriptEngine engine(&context);
+    const bool loaded = engine.load_text(source);
+    std::cerr.rdbuf(old_buffer);
+
+    CHECK(loaded);
+    CHECK(warnings.str().find("read-only") != std::string::npos);
+    CHECK(engine.run(&person, &kingdom));
+    CHECK(person.is_alive);
+}
+
+TEST_CASE(script_parser_rejects_effect_any) {
+    bool threw = false;
+    try {
+        ScriptParser::parse_text(
+            "[script]\n"
+            "effect_any:\n"
+            "    person.pressure += 1\n");
+    } catch (const std::runtime_error& error) {
+        threw = true;
+        CHECK(std::string(error.what()).find("effect_any") != std::string::npos);
+    }
+    CHECK(threw);
+}
+
+TEST_CASE(script_engine_warning_includes_file_name) {
+    const std::string path = "/tmp/os0_unknown_property_script.txt";
+    {
+        std::ofstream output(path.c_str());
+        output << "[script]\n"
+                  "effect_all:\n"
+                  "    person.pressur += 1\n";
+    }
+
+    GameContext context;
+    Person person;
+    Kingdom kingdom;
+    std::ostringstream warnings;
+    std::streambuf* old_buffer = std::cerr.rdbuf(warnings.rdbuf());
+    ScriptEngine engine(&context);
+    const bool loaded = engine.load_file(path);
+    std::cerr.rdbuf(old_buffer);
+    std::remove(path.c_str());
+
+    CHECK(loaded);
+    CHECK(warnings.str().find(path + ":3") != std::string::npos);
 }

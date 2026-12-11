@@ -36,7 +36,7 @@ bool is_metadata_line(const std::string& text, size_t equals_pos) {
 
 bool is_effect_block_name(const std::string& text) {
     const std::string name = lower_copy(trim(text));
-    return name == "effect_all" || name == "effect" || name == "effect_any";
+    return name == "effect_all" || name == "effect";
 }
 
 NodeType parse_trigger_block_type(const std::string& text, int line_number) {
@@ -118,6 +118,11 @@ ScriptProgram ScriptParser::parse(const std::vector<ScriptLine>& lines) {
         if (line.is_block) {
             while (!stack.empty() && stack.back().indent >= line.indent) stack.pop_back();
 
+            if (lower_copy(trim(line.text)) == "effect_any") {
+                throw std::runtime_error(
+                    "effect_any is no longer supported; use effect_all at line " +
+                    std::to_string(line.line_number));
+            }
             if (is_effect_block_name(line.text)) {
                 if (!stack.empty()) {
                     throw std::runtime_error("effect block must be top-level at line " +
@@ -128,6 +133,7 @@ ScriptProgram ScriptParser::parse(const std::vector<ScriptLine>& lines) {
                                              std::to_string(line.line_number));
                 }
                 effect_root.reset(new ScriptNode(NodeType::ALL));
+                effect_root->line_number = line.line_number;
                 stack.push_back({effect_root.get(), line.indent});
                 effect_context = true;
                 continue;
@@ -135,6 +141,7 @@ ScriptProgram ScriptParser::parse(const std::vector<ScriptLine>& lines) {
 
             std::unique_ptr<ScriptNode> node(
                 new ScriptNode(parse_trigger_block_type(line.text, line.line_number)));
+            node->line_number = line.line_number;
             ScriptNode* raw = node.get();
             if (stack.empty()) {
                 if (root) {
@@ -157,6 +164,7 @@ ScriptProgram ScriptParser::parse(const std::vector<ScriptLine>& lines) {
             }
             std::unique_ptr<ScriptNode> node(new ScriptNode(NodeType::ACTION));
             node->expression = line.text;
+            node->line_number = line.line_number;
             if (!split_action(line.text, node->action_target, node->action_operator,
                               node->action_value)) {
                 throw std::runtime_error("invalid action at line " +
@@ -177,6 +185,7 @@ ScriptProgram ScriptParser::parse(const std::vector<ScriptLine>& lines) {
 
         std::unique_ptr<ScriptNode> node(new ScriptNode(NodeType::COMPARE));
         node->expression = line.text;
+        node->line_number = line.line_number;
         stack.back().node->children.push_back(std::move(node));
     }
 

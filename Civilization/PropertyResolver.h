@@ -22,6 +22,7 @@ public:
     void set_property(const std::string& prop_name, Person* person, Kingdom* kingdom,
                       double value);
     bool has_property(const std::string& prop_name) const;
+    bool is_writable(const std::string& prop_name) const;
 
     // Optional bridge for function-style properties such as
     // kingdom.has_treaty(TRADE). Without a bridge the value is false.

@@ -17,6 +17,10 @@ public:
 
     ActionExecutor();
     explicit ActionExecutor(PropertyResolver& resolver);
+    ActionExecutor(const ActionExecutor&) = delete;
+    ActionExecutor& operator=(const ActionExecutor&) = delete;
+    ActionExecutor(ActionExecutor&&) = delete;
+    ActionExecutor& operator=(ActionExecutor&&) = delete;
 
     void set_event_callback(EventCallback callback);
 

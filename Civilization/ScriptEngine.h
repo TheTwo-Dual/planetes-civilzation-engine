@@ -38,6 +38,8 @@ public:
 private:
     void install_event_callback();
     void on_event(const std::string& text);
+    void validate_program(ScriptProgram& program, const std::string& source_name);
+    void validate_node(ScriptNode& node, const std::string& source_name);
 
     PropertyResolver resolver_;
     ScriptEvaluator evaluator_;

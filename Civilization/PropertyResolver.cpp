@@ -126,10 +126,6 @@ void PropertyResolver::set_property(const std::string& prop_name, Person* person
         person->is_commoner = value != 0.0;
         return;
     }
-    if (name == "person.is_alive" && person != nullptr) {
-        person->is_alive = value != 0.0;
-        return;
-    }
     if (name == "person.dangerous_rebel" && person != nullptr) {
         person->dangerous_rebel = value != 0.0;
         return;
@@ -151,10 +147,6 @@ void PropertyResolver::set_property(const std::string& prop_name, Person* person
         kingdom->politics.legitimacy = clamp(value, -100.0, 100.0);
         return;
     }
-    if (name == "kingdom.alive" && kingdom != nullptr) {
-        kingdom->alive = value != 0.0;
-        return;
-    }
 }
 
 bool PropertyResolver::has_property(const std::string& prop_name) const {
@@ -163,6 +155,16 @@ bool PropertyResolver::has_property(const std::string& prop_name) const {
     return name.compare(0, std::string("kingdom.has_treaty(").size(),
                         "kingdom.has_treaty(") == 0 &&
            !name.empty() && name.back() == ')';
+}
+
+bool PropertyResolver::is_writable(const std::string& prop_name) const {
+    const std::string name = trim(prop_name);
+    return name == "person.pressure" || name == "person.inertia" ||
+           name == "person.loyalty" || name == "person.martial" ||
+           name == "person.age" || name == "person.is_commoner" ||
+           name == "person.dangerous_rebel" || name == "kingdom.gold" ||
+           name == "kingdom.stability" || name == "kingdom.tax_rate" ||
+           name == "kingdom.legitimacy";
 }
 
 void PropertyResolver::set_treaty_query(TreatyQuery query) {

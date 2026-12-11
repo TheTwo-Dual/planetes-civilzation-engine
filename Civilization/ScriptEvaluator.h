@@ -13,6 +13,10 @@ public:
     ScriptEvaluator();
     explicit ScriptEvaluator(PropertyResolver resolver);
     explicit ScriptEvaluator(PropertyResolver* resolver);
+    ScriptEvaluator(const ScriptEvaluator&) = delete;
+    ScriptEvaluator& operator=(const ScriptEvaluator&) = delete;
+    ScriptEvaluator(ScriptEvaluator&&) = delete;
+    ScriptEvaluator& operator=(ScriptEvaluator&&) = delete;
 
     bool evaluate(const ScriptNode& node, const Person* person, const Kingdom* kingdom) const;
     bool evaluate(const ScriptNode* node, const Person* person, const Kingdom* kingdom) const;

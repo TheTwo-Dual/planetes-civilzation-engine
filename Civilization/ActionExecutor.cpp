@@ -136,7 +136,10 @@ bool ActionExecutor::execute_action(const ScriptNode& node, Person* person,
 }
 
 bool ActionExecutor::execute(const ScriptNode& node, Person* person, Kingdom* kingdom) const {
-    if (node.type == NodeType::ACTION) return execute_action(node, person, kingdom);
+    if (node.type == NodeType::ACTION) {
+        if (!node.valid) return true;
+        return execute_action(node, person, kingdom);
+    }
     if (node.type == NodeType::ALL) {
         for (const std::unique_ptr<ScriptNode>& child : node.children) {
             if (child && !execute(*child, person, kingdom)) return false;

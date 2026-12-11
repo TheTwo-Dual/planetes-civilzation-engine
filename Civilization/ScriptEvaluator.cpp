@@ -106,6 +106,7 @@ bool ScriptEvaluator::evaluate_compare(const std::string& expression, const Pers
 bool ScriptEvaluator::evaluate(const ScriptNode& node, const Person* person,
                                const Kingdom* kingdom) const {
     if (node.type == NodeType::COMPARE) {
+        if (!node.valid) return false;
         return evaluate_compare(node.expression, person, kingdom);
     }
     if (node.type == NodeType::ALL) {
