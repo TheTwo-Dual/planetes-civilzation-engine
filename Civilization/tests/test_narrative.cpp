@@ -53,7 +53,7 @@ TEST_CASE(narrative_chronicle_templates_are_loadable) {
         {"person", "A"}, {"kingdom", "B"}, {"P", "7.0"}, {"I", "2.0"},
         {"ally_count", "2"}, {"turn", "50"}, {"dead", "已死"},
         {"cause", "财富分配失衡"}, {"new_kingdom", "C"},
-        {"sat_survival", "0.8"}, {"population_loss", "12"}};
+        {"sat_survival", "0.8"}, {"population_loss", "12"}, {"place", "P"}};
     CHECK(NarrativeTranslator::get_narrative_random("event.coup_success", 0, args).find("A") !=
           std::string::npos);
     CHECK(NarrativeTranslator::get_narrative_random("event.coup_fail", 0, args).find("A") !=
@@ -66,6 +66,16 @@ TEST_CASE(narrative_chronicle_templates_are_loadable) {
           std::string::npos);
     CHECK(NarrativeTranslator::get_narrative_random("world.plague_resisted", 0, args).find("B") !=
           std::string::npos);
+    CHECK(NarrativeTranslator::get_narrative_random("grammar.sub.rebel", 0, args).find("A") !=
+          std::string::npos);
+    CHECK(NarrativeTranslator::get_narrative_random("grammar.sub.hero", 0, args).find("A") !=
+          std::string::npos);
+    CHECK(!NarrativeTranslator::get_narrative_random("grammar.action.coup", 0, args).empty());
+    CHECK(!NarrativeTranslator::get_narrative_random("grammar.act.battle", 0, args).empty());
+    CHECK(!NarrativeTranslator::get_narrative_random("grammar.res.fail", 0, args).empty());
+    CHECK(!NarrativeTranslator::get_narrative_random("grammar.res.success", 0, args).empty());
+    CHECK(NarrativeTranslator::get_narrative_random("grammar.conj.then", 0, args).empty() == false);
+    CHECK(NarrativeTranslator::get_narrative_random("grammar.conj.but", 0, args).empty() == false);
 }
 
 TEST_CASE(narrative_duplicate_keys_select_deterministically) {
@@ -86,6 +96,27 @@ TEST_CASE(narrative_duplicate_keys_select_deterministically) {
     CHECK(NarrativeTranslator::get_narrative_random("dup", 1, {{"name", "A"}}) ==
           NarrativeTranslator::get_narrative_random("dup", 1, {{"name", "A"}}));
     CHECK(NarrativeTranslator::get_narrative_random("missing", 7) == "An event happened.");
+
+    std::remove(path);
+    NarrativeTranslator::load_narrative_file("data/narrative.txt");
+}
+
+TEST_CASE(narrative_resolves_grammar_components_recursively) {
+    const char* path = "narrative_grammar_test.txt";
+    {
+        std::ofstream out(path);
+        out << "outer=prefix {grammar.a} suffix {name}\n";
+        out << "grammar.a={grammar.b} + A\n";
+        out << "grammar.b=B\n";
+    }
+
+    NarrativeTranslator::load_narrative_file(path);
+    CHECK(NarrativeTranslator::get_narrative("outer", {{"name", "X"}}) ==
+          "prefix B + A suffix X");
+    CHECK(NarrativeTranslator::get_narrative_random("outer", 7, {{"name", "X"}}) ==
+          "prefix B + A suffix X");
+    CHECK(NarrativeTranslator::get_narrative_random("outer", 7, {{"name", "X"}}) ==
+          NarrativeTranslator::get_narrative_random("outer", 7, {{"name", "X"}}));
 
     std::remove(path);
     NarrativeTranslator::load_narrative_file("data/narrative.txt");

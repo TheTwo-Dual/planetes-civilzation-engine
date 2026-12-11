@@ -80,31 +80,28 @@ motive.security={kingdom} 的边境秩序崩坏，{person} 认定王都的保护
 motive.security=连年战火让 {person} 的家族随时可能被牺牲，叛乱成了自保的最后选择。
 
 # 政变区
-event.coup_success=【顺应天命】{person} 与 {ally_count} 位核心将领串联，因无法忍受 {kingdom} 的 {cause}，成功推翻旧主，建立了 {new_kingdom}。
-event.coup_success=【胜者书写】第 {turn} 回合，{person} 以 {ally_count} 人的关系网撕开 {kingdom} 的防线；旧主倒下，{new_kingdom} 在废墟上宣告新生。
-event.coup_success=【新的秩序】{person} 把 {kingdom} 的 {cause} 化作起兵檄文，{ally_count} 名将领随之响应，{new_kingdom} 的旗帜取代了旧王旗。
-event.coup_fail=【犯上作乱】叛贼 {person} 因野心极度膨胀（P={P}），纠集 {ally_count} 名党羽发动叛乱，最终被忠于王室的军队无情镇压。
-event.coup_fail=【败者无名】第 {turn} 回合，{person} 带着 {ally_count} 名党羽冲击王权，却在 P={P}、I={I} 的失衡中耗尽筹码，被王室军队镇压。
-event.coup_fail=【逆流者】{person} 低估了 {kingdom} 的忠诚网络，{ally_count} 人的串联未能跨过共振阈值，起事最终被血腥平息。
+event.coup_success=【顺应天命】{grammar.sub.hero} {grammar.action.coup}，{grammar.res.success}
+event.coup_success=【胜者书写】第 {turn} 回合，{grammar.sub.hero} {grammar.action.coup}，{grammar.conj.then}{grammar.res.success}
+event.coup_success=【新的秩序】{grammar.sub.hero} 把 {kingdom} 的 {cause} 化作檄文，{grammar.action.coup}，{grammar.res.success}
+event.coup_fail=【犯上作乱】{grammar.sub.rebel} {grammar.action.coup}，{grammar.res.fail}
+event.coup_fail=【败者无名】第 {turn} 回合，{grammar.sub.rebel} {grammar.action.coup}，{grammar.conj.but}{grammar.res.fail}
+event.coup_fail=【逆流者】{grammar.sub.rebel} {grammar.action.coup}，{grammar.conj.then}{grammar.res.fail}
 
 # 终局区
-person.fate_battle={person} 在第 {turn} 回合战死沙场，{kingdom} 的刀锋终结了其未竟的野心；{dead}。
-person.fate_battle=第 {turn} 回合，{person} 的军队在 {kingdom} 的边境崩溃，本人战死；{dead}。
-person.fate_battle={person} 没能等到凯旋，战火把其名字烧进 {kingdom} 的阵亡名册；{dead}。
-person.fate_execution={person} 的叛乱失败后被处决，{kingdom} 用鲜血重申了王权的边界；{dead}。
-person.fate_execution=第 {turn} 回合，{person} 被押上断头台，{kingdom} 的旧秩序以处决完成最后一次自我修复；{dead}。
-person.fate_execution={person} 的党羽散去，本人被王室处决；{kingdom} 的史官把这场失败写成警告；{dead}。
-person.fate_natural={person} 在第 {turn} 回合走到生命尽头，{kingdom} 的王冠平稳交接；{dead}。
-person.fate_natural=第 {turn} 回合，{person} 死于自然衰老，{kingdom} 的宫廷在哀悼中完成继位；{dead}。
-person.fate_natural={person} 的死亡没有刀兵，只有时间；{kingdom} 在静默中翻过一页；{dead}。
+person.fate_battle={grammar.sub.person} {grammar.act.fate_battle}，{grammar.res.fate_battle}
+person.fate_battle=第 {turn} 回合，{grammar.sub.person} {grammar.act.fate_battle}，{grammar.res.fate_battle}
+person.fate_execution={grammar.sub.person} {grammar.act.fate_execution}，{grammar.res.fate_execution}
+person.fate_execution=第 {turn} 回合，{grammar.sub.person} {grammar.act.fate_execution}，{grammar.res.fate_execution}
+person.fate_natural={grammar.sub.person} {grammar.act.fate_natural}，{grammar.res.fate_natural}
+person.fate_natural=第 {turn} 回合，{grammar.sub.person} {grammar.act.fate_natural}，{grammar.res.fate_natural}
 
 # 自然区
-world.plague_chaos=【天灾人祸】由于国内长期财富分配不均（平均生存满足度跌至 {sat_survival}），卫生系统的崩溃引发了史无前例的瘟疫，{kingdom} 人口锐减。
-world.plague_chaos=【瘟疫之年】第 {turn} 回合，{kingdom} 的卫生体系在贫困与拥挤中崩溃；尸体堆满城门，社会信任随人口一起流失。
-world.plague_chaos=【看不见的敌人】{kingdom} 的平均生存满足度只剩 {sat_survival}，瘟疫沿着脆弱的贸易网络扩散，王都的权威被死亡数字掏空。
-world.plague_resisted=【众志成城】虽然卫生度跌破阈值，但 {kingdom} 凭借雄厚的医疗建筑，成功将瘟疫的死亡人数控制在了 {population_loss} 人以内。
-world.plague_resisted=【守住底线】第 {turn} 回合，{kingdom} 的医疗网络挡住了最坏结果，死亡人数被压在 {population_loss} 人以内，城市秩序没有崩溃。
-world.plague_resisted=【与瘟疫赛跑】{kingdom} 用医疗建筑与隔离措施拖住了瘟疫，最终只损失 {population_loss} 人，王权在危机中保住了合法性。
+world.plague_chaos=【天灾人祸】{grammar.sub.plague} {grammar.act.plague}，{grammar.res.plague_chaos}（平均生存满足度 {sat_survival}）。
+world.plague_chaos=【瘟疫之年】第 {turn} 回合，{grammar.sub.plague} {grammar.act.plague}，{grammar.res.plague_chaos}。
+world.plague_chaos=【看不见的敌人】{grammar.sub.plague} {grammar.act.plague}，{grammar.res.plague_chaos}；{kingdom} 的权威被死亡数字掏空。
+world.plague_resisted=【众志成城】{grammar.sub.plague} {grammar.act.plague}，{grammar.res.plague_resisted}。
+world.plague_resisted=【守住底线】第 {turn} 回合，{grammar.sub.plague} {grammar.act.plague}，{grammar.res.plague_resisted}。
+world.plague_resisted=【与瘟疫赛跑】{grammar.sub.plague} {grammar.act.plague}，{grammar.res.plague_resisted}，{kingdom} 保住了合法性。
 
 # Z14 战争与政治事件模板
 war.battle_report=第 {turn} 回合，{attacker}与{defender}在{place}爆发激战，{attacker}阵亡 {attacker_deaths} 人，{defender}阵亡 {defender_deaths} 人{commander_clause}。
@@ -132,3 +129,68 @@ politics.civ_up={kingdom} 的文明进入新时代！文明等级提升至 {leve
 politics.civ_down={kingdom} 的文明陷入衰退！文明等级下降至 {level}（文化健康度：{health}）
 war.wonder_capture={attacker} 攻陷 {settlement}，将奇观 {wonder} 掠为己有！
 war.wonder_capture=第 {turn} 回合，{attacker} 从 {settlement} 夺走奇观 {wonder}，旧主人的荣耀被装进战胜者的国库。
+
+# Z15 句法组件池：{grammar.*} 由 NarrativeTranslator 递归解析
+grammar.sub.rebel=叛贼 {person}
+grammar.sub.rebel=失势的 {person}
+grammar.sub.rebel=被逼入绝路的 {person}
+grammar.sub.rebel=野心家 {person}
+grammar.sub.rebel={person} 及其党羽
+grammar.sub.hero={person}
+grammar.sub.hero=被众人推举的 {person}
+grammar.sub.hero=揭竿而起的 {person}
+grammar.sub.hero=掌握兵权的 {person}
+grammar.sub.hero={person} 与他的核心将领
+grammar.act.coup=发动政变
+grammar.act.coup=起兵叛乱
+grammar.act.coup=冲击王座
+grammar.act.coup=串联党羽
+grammar.act.coup=举兵反叛
+grammar.action.coup=率 {ally_count} 名党羽发动政变
+grammar.action.coup=串联 {ally_count} 名核心将领起兵
+grammar.action.coup=带着 {ally_count} 名追随者冲击王宫
+grammar.action.coup=以 {ally_count} 人的关系网发动叛乱
+grammar.action.coup=坐着轮椅率领 3 人发动了政变
+grammar.act.battle=在 {place} 与敌军交战
+grammar.act.battle=向敌军防线发起冲锋
+grammar.act.battle=在边境投入主力
+grammar.act.battle=与对手展开血战
+grammar.act.battle=用骑兵撕开阵线
+grammar.res.fail=最终被忠于王室的军队无情镇压
+grammar.res.fail=起事在血泊中失败
+grammar.res.fail=其党羽四散，本人被擒
+grammar.res.fail=叛乱被王室军队粉碎
+grammar.res.fail=其 P={P} 的野心终究没能跨过王权
+grammar.res.success=成功推翻旧主，建立了 {new_kingdom}
+grammar.res.success=旧主倒下，{new_kingdom} 宣告新生
+grammar.res.success=王座易主，{new_kingdom} 的旗帜升起
+grammar.res.success=政变成功，{new_kingdom} 取代旧秩序
+grammar.res.success=在 {kingdom} 的废墟上建立 {new_kingdom}
+grammar.conj.then=随后
+grammar.conj.then=于是
+grammar.conj.then=紧接着
+grammar.conj.but=但
+grammar.conj.but=然而
+grammar.conj.but=可惜
+grammar.sub.plague={kingdom} 的瘟疫
+grammar.sub.plague={kingdom} 的黑死病
+grammar.sub.plague=席卷 {kingdom} 的疫病
+grammar.act.plague=沿着贸易网络扩散
+grammar.act.plague=在拥挤的城市中爆发
+grammar.act.plague=随着商队与难民蔓延
+grammar.res.plague_chaos=人口锐减，社会信任崩塌
+grammar.res.plague_chaos=尸体堆满城门，王权被死亡数字掏空
+grammar.res.plague_chaos=城市秩序崩溃，幸存者开始逃离
+grammar.res.plague_resisted=死亡人数被控制在 {population_loss} 人以内
+grammar.res.plague_resisted=医疗网络挡住了最坏结果，只损失 {population_loss} 人
+grammar.res.plague_resisted=隔离与医疗建筑保住了城市，死亡 {population_loss} 人
+grammar.sub.person={person}
+grammar.act.fate_battle=在第 {turn} 回合战死沙场
+grammar.act.fate_execution=被押上断头台
+grammar.act.fate_natural=在第 {turn} 回合走到生命尽头
+grammar.res.fate_battle={kingdom} 的刀锋终结了其野心；{dead}
+grammar.res.fate_execution={kingdom} 用鲜血重申王权边界；{dead}
+grammar.res.fate_natural={kingdom} 的王冠平稳交接；{dead}
+person.fate_battle={grammar.sub.person} 在 {turn} 回合倒下，{grammar.res.fate_battle}
+person.fate_execution={grammar.sub.person} 在 {turn} 回合迎来审判，{grammar.res.fate_execution}
+person.fate_natural={grammar.sub.person} 在 {turn} 回合谢幕，{grammar.res.fate_natural}
