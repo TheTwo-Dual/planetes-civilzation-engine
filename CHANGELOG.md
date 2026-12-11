@@ -2,6 +2,25 @@
 
 本文件记录 Planetes Civilization Engine 的版本变更。版本号使用四段式，日期为 UTC。
 
+## [2.7.6.0] - 2026-12-11
+
+### Added
+
+- 微脚本引擎第二阶段：`ActionExecutor` 与 `ScriptEngine`。
+- `ScriptParser` 支持 `effect_all:` 块，并将动作行解析为 `NodeType::ACTION`。
+- `ScriptNode` 新增 `action_target`、`action_operator`、`action_value`。
+- `PropertyResolver::set_property` 支持属性写入，并对压力、金币、稳定度等数值做安全 clamp。
+- `ActionExecutor` 支持 `+=`、`-=`、`=` 以及 `spawn_event = "..."`。
+- `ScriptEngine` 串联 Parser -> Evaluator -> ActionExecutor，支持文件/文本/程序入口。
+- `spawn_event` 通过回调写入 `GameContext::globalEventLog`。
+- 扩展 `tests/test_script_engine.cpp`，覆盖 effect 解析、压力 clamp、金币扣除和事件生成。
+
+### Verification
+
+- `make clean && make test`
+- `checks=4558 failures=0 failed_cases=0`
+- baseline：`turns=500 sim_seed=12345 map_seed=12345 files=17 hash=e0881bc219ae746d`
+
 ## [2.7.3.0] - 2026-12-11
 
 ### Added
