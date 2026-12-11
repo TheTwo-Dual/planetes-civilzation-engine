@@ -656,9 +656,9 @@ void process_story_events(GameContext& ctx, Kingdom& k, int turn) {
             };
             desc = NarrativeTranslator::get_narrative_random(ev.narrative_key, seed, args);
             if (ev.script_id == "black_death" || ev.script_id == "plague") {
-                desc = "【黑死病】" + desc;
+                desc = "【黑死病】" + desc + "（" + std::to_string(dead) + " 人死亡）";
             } else if (ev.script_id == "famine") {
-                desc = "【饥荒】" + desc;
+                desc = "【饥荒】" + desc + "（" + std::to_string(dead) + " 人死亡）";
             } else if (ev.script_id == "golden_age") {
                 desc = "【黄金时代】" + desc;
             }
