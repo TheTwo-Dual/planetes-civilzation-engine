@@ -2,6 +2,23 @@
 
 本文件记录 Planetes Civilization Engine 的版本变更。版本号使用四段式，日期为 UTC。
 
+## [2.8.0.0] - 2026-12-11
+
+### Added
+
+- 微脚本引擎第三阶段：`ScriptHooks` 事件挂钩与外部规则注入。
+- 新增可选 Hook 文件加载：`data/scripts/hooks/<hook_name>.txt`，文件缺失时安全跳过。
+- 挂载 `hook_battle_end`、`hook_caravan_raid`、`hook_king_death`、`hook_person_birth`、`hook_disaster_end`。
+- 新增示例脚本 `hook_king_death.txt` 与 `hook_battle_end.txt`。
+- 新增 `tests/test_script_hooks.cpp`，覆盖缺失脚本、国王驾崩、战斗结束和真实继位流程。
+- Hook 脚本异常不会中断主模拟；默认示例未改变 500 回合基线。
+
+### Verification
+
+- `make clean && make test`
+- `checks=4567 failures=0 failed_cases=0`
+- baseline：`turns=500 sim_seed=12345 map_seed=12345 files=17 hash=e0881bc219ae746d`
+
 ## [2.7.6.0] - 2026-12-11
 
 ### Added
