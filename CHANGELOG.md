@@ -21,10 +21,18 @@
 - 新增 `tests/test_script_hooks.cpp`，覆盖缺失脚本、国王驾崩、战斗结束和真实继位流程。
 - Hook 脚本异常不会中断主模拟；默认示例未改变 500 回合基线。
 
+### Fixed
+
+- OS0 安全加固：禁止脚本直接写入 `person.is_alive` 与 `kingdom.alive`。
+- 未知属性在脚本加载时输出带文件名和行号的 warning，并跳过对应条件/动作。
+- 只读属性写入被拒绝并告警。
+- `ScriptEvaluator` 与 `ActionExecutor` 禁用拷贝/移动，消除悬空引用隐患。
+- 废弃 `effect_any`，遇到时直接报错并提示改用 `effect_all`。
+
 ### Verification
 
 - `make clean && make test`
-- `checks=4567 failures=0 failed_cases=0`
+- `checks=4592 failures=0 failed_cases=0`
 - baseline：`turns=500 sim_seed=12345 map_seed=12345 files=17 hash=e0881bc219ae746d`
 
 ## [2.7.6.0] - 2026-12-11
