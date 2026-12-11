@@ -455,12 +455,13 @@ bool split_kingdom_by_claimants(GameContext& ctx, int mother_id,
     std::ostringstream crisis;
     crisis << "[继承危机] ";
     crisis << NarrativeTranslator::get_narrative_random(
-        "tpl.split",
+        "tpl.inheritance_split",
         narrative_seed(turn, states[1].person_id, static_cast<int>(EventType::POLITICAL), 9),
         {{"person", split_person},
          {"kingdom", kingdoms[mother_id].name},
          {"new_kingdom", split_kingdom.name},
          {"settlement", split_settlement},
+         {"target", old_king_name},
          {"cause", "王位继承危机"},
          {"turn", std::to_string(turn)}});
     crisis << " 旧王 [" << old_king_id << "] " << old_king_name
@@ -933,6 +934,7 @@ void handle_rebellion(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdo
     Settlement& rebel_sett = k.territory.settlements[idx];
     Position rebel_pos = rebel_sett.pos;
     int rebel_pop = rebel_sett.population;
+    const std::string rebel_settlement_name = rebel_sett.name;
     int old_kingdom_id = k.id;
 
     if (static_cast<int>(kingdoms.size()) >= MAX_KINGDOM_COUNT) {
@@ -977,11 +979,29 @@ void handle_rebellion(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdo
                            static_cast<int>(EventType::POLITICAL), 10),
             {{"mother", mother.name}, {"rebel", rebel_kingdom.name}});
     }
+
+    const std::string rebel_name = rebel_person == nullptr
+        ? std::string("无名者") : rebel_person->name;
+    const std::string rebel_cause = rebel_person == nullptr
+        ? std::string("税负与饥荒") : PersonDecision::rebellion_reason(*rebel_person);
+    const std::uint64_t class_seed = narrative_seed(
+        turn, rebel_person_id, static_cast<int>(EventType::POLITICAL), 11);
+    std::string class_narrative = NarrativeTranslator::get_narrative_random(
+        "tpl.class_rebellion", class_seed,
+        {{"kingdom", mother.name},
+         {"settlement", rebel_settlement_name},
+         {"person", rebel_name},
+         {"cause", rebel_cause},
+         {"turn", std::to_string(turn)},
+         {"ally_count", std::to_string(std::max(1, rebel_pop / 10))}});
+    if (class_narrative.empty() || class_narrative == "An event happened.") {
+        class_narrative = narrative;
+    }
     EventRecord event(turn, format_time(turn),
-                      EventType::POLITICAL, mother.id, narrative, false,
+                      EventType::POLITICAL, mother.id, class_narrative, false,
                       rebel_pos.x, rebel_pos.y);
     ctx.globalEventLog.push_back(event);
-    std::cout << "[" << turn << "] " << narrative << std::endl;
+    std::cout << "[" << turn << "] " << class_narrative << std::endl;
 }
 void check_revolution(GameContext& ctx, Kingdom& k, int turn, bool forced) {
     if (!forced) {

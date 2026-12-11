@@ -140,8 +140,8 @@ namespace Balance {
 	constexpr double DISASTER_BASE         = 0.002;
 	// Z21: 聚落级灾害独立冷却与年度瘟疫波次。
 	constexpr int    SETTLEMENT_FAMINE_COOLDOWN = 100;
-	constexpr int    SETTLEMENT_PLAGUE_COOLDOWN = 120;
-	constexpr double PLAGUE_WAVE_BASE_PROB      = 0.03;
+	constexpr int    SETTLEMENT_PLAGUE_COOLDOWN = 180;
+	constexpr double PLAGUE_WAVE_BASE_PROB      = 0.015;
 	constexpr int    PLAGUE_WAVE_MIN_TURN       = 40;
 	constexpr double INTERNATIONAL_EVENT_BASE = 0.005;
 

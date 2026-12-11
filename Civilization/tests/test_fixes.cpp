@@ -248,4 +248,9 @@ TEST_CASE(name_registry_loads_external_sections_and_keeps_fallback) {
     CHECK(std::find(COMMONER_NAMES.begin(), COMMONER_NAMES.end(), "约翰") != COMMONER_NAMES.end());
     CHECK(std::find(COMMONER_TITLES.begin(), COMMONER_TITLES.end(), "铁锤") != COMMONER_TITLES.end());
     CHECK(std::find(KING_TITLES.begin(), KING_TITLES.end(), "万民之父") != KING_TITLES.end());
+    CHECK(std::find(NOBLE_NAMES.begin(), NOBLE_NAMES.end(), "腓特烈") != NOBLE_NAMES.end());
+    CHECK(std::find(NOBLE_NAMES.begin(), NOBLE_NAMES.end(), "博希蒙德") != NOBLE_NAMES.end());
+    CHECK(std::find(COMMONER_NAMES.begin(), COMMONER_NAMES.end(), "格蕾塔") != COMMONER_NAMES.end());
+    CHECK(std::find(COMMONER_TITLES.begin(), COMMONER_TITLES.end(), "补锅匠") != COMMONER_TITLES.end());
+    CHECK(std::find(KING_TITLES.begin(), KING_TITLES.end(), "瘟疫之王") != KING_TITLES.end());
 }

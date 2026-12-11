@@ -149,7 +149,8 @@ TEST_CASE(narrative_z18_war_disaster_split_corpus_is_resolved) {
     const std::map<std::string, std::string> args = {
         {"attacker", "甲国"}, {"defender", "乙国"}, {"kingdom", "乙国"},
         {"settlement", "边城"}, {"person", "A"}, {"dead", "120"},
-        {"turn", "50"}, {"cause", "权力争夺"}, {"new_kingdom", "丙国"}};
+        {"turn", "50"}, {"cause", "权力争夺"}, {"new_kingdom", "丙国"},
+        {"target", "老王"}, {"ally_count", "120"}};
 
     for (int seed = 0; seed < 32; ++seed) {
         for (const char* key : {"grammar.war.attacker", "grammar.war.defender",
@@ -157,7 +158,15 @@ TEST_CASE(narrative_z18_war_disaster_split_corpus_is_resolved) {
                                 "grammar.disaster.famine", "grammar.disaster.golden",
                                 "grammar.split.cause", "grammar.split.action",
                                 "grammar.extinction", "tpl.war_battle",
-                                "tpl.disaster", "tpl.split"}) {
+                                "tpl.disaster", "tpl.split",
+                                "grammar.class.rich", "grammar.class.poor",
+                                "grammar.class.revolt", "grammar.class.supply_cut",
+                                "grammar.disaster.local_plague",
+                                "grammar.disaster.local_famine",
+                                "grammar.disaster.climate",
+                                "grammar.inherit.cause", "grammar.inherit.claimant",
+                                "grammar.inherit.split", "tpl.class_rebellion",
+                                "tpl.inheritance_split", "tpl.local_disaster"}) {
             const std::string text =
                 NarrativeTranslator::get_narrative_random(key, seed, args);
             CHECK(!text.empty());

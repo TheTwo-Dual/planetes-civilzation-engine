@@ -429,7 +429,7 @@ bool trigger_settlement_famine(GameContext& ctx, Kingdom& k, int turn,
         static_cast<std::uint64_t>(s.id + 1) * 17u +
         static_cast<std::uint64_t>(std::hash<std::string>{}(cause));
     std::string desc = NarrativeTranslator::get_narrative_random(
-        "tpl.disaster", seed,
+        "tpl.local_disaster", seed,
         {{"kingdom", k.name},
          {"settlement", s.name},
          {"turn", std::to_string(turn)},
@@ -460,8 +460,18 @@ bool trigger_settlement_plague(GameContext& ctx, Kingdom& k, Settlement& s, int 
     k.politics.stability = std::max(MIN_STABILITY, k.politics.stability - 2.0);
 
     if (announce) {
-        const std::string desc = "【黑死病】" + k.name + " 的 " + s.name +
-                                 " 爆发严重瘟疫，卫生系统崩溃！";
+        const std::uint64_t seed =
+            static_cast<std::uint64_t>(turn) * 131u +
+            static_cast<std::uint64_t>(k.id + 1) * 7u +
+            static_cast<std::uint64_t>(s.id + 1) * 17u;
+        std::string desc = NarrativeTranslator::get_narrative_random(
+            "grammar.disaster.local_plague", seed,
+            {{"kingdom", k.name},
+             {"settlement", s.name},
+             {"turn", std::to_string(turn)},
+             {"cause", "卫生系统崩溃"}});
+        desc = "【黑死病】" + desc + "（" + s.name + " 死亡 " +
+               std::to_string(loss) + " 人）";
         EventRecord event(turn, format_time(turn), EventType::DISASTER, k.id, desc, false);
         ctx.globalEventLog.push_back(event);
         std::cout << "[" << turn << "] " << desc << std::endl;
@@ -514,8 +524,7 @@ void apply_settlement_plague_wave(GameContext& ctx, std::vector<Kingdom>& kingdo
 
     double probability = Balance::PLAGUE_WAVE_BASE_PROB;
     const double lowest_sanitation = candidates.front().sanitation;
-    if (lowest_sanitation < 45.0) probability = std::max(probability, 0.8);
-    if (lowest_sanitation < 35.0) probability = 1.0;
+    if (lowest_sanitation < 35.0) probability = std::max(probability, 0.5);
     if (ctx.climate_epoch == ClimateEpoch::GLOBAL_WARMING) probability *= 1.5;
     std::uniform_real_distribution<double> roll(0.0, 1.0);
     if (roll(ctx.global_rng) >= probability) return;
@@ -524,12 +533,7 @@ void apply_settlement_plague_wave(GameContext& ctx, std::vector<Kingdom>& kingdo
               [](const Candidate& a, const Candidate& b) {
                   return a.sanitation < b.sanitation;
               });
-    std::uniform_int_distribution<int> extra(0, 100);
-    const int extra_roll = extra(ctx.global_rng);
-    int count = 1;
-    if (extra_roll < 25) count = 2;
-    if (extra_roll < 8) count = 3;
-    count = std::min(count, static_cast<int>(candidates.size()));
+    const int count = 1;
     for (int i = 0; i < count; ++i) {
         trigger_settlement_plague(ctx, *candidates[i].kingdom,
                                   *candidates[i].settlement, turn);
