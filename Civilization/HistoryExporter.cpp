@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
@@ -54,6 +55,13 @@ std::string ratio_text(double pressure, double inertia) {
 std::string percent_change(double before, double after) {
     if (std::abs(before) < 1e-9) return "n/a";
     return fixed1((after - before) / before * 100.0) + "%";
+}
+
+std::uint64_t narrative_seed(int turn, int person_id, int event_type, int salt = 0) {
+    return static_cast<std::uint64_t>(turn) * 31u +
+           static_cast<std::uint64_t>(person_id + 1) * 17u +
+           static_cast<std::uint64_t>(event_type) * 7u +
+           static_cast<std::uint64_t>(salt);
 }
 
 const HistoryExporter::TurnHistorySnapshot* snapshot_at(int turn) {
@@ -205,10 +213,33 @@ std::string cause_from_person(const HistoryExporter::PersonHistoryState* person)
     return "战乱与恐惧";
 }
 
+std::string cause_from_text(const std::string& text) {
+    if (contains_any(text, {"财富", "苛捐", "欠饷", "贫困", "税"})) {
+        return "财富分配失衡";
+    }
+    if (contains_any(text, {"权力", "猜忌", "仕途", "宫廷"})) {
+        return "权力被剥夺";
+    }
+    if (contains_any(text, {"安全", "战乱", "恐惧", "瘟疫", "边境"})) {
+        return "战乱与恐惧";
+    }
+    return "长期积压的怨愤";
+}
+
+std::string motive_key(const std::string& cause) {
+    if (cause.find("财富") != std::string::npos) return "motive.wealth";
+    if (cause.find("权力") != std::string::npos) return "motive.power";
+    if (cause.find("战乱") != std::string::npos ||
+        cause.find("安全") != std::string::npos) {
+        return "motive.security";
+    }
+    return "motive.wealth";
+}
+
 std::string event_cause_text(const GameContext& ctx, const EventRecord& ev,
                              int before_turn, int leader_id) {
     const std::string extracted = extract_resonance_cause(ev);
-    if (!extracted.empty()) return extracted;
+    if (!extracted.empty()) return cause_from_text(extracted);
     const auto* person = person_state_at(before_turn, leader_id);
     if (person == nullptr) person = person_state_at(ev.turn, leader_id);
     (void)ctx;
@@ -412,6 +443,8 @@ void write_anchor(std::ostream& out, const GameContext& ctx,
         const bool success = new_kingdom != nullptr;
         const int allies_count = event_allies_count(ctx, ev, leader_id);
         const std::string cause = event_cause_text(ctx, ev, before_turn, leader_id);
+        const std::uint64_t seed = narrative_seed(
+            ev.turn, leader_id, static_cast<int>(ev.type));
 
         std::string leader_name = p != nullptr ? p->name : "";
         if (leader_name.empty()) {
@@ -429,13 +462,20 @@ void write_anchor(std::ostream& out, const GameContext& ctx,
         std::map<std::string, std::string> args = {
             {"person", leader_name},
             {"allies_count", std::to_string(allies_count)},
+            {"ally_count", std::to_string(allies_count)},
             {"kingdom", name},
             {"cause", cause},
             {"new_kingdom", new_name},
-            {"P", pressure_text}
+            {"P", pressure_text},
+            {"I", p != nullptr ? fixed1(p->inertia) : "n/a"},
+            {"turn", std::to_string(ev.turn)}
         };
-        out << NarrativeTranslator::get_narrative(
-            success ? "chronicle.coup_success" : "chronicle.coup_fail", args) << "\n";
+        out << NarrativeTranslator::get_narrative_random(
+            success ? "event.coup_success" : "event.coup_fail", seed, args) << "\n";
+        out << "动机判词："
+            << NarrativeTranslator::get_narrative_random(
+                   motive_key(cause), seed + 1, args)
+            << "\n";
 
         if (p != nullptr) {
             std::map<std::string, std::string> metrics = {
@@ -449,7 +489,8 @@ void write_anchor(std::ostream& out, const GameContext& ctx,
                 {"distance", distance_text(p->distance_to_ruler)},
                 {"max_distance", distance_text(p->max_same_kingdom_distance)}
             };
-            out << NarrativeTranslator::get_narrative("chronicle.rebellion_metrics", metrics) << "\n";
+            out << NarrativeTranslator::get_narrative_random(
+                "chronicle.rebellion_metrics", seed + 2, metrics) << "\n";
         } else if (before != nullptr) {
             out << "底层读数：事件前该国平均 P=" << fixed1(before->average_pressure)
                 << "，平均生存满足度 "
@@ -462,7 +503,8 @@ void write_anchor(std::ostream& out, const GameContext& ctx,
             {"cause", cause},
             {"outcome", success ? "成功建立新政权" : "被王室镇压"}
         };
-        out << NarrativeTranslator::get_narrative("chronicle.rebellion_verdict", verdict) << "\n";
+        out << NarrativeTranslator::get_narrative_random(
+            "chronicle.rebellion_verdict", seed + 3, verdict) << "\n";
 
         const std::vector<std::string> new_names =
             success ? new_kingdom_names_for_event(ctx, kingdoms, ev)
@@ -523,10 +565,13 @@ void write_anchor(std::ostream& out, const GameContext& ctx,
                 {"kingdom", name},
                 {"sat_survival", fixed2(before->average_survival_satisfaction / 100.0)},
                 {"population_loss", std::to_string(loss)},
-                {"survived_ratio", fixed2(survived_ratio)}
+                {"survived_ratio", fixed2(survived_ratio)},
+                {"turn", std::to_string(ev.turn)}
             };
-            out << NarrativeTranslator::get_narrative(
-                resisted ? "chronicle.plague_resisted" : "chronicle.plague_chaos", args) << "\n";
+            const std::uint64_t seed = narrative_seed(
+                ev.turn, ev.primary_kingdom_id, static_cast<int>(ev.type));
+            out << NarrativeTranslator::get_narrative_random(
+                resisted ? "world.plague_resisted" : "world.plague_chaos", seed, args) << "\n";
             std::map<std::string, std::string> metrics = {
                 {"pop_before", std::to_string(before->population)},
                 {"pop_after", std::to_string(after->population)},
@@ -538,7 +583,8 @@ void write_anchor(std::ostream& out, const GameContext& ctx,
                 {"p_before", fixed1(before->average_pressure)},
                 {"p_after", fixed1(after->average_pressure)}
             };
-            out << NarrativeTranslator::get_narrative("chronicle.plague_metrics", metrics) << "\n";
+            out << NarrativeTranslator::get_narrative_random(
+                "chronicle.plague_metrics", seed + 1, metrics) << "\n";
         } else {
             out << "底层相变：事件已写入日志，但缺少相邻回合的完整人口/卫生快照。\n";
         }
@@ -643,11 +689,32 @@ void write_final_summary(std::ostream& out, const GameContext& ctx,
         {"peak_P", fixed1(peak_pressure)},
         {"peak_extinctions", std::to_string(peak_extinctions)}
     };
+    const std::uint64_t final_seed = narrative_seed(final_turn, 0, 2);
     out << "\n========================================\n";
-    out << NarrativeTranslator::get_narrative("chronicle.final_header") << "\n";
+    out << NarrativeTranslator::get_narrative_random(
+        "chronicle.final_header", final_seed) << "\n";
     out << "========================================\n";
-    out << NarrativeTranslator::get_narrative("chronicle.final_summary", args) << "\n";
-    out << NarrativeTranslator::get_narrative("chronicle.final_peak_decade", args) << "\n";
+    out << NarrativeTranslator::get_narrative_random(
+        "chronicle.final_summary", final_seed + 1, args) << "\n";
+    out << NarrativeTranslator::get_narrative_random(
+        "chronicle.final_peak_decade", final_seed + 2, args) << "\n";
+}
+
+std::string fate_template_key(const std::string& ending) {
+    if (ending.find("战死") != std::string::npos ||
+        ending.find("阵亡") != std::string::npos) {
+        return "person.fate_battle";
+    }
+    if (ending.find("处决") != std::string::npos ||
+        ending.find("处死") != std::string::npos) {
+        return "person.fate_execution";
+    }
+    if (ending.find("驾崩") != std::string::npos ||
+        ending.find(" 崩") != std::string::npos ||
+        ending.find("病逝") != std::string::npos) {
+        return "person.fate_natural";
+    }
+    return "";
 }
 
 void write_key_person_summary(std::ostream& out, const GameContext& ctx,
@@ -720,6 +787,20 @@ void write_key_person_summary(std::ostream& out, const GameContext& ctx,
         const auto* p = s.state;
         out << "\n人物：" << s.name << "（ID " << s.id << "；" << s.kingdom << "）\n";
         out << "结局：" << s.ending << "\n";
+        const std::string fate_key = fate_template_key(s.ending);
+        if (!fate_key.empty()) {
+            const Person* person = ctx.find_person(s.id);
+            std::map<std::string, std::string> fate_args = {
+                {"person", s.name},
+                {"kingdom", s.kingdom},
+                {"turn", std::to_string(s.snapshot_turn)},
+                {"dead", (person != nullptr && person->is_alive) ? "尚存" : "已死"}
+            };
+            out << "史官判词："
+                << NarrativeTranslator::get_narrative_random(
+                       fate_key, narrative_seed(s.snapshot_turn, s.id, 5), fate_args)
+                << "\n";
+        }
         out << "底层快照：第 " << s.snapshot_turn << " 回合"
             << "；财富偏好 " << fixed2(p->wealth_preference)
             << "，财富满足度 " << fixed1(p->wealth_satisfaction)
@@ -960,7 +1041,9 @@ void write_world_history_file(const GameContext& ctx, const std::vector<Kingdom>
         } else if (start_population > 0 && end_population > start_population * 1.15) {
             extra_key = "chronicle.epoch_extra_growth";
         }
-        const std::string extra_desc = NarrativeTranslator::get_narrative(extra_key);
+        const std::uint64_t epoch_seed = narrative_seed(start, end, 1);
+        const std::string extra_desc = NarrativeTranslator::get_narrative_random(
+            extra_key, epoch_seed + 1);
         std::map<std::string, std::string> epoch_args = {
             {"start", std::to_string(start)},
             {"end", std::to_string(end)},
@@ -969,9 +1052,11 @@ void write_world_history_file(const GameContext& ctx, const std::vector<Kingdom>
             {"avg_I", fixed1(avg_inertia)},
             {"extra_desc", extra_desc}
         };
-        out << "\n" << NarrativeTranslator::get_narrative(
-            era_decline ? "chronicle.epoch_fall" : "chronicle.epoch_rise", epoch_args) << "\n";
-        out << NarrativeTranslator::get_narrative("chronicle.epoch_desc", epoch_args) << "\n";
+        out << "\n" << NarrativeTranslator::get_narrative_random(
+            era_decline ? "chronicle.epoch_fall" : "chronicle.epoch_rise",
+            epoch_seed, epoch_args) << "\n";
+        out << NarrativeTranslator::get_narrative_random(
+            "chronicle.epoch_desc", epoch_seed + 2, epoch_args) << "\n";
         out << "【系统状态分析】\n";
         if (person_samples > 0) {
             out << "人物样本 " << person_samples
@@ -1025,7 +1110,8 @@ void write_world_history_file(const GameContext& ctx, const std::vector<Kingdom>
             wrote_anchor = true;
         }
         if (!wrote_anchor) {
-            out << NarrativeTranslator::get_narrative("chronicle.no_anchors") << "\n";
+            out << NarrativeTranslator::get_narrative_random(
+                "chronicle.no_anchors", epoch_seed + 3) << "\n";
         }
     }
 

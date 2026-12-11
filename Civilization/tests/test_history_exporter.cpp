@@ -75,12 +75,17 @@ TEST_CASE(history_exporter_emits_causal_rebellion_and_plague_snapshots) {
 
     CHECK(text.find("【系统状态分析】") != std::string::npos);
     CHECK(text.find("【重大转折点：测试国的叛乱与政变】") != std::string::npos);
-    CHECK(text.find("【犯上作乱】") != std::string::npos);
+    CHECK(text.find("【犯上作乱】") != std::string::npos ||
+          text.find("【败者无名】") != std::string::npos ||
+          text.find("【逆流者】") != std::string::npos);
     CHECK(text.find("底层读数：约翰") != std::string::npos);
+    CHECK(text.find("动机判词：") != std::string::npos);
     CHECK(text.find("P=9.0") != std::string::npos);
     CHECK(text.find("I=2.0") != std::string::npos);
     CHECK(text.find("【重大转折点：测试国的黑死病爆发】") != std::string::npos);
-    CHECK(text.find("【天灾人祸】") != std::string::npos);
+    CHECK(text.find("【天灾人祸】") != std::string::npos ||
+          text.find("【瘟疫之年】") != std::string::npos ||
+          text.find("【看不见的敌人】") != std::string::npos);
     CHECK(text.find("人口 1000 -> 800") != std::string::npos);
     CHECK(text.find("-20.0%") != std::string::npos);
     CHECK(text.find("【社会物理学总评】") != std::string::npos);
@@ -130,8 +135,10 @@ TEST_CASE(history_exporter_uses_coup_success_template) {
     const std::string path = "./world_history.txt";
     HistoryExporter::write_world_history_file(ctx, kingdoms, ".");
     const std::string text = read_text_file(path);
-    CHECK(text.find("【顺应天命】") != std::string::npos);
-    CHECK(text.find("建立了 新国") != std::string::npos);
+    CHECK(text.find("【顺应天命】") != std::string::npos ||
+          text.find("【胜者书写】") != std::string::npos ||
+          text.find("【新的秩序】") != std::string::npos);
+    CHECK(text.find("新国") != std::string::npos);
     CHECK(text.find("事件结果：成功建立新政权") != std::string::npos);
     std::remove(path.c_str());
     HistoryExporter::reset();
@@ -158,8 +165,10 @@ TEST_CASE(history_exporter_uses_plague_resisted_template_for_small_loss) {
     const std::string path = "./world_history.txt";
     HistoryExporter::write_world_history_file(ctx, kingdoms, ".");
     const std::string text = read_text_file(path);
-    CHECK(text.find("【众志成城】") != std::string::npos);
-    CHECK(text.find("死亡人数控制在了 30 人以内") != std::string::npos);
+    CHECK(text.find("【众志成城】") != std::string::npos ||
+          text.find("【守住底线】") != std::string::npos ||
+          text.find("【与瘟疫赛跑】") != std::string::npos);
+    CHECK(text.find("30 人") != std::string::npos);
     std::remove(path.c_str());
     HistoryExporter::reset();
 }

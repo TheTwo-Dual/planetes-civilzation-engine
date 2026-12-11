@@ -127,6 +127,13 @@ static bool maybe_kill_enemy_commander(GameContext& ctx, Kingdom& winner, Kingdo
     return true;
 }
 
+static std::uint64_t narrative_seed(int turn, int person_id, int event_type, int salt = 0) {
+    return static_cast<std::uint64_t>(turn) * 31u +
+           static_cast<std::uint64_t>(person_id + 1) * 17u +
+           static_cast<std::uint64_t>(event_type) * 7u +
+           static_cast<std::uint64_t>(salt);
+}
+
 static std::string battlefield_name(const Kingdom& attacker, const Kingdom& defender,
                                    int x, int y) {
     const Kingdom* sides[2] = {&attacker, &defender};
@@ -152,11 +159,10 @@ static void report_battle_deaths(GameContext& ctx, const Kingdom& attacker,
     if (attacker_deaths <= 0 && defender_deaths <= 0) return;
 
     const std::string place = battlefield_name(attacker, defender, x, y);
-    std::ostringstream oss;
-    oss << "第 " << turn << " 回合，" << attacker.name << "与" << defender.name
-        << "在" << place << "爆发激战，" << attacker.name << "阵亡 "
-        << attacker_deaths << " 人，" << defender.name << "阵亡 "
-        << defender_deaths << " 人";
+    const int primary_id = attacker_won ? attacker.id : defender.id;
+    const std::uint64_t seed = narrative_seed(
+        turn, primary_id, static_cast<int>(EventType::WAR));
+    std::string commander_clause;
     if (commander_killed) {
         const Person* victim = ctx.find_person(victim_person_id);
         std::string victim_name;
@@ -171,18 +177,26 @@ static void report_battle_deaths(GameContext& ctx, const Kingdom& attacker,
             }
         }
         if (victim_name.empty()) victim_name = "无名将领";
-        oss << "，将领 " << victim_name << " 战死沙场";
+        commander_clause = NarrativeTranslator::get_narrative_random(
+            "war.commander_killed", seed + 1, {{"victim", victim_name}});
     }
-    oss << "。";
+    const std::string report = NarrativeTranslator::get_narrative_random(
+        "war.battle_report", seed,
+        {{"turn", std::to_string(turn)},
+         {"attacker", attacker.name},
+         {"defender", defender.name},
+         {"place", place},
+         {"attacker_deaths", std::to_string(attacker_deaths)},
+         {"defender_deaths", std::to_string(defender_deaths)},
+         {"commander_clause", commander_clause}});
 
-    const int primary_id = attacker_won ? attacker.id : defender.id;
     EventRecord event(turn, format_time(turn), EventType::WAR,
-                      primary_id, oss.str(), true);
+                      primary_id, report, true);
     event.involved_kingdom_ids = {attacker.id, defender.id};
     event.x = x;
     event.y = y;
     ctx.globalEventLog.push_back(event);
-    std::cout << "[" << turn << "] " << oss.str() << std::endl;
+    std::cout << "[" << turn << "] " << report << std::endl;
 }
 
 void apply_surrender(GameContext& ctx, Kingdom& loser, Kingdom& winner, int turn) {
@@ -232,8 +246,10 @@ void apply_surrender(GameContext& ctx, Kingdom& loser, Kingdom& winner, int turn
         defeated->martial = std::max(0.0, defeated->martial - 3.0);
         PersonSystem::append_life_event(
             ctx, defeated->id,
-            NarrativeTranslator::get_narrative(
-                "war.defeat_life", {{"kingdom", loser.name}}));
+            NarrativeTranslator::get_narrative_random(
+                "war.defeat_life",
+                narrative_seed(turn, defeated->id, static_cast<int>(EventType::WAR), 2),
+                {{"kingdom", loser.name}}));
     }
     for (Person& p : ctx.persons) {
         if (!p.is_alive || p.kingdom_id != loser.id || p.id == defeated_commander_id) continue;
@@ -242,7 +258,9 @@ void apply_surrender(GameContext& ctx, Kingdom& loser, Kingdom& winner, int turn
             p.defeat_pressure += 3.0;
             PersonSystem::append_life_event(
                 ctx, p.id,
-                NarrativeTranslator::get_narrative("war.defeat_opportunity"));
+                NarrativeTranslator::get_narrative_random(
+                    "war.defeat_opportunity",
+                    narrative_seed(turn, p.id, static_cast<int>(EventType::WAR), 3)));
         }
     }
 
@@ -250,8 +268,9 @@ void apply_surrender(GameContext& ctx, Kingdom& loser, Kingdom& winner, int turn
     tiles_ss << tiles_to_lose;
     std::ostringstream gold_ss;
     gold_ss << transfer_gold;
-    const std::string surrender_text = NarrativeTranslator::get_narrative(
+    const std::string surrender_text = NarrativeTranslator::get_narrative_random(
         "war.surrender",
+        narrative_seed(turn, loser.id, static_cast<int>(EventType::WAR), 4),
         {{"loser", loser.name}, {"winner", winner.name},
          {"tiles", tiles_ss.str()}, {"gold", gold_ss.str()}});
     std::string penalty = apply_surrender_diplomatic_penalty(ctx, loser, winner, turn);
@@ -322,14 +341,17 @@ void process_support_arrivals(GameContext& ctx, Kingdom& k, int turn) {
                 if (transfer > 0.1) {
                     src.garrison -= transfer;
                     s.garrison += transfer;
-                    std::ostringstream oss;
-                    oss << k.name << " 的定居点 " << s.name 
-                        << " 收到来自 " << src.name << " 的支援（" 
-                        << std::fixed << std::setprecision(0) << transfer << " 兵力）。";
-                    EventRecord event(turn, format_time(turn), EventType::WAR, 
-                                      k.id, oss.str(), false, s.pos.x, s.pos.y);
+                    std::ostringstream troops_ss;
+                    troops_ss << std::fixed << std::setprecision(0) << transfer;
+                    const std::string support_text = NarrativeTranslator::get_narrative_random(
+                        "war.support_arrival",
+                        narrative_seed(turn, k.id, static_cast<int>(EventType::WAR), 6),
+                        {{"kingdom", k.name}, {"settlement", s.name},
+                         {"source", src.name}, {"troops", troops_ss.str()}});
+                    EventRecord event(turn, format_time(turn), EventType::WAR,
+                                      k.id, support_text, false, s.pos.x, s.pos.y);
                     ctx.globalEventLog.push_back(event);
-                    std::cout << "[" << turn << "] " << oss.str() << std::endl;
+                    std::cout << "[" << turn << "] " << support_text << std::endl;
                 }
             }
             s.support_arrival_turn = -1;
@@ -364,8 +386,9 @@ static void append_court_war_report(GameContext& ctx, const Kingdom& k, int turn
     }
     if (merchant == nullptr) return;
 
-    const std::string text = NarrativeTranslator::get_narrative(
-        "war.court", {{"name", merchant->name}});
+    const std::string text = NarrativeTranslator::get_narrative_random(
+        "war.court", narrative_seed(turn, merchant->id, static_cast<int>(EventType::POLITICAL), 5),
+        {{"name", merchant->name}});
     EventRecord event(turn, format_time(turn), EventType::POLITICAL,
                       k.id, text, false);
     ctx.globalEventLog.push_back(event);
@@ -589,10 +612,17 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                             auto& def_w = defender.territory.wonders_built;
                             def_w.erase(std::remove(def_w.begin(), def_w.end(), wt), def_w.end());
                             attacker.territory.wonders_built.push_back(wt);
-                            std::ostringstream woss;
-                            woss << attacker.name << " 攻陷 " << captured_settlement
-                                 << "，将奇观 " << building_name(wt) << " 掠为己有！";
-                            EventRecord wev(turn, format_time(turn), EventType::WAR, attacker.id, woss.str(), true);
+                            const std::string wonder_text =
+                                NarrativeTranslator::get_narrative_random(
+                                    "war.wonder_capture",
+                                    narrative_seed(turn, attacker.id,
+                                                   static_cast<int>(EventType::WAR), 14),
+                                    {{"attacker", attacker.name},
+                                     {"settlement", captured_settlement},
+                                     {"wonder", building_name(wt)},
+                                     {"turn", std::to_string(turn)}});
+                            EventRecord wev(turn, format_time(turn), EventType::WAR,
+                                            attacker.id, wonder_text, true);
                             wev.involved_kingdom_ids = {attacker.id, defender.id};
                             wev.x = tx;
                             wev.y = ty;
@@ -605,14 +635,20 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                             if (killed > 0) {
                                 defender.territory.settlements[settlement_idx].population = std::max(1, fallen_pop - killed);
                                 fallen_pop -= killed;
-                                std::ostringstream moss;
-                                moss << attacker.ruler.name << " 为了发泄多年前的仇恨，下令血洗了 " << captured_settlement << "。";
-                                EventRecord mev(turn, format_time(turn), EventType::WAR, attacker.id, moss.str(), true);
+                                const std::string massacre_text =
+                                    NarrativeTranslator::get_narrative_random(
+                                        "war.massacre",
+                                        narrative_seed(turn, attacker.id,
+                                                       static_cast<int>(EventType::WAR), 8),
+                                        {{"ruler", attacker.ruler.name},
+                                         {"settlement", captured_settlement}});
+                                EventRecord mev(turn, format_time(turn), EventType::WAR,
+                                                attacker.id, massacre_text, true);
                                 mev.involved_kingdom_ids = {attacker.id, defender.id};
                                 mev.x = tx;
                                 mev.y = ty;
                                 ctx.globalEventLog.push_back(mev);
-                                std::cout << "[" << turn << "] " << moss.str() << std::endl;
+                                std::cout << "[" << turn << "] " << massacre_text << std::endl;
                             }
                         }
                         int refugee_loss = fallen_pop * 30 / 100;
@@ -652,14 +688,18 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                                 }
                                 double stability_loss = cultural_asylum ? -3.0 : -2.0;
                                 refuge_target->politics.stability = std::max(MIN_STABILITY, refuge_target->politics.stability + stability_loss);
-                                std::ostringstream ross;
-                                ross << defender.name << " 陷落引发难民潮，";
-                                if (cultural_asylum) {
-                                    ross << "难民不顾战火涌入 " << refuge_target->name << "。";
-                                } else {
-                                    ross << "大量难民涌入 " << refuge_target->name << "。";
-                                }
-                                EventRecord rev(turn, format_time(turn), EventType::POLITICAL, refuge_target->id, ross.str(), true);
+                                const std::string refugee_detail = cultural_asylum
+                                    ? "难民不顾战火涌入 " + refuge_target->name + "。"
+                                    : "大量难民涌入 " + refuge_target->name + "。";
+                                const std::string refugee_text =
+                                    NarrativeTranslator::get_narrative_random(
+                                        "war.refugee",
+                                        narrative_seed(turn, refuge_target->id,
+                                                       static_cast<int>(EventType::POLITICAL), 9),
+                                        {{"defender", defender.name},
+                                         {"detail", refugee_detail}});
+                                EventRecord rev(turn, format_time(turn), EventType::POLITICAL,
+                                                refuge_target->id, refugee_text, true);
                                 rev.involved_kingdom_ids = {defender.id, refuge_target->id};
                                 rev.x = tx;
                                 rev.y = ty;
@@ -684,9 +724,15 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                                             dst.population = dst.get_total_pop();
                                         }
                                     }
-                                    std::ostringstream doss;
-                                    doss << defender.name << " 陷落引发难民潮，难民滞留国内其他城市。";
-                                    EventRecord dev(turn, format_time(turn), EventType::POLITICAL, defender.id, doss.str(), true);
+                                    const std::string domestic_refugee_text =
+                                        NarrativeTranslator::get_narrative_random(
+                                            "war.refugee",
+                                            narrative_seed(turn, defender.id,
+                                                           static_cast<int>(EventType::POLITICAL), 10),
+                                            {{"defender", defender.name},
+                                             {"detail", "难民滞留国内其他城市。"}});
+                                    EventRecord dev(turn, format_time(turn), EventType::POLITICAL,
+                                                    defender.id, domestic_refugee_text, true);
                                     dev.involved_kingdom_ids = {defender.id};
                                     dev.x = tx;
                                     dev.y = ty;
@@ -697,10 +743,16 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
 
                         if (attacker.politics.religion_type != defender.politics.religion_type) {
                             attacker.politics.stability = std::max(MIN_STABILITY, attacker.politics.stability - 5.0);
-                            std::ostringstream poss;
-                            poss << attacker.name << " 在 " << captured_settlement << " 强行推行 "
-                                 << religion_display_name(attacker.politics.religion_type) << "，引发流血冲突。";
-                            EventRecord pev(turn, format_time(turn), EventType::POLITICAL, attacker.id, poss.str(), true);
+                            const std::string religion_text =
+                                NarrativeTranslator::get_narrative_random(
+                                    "war.religion",
+                                    narrative_seed(turn, attacker.id,
+                                                   static_cast<int>(EventType::POLITICAL), 11),
+                                    {{"attacker", attacker.name},
+                                     {"settlement", captured_settlement},
+                                     {"religion", religion_display_name(attacker.politics.religion_type)}});
+                            EventRecord pev(turn, format_time(turn), EventType::POLITICAL,
+                                            attacker.id, religion_text, true);
                             pev.involved_kingdom_ids = {attacker.id, defender.id};
                             pev.x = tx;
                             pev.y = ty;
@@ -761,8 +813,10 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                             victor->martial = std::min(100.0, victor->martial + 2.0);
                             PersonSystem::append_life_event(
                                 ctx, victor->id,
-                                NarrativeTranslator::get_narrative(
+                                NarrativeTranslator::get_narrative_random(
                                     "war.victory_life",
+                                    narrative_seed(turn, victor->id,
+                                                   static_cast<int>(EventType::WAR), 12),
                                     {{"settlement", captured_settlement}}));
                         }
                     }
@@ -779,9 +833,8 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                     }
 
                     if (!reported_capture) {
-                        std::ostringstream oss;
                         std::string commander_prefix = "";
-                        
+
                         // T2: 如果进攻方有指挥官，在战报中加入指挥官信息
                         if (atk_person != nullptr) {
                             commander_prefix = "[" + atk_person->name + "] ";
@@ -791,17 +844,32 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                             const Commander& cmd = attacker.military.commanders[attacker.active_cmd_index];
                             commander_prefix = "[" + cmd.name + "] ";
                         }
-                        
-                        oss << commander_prefix << attacker.name << " 的 "
-                            << dominant_troop_name(attacker.military.infantry, attacker.military.cavalry, attacker.military.archers)
-                            << " 军团 击溃了 "
-                            << defender.name << " 的 "
-                            << dominant_troop_name(defender.military.infantry, defender.military.cavalry, defender.military.archers)
-                            << " 防线，成功攻占 (" << tx << ", " << ty << ")。";
+
+                        const std::uint64_t capture_seed = narrative_seed(
+                            turn, attacker.id, static_cast<int>(EventType::WAR), 7);
+                        std::string settlement_clause;
                         if (!captured_settlement.empty()) {
-                            oss << "定居点 " << captured_settlement << " 遭到洗劫！";
+                            settlement_clause = NarrativeTranslator::get_narrative_random(
+                                "war.capture_sack", capture_seed + 1,
+                                {{"settlement", captured_settlement}});
                         }
-                        EventRecord event(turn, format_time(turn), EventType::WAR, attacker.id, oss.str(), true);
+                        const std::string capture_text = NarrativeTranslator::get_narrative_random(
+                            "war.capture", capture_seed,
+                            {{"prefix", commander_prefix},
+                             {"attacker", attacker.name},
+                             {"defender", defender.name},
+                             {"attacker_troop", dominant_troop_name(
+                                  attacker.military.infantry, attacker.military.cavalry,
+                                  attacker.military.archers)},
+                             {"defender_troop", dominant_troop_name(
+                                  defender.military.infantry, defender.military.cavalry,
+                                  defender.military.archers)},
+                             {"x", std::to_string(tx)},
+                             {"y", std::to_string(ty)},
+                             {"turn", std::to_string(turn)},
+                             {"settlement_clause", settlement_clause}});
+                        EventRecord event(turn, format_time(turn), EventType::WAR,
+                                          attacker.id, capture_text, true);
                         event.involved_kingdom_ids = {attacker.id, defender.id};
                         event.x = tx;
                         event.y = ty;
@@ -1053,7 +1121,8 @@ std::string apply_surrender_diplomatic_penalty(GameContext& ctx, Kingdom& loser,
     new_val = std::max(kBalanceDefinitions.at(BalanceKey::DIPLOMACY_MIN), std::min(kBalanceDefinitions.at(BalanceKey::DIPLOMACY_MAX), new_val));
     diplomacy[loser_id][winner_id] = new_val;
     diplomacy[winner_id][loser_id] = new_val;
-    std::ostringstream oss;
-    oss << loser.name << " 向 " << winner.name << " 投降后，双方外交关系严重恶化。";
-    return oss.str();
+    return NarrativeTranslator::get_narrative_random(
+        "war.penalty",
+        narrative_seed(turn, loser.id, static_cast<int>(EventType::WAR), 13),
+        {{"loser", loser.name}, {"winner", winner.name}});
 }

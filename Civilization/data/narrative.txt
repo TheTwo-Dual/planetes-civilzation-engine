@@ -66,3 +66,69 @@ chronicle.final_header=【社会物理学总评】
 chronicle.final_summary=在这 {total_turns} 年中，社会总财富虽然增长了 {wealth_growth}%，但社会总压力（P）却增长了 {p_growth}%。最终，庞大的帝国不是因为外敌而亡，而是因为底层的网络距离（Distance）断裂，导致权力中心无法汲取边缘的资源。历史上共发生了 {resonance_count} 次微观网络串联，其中 {success_count} 次成功改变了政体。
 chronicle.final_peak_decade=平均 P 最高的十年是第 {peak_start}-{peak_end} 回合，平均 P={peak_P}；该窗口内记录到 {peak_extinctions} 个政权灭亡。
 chronicle.no_anchors=本纪元未记录到结构性转折点。
+
+# Z14 多义模板池：同一 key 可重复出现，按确定性 hash 抽取
+# 动机区
+motive.wealth=财富分配失衡，{person} 的 P={P} 已越过 I={I}，边缘阶层不再相信王室的再分配。
+motive.wealth=长期欠饷与苛捐杂税，使 {person} 的财富满足度跌至谷底，起兵成为唯一的议价手段。
+motive.wealth=国库贪婪无度，{person} 认定继续效忠只会让家族与封地一起被榨干。
+motive.power=权力被宫廷集团垄断，{person} 的晋升通道被彻底封死，只能以刀剑重开仕途。
+motive.power={person} 多次求权而不得，P={P} 与 I={I} 的差距把野心推过了临界点。
+motive.power=国王的猜忌切断了 {person} 的合法上升路径，旧秩序已无法容纳其政治能量。
+motive.security=战乱与瘟疫交叠，{person} 的安全需求长期无法满足，只能先发制人。
+motive.security={kingdom} 的边境秩序崩坏，{person} 认定王都的保护承诺已经失效。
+motive.security=连年战火让 {person} 的家族随时可能被牺牲，叛乱成了自保的最后选择。
+
+# 政变区
+event.coup_success=【顺应天命】{person} 与 {ally_count} 位核心将领串联，因无法忍受 {kingdom} 的 {cause}，成功推翻旧主，建立了 {new_kingdom}。
+event.coup_success=【胜者书写】第 {turn} 回合，{person} 以 {ally_count} 人的关系网撕开 {kingdom} 的防线；旧主倒下，{new_kingdom} 在废墟上宣告新生。
+event.coup_success=【新的秩序】{person} 把 {kingdom} 的 {cause} 化作起兵檄文，{ally_count} 名将领随之响应，{new_kingdom} 的旗帜取代了旧王旗。
+event.coup_fail=【犯上作乱】叛贼 {person} 因野心极度膨胀（P={P}），纠集 {ally_count} 名党羽发动叛乱，最终被忠于王室的军队无情镇压。
+event.coup_fail=【败者无名】第 {turn} 回合，{person} 带着 {ally_count} 名党羽冲击王权，却在 P={P}、I={I} 的失衡中耗尽筹码，被王室军队镇压。
+event.coup_fail=【逆流者】{person} 低估了 {kingdom} 的忠诚网络，{ally_count} 人的串联未能跨过共振阈值，起事最终被血腥平息。
+
+# 终局区
+person.fate_battle={person} 在第 {turn} 回合战死沙场，{kingdom} 的刀锋终结了其未竟的野心；{dead}。
+person.fate_battle=第 {turn} 回合，{person} 的军队在 {kingdom} 的边境崩溃，本人战死；{dead}。
+person.fate_battle={person} 没能等到凯旋，战火把其名字烧进 {kingdom} 的阵亡名册；{dead}。
+person.fate_execution={person} 的叛乱失败后被处决，{kingdom} 用鲜血重申了王权的边界；{dead}。
+person.fate_execution=第 {turn} 回合，{person} 被押上断头台，{kingdom} 的旧秩序以处决完成最后一次自我修复；{dead}。
+person.fate_execution={person} 的党羽散去，本人被王室处决；{kingdom} 的史官把这场失败写成警告；{dead}。
+person.fate_natural={person} 在第 {turn} 回合走到生命尽头，{kingdom} 的王冠平稳交接；{dead}。
+person.fate_natural=第 {turn} 回合，{person} 死于自然衰老，{kingdom} 的宫廷在哀悼中完成继位；{dead}。
+person.fate_natural={person} 的死亡没有刀兵，只有时间；{kingdom} 在静默中翻过一页；{dead}。
+
+# 自然区
+world.plague_chaos=【天灾人祸】由于国内长期财富分配不均（平均生存满足度跌至 {sat_survival}），卫生系统的崩溃引发了史无前例的瘟疫，{kingdom} 人口锐减。
+world.plague_chaos=【瘟疫之年】第 {turn} 回合，{kingdom} 的卫生体系在贫困与拥挤中崩溃；尸体堆满城门，社会信任随人口一起流失。
+world.plague_chaos=【看不见的敌人】{kingdom} 的平均生存满足度只剩 {sat_survival}，瘟疫沿着脆弱的贸易网络扩散，王都的权威被死亡数字掏空。
+world.plague_resisted=【众志成城】虽然卫生度跌破阈值，但 {kingdom} 凭借雄厚的医疗建筑，成功将瘟疫的死亡人数控制在了 {population_loss} 人以内。
+world.plague_resisted=【守住底线】第 {turn} 回合，{kingdom} 的医疗网络挡住了最坏结果，死亡人数被压在 {population_loss} 人以内，城市秩序没有崩溃。
+world.plague_resisted=【与瘟疫赛跑】{kingdom} 用医疗建筑与隔离措施拖住了瘟疫，最终只损失 {population_loss} 人，王权在危机中保住了合法性。
+
+# Z14 战争与政治事件模板
+war.battle_report=第 {turn} 回合，{attacker}与{defender}在{place}爆发激战，{attacker}阵亡 {attacker_deaths} 人，{defender}阵亡 {defender_deaths} 人{commander_clause}。
+war.battle_report=第 {turn} 回合，{place}的战线被鲜血染红：{attacker}损失 {attacker_deaths} 人，{defender}损失 {defender_deaths} 人{commander_clause}。
+war.commander_killed=，将领 {victim} 战死沙场
+war.support_arrival={kingdom} 的定居点 {settlement} 收到来自 {source} 的支援（{troops} 兵力）。
+war.capture={prefix}{attacker} 的 {attacker_troop} 军团击溃了 {defender} 的 {defender_troop} 防线，成功攻占 ({x}, {y})。{settlement_clause}
+war.capture=第 {turn} 回合，{attacker} 的 {attacker_troop} 军团撕开 {defender} 的 {defender_troop} 防线，({x}, {y}) 易手。{settlement_clause}
+war.capture_sack=定居点 {settlement} 遭到洗劫！
+war.massacre={ruler} 为了发泄多年前的仇恨，下令血洗了 {settlement}。
+war.refugee={defender} 陷落引发难民潮，{detail}
+war.religion={attacker} 在 {settlement} 强行推行 {religion}，引发流血冲突。
+war.penalty={loser} 向 {winner} 投降后，双方外交关系严重恶化。
+politics.class_conflict={kingdom} 发生阶级冲突，{person} 势力过大，引发社会动荡！
+politics.class_conflict={kingdom} 的财富与权力分配失衡，{person} 的派系公开挑战旧秩序，社会陷入动荡。
+politics.coup_suppressed={kingdom} 的 {person} 起兵叛乱，因{reason}，被忠于王室的军队镇压。
+politics.revolution={kingdom} 爆发革命！旧王被推翻，新王 {ruler} 即位。
+politics.revolution={kingdom} 的旧秩序在革命中崩塌，{ruler} 被推上王座。
+politics.king_death={kingdom} 国王 {old}（{age}岁）驾崩，{ruler} 继位。
+politics.king_death={kingdom} 的王冠完成交接：{old} 崩于第 {turn} 回合，{ruler} 继位。
+politics.obit=第 {turn} 年，{old} 崩。在位 {reign} 年，历经战火 {wars} 场。国境线最广达 {max_territory} 格，国库留存 {gold} 金。举国哀悼。
+politics.extinction={kingdom} 灭亡！({reason})
+politics.extinction={kingdom} 的旗帜从地图上消失，原因：{reason}
+politics.civ_up={kingdom} 的文明进入新时代！文明等级提升至 {level}（文化健康度：{health}）
+politics.civ_down={kingdom} 的文明陷入衰退！文明等级下降至 {level}（文化健康度：{health}）
+war.wonder_capture={attacker} 攻陷 {settlement}，将奇观 {wonder} 掠为己有！
+war.wonder_capture=第 {turn} 回合，{attacker} 从 {settlement} 夺走奇观 {wonder}，旧主人的荣耀被装进战胜者的国库。

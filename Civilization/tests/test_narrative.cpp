@@ -48,4 +48,45 @@ TEST_CASE(narrative_chronicle_templates_are_loadable) {
           std::string::npos);
     CHECK(NarrativeTranslator::get_narrative("chronicle.plague_resisted").find("【众志成城】") !=
           std::string::npos);
+
+    const std::map<std::string, std::string> args = {
+        {"person", "A"}, {"kingdom", "B"}, {"P", "7.0"}, {"I", "2.0"},
+        {"ally_count", "2"}, {"turn", "50"}, {"dead", "已死"},
+        {"cause", "财富分配失衡"}, {"new_kingdom", "C"},
+        {"sat_survival", "0.8"}, {"population_loss", "12"}};
+    CHECK(NarrativeTranslator::get_narrative_random("event.coup_success", 0, args).find("A") !=
+          std::string::npos);
+    CHECK(NarrativeTranslator::get_narrative_random("event.coup_fail", 0, args).find("A") !=
+          std::string::npos);
+    CHECK(NarrativeTranslator::get_narrative_random("motive.wealth", 0, args).find("A") !=
+          std::string::npos);
+    CHECK(NarrativeTranslator::get_narrative_random("person.fate_battle", 0, args).find("A") !=
+          std::string::npos);
+    CHECK(NarrativeTranslator::get_narrative_random("world.plague_chaos", 0, args).find("B") !=
+          std::string::npos);
+    CHECK(NarrativeTranslator::get_narrative_random("world.plague_resisted", 0, args).find("B") !=
+          std::string::npos);
+}
+
+TEST_CASE(narrative_duplicate_keys_select_deterministically) {
+    const char* path = "narrative_duplicate_test.txt";
+    {
+        std::ofstream out(path);
+        out << "dup=first {name}\n";
+        out << "dup=second {name}\n";
+        out << "dup=third {name}\n";
+    }
+
+    NarrativeTranslator::load_narrative_file(path);
+    CHECK(NarrativeTranslator::get_narrative("dup", {{"name", "A"}}) == "first A");
+    CHECK(NarrativeTranslator::get_narrative_random("dup", 0, {{"name", "A"}}) == "first A");
+    CHECK(NarrativeTranslator::get_narrative_random("dup", 1, {{"name", "A"}}) == "second A");
+    CHECK(NarrativeTranslator::get_narrative_random("dup", 2, {{"name", "A"}}) == "third A");
+    CHECK(NarrativeTranslator::get_narrative_random("dup", 3, {{"name", "A"}}) == "first A");
+    CHECK(NarrativeTranslator::get_narrative_random("dup", 1, {{"name", "A"}}) ==
+          NarrativeTranslator::get_narrative_random("dup", 1, {{"name", "A"}}));
+    CHECK(NarrativeTranslator::get_narrative_random("missing", 7) == "An event happened.");
+
+    std::remove(path);
+    NarrativeTranslator::load_narrative_file("data/narrative.txt");
 }

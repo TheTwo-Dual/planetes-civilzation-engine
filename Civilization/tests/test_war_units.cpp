@@ -340,7 +340,8 @@ TEST_CASE(test_war_report_generation) {
             event.description.find("archers") != std::string::npos) {
             report = &event;
         }
-        if (event.description.find("阵亡") != std::string::npos) {
+        if (event.description.find("阵亡") != std::string::npos ||
+            event.description.find("损失") != std::string::npos) {
             death_report = &event;
         }
     }
@@ -351,7 +352,9 @@ TEST_CASE(test_war_report_generation) {
         CHECK(report->description.find("BowClan") != std::string::npos);
     }
     if (death_report != nullptr) {
-        CHECK(death_report->description.find("爆发激战") != std::string::npos);
-        CHECK(death_report->description.find("阵亡") != std::string::npos);
+        CHECK(death_report->description.find("爆发激战") != std::string::npos ||
+              death_report->description.find("战线被鲜血染红") != std::string::npos);
+        CHECK(death_report->description.find("阵亡") != std::string::npos ||
+              death_report->description.find("损失") != std::string::npos);
     }
 }

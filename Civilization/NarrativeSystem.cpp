@@ -2,6 +2,7 @@
 
 #include <cstdlib>
 #include <fstream>
+#include <cstdint>
 #include <unordered_map>
 #include <vector>
 
@@ -10,7 +11,7 @@
 namespace NarrativeTranslator {
 namespace {
 
-std::unordered_map<std::string, std::string> g_templates;
+std::unordered_map<std::string, std::vector<std::string>> g_templates;
 bool g_loaded = false;
 
 std::string trim(const std::string& text) {
@@ -67,7 +68,7 @@ bool load_file(const std::string& path) {
         if (equals == std::string::npos) continue;
         const std::string key = trim(line.substr(0, equals));
         const std::string value = trim(line.substr(equals + 1));
-        if (!key.empty()) g_templates[key] = value;
+        if (!key.empty()) g_templates[key].push_back(value);
     }
     return true;
 }
@@ -88,13 +89,11 @@ void load_narrative_file(const std::string& path) {
     load_file(path);
 }
 
-std::string get_narrative(const std::string& key,
-                          const std::map<std::string, std::string>& args) {
-    ensure_loaded();
-    auto it = g_templates.find(key);
-    if (it == g_templates.end()) return "An event happened.";
+namespace {
 
-    std::string text = it->second;
+std::string apply_args(const std::string& input,
+                       const std::map<std::string, std::string>& args) {
+    std::string text = input;
     for (const auto& arg : args) {
         const std::string token = "{" + arg.first + "}";
         size_t pos = 0;
@@ -104,6 +103,25 @@ std::string get_narrative(const std::string& key,
         }
     }
     return text;
+}
+
+}  // namespace
+
+std::string get_narrative(const std::string& key,
+                          const std::map<std::string, std::string>& args) {
+    ensure_loaded();
+    auto it = g_templates.find(key);
+    if (it == g_templates.end() || it->second.empty()) return "An event happened.";
+    return apply_args(it->second.front(), args);
+}
+
+std::string get_narrative_random(const std::string& key, std::uint64_t hash_seed,
+                                 const std::map<std::string, std::string>& args) {
+    ensure_loaded();
+    auto it = g_templates.find(key);
+    if (it == g_templates.end() || it->second.empty()) return "An event happened.";
+    const std::size_t index = static_cast<std::size_t>(hash_seed % it->second.size());
+    return apply_args(it->second[index], args);
 }
 
 }  // namespace NarrativeTranslator

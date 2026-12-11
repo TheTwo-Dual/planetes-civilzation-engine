@@ -43,6 +43,13 @@
 #include "SystemCalc.h"
 #include "contracts/ContractAdapters.h"
 
+static std::uint64_t narrative_seed(int turn, int person_id, int event_type, int salt = 0) {
+    return static_cast<std::uint64_t>(turn) * 31u +
+           static_cast<std::uint64_t>(person_id + 1) * 17u +
+           static_cast<std::uint64_t>(event_type) * 7u +
+           static_cast<std::uint64_t>(salt);
+}
+
 void update_government(GameContext& ctx, Kingdom& k, int turn) {
     bool has_feudal = false;
     bool has_absolutism = false;
@@ -203,9 +210,12 @@ void update_classes(GameContext& ctx, Kingdom& k, int turn) {
         ev.sub_type = static_cast<int>(cands[i].cls);
         ctx.eventQueue.push(ev);
 
-        std::ostringstream oss;
-        oss << k.name << " 发生阶级冲突，" << cands[i].name << "势力过大，引发社会动荡！";
-        EventRecord event(turn, format_time(turn), EventType::POLITICAL, k.id, oss.str(), false);
+        const std::string conflict_text = NarrativeTranslator::get_narrative_random(
+            "politics.class_conflict",
+            narrative_seed(turn, k.id, static_cast<int>(EventType::POLITICAL), 1),
+            {{"kingdom", k.name}, {"person", cands[i].name}});
+        EventRecord event(turn, format_time(turn), EventType::POLITICAL,
+                          k.id, conflict_text, false);
         ctx.globalEventLog.push_back(event);
 
         *cands[i].power = 50.0;
@@ -406,8 +416,11 @@ void update_personality_dynamics(GameContext& ctx, Kingdom& k) {
         } else if (wartime_merchant && pressure > inertia) {
             if (!p->merchant_supply_cut) {
                 p->merchant_supply_cut = true;
-                std::string text = NarrativeTranslator::get_narrative(
-                    "war.merchant_cut", {{"name", p->name}});
+                std::string text = NarrativeTranslator::get_narrative_random(
+                    "war.merchant_cut",
+                    narrative_seed(ctx.current_turn, p->id,
+                                   static_cast<int>(EventType::POLITICAL), 9),
+                    {{"name", p->name}});
                 PersonSystem::append_life_event(ctx, p->id, text);
                 EventRecord event(ctx.current_turn, format_time(ctx.current_turn),
                                   EventType::POLITICAL, k.id, text, false);
@@ -436,15 +449,18 @@ void log_failed_coup(GameContext& ctx, Kingdom& k, int person_id, int turn,
     k.last_failed_coup_turn = turn;
     const Person* person = ctx.find_person(person_id);
     const std::string name = person != nullptr ? person->name : "无名者";
-    std::ostringstream oss;
-    oss << k.name << " 的 " << name << " 起兵叛乱，因" << reason
-        << "，被忠于王室的军队镇压。";
+    const std::string suppressed_text = NarrativeTranslator::get_narrative_random(
+        "politics.coup_suppressed",
+        narrative_seed(turn, person_id, static_cast<int>(EventType::POLITICAL), 2),
+        {{"kingdom", k.name}, {"person", name}, {"reason", reason},
+         {"turn", std::to_string(turn)}});
     if (person != nullptr) {
-        PersonSystem::append_life_event(ctx, person_id, oss.str());
+        PersonSystem::append_life_event(ctx, person_id, suppressed_text);
     }
-    EventRecord event(turn, format_time(turn), EventType::POLITICAL, k.id, oss.str(), false);
+    EventRecord event(turn, format_time(turn), EventType::POLITICAL,
+                      k.id, suppressed_text, false);
     ctx.globalEventLog.push_back(event);
-    std::cout << "[" << turn << "] " << oss.str() << std::endl;
+    std::cout << "[" << turn << "] " << suppressed_text << std::endl;
 }
 
 void handle_rebellion(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdoms, const WorldData& world, int turn) {
@@ -516,8 +532,10 @@ void handle_rebellion(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdo
                                         mother.politics.cohesion - kBalanceDefinitions.at(BalanceKey::COHESION_REBELLION_PENALTY));
 
     if (narrative.empty()) {
-        narrative = NarrativeTranslator::get_narrative(
+        narrative = NarrativeTranslator::get_narrative_random(
             "rebellion.unnamed",
+            narrative_seed(turn, rebel_person_id,
+                           static_cast<int>(EventType::POLITICAL), 10),
             {{"mother", mother.name}, {"rebel", rebel_kingdom.name}});
     }
     EventRecord event(turn, format_time(turn),
@@ -570,12 +588,15 @@ void check_revolution(GameContext& ctx, Kingdom& k, int turn, bool forced) {
     k.politics.stability = 60.0;
     k.military.infantry *= 0.8;
 
-    std::ostringstream oss;
-    oss << k.name << " 爆发革命！旧王被推翻，新王 " << k.ruler.name << " 即位。";
+    const std::string revolution_text = NarrativeTranslator::get_narrative_random(
+        "politics.revolution",
+        narrative_seed(turn, k.id, static_cast<int>(EventType::POLITICAL), 3),
+        {{"kingdom", k.name}, {"ruler", k.ruler.name},
+         {"turn", std::to_string(turn)}});
     EventRecord event(turn, format_time(turn),
-                      EventType::POLITICAL, k.id, oss.str(), false);
+                      EventType::POLITICAL, k.id, revolution_text, false);
     ctx.globalEventLog.push_back(event);
-    std::cout << "[" << turn << "] " << oss.str() << std::endl;
+    std::cout << "[" << turn << "] " << revolution_text << std::endl;
 }
 void check_king_death(GameContext& ctx, Kingdom& k, int turn) {
     // 国王死亡概率 = 基础衰老 + 高龄惩罚 + 战争压力 + 低稳定度压力。
@@ -620,11 +641,17 @@ void apply_king_death(GameContext& ctx, Kingdom& k, int turn) {
         int max_territory = k.territory.max_territory_size;
         double gold_reserve = k.economy.gold;
 
-        std::ostringstream obit;
-        obit << "第 " << turn << " 年，" << old_name << " 崩。在位 " << reign_length
-             << " 年，历经战火 " << wars_during << " 场。国境线最广达 " << max_territory
-             << " 格，国库留存 " << std::fixed << gold_reserve << " 金。举国哀悼。";
-        log_lines.push_back(obit.str());
+        std::ostringstream gold_ss;
+        gold_ss << std::fixed << gold_reserve;
+        log_lines.push_back(NarrativeTranslator::get_narrative_random(
+            "politics.obit",
+            narrative_seed(turn, old_king_id, static_cast<int>(EventType::POLITICAL), 4),
+            {{"turn", std::to_string(turn)},
+             {"old", old_name},
+             {"reign", std::to_string(reign_length)},
+             {"wars", std::to_string(wars_during)},
+             {"max_territory", std::to_string(max_territory)},
+             {"gold", gold_ss.str()}}));
     }
 
     if (!k.ruler.history.empty()) {
@@ -657,10 +684,14 @@ void apply_king_death(GameContext& ctx, Kingdom& k, int turn) {
     ArtifactSystem::on_king_succession(ctx, old_king_id, k.ruler.person_id,
                                       old_name, k.ruler.name, turn);
 
-    std::ostringstream oss;
-    oss << k.name << " 国王 " << old_name << "（" << old_age << "岁）驾崩，"
-        << k.ruler.name << " 继位。";
-    log_lines.push_back(oss.str());
+    log_lines.push_back(NarrativeTranslator::get_narrative_random(
+        "politics.king_death",
+        narrative_seed(turn, old_king_id, static_cast<int>(EventType::POLITICAL), 5),
+        {{"kingdom", k.name},
+         {"old", old_name},
+         {"age", std::to_string(old_age)},
+         {"ruler", k.ruler.name},
+         {"turn", std::to_string(turn)}}));
 
     // 日志延迟到回合末输出，保证本回合所有即时状态已经生效。
     GameContext::InternalEvent ev;
@@ -861,11 +892,14 @@ void check_extinction(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdo
             }
         }
     }
-    std::ostringstream oss;
-    oss << k.name << " 灭亡！(" << k.death_reason << ")";
-    EventRecord event(turn, format_time(turn), EventType::EXTINCTION, k.id, oss.str(), false);
+    const std::string extinction_text = NarrativeTranslator::get_narrative_random(
+        "politics.extinction",
+        narrative_seed(turn, k.id, static_cast<int>(EventType::EXTINCTION), 6),
+        {{"kingdom", k.name}, {"reason", k.death_reason}});
+    EventRecord event(turn, format_time(turn), EventType::EXTINCTION,
+                      k.id, extinction_text, false);
     ctx.globalEventLog.push_back(event);
-    std::cout << "[" << turn << "] " << oss.str() << std::endl;
+    std::cout << "[" << turn << "] " << extinction_text << std::endl;
     for (int idx : k.territory.tiles) {
         int x = idx % WORLD_WIDTH;
         int y = idx / WORLD_WIDTH;
@@ -925,18 +959,28 @@ void update_cohesion(GameContext& ctx, Kingdom& k, const std::vector<Kingdom>& k
     k.politics.cohesion = std::max(kBalanceDefinitions.at(BalanceKey::COHESION_MIN), std::min(kBalanceDefinitions.at(BalanceKey::COHESION_MAX), k.politics.cohesion));
 }
 void apply_civilization_upgrade(GameContext& ctx, Kingdom& k, int turn) {
-    std::ostringstream oss;
-    oss << k.name << " 的文明进入新时代！文明等级提升至 " << k.civilization.level
-        << "（文化健康度：" << std::fixed << std::setprecision(2) << k.civilization.health << "）";
-    EventRecord event(turn, format_time(turn), EventType::CULTURAL, k.id, oss.str(), false);
+    std::ostringstream health_ss;
+    health_ss << std::fixed << std::setprecision(2) << k.civilization.health;
+    const std::string text = NarrativeTranslator::get_narrative_random(
+        "politics.civ_up",
+        narrative_seed(turn, k.id, static_cast<int>(EventType::CULTURAL), 7),
+        {{"kingdom", k.name}, {"level", std::to_string(k.civilization.level)},
+         {"health", health_ss.str()}});
+    EventRecord event(turn, format_time(turn), EventType::CULTURAL,
+                      k.id, text, false);
     ctx.globalEventLog.push_back(event);
-    std::cout << "[" << turn << "] " << oss.str() << std::endl;
+    std::cout << "[" << turn << "] " << text << std::endl;
 }
 void apply_civilization_downgrade(GameContext& ctx, Kingdom& k, int turn) {
-    std::ostringstream oss;
-    oss << k.name << " 的文明陷入衰退！文明等级下降至 " << k.civilization.level
-        << "（文化健康度：" << std::fixed << std::setprecision(2) << k.civilization.health << "）";
-    EventRecord event(turn, format_time(turn), EventType::POLITICAL, k.id, oss.str(), false);
+    std::ostringstream health_ss;
+    health_ss << std::fixed << std::setprecision(2) << k.civilization.health;
+    const std::string text = NarrativeTranslator::get_narrative_random(
+        "politics.civ_down",
+        narrative_seed(turn, k.id, static_cast<int>(EventType::POLITICAL), 8),
+        {{"kingdom", k.name}, {"level", std::to_string(k.civilization.level)},
+         {"health", health_ss.str()}});
+    EventRecord event(turn, format_time(turn), EventType::POLITICAL,
+                      k.id, text, false);
     ctx.globalEventLog.push_back(event);
-    std::cout << "[" << turn << "] " << oss.str() << std::endl;
+    std::cout << "[" << turn << "] " << text << std::endl;
 }
