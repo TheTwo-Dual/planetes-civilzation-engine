@@ -121,3 +121,47 @@ TEST_CASE(narrative_resolves_grammar_components_recursively) {
     std::remove(path);
     NarrativeTranslator::load_narrative_file("data/narrative.txt");
 }
+
+TEST_CASE(narrative_z17_coup_corpus_is_loadable_and_resolved) {
+    NarrativeTranslator::load_narrative_file("data/narrative.txt");
+    const std::map<std::string, std::string> args = {
+        {"person", "A"}, {"kingdom", "B"}, {"target", "C"},
+        {"P", "7.0"}, {"I", "2.0"}, {"turn", "50"},
+        {"ally_count", "2"}, {"new_kingdom", "D"},
+        {"place", "E"}, {"cause", "财富分配失衡"}};
+
+    for (int seed = 0; seed < 32; ++seed) {
+        for (const char* key : {"grammar.sub.rebel", "grammar.sub.hero",
+                                "grammar.act.coup", "grammar.act.battle",
+                                "grammar.res.fail", "grammar.res.success",
+                                "grammar.motive.wealth", "grammar.motive.power",
+                                "tpl.coup_fail", "tpl.coup_success"}) {
+            const std::string text =
+                NarrativeTranslator::get_narrative_random(key, seed, args);
+            CHECK(!text.empty());
+            CHECK(text.find('{') == std::string::npos);
+        }
+    }
+}
+
+TEST_CASE(narrative_z18_war_disaster_split_corpus_is_resolved) {
+    NarrativeTranslator::load_narrative_file("data/narrative.txt");
+    const std::map<std::string, std::string> args = {
+        {"attacker", "甲国"}, {"defender", "乙国"}, {"kingdom", "乙国"},
+        {"settlement", "边城"}, {"person", "A"}, {"dead", "120"},
+        {"turn", "50"}, {"cause", "权力争夺"}, {"new_kingdom", "丙国"}};
+
+    for (int seed = 0; seed < 32; ++seed) {
+        for (const char* key : {"grammar.war.attacker", "grammar.war.defender",
+                                "grammar.war.result", "grammar.disaster.plague",
+                                "grammar.disaster.famine", "grammar.disaster.golden",
+                                "grammar.split.cause", "grammar.split.action",
+                                "grammar.extinction", "tpl.war_battle",
+                                "tpl.disaster", "tpl.split"}) {
+            const std::string text =
+                NarrativeTranslator::get_narrative_random(key, seed, args);
+            CHECK(!text.empty());
+            CHECK(text.find('{') == std::string::npos);
+        }
+    }
+}

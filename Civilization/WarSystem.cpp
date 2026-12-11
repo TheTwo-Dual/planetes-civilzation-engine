@@ -180,15 +180,24 @@ static void report_battle_deaths(GameContext& ctx, const Kingdom& attacker,
         commander_clause = NarrativeTranslator::get_narrative_random(
             "war.commander_killed", seed + 1, {{"victim", victim_name}});
     }
-    const std::string report = NarrativeTranslator::get_narrative_random(
-        "war.battle_report", seed,
+    const int total_deaths = attacker_deaths + defender_deaths;
+    std::string commander_name = attacker.ruler.name;
+    const Person* commander_person = ctx.find_person(attacker.ruler.person_id);
+    if (commander_person != nullptr && !commander_person->name.empty()) {
+        commander_name = commander_person->name;
+    } else if (!attacker.military.commanders.empty()) {
+        commander_name = attacker.military.commanders.front().name;
+    }
+    std::string report = "【战报】" + NarrativeTranslator::get_narrative_random(
+        "tpl.war_battle", seed,
         {{"turn", std::to_string(turn)},
          {"attacker", attacker.name},
          {"defender", defender.name},
-         {"place", place},
-         {"attacker_deaths", std::to_string(attacker_deaths)},
-         {"defender_deaths", std::to_string(defender_deaths)},
-         {"commander_clause", commander_clause}});
+         {"settlement", place},
+         {"kingdom", defender.name},
+         {"person", commander_name},
+         {"dead", std::to_string(total_deaths)}});
+    if (!commander_clause.empty()) report += commander_clause;
 
     EventRecord event(turn, format_time(turn), EventType::WAR,
                       primary_id, report, true);

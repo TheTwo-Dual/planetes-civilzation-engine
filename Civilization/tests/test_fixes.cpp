@@ -1,6 +1,8 @@
 #include "test_framework.h"
 
 #include <cmath>
+#include <fstream>
+#include <string>
 #include <vector>
 
 #include "Common.h"
@@ -188,4 +190,41 @@ TEST_CASE(inheritance_crisis_splits_kingdom_and_owner_map) {
     CHECK(new_state_has_city);
     CHECK(kingdoms[1].ruler.person_id == heir_a_id ||
           kingdoms[1].ruler.person_id == heir_b_id);
+    bool found_epic_crisis = false;
+    for (const EventRecord& ev : ctx.globalEventLog) {
+        if (ev.description.find("[继承危机]") == std::string::npos) continue;
+        found_epic_crisis = true;
+        CHECK(ev.description.find('{') == std::string::npos);
+        CHECK(ev.description.find("宣布独立") != std::string::npos);
+    }
+    CHECK(found_epic_crisis);
+}
+
+TEST_CASE(name_registry_loads_external_sections_and_keeps_fallback) {
+    const char* path = "names_registry_test.txt";
+    {
+        std::ofstream out(path);
+        out << "[human_names]\nAlice\nBob\n";
+        out << "[king_titles]\nThe Great\n";
+        out << "[commander_titles]\nThe Bold\n";
+    }
+
+    load_name_registry(path);
+    CHECK_EQ(HUMAN_NAMES.size(), static_cast<size_t>(2));
+    CHECK_EQ(HUMAN_NAMES[0], std::string("Alice"));
+    CHECK_EQ(HUMAN_NAMES[1], std::string("Bob"));
+    CHECK_EQ(KING_TITLES.size(), static_cast<size_t>(1));
+    CHECK_EQ(KING_TITLES[0], std::string("The Great"));
+    CHECK_EQ(COMMANDER_TITLES.size(), static_cast<size_t>(1));
+    CHECK_EQ(COMMANDER_TITLES[0], std::string("The Bold"));
+
+    const std::vector<std::string> before = HUMAN_NAMES;
+    load_name_registry("names_registry_missing.txt");
+    CHECK(HUMAN_NAMES == before);
+
+    std::remove(path);
+    load_name_registry("data/names.txt");
+    CHECK(HUMAN_NAMES.size() >= static_cast<size_t>(24));
+    CHECK(std::find(HUMAN_NAMES.begin(), HUMAN_NAMES.end(), "罗兰") != HUMAN_NAMES.end());
+    CHECK(std::find(KING_TITLES.begin(), KING_TITLES.end(), "万民之父") != KING_TITLES.end());
 }

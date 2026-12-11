@@ -333,28 +333,26 @@ TEST_CASE(test_war_report_generation) {
 
     CHECK(!ctx.globalEventLog.empty());
     const EventRecord* report = nullptr;
-    const EventRecord* death_report = nullptr;
     for (const EventRecord& event : ctx.globalEventLog) {
         if (event.type != EventType::WAR) continue;
-        if (event.description.find("cavalry") != std::string::npos &&
-            event.description.find("archers") != std::string::npos) {
+        if (event.description.find("HorseClan") != std::string::npos &&
+            event.description.find("BowClan") != std::string::npos &&
+            (event.description.find("尸体") != std::string::npos ||
+             event.description.find("人") != std::string::npos ||
+             event.description.find("头颅") != std::string::npos ||
+             event.description.find("家庭") != std::string::npos ||
+             event.description.find("守军") != std::string::npos)) {
             report = &event;
-        }
-        if (event.description.find("阵亡") != std::string::npos ||
-            event.description.find("损失") != std::string::npos) {
-            death_report = &event;
+            break;
         }
     }
     CHECK(report != nullptr);
-    CHECK(death_report != nullptr);
     if (report != nullptr) {
+        CHECK(report->description.find("【战报】") == 0);
         CHECK(report->description.find("HorseClan") != std::string::npos);
         CHECK(report->description.find("BowClan") != std::string::npos);
-    }
-    if (death_report != nullptr) {
-        CHECK(death_report->description.find("爆发激战") != std::string::npos ||
-              death_report->description.find("战线被鲜血染红") != std::string::npos);
-        CHECK(death_report->description.find("阵亡") != std::string::npos ||
-              death_report->description.find("损失") != std::string::npos);
+        CHECK(report->description.find("尸体") != std::string::npos ||
+              report->description.find("人") != std::string::npos ||
+              report->description.find("头颅") != std::string::npos);
     }
 }

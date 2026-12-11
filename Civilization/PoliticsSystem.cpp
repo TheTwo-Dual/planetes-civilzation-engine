@@ -444,9 +444,27 @@ bool split_kingdom_by_claimants(GameContext& ctx, int mother_id,
         ctx.diplomacyMatrix[other][mother_id] = -100.0;
     }
 
+    const Person* split_leader = ctx.find_person(states[1].person_id);
+    const std::string split_person =
+        split_leader == nullptr ? std::string("无名宣称者") : split_leader->name;
+    std::string split_settlement = old_capital.x >= 0 ? "旧都" : "王都";
+    const Kingdom& split_kingdom = kingdoms[states[1].kingdom_id];
+    if (!split_kingdom.territory.settlements.empty()) {
+        split_settlement = split_kingdom.territory.settlements.front().name;
+    }
     std::ostringstream crisis;
-    crisis << "[继承危机] 国王 [" << old_king_id << "] " << old_king_name
-           << " 死亡。检测到 " << strong.size() << " 名强力宣称者：";
+    crisis << "[继承危机] ";
+    crisis << NarrativeTranslator::get_narrative_random(
+        "tpl.split",
+        narrative_seed(turn, states[1].person_id, static_cast<int>(EventType::POLITICAL), 9),
+        {{"person", split_person},
+         {"kingdom", kingdoms[mother_id].name},
+         {"new_kingdom", split_kingdom.name},
+         {"settlement", split_settlement},
+         {"cause", "王位继承危机"},
+         {"turn", std::to_string(turn)}});
+    crisis << " 旧王 [" << old_king_id << "] " << old_king_name
+           << " 死亡，检测到 " << strong.size() << " 名强力宣称者：";
     for (size_t i = 0; i < strong.size(); ++i) {
         const Person* p = ctx.find_person(strong[i].person_id);
         if (i) crisis << "、";
@@ -1385,10 +1403,28 @@ void check_extinction(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdo
             }
         }
     }
-    const std::string extinction_text = NarrativeTranslator::get_narrative_random(
-        "politics.extinction",
+    const int extinction_dead = k.total_population();
+    std::string extinction_settlement = k.name;
+    for (const Settlement& settlement : k.territory.settlements) {
+        if (settlement.is_capital) {
+            extinction_settlement = settlement.name;
+            break;
+        }
+    }
+    if (extinction_settlement == k.name && !k.territory.settlements.empty()) {
+        extinction_settlement = k.territory.settlements.front().name;
+    }
+    const std::string extinction_ruler =
+        k.ruler.name.empty() ? std::string("无名君主") : k.ruler.name;
+    std::string extinction_text = NarrativeTranslator::get_narrative_random(
+        "grammar.extinction",
         narrative_seed(turn, k.id, static_cast<int>(EventType::EXTINCTION), 6),
-        {{"kingdom", k.name}, {"reason", k.death_reason}});
+        {{"defender", k.name},
+         {"settlement", extinction_settlement},
+         {"turn", std::to_string(turn)},
+         {"person", extinction_ruler},
+         {"dead", std::to_string(extinction_dead)}});
+    extinction_text += "（" + k.death_reason + "）";
     EventRecord event(turn, format_time(turn), EventType::EXTINCTION,
                       k.id, extinction_text, false);
     ctx.globalEventLog.push_back(event);

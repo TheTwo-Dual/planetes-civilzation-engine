@@ -120,6 +120,9 @@ std::string classify_event(const EventRecord& ev) {
     if (ev.type == EventType::FOUNDATION) return "foundation";
     if (ev.type == EventType::EXTINCTION) return "extinction";
     if (desc.find("灭亡！") != std::string::npos) return "extinction";
+    if (desc.find("【战报】") != std::string::npos) return "battle";
+    if (desc.find("【饥荒】") != std::string::npos) return "famine";
+    if (desc.find("【黑死病】") != std::string::npos) return "black_death";
     if (desc.find("黄金时代") != std::string::npos) return "golden_age";
     if (ev.type == EventType::DISASTER && ev.primary_kingdom_id >= 0 &&
         desc.find("瘟疫") != std::string::npos) {
@@ -408,8 +411,10 @@ void write_anchor(std::ostream& out, const GameContext& ctx,
         title = name + "的王位继承危机";
     }
     else if (kind == "rebellion") title = name + "的叛乱与政变";
+    else if (kind == "battle") title = name + "的战役";
     else if (kind == "black_death") title = name + "的黑死病爆发";
     else if (kind == "plague") title = name + "的瘟疫爆发";
+    else if (kind == "famine") title = name + "的饥荒";
     else if (kind == "golden_age") title = name + "的黄金时代";
     else title = name + "的结构性事件";
 
@@ -462,9 +467,13 @@ void write_anchor(std::ostream& out, const GameContext& ctx,
         const std::string pressure_text = p != nullptr
             ? fixed1(p->pressure)
             : (before != nullptr ? fixed1(before->average_pressure) : "n/a");
+        const std::string target_name =
+            (before != nullptr && !before->ruler_name.empty())
+                ? before->ruler_name : name;
 
         std::map<std::string, std::string> args = {
             {"person", leader_name},
+            {"target", target_name},
             {"allies_count", std::to_string(allies_count)},
             {"ally_count", std::to_string(allies_count)},
             {"kingdom", name},
@@ -554,6 +563,13 @@ void write_anchor(std::ostream& out, const GameContext& ctx,
                 << "（" << percent_change(before->population, after->population) << "）"
                 << "；卫生度 " << fixed1(before->sanitation) << " -> "
                 << fixed1(after->sanitation)
+                << "；稳定度 " << fixed1(before->stability) << " -> "
+                << fixed1(after->stability) << "。\n";
+        }
+    } else if (kind == "famine") {
+        if (before != nullptr && after != nullptr) {
+            out << "底层相变：人口 " << before->population << " -> " << after->population
+                << "（" << percent_change(before->population, after->population) << "）"
                 << "；稳定度 " << fixed1(before->stability) << " -> "
                 << fixed1(after->stability) << "。\n";
         }
@@ -947,8 +963,11 @@ void write_world_history_file(const GameContext& ctx, const std::vector<Kingdom>
         const std::string kind = classify_event(ev);
         if (kind.empty()) continue;
         if (kind == "king_death" && !is_abnormal_king_death(ctx, ev)) continue;
-        const std::string key = kind + "|" + std::to_string(ev.turn) + "|" +
-                                std::to_string(ev.primary_kingdom_id);
+        std::string key = kind + "|" + std::to_string(ev.turn) + "|" +
+                          std::to_string(ev.primary_kingdom_id);
+        if (kind == "battle") {
+            key += "|" + std::to_string(ev.x) + "," + std::to_string(ev.y);
+        }
         if (!seen.insert(key).second) continue;
         Anchor anchor;
         anchor.event = &ev;

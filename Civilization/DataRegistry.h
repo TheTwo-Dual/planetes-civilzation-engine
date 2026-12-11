@@ -19,10 +19,14 @@ extern std::vector<TechNode> globalTechPool;
 extern std::vector<EventTemplate> globalEventTemplates;
 extern std::vector<GlobalEvent> globalGlobalEvents;
 
-// 名字库（仅包含程序中实际存在的向量）
-extern const std::vector<std::string> HUMAN_NAMES;
-extern const std::vector<std::string> KING_TITLES;
-extern const std::vector<std::string> COMMANDER_TITLES;
+// 名字库（仅包含程序中实际存在的向量）；由 data/names.txt 覆盖，缺失时保留内置 fallback。
+extern std::vector<std::string> HUMAN_NAMES;
+extern std::vector<std::string> KING_TITLES;
+extern std::vector<std::string> COMMANDER_TITLES;
+
+// 从 names.txt 读取 [human_names] / [king_titles] / [commander_titles]。
+// path 为空时按 CIV_NAMES_PATH、data/names.txt、../data/names.txt、可执行文件旁路径查找。
+void load_name_registry(const std::string& path = "");
 
 // 初始化函数
 void init_data_registry();

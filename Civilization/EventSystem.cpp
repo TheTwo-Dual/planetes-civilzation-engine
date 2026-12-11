@@ -32,6 +32,7 @@
 #include "Common.h"
 #include "DataRegistry.h"
 #include "PersonDecisionSystem.h"
+#include "NarrativeSystem.h"
 
 static std::unordered_map<int, std::unordered_map<int, int>> event_cooldowns;
 
@@ -335,6 +336,7 @@ void destroy_buildings_prioritized(GameContext& ctx, Settlement& s, int count) {
 void apply_disasters(GameContext& ctx, Kingdom& k, const WorldData& world, int turn) {
     if (turn < 20) return;
     int triggered = 0;
+    int total_dead = 0;
     std::uniform_real_distribution<double> prob(0.0, 1.0);
 
     for (EventTemplate& ev : globalEventTemplates) {
@@ -404,7 +406,10 @@ void apply_disasters(GameContext& ctx, Kingdom& k, const WorldData& world, int t
             if (base_pop_loss_ratio < 0.0) {
                 double loss_ratio = (-base_pop_loss_ratio) * (0.5 + 0.5 * intensity);
                 int reduction = static_cast<int>(std::llround(s.population * loss_ratio));
-                s.population = std::max(Balance::MIN_SETTLEMENT_POP, s.population - reduction);
+                reduction = std::min(reduction, s.population - Balance::MIN_SETTLEMENT_POP);
+                reduction = std::max(0, reduction);
+                s.population -= reduction;
+                total_dead += reduction;
             }
             // 金币损失（按强度加权，且根据定居点人口规模调整）
             if (base_gold_loss < 0.0) {
@@ -441,12 +446,33 @@ void apply_disasters(GameContext& ctx, Kingdom& k, const WorldData& world, int t
         }
 
         // 记录事件（包含受影响定居点数和最大强度）
-        std::string desc = ev.message;
-        size_t pos = desc.find("{kingdom}");
-        if (pos != std::string::npos) {
-            desc.replace(pos, 9, k.name);
-            desc += "（影响 " + std::to_string(affected.size()) + " 个定居点，最大强度 " +
+        std::string desc;
+        const bool lore_disaster = (ev.name == "瘟疫" || ev.name == "饥荒");
+        if (lore_disaster && !affected.empty()) {
+            const Settlement& first = k.territory.settlements[affected.front().index];
+            const std::uint64_t seed =
+                static_cast<std::uint64_t>(turn) * 131u +
+                static_cast<std::uint64_t>(ev.id) * 17u +
+                static_cast<std::uint64_t>(k.id + 1) * 7u;
+            desc = NarrativeTranslator::get_narrative_random(
+                "tpl.disaster", seed,
+                {{"kingdom", k.name},
+                 {"settlement", first.name},
+                 {"turn", std::to_string(turn)},
+                 {"cause", ev.name},
+                 {"dead", std::to_string(total_dead)}});
+            desc = (ev.name == "瘟疫" ? "【黑死病】" : "【饥荒】") + desc;
+            desc += "（" + std::to_string(total_dead) + " 人死亡，影响 " +
+                    std::to_string(affected.size()) + " 个定居点，最大强度 " +
                     std::to_string(affected.front().intensity) + "）";
+        } else {
+            desc = ev.message;
+            size_t pos = desc.find("{kingdom}");
+            if (pos != std::string::npos) {
+                desc.replace(pos, 9, k.name);
+                desc += "（影响 " + std::to_string(affected.size()) + " 个定居点，最大强度 " +
+                        std::to_string(affected.front().intensity) + "）";
+            }
         }
         EventRecord event(turn, format_time(turn),
                           ev.type, k.id, desc, false);
@@ -571,13 +597,55 @@ void process_story_events(GameContext& ctx, Kingdom& k, int turn) {
         if (!conditions_met) continue;
         if (ev.probability < 1.0 && roll(ctx.global_rng) >= ev.probability) continue;
 
+        const int pop_before = k.total_population();
         for (const StoryEffect& effect : ev.story_effects) {
             apply_story_effect(ctx, k, effect);
         }
+        const int pop_after = k.total_population();
         mark_event_triggered(ev.id, k.id, turn);
 
-        std::string desc = ev.narrative;
-        replace_kingdom_token(desc, k.name);
+        std::string desc;
+        if (ev.script_id == "black_death" || ev.script_id == "plague" ||
+            ev.script_id == "famine") {
+            std::string settlement = k.name;
+            for (const Settlement& s : k.territory.settlements) {
+                if (s.is_capital) { settlement = s.name; break; }
+            }
+            if (settlement == k.name && !k.territory.settlements.empty()) {
+                settlement = k.territory.settlements.front().name;
+            }
+            const int dead = std::max(0, pop_before - pop_after);
+            const std::uint64_t seed =
+                static_cast<std::uint64_t>(turn) * 131u +
+                static_cast<std::uint64_t>(ev.id) * 17u +
+                static_cast<std::uint64_t>(k.id + 1) * 7u;
+            desc = NarrativeTranslator::get_narrative_random(
+                "tpl.disaster", seed,
+                {{"kingdom", k.name}, {"settlement", settlement},
+                 {"turn", std::to_string(turn)}, {"cause", ev.script_id},
+                 {"dead", std::to_string(dead)}});
+            desc = (ev.script_id == "famine" ? "【饥荒】" : "【黑死病】") + desc;
+            desc += "（" + std::to_string(dead) + " 人死亡）";
+        } else if (ev.script_id == "golden_age") {
+            std::string settlement = k.name;
+            for (const Settlement& s : k.territory.settlements) {
+                if (s.is_capital) { settlement = s.name; break; }
+            }
+            if (settlement == k.name && !k.territory.settlements.empty()) {
+                settlement = k.territory.settlements.front().name;
+            }
+            const std::uint64_t seed =
+                static_cast<std::uint64_t>(turn) * 131u +
+                static_cast<std::uint64_t>(ev.id) * 17u +
+                static_cast<std::uint64_t>(k.id + 1) * 7u;
+            desc = "【黄金时代】" + NarrativeTranslator::get_narrative_random(
+                "grammar.disaster.golden", seed,
+                {{"kingdom", k.name}, {"settlement", settlement},
+                 {"turn", std::to_string(turn)}});
+        } else {
+            desc = ev.narrative;
+            replace_kingdom_token(desc, k.name);
+        }
         EventRecord event(turn, format_time(turn), ev.type, k.id, desc, false);
         event.involved_kingdom_ids.push_back(k.id);
         ctx.globalEventLog.push_back(event);

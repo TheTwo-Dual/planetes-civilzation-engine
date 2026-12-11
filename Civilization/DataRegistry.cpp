@@ -13,6 +13,9 @@
 #include <sstream>
 #include <iomanip>
 #include <iostream>
+#include <fstream>
+#include <cstdlib>
+#include <unistd.h>
 
 std::vector<BuildingData> globalBuildingData;
 std::vector<TechNode> globalTechPool;
@@ -1113,27 +1116,104 @@ void init_global_events(GameContext& ctx) {
     );
 }
 
-extern const std::vector<std::string> HUMAN_NAMES = {
+std::vector<std::string> HUMAN_NAMES = {
     "阿尔弗雷德", "爱德华", "威廉", "亨利", "理查德", "罗伯特", "威廉明娜", "伊莎贝拉",
     "乔治", "查理", "菲利普", "路易", "弗朗西斯", "约翰", "托马斯", "詹姆斯",
     "玛丽", "安妮", "凯瑟琳", "伊丽莎白", "维多利亚", "亚瑟", "埃德蒙", "奥利弗"
 };
 
-// 称号/姓氏（用于组合）
-extern const std::vector<std::string> KING_TITLES = {
+std::vector<std::string> KING_TITLES = {
     "大帝", "征服者", "智者", "公正者", "勇者", "铁腕", "仁王", "雄狮",
     "鹰眼", "圣王", "大公", "元帅", "炼金术师", "龙裔", "星行者", "暗影",
     "银手", "金鬃", "霜狼", "炎心", "风行者", "山岭之王"
 };
 
-extern const std::vector<std::string> COMMANDER_TITLES = {
+std::vector<std::string> COMMANDER_TITLES = {
     "将军", "统领", "勇士", "领主", "队长", "铁卫", "先锋", "统帅",
     "元帅", "骑士", "剑圣", "弩手", "骑兵", "射手", "旗手", "战歌"
 };
+
+namespace {
+
+std::string trim_name_line(const std::string& text) {
+    const std::string whitespace = " \t\r\n";
+    const size_t first = text.find_first_not_of(whitespace);
+    if (first == std::string::npos) return "";
+    const size_t last = text.find_last_not_of(whitespace);
+    return text.substr(first, last - first + 1);
+}
+
+std::string name_executable_directory() {
+    char buffer[4096];
+    const ssize_t length = readlink("/proc/self/exe", buffer, sizeof(buffer) - 1);
+    if (length <= 0) return "";
+    buffer[length] = '\0';
+    const std::string path(buffer);
+    const size_t slash = path.find_last_of('/');
+    return slash == std::string::npos ? "" : path.substr(0, slash);
+}
+
+bool load_name_file(const std::string& path) {
+    std::ifstream input(path.c_str());
+    if (!input.is_open()) return false;
+
+    std::vector<std::string> humans;
+    std::vector<std::string> kings;
+    std::vector<std::string> commanders;
+    std::vector<std::string>* current = nullptr;
+    std::string line;
+    bool first_line = true;
+    while (std::getline(input, line)) {
+        if (first_line) {
+            first_line = false;
+            if (line.size() >= 3 &&
+                static_cast<unsigned char>(line[0]) == 0xEF &&
+                static_cast<unsigned char>(line[1]) == 0xBB &&
+                static_cast<unsigned char>(line[2]) == 0xBF) {
+                line.erase(0, 3);
+            }
+        }
+        line = trim_name_line(line);
+        if (line.empty() || line[0] == '#' || line[0] == ';') continue;
+        if (line.front() == '[' && line.back() == ']') {
+            const std::string section = line.substr(1, line.size() - 2);
+            if (section == "human_names") current = &humans;
+            else if (section == "king_titles") current = &kings;
+            else if (section == "commander_titles") current = &commanders;
+            else current = nullptr;
+            continue;
+        }
+        if (current != nullptr) current->push_back(line);
+    }
+
+    if (!humans.empty()) HUMAN_NAMES = humans;
+    if (!kings.empty()) KING_TITLES = kings;
+    if (!commanders.empty()) COMMANDER_TITLES = commanders;
+    return true;
+}
+
+}  // namespace
+
+void load_name_registry(const std::string& path) {
+    if (!path.empty()) {
+        load_name_file(path);
+        return;
+    }
+    const char* env_path = std::getenv("CIV_NAMES_PATH");
+    if (env_path != nullptr && env_path[0] != '\0' && load_name_file(env_path)) return;
+    if (load_name_file("data/names.txt")) return;
+    if (load_name_file("../data/names.txt")) return;
+    const std::string exe_dir = name_executable_directory();
+    if (!exe_dir.empty()) {
+        if (load_name_file(exe_dir + "/data/names.txt")) return;
+        if (load_name_file(exe_dir + "/../data/names.txt")) return;
+    }
+}
 
 void init_data_registry() {
     globalBuildingData = create_building_data();
     init_tech_pool();
     init_event_templates();
     load_story_events_default();
+    load_name_registry();
 }

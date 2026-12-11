@@ -12,6 +12,7 @@
 #include "GameContext.h"
 #include "Kingdom.h"
 #include "PersonDecisionSystem.h"
+#include "NarrativeSystem.h"
 
 namespace {
 
@@ -208,5 +209,36 @@ TEST_CASE(story_events_default_file_contains_black_death_and_golden_age) {
     CHECK(load_story_events_default());
     CHECK(find_story_event("black_death") != nullptr);
     CHECK(find_story_event("golden_age") != nullptr);
+    clear_story_events();
+}
+
+TEST_CASE(story_black_death_uses_epic_disaster_lore) {
+    const char* path = "story_events_black_death_test.txt";
+    write_events_file(path,
+        "[event]\n"
+        "id=black_death\n"
+        "type=disaster\n"
+        "min_turn=0\n"
+        "cooldown=20\n"
+        "condition_population_gt=10\n"
+        "effect_population_pct=-0.2\n"
+        "narrative=old plague text {kingdom}\n");
+
+    NarrativeTranslator::load_narrative_file("data/narrative.txt");
+    CHECK(load_story_events_file(path));
+    GameContext ctx;
+    Kingdom k = make_story_kingdom();
+    process_story_events(ctx, k, 10);
+    CHECK_EQ(ctx.globalEventLog.size(), static_cast<size_t>(1));
+    if (!ctx.globalEventLog.empty()) {
+        const std::string& desc = ctx.globalEventLog.back().description;
+        CHECK(desc.find("【黑死病】") == 0);
+        CHECK(desc.find("测试王国") != std::string::npos ||
+              desc.find("王都") != std::string::npos);
+        CHECK(desc.find('{') == std::string::npos);
+        CHECK(desc.find("old plague text") == std::string::npos);
+    }
+
+    remove_events_file(path);
     clear_story_events();
 }
