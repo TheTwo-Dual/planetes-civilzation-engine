@@ -1,6 +1,6 @@
 # Planetes Civilization Engine — Quick Start
 
-当前版本：v2.10.0.0（2026-12-06）
+当前版本：v2.9.2.0（2026-12-12）
 
 变更记录见 `CHANGELOG.md`。
 

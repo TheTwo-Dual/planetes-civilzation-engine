@@ -2,7 +2,7 @@
 
 本文件记录 Planetes Civilization Engine 的版本变更。版本号使用四段式，日期为 UTC。
 
-## [2.10.0.0] - 2026-12-06
+## [2.9.2.0] - 2026-12-12
 
 ### Added
 
@@ -28,58 +28,6 @@
 - `checks=4697 failures=0 failed_cases=0`
 - baseline：`turns=500 sim_seed=12345 map_seed=12345 files=34 hash=e425957a80423047`
 - 500 回合样例包含 212 次【围城】、41 次【哗变】、43 次【开城】与 5 次【城内暴动】；围城城市输出剩余粮储与驻军，停战后野战军归还来源城市。
-
-## [2.9.0.0] - 2026-12-06
-
-### Added
-
-- OS2 文化宗教下沉：`Settlement.local_culture` 与 `Settlement.local_religions` 成为城市级权威状态，`Kingdom` 的文化与国教改为全城加权汇总，不再由单一事件直接赋值。
-- 通用权重系统 `CultureWeightSystem`：城市权重 = `population * (1 + tier * 0.5)`；首都精英、国王与贵族提供额外权重；提供 `recompute_official`、`culture_diff_to_capital`、`heresy_rate`、`blend_local_culture` 等接口。
-- 局部文化撕裂：城市异端比例与首都文化差异超过阈值时生成【文化冲突】事件；小城只积累隐性异端聚落，高权重城市进入冷却并公开对抗。
-- 异端脱离：高权重异端城市可拥立本地领袖建立新政权，新国家继承该城的 `local_culture`、`local_religions` 与城市等级，不再回落到旧国正统。
-- 宗教扩散：城市间按人口与等级权重传播文化/宗教；新城市从最近城市继承并随距离产生文化漂移，偏远城市更容易形成异端多数。
-- 脚本反射新增 `settlement.heresy_rate`、`settlement.culture_diff_to_capital`、`settlement.demographic_weight`、`settlement.culture_weight`、`settlement.religion_weight`、`settlement.elite_weight`、`settlement.dominant_religion`、`kingdom.official_religion`、`kingdom.culture_weight_total`，以及可写动作 `settlement.culture_clash_pressure`。
-- 新增示例 Hook `data/scripts/hooks/hook_city_culture_clash.txt`，展示用权重属性触发城市文化冲突。
-- 城市输出新增地方文化、地方宗教构成、城市等级与最近隐性事件；`world_history` 将【文化冲突】分类为 `culture_clash`，将【异端起义】分类为 `heresy_rebellion`。
-
-### Changed
-
-- `Simulation` 年度文化变化、`Common` 文化效果、`DiplomacySystem` 文化交流/宗教复兴改为修改城市文化后重新汇总，避免国家层直接覆盖地方差异。
-- `WarSystem` 割让城市保留 `local_culture` 与 `local_religions`，宗教惩罚按加权城市状态计算。
-- 快照 schema 24 -> 25，同步序列化城市文化、宗教构成与冲突冷却。
-
-### Verification
-
-- `make clean && make test`
-- `checks=4668 failures=0 failed_cases=0`
-- baseline：`turns=500 sim_seed=12345 map_seed=12345 files=21 hash=2ae0a49bd4ed1db1`
-- 500 回合样例包含 5 次【文化冲突】与 1 次【异端起义】；异端起义城市输出人口、等级、权重与异端比例，新国家继承该城信仰。
-
-## [2.8.1.0] - 2026-12-06
-
-### Added
-
-- OS1 微观财富流转：`Person.private_wealth` 成为 NPC 可征税、可积累的真实私产。
-- `Settlement.local_treasury` 与 `Settlement.local_issues`：城市暂存税款与隐性事件池。
-- 地方产出先进入同城 NPC 私产，再由地方税吏抽取税金；国库只汇总 `local_treasury`，不再直接生成金币。
-- 逃税与军饷贪污：高贪婪 NPC 可逃税/克扣军饷，写入 `hidden_secrets` 与城市 `local_issues`。
-- 隐性事件升格：城市 `local_issues` 达到阈值后生成可见的【抗税暴动】全局事件，提升同城 NPC 压力并降低稳定度。
-- 军饷从国库支付给将领；贪污会累积 `MilitaryState.corruption_penalty`，临时降低军队战斗力并逐回合衰减。
-- 属性反射新增 `person.private_wealth`、`settlement.local_treasury`、`settlement.local_issues_count`、`kingdom.treasury`，以及全国加冕税动作 `kingdom.crown_tax`。
-- `hook_king_death` 示例增加 10% 加冕税。
-- `legends.txt` 输出 NPC 私产与最近隐性账本；`world_history.txt` 将【抗税暴动】分类为 `rebellion`。
-- `timeline.csv` 的 `gold` 列更名为 `treasury`。
-
-### Changed
-
-- `EconomyState.gold` 降级为兼容别名，权威字段为 `EconomyState.treasury`。
-- 快照 schema 23 -> 24，同步序列化 `private_wealth`、`hidden_secrets`、`local_treasury`、`local_issues`、`corruption_penalty`。
-
-### Verification
-
-- `make clean && make test`
-- `checks=4639 failures=0 failed_cases=0`
-- baseline：`turns=500 sim_seed=12345 map_seed=12345 files=25 hash=48a3fe08eb7b7473`
 
 ## [2.7.9.0] - 2026-12-11
 
