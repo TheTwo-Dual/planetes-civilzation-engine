@@ -2,6 +2,14 @@
 
 本文件记录 Planetes Civilization Engine 的版本变更。版本号使用四段式，日期为 UTC。
 
+## [2.9.0.0] - 2026-12-12
+
+### Changed
+
+- 将 FR-2 ActionSystem 性能优化按 `v2.9.0.0` 发布线发布。
+- 功能提交：`cc7f427 perf(fr): FR-2 - cache ActionSystem targets and index persons`。
+- 该版本与 `2.15.0.0` 功能内容一致，版本号按 2.9.x 发布线重发。
+
 ## [2.15.0.0] - 2026-12-12
 
 ### Added
