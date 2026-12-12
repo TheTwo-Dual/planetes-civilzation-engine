@@ -3,7 +3,7 @@
 
 #include <string>
 
-#include "ActionExecutor.h"
+#include "ScriptActionExecutor.h"
 #include "PropertyResolver.h"
 #include "ScriptEvaluator.h"
 #include "ScriptParser.h"
@@ -19,7 +19,7 @@ public:
     explicit ScriptEngine(GameContext* context);
 
     void set_context(GameContext* context);
-    void set_event_callback(ActionExecutor::EventCallback callback);
+    void set_event_callback(ScriptActionExecutor::EventCallback callback);
 
     bool load_file(const std::string& path);
     bool load_text(const std::string& source);
@@ -33,7 +33,7 @@ public:
     const ScriptProgram& program() const { return program_; }
     PropertyResolver& resolver() { return resolver_; }
     const PropertyResolver& resolver() const { return resolver_; }
-    ActionExecutor& executor() { return executor_; }
+    ScriptActionExecutor& executor() { return executor_; }
 
 private:
     void install_event_callback();
@@ -43,7 +43,7 @@ private:
 
     PropertyResolver resolver_;
     ScriptEvaluator evaluator_;
-    ActionExecutor executor_;
+    ScriptActionExecutor executor_;
     ScriptProgram program_;
     GameContext* context_ = nullptr;
     int active_kingdom_id_ = -1;

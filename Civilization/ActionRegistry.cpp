@@ -1,0 +1,64 @@
+#include "ActionRegistry.h"
+
+namespace {
+
+const ActionDescriptor* find_in(const std::vector<ActionDescriptor>& actions,
+                                const std::string& id) {
+    for (const ActionDescriptor& action : actions) {
+        if (action.id == id) return &action;
+    }
+    return nullptr;
+}
+
+}  // namespace
+
+ActionRegistry::ActionRegistry() {
+    register_default_actions();
+}
+
+void ActionRegistry::register_default_actions() {
+    register_action("vassalize", ActionScope::KINGDOM, ActionTargetScope::KINGDOM, 30.0);
+    register_action("marry", ActionScope::KINGDOM, ActionTargetScope::KINGDOM, 35.0);
+    register_action("declare_war", ActionScope::KINGDOM, ActionTargetScope::KINGDOM, 25.0);
+    register_action("assassinate", ActionScope::PERSON, ActionTargetScope::PERSON, 20.0);
+}
+
+bool ActionRegistry::register_action(const ActionDescriptor& descriptor) {
+    if (descriptor.id.empty()) return false;
+    for (ActionDescriptor& existing : actions_) {
+        if (existing.id == descriptor.id) {
+            existing = descriptor;
+            return true;
+        }
+    }
+    actions_.push_back(descriptor);
+    return true;
+}
+
+bool ActionRegistry::register_action(const std::string& id,
+                                     ActionScope actor_scope,
+                                     ActionTargetScope target_scope,
+                                     double base_utility) {
+    ActionDescriptor descriptor;
+    descriptor.id = id;
+    descriptor.actor_scope = actor_scope;
+    descriptor.target_scope = target_scope;
+    descriptor.base_utility = base_utility;
+    return register_action(descriptor);
+}
+
+const ActionDescriptor* ActionRegistry::find_action(const std::string& id) const {
+    return find_in(actions_, id);
+}
+
+std::vector<ActionDescriptor> ActionRegistry::get_actions(ActionScope actor_scope) const {
+    std::vector<ActionDescriptor> result;
+    for (const ActionDescriptor& action : actions_) {
+        if (action.actor_scope == actor_scope) result.push_back(action);
+    }
+    return result;
+}
+
+std::vector<ActionDescriptor> ActionRegistry::all_actions() const {
+    return actions_;
+}

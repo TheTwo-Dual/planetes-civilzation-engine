@@ -1,163 +1,193 @@
 #include "ActionExecutor.h"
 
-#include <cctype>
-#include <cstdlib>
-#include <string>
+#include <cstdint>
+#include <map>
 #include <utility>
+
+#include "Common.h"
+#include "GameContext.h"
+#include "Kingdom.h"
+#include "NarrativeSystem.h"
 
 namespace {
 
-std::string trim(const std::string& value) {
-    size_t begin = 0;
-    while (begin < value.size() && std::isspace(static_cast<unsigned char>(value[begin]))) {
-        ++begin;
+std::uint64_t stable_hash(const std::string& value) {
+    std::uint64_t hash = 1469598103934665603ULL;
+    for (unsigned char c : value) {
+        hash ^= static_cast<std::uint64_t>(c);
+        hash *= 1099511628211ULL;
     }
-    size_t end = value.size();
-    while (end > begin && std::isspace(static_cast<unsigned char>(value[end - 1]))) {
-        --end;
-    }
-    return value.substr(begin, end - begin);
+    return hash;
 }
 
-std::string lower_copy(const std::string& value) {
-    std::string result = value;
-    for (char& c : result) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+EventType event_type_for(const std::string& action_id) {
+    if (action_id == "declare_war") return EventType::WAR;
+    if (action_id == "assassinate") return EventType::POLITICAL;
+    return EventType::INTERNATIONAL;
+}
+
+std::string narrative_key_for(const std::string& action_id) {
+    return "ma." + action_id;
+}
+
+void fill_common_context(ActionResult& result, const ActionDescriptor& action,
+                         const std::string& actor_name,
+                         const std::string& target_name, int turn) {
+    result.narrative_key = narrative_key_for(action.id);
+    result.context["action"] = action.id;
+    result.context["actor"] = actor_name;
+    result.context["target"] = target_name;
+    result.context["turn"] = std::to_string(turn);
+}
+
+ActionResult push_event(GameContext& ctx, const ActionDescriptor& action,
+                        const std::string& actor_name, const std::string& target_name,
+                        int actor_kingdom_id, int target_kingdom_id, int turn,
+                        const std::map<std::string, std::string>& extra_context,
+                        bool international) {
+    ActionResult result;
+    fill_common_context(result, action, actor_name, target_name, turn);
+    for (const auto& entry : extra_context) result.context[entry.first] = entry.second;
+
+    const std::uint64_t seed = stable_hash(action.id + "|" + actor_name + "|" +
+                                           target_name + "|" + std::to_string(turn));
+    const std::string narrative = NarrativeTranslator::get_narrative_random(
+        result.narrative_key, seed, result.context);
+    if (narrative.empty()) return result;
+
+    EventRecord event(turn, format_time(turn), event_type_for(action.id),
+                      actor_kingdom_id, narrative, international);
+    event.involved_kingdom_ids.push_back(actor_kingdom_id);
+    if (target_kingdom_id >= 0 && target_kingdom_id != actor_kingdom_id) {
+        event.involved_kingdom_ids.push_back(target_kingdom_id);
+    }
+    event.x = -1;
+    event.y = -1;
+    ctx.register_global_event(event);
+    ctx.globalEventLog.push_back(event);
+    result.executed = true;
     return result;
-}
-
-bool split_action(const std::string& text, std::string& target, std::string& op,
-                  std::string& value) {
-    bool quoted = false;
-    int depth = 0;
-    for (size_t i = 0; i < text.size(); ++i) {
-        const char c = text[i];
-        if (c == '"' || c == '\'') {
-            quoted = !quoted;
-            continue;
-        }
-        if (quoted) continue;
-        if (c == '(') {
-            ++depth;
-            continue;
-        }
-        if (c == ')') {
-            if (depth > 0) --depth;
-            continue;
-        }
-        if (depth != 0) continue;
-
-        if ((c == '+' || c == '-') && i + 1 < text.size() && text[i + 1] == '=') {
-            target = trim(text.substr(0, i));
-            op = text.substr(i, 2);
-            value = trim(text.substr(i + 2));
-            return !target.empty() && !value.empty();
-        }
-        if (c == '=' && (i == 0 || (text[i - 1] != '+' && text[i - 1] != '-' &&
-                                    text[i - 1] != '=' && text[i - 1] != '!' &&
-                                    text[i - 1] != '>' && text[i - 1] != '<')) &&
-            (i + 1 >= text.size() || text[i + 1] != '=')) {
-            target = trim(text.substr(0, i));
-            op = "=";
-            value = trim(text.substr(i + 1));
-            return !target.empty() && !value.empty();
-        }
-    }
-    return false;
-}
-
-bool parse_number(const std::string& text, double& result) {
-    const std::string value = trim(text);
-    const std::string lower = lower_copy(value);
-    if (lower == "true") {
-        result = 1.0;
-        return true;
-    }
-    if (lower == "false") {
-        result = 0.0;
-        return true;
-    }
-    if (value.empty()) return false;
-    char* end = nullptr;
-    result = std::strtod(value.c_str(), &end);
-    return end != nullptr && *end == '\0';
-}
-
-std::string unquote(const std::string& text) {
-    const std::string value = trim(text);
-    if (value.size() >= 2 && ((value.front() == '"' && value.back() == '"') ||
-                              (value.front() == '\'' && value.back() == '\''))) {
-        return value.substr(1, value.size() - 2);
-    }
-    return value;
 }
 
 }  // namespace
 
-ActionExecutor::ActionExecutor() : owned_resolver_(), resolver_(&owned_resolver_) {}
-
-ActionExecutor::ActionExecutor(PropertyResolver& resolver)
-    : owned_resolver_(), resolver_(&resolver) {}
-
-void ActionExecutor::set_event_callback(EventCallback callback) {
-    event_callback_ = std::move(callback);
+void ActionExecutor::set_effect_callback(EffectCallback callback) {
+    effect_callback_ = std::move(callback);
 }
 
-bool ActionExecutor::execute_action(const ScriptNode& node, Person* person,
-                                    Kingdom* kingdom) const {
-    std::string target = node.action_target;
-    std::string op = node.action_operator;
-    std::string value = node.action_value;
-    if (target.empty() || op.empty() || value.empty()) {
-        if (!split_action(node.expression, target, op, value)) return false;
+ActionResult ActionExecutor::execute_vassalize(const Kingdom& actor,
+                                                   const Kingdom& target,
+                                                   GameContext& ctx,
+                                                   int turn) const {
+    ActionDescriptor action;
+    action.id = "vassalize";
+    std::map<std::string, std::string> extra;
+    extra["actor_id"] = std::to_string(actor.id);
+    extra["target_id"] = std::to_string(target.id);
+    extra["target_treasury"] = std::to_string(target.economy.treasury);
+    extra["target_military"] = std::to_string(target.military.army());
+    return push_event(ctx, action, actor.name, target.name, actor.id, target.id,
+                      turn, extra, true);
+}
+
+ActionResult ActionExecutor::execute_marry(const Kingdom& actor,
+                                           const Kingdom& target,
+                                           GameContext& ctx,
+                                           int turn) const {
+    ActionDescriptor action;
+    action.id = "marry";
+    std::map<std::string, std::string> extra;
+    extra["actor_id"] = std::to_string(actor.id);
+    extra["target_id"] = std::to_string(target.id);
+    extra["actor_religion"] = std::to_string(static_cast<int>(actor.politics.religion_type));
+    extra["target_religion"] = std::to_string(static_cast<int>(target.politics.religion_type));
+    return push_event(ctx, action, actor.name, target.name, actor.id, target.id,
+                      turn, extra, true);
+}
+
+ActionResult ActionExecutor::execute_declare_war(const Kingdom& actor,
+                                                 const Kingdom& target,
+                                                 GameContext& ctx,
+                                                 int turn) const {
+    ActionDescriptor action;
+    action.id = "declare_war";
+    std::map<std::string, std::string> extra;
+    extra["actor_id"] = std::to_string(actor.id);
+    extra["target_id"] = std::to_string(target.id);
+    extra["actor_military"] = std::to_string(actor.military.army());
+    extra["target_military"] = std::to_string(target.military.army());
+    return push_event(ctx, action, actor.name, target.name, actor.id, target.id,
+                      turn, extra, true);
+}
+
+ActionResult ActionExecutor::execute_assassinate(const Person& actor,
+                                                 const Person& target,
+                                                 GameContext& ctx,
+                                                 int turn) const {
+    ActionDescriptor action;
+    action.id = "assassinate";
+    std::map<std::string, std::string> extra;
+    extra["actor_id"] = std::to_string(actor.id);
+    extra["target_id"] = std::to_string(target.id);
+    extra["actor_kingdom_id"] = std::to_string(actor.kingdom_id);
+    extra["target_kingdom_id"] = std::to_string(target.kingdom_id);
+    return push_event(ctx, action, actor.name, target.name, actor.kingdom_id,
+                      target.kingdom_id, turn, extra, false);
+}
+
+ActionResult ActionExecutor::execute(const ActionDescriptor& action,
+                                     const Kingdom& actor,
+                                     const Kingdom& target,
+                                     GameContext& ctx,
+                                     int turn) const {
+    ActionResult result;
+    if (action.id == "vassalize") result = execute_vassalize(actor, target, ctx, turn);
+    else if (action.id == "marry") result = execute_marry(actor, target, ctx, turn);
+    else if (action.id == "declare_war") result = execute_declare_war(actor, target, ctx, turn);
+    else {
+        std::map<std::string, std::string> extra;
+        extra["actor_id"] = std::to_string(actor.id);
+        extra["target_id"] = std::to_string(target.id);
+        result = push_event(ctx, action, actor.name, target.name, actor.id,
+                            target.id, turn, extra, true);
     }
-
-    if (target == "spawn_event") {
-        const std::string event_text = unquote(value);
-        if (!event_text.empty() && event_callback_) event_callback_(event_text);
-        return !event_text.empty();
+    if (result.executed && effect_callback_) {
+        effect_callback_(action, ctx, actor.id, target.id, turn);
     }
+    return result;
+}
 
-    double delta = 0.0;
-    if (!parse_number(value, delta)) return false;
-
-    const double current = resolver_->resolve_property(target, person, kingdom);
-    double next = current;
-    if (op == "+=") {
-        next = current + delta;
-    } else if (op == "-=") {
-        next = current - delta;
-    } else if (op == "=") {
-        next = delta;
+ActionResult ActionExecutor::execute(const ActionDescriptor& action,
+                                     const Person& actor,
+                                     const Person& target,
+                                     GameContext& ctx,
+                                     int turn) const {
+    ActionResult result;
+    if (action.id == "assassinate") {
+        result = execute_assassinate(actor, target, ctx, turn);
     } else {
-        return false;
+        std::map<std::string, std::string> extra;
+        extra["actor_id"] = std::to_string(actor.id);
+        extra["target_id"] = std::to_string(target.id);
+        result = push_event(ctx, action, actor.name, target.name, actor.kingdom_id,
+                            target.kingdom_id, turn, extra, false);
     }
-    resolver_->set_property(target, person, kingdom, next);
-    return true;
+    if (result.executed && effect_callback_) {
+        effect_callback_(action, ctx, actor.id, target.id, turn);
+    }
+    return result;
 }
 
-bool ActionExecutor::execute(const ScriptNode& node, Person* person, Kingdom* kingdom) const {
-    if (node.type == NodeType::ACTION) {
-        if (!node.valid) return true;
-        return execute_action(node, person, kingdom);
+ActionResult ActionExecutor::execute(const ActionDescriptor& action,
+                                     GameContext& ctx,
+                                     int actor_id,
+                                     int target_id,
+                                     int turn) const {
+    if (action.actor_scope == ActionScope::PERSON) {
+        const Person* actor = ctx.find_person(actor_id);
+        const Person* target = ctx.find_person(target_id);
+        if (actor == nullptr || target == nullptr) return ActionResult{};
+        return execute(action, *actor, *target, ctx, turn);
     }
-    if (node.type == NodeType::ALL) {
-        for (const std::unique_ptr<ScriptNode>& child : node.children) {
-            if (child && !execute(*child, person, kingdom)) return false;
-        }
-        return true;
-    }
-    if (node.type == NodeType::ANY) {
-        bool any = false;
-        for (const std::unique_ptr<ScriptNode>& child : node.children) {
-            if (child && execute(*child, person, kingdom)) any = true;
-        }
-        return any;
-    }
-    return false;
-}
-
-bool ActionExecutor::execute(const ScriptProgram& program, Person* person,
-                             Kingdom* kingdom) const {
-    if (!program.effect_root) return true;
-    return execute(*program.effect_root, person, kingdom);
+    return ActionResult{};
 }

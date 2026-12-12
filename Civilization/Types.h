@@ -7,10 +7,29 @@
 #include <string>
 #include <array>
 #include <functional>
+#include <map>
 #include <unordered_map>
 
 #include "Constants.h"
 #include "Enums.h"
+
+// MA1: 通用动作总线。实体不直接调用某个系统的决策函数，而是先枚举动作与目标，
+// 再由 UtilityEvaluator 统一打分，ActionSystem 选择最高效用动作。
+enum class ActionScope { KINGDOM, SETTLEMENT, PERSON };
+enum class ActionTargetScope { KINGDOM, SETTLEMENT, PERSON };
+
+struct ActionDescriptor {
+    std::string id;                 // 如 "vassalize", "marry", "assassinate"
+    ActionScope actor_scope = ActionScope::KINGDOM;
+    ActionTargetScope target_scope = ActionTargetScope::KINGDOM;
+    double base_utility = 0.0;      // 动作基础效用
+};
+
+struct ActionResult {
+    bool executed = false;
+    std::string narrative_key;      // 写入 narrative.txt 的 key
+    std::map<std::string, std::string> context;  // 上下文参数
+};
 
 struct Position {
     int x, y;

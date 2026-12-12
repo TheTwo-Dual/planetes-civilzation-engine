@@ -52,6 +52,7 @@
 #include "CultureSystem.h"
 #include "CultureWeight.h"
 #include "OutputSystem.h"
+#include "ActionSystem.h"
 #include "Simulation.h"
 #include "Logger.h"
 #include "TradeSystem.h"
@@ -538,6 +539,10 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
         update_diplomacy(ctx, kingdoms, world, turn);
         update_espionage(ctx, kingdoms, turn);
         update_diplomacy_values(ctx, kingdoms, turn);
+        // MA1: 独立动作总线。默认关闭，打开后只产生叙事，不改底层状态。
+        if (FeatureToggle::ENABLE_ACTION_SYSTEM) {
+            ActionSystem::run_action_tick(ctx, kingdoms, turn);
+        }
         check_world_war(ctx, kingdoms, turn);
         check_for_new_kingdoms(ctx, turn, world, kingdoms);
         update_trade(ctx, kingdoms, world, turn);

@@ -1,41 +1,55 @@
-#ifndef CIVILIZATION_ACTIONEXECUTOR_H
-#define CIVILIZATION_ACTIONEXECUTOR_H
+#ifndef CIVILIZATION_ACTION_EXECUTOR_H
+#define CIVILIZATION_ACTION_EXECUTOR_H
 
 #include <functional>
 #include <string>
 
-#include "PropertyResolver.h"
-#include "ScriptParser.h"
+#include "Types.h"
 
-struct Person;
+struct GameContext;
 struct Kingdom;
+struct Person;
 
-// Z25-B: executes ACTION nodes produced by ScriptParser.
+// MA1: 动作执行器。第一版只负责叙事与事件记录，不修改底层状态。
+// apply_effect 回调留给后续版本真正落地附庸、联姻、战争或暗杀效果。
 class ActionExecutor {
 public:
-    using EventCallback = std::function<void(const std::string&)>;
+    using EffectCallback = std::function<void(const ActionDescriptor&, GameContext&,
+                                               int actor_id, int target_id, int turn)>;
 
-    ActionExecutor();
-    explicit ActionExecutor(PropertyResolver& resolver);
-    ActionExecutor(const ActionExecutor&) = delete;
-    ActionExecutor& operator=(const ActionExecutor&) = delete;
-    ActionExecutor(ActionExecutor&&) = delete;
-    ActionExecutor& operator=(ActionExecutor&&) = delete;
+    ActionExecutor() = default;
 
-    void set_event_callback(EventCallback callback);
+    void set_effect_callback(EffectCallback callback);
 
-    bool execute(const ScriptNode& node, Person* person, Kingdom* kingdom) const;
-    bool execute(const ScriptProgram& program, Person* person, Kingdom* kingdom) const;
+    ActionResult execute(const ActionDescriptor& action,
+                         const Kingdom& actor,
+                         const Kingdom& target,
+                         GameContext& ctx,
+                         int turn) const;
+    ActionResult execute(const ActionDescriptor& action,
+                         const Person& actor,
+                         const Person& target,
+                         GameContext& ctx,
+                         int turn) const;
 
-    PropertyResolver& resolver() { return *resolver_; }
-    const PropertyResolver& resolver() const { return *resolver_; }
+    // 按 scope 从 ctx 中查找实体；actor_scope 决定 actor_id 的解释。
+    ActionResult execute(const ActionDescriptor& action,
+                         GameContext& ctx,
+                         int actor_id,
+                         int target_id,
+                         int turn) const;
 
 private:
-    bool execute_action(const ScriptNode& node, Person* person, Kingdom* kingdom) const;
+    ActionResult execute_vassalize(const Kingdom& actor, const Kingdom& target,
+                                   GameContext& ctx, int turn) const;
+    ActionResult execute_marry(const Kingdom& actor, const Kingdom& target,
+                               GameContext& ctx, int turn) const;
+    ActionResult execute_declare_war(const Kingdom& actor, const Kingdom& target,
+                                     GameContext& ctx, int turn) const;
+    ActionResult execute_assassinate(const Person& actor, const Person& target,
+                                     GameContext& ctx, int turn) const;
 
-    PropertyResolver owned_resolver_;
-    PropertyResolver* resolver_;
-    EventCallback event_callback_;
+    EffectCallback effect_callback_;
 };
 
-#endif  // CIVILIZATION_ACTIONEXECUTOR_H
+#endif  // CIVILIZATION_ACTION_EXECUTOR_H

@@ -840,3 +840,13 @@ memory.betrayal=【{event}】的旧伤还没结痂，新的背信就撕开了它
 treaty.sign=【缔约】{kingdom_a} 与 {kingdom_b} 签订了{treaty_name}，纸面上的和平暂时压住了刀剑。
 treaty.forced=【强压下的条约】{kingdom_a} 与 {kingdom_b} 签下{treaty_name}，但主战派拒绝承认这份屈辱。
 treaty.betrayal=[撕毁条约] {kingdom_a} 背信弃义，撕毁了与 {kingdom_b} 签订的【{treaty_name}】。{person} 发誓要让背叛者付出血的代价。
+
+# MA1: 通用动作总线叙事
+ma.vassalize=【附庸】{actor} 以兵威与财帛相逼，迫使 {target} 接受附庸地位，向其称臣纳贡。
+ma.vassalize=【臣服】在 {actor} 的军事压力下，{target} 的宫廷选择低头，成为其附庸。
+ma.marry=【联姻】{actor} 与 {target} 缔结婚约，两国贵族在宴席上交换誓言与礼物。
+ma.marry=【婚盟】{actor} 的使团带着聘礼抵达 {target}，一场政治联姻暂时缝合了两国的裂痕。
+ma.declare_war=【宣战】{actor} 以旧恨与新仇为由，向 {target} 正式宣战。
+ma.declare_war=【战鼓】{actor} 的军队在边境集结，{target} 收到最后通牒，战争爆发。
+ma.assassinate=【暗杀】{actor} 派出的刺客潜入 {target} 的居所，刀锋在夜色中闪过。
+ma.assassinate=【毒酒】{actor} 收买的近侍向 {target} 献上毒酒，一场无声的谋杀就此完成。

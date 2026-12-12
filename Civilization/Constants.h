@@ -469,6 +469,8 @@ namespace FeatureToggle {
 	constexpr bool DYNAMIC_KINGDOMS     = true;
 	constexpr bool RESOURCE_DEGRADATION = true;
 	constexpr bool ENABLE_CONSOLE_LOG   = true;
+	// MA1: 通用动作总线默认关闭，避免叙事型动作改变既有模拟基线。
+	constexpr bool ENABLE_ACTION_SYSTEM = false;
 
 	constexpr int  DEBUG_MODE           = 0;
 }

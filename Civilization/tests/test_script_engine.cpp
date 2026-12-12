@@ -10,7 +10,7 @@
 #include <string>
 #include <type_traits>
 
-#include "ActionExecutor.h"
+#include "ScriptActionExecutor.h"
 #include "GameContext.h"
 #include "Kingdom.h"
 #include "PropertyResolver.h"
@@ -335,10 +335,10 @@ static_assert(!std::is_copy_constructible<ScriptEvaluator>::value,
               "ScriptEvaluator must not be copyable");
 static_assert(!std::is_copy_assignable<ScriptEvaluator>::value,
               "ScriptEvaluator must not be copy assignable");
-static_assert(!std::is_copy_constructible<ActionExecutor>::value,
-              "ActionExecutor must not be copyable");
-static_assert(!std::is_copy_assignable<ActionExecutor>::value,
-              "ActionExecutor must not be copy assignable");
+static_assert(!std::is_copy_constructible<ScriptActionExecutor>::value,
+              "ScriptActionExecutor must not be copyable");
+static_assert(!std::is_copy_assignable<ScriptActionExecutor>::value,
+              "ScriptActionExecutor must not be copy assignable");
 
 TEST_CASE(property_resolver_rejects_alive_writes) {
     Person person;

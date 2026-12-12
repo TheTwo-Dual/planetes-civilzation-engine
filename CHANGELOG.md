@@ -2,6 +2,26 @@
 
 本文件记录 Planetes Civilization Engine 的版本变更。版本号使用四段式，日期为 UTC。
 
+## [2.10.0.0] - 2026-12-12
+
+### Added
+
+- MA1 通用动作总线：新增 `ActionRegistry`、`UtilityEvaluator`、`ActionExecutor`、`ActionSystem` 四个模块，实体可枚举动作与目标并选择最高效用动作。
+- `ActionScope` / `ActionTargetScope` / `ActionDescriptor` / `ActionResult` 数据结构。
+- 内置动作：`vassalize`、`marry`、`declare_war`（kingdom -> kingdom）与 `assassinate`（person -> person）。
+- `ActionRegistry::register_action` 支持外部脚本/扩展模块动态追加动作。
+- `ActionSystem` 仅处理 Kingdom 层面的动作，默认阈值为 50；第一版只写叙事与 `globalEventLog`，不修改 DiplomacySystem / WarSystem 状态。
+- `ActionExecutor` 预留 `set_effect_callback`，供后续版本真正落地附庸、联姻、战争或暗杀效果。
+- `data/narrative.txt` 新增 `ma.*` 叙事模板。
+- 新增 `tests/test_action_system.cpp`，覆盖动作注册、效用比较、叙事输出与阈值。
+- `FeatureToggle::ENABLE_ACTION_SYSTEM = false`，默认不进入主循环，保持既有 golden 不变。
+
+### Verification
+
+- `make clean && make test`
+- `checks=4742 failures=0 failed_cases=0`
+- baseline：`turns=500 sim_seed=12345 map_seed=12345 files=17 hash=ee279fec9d846339`（默认开关关闭，保持不变）
+
 ## [2.9.3.0] - 2026-12-12
 
 ### Added

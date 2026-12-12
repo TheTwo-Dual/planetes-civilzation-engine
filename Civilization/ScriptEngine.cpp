@@ -116,7 +116,7 @@ void ScriptEngine::set_context(GameContext* context) {
     resolver_.set_context(context_);
 }
 
-void ScriptEngine::set_event_callback(ActionExecutor::EventCallback callback) {
+void ScriptEngine::set_event_callback(ScriptActionExecutor::EventCallback callback) {
     executor_.set_event_callback(std::move(callback));
 }
 
