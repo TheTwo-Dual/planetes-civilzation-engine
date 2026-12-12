@@ -160,74 +160,56 @@ void update_settlement_tiers(Kingdom& k) {
     }
 }
 
-void distribute_garrison(Kingdom& k) {
+void sync_military_from_garrisons(GameContext& ctx, Kingdom& k) {
     if (k.territory.settlements.empty()) return;
-    Position capital_pos(-1, -1);
-    for (const auto& s : k.territory.settlements) {
-        if (s.is_capital) { capital_pos = s.pos; break; }
+    double total = 0.0;
+    for (const Settlement& settlement : k.territory.settlements) {
+        total += std::max(0.0, settlement.garrison);
     }
-    if (capital_pos.x == -1) return;
-
-    std::vector<double> distances;
-    std::vector<double> weights;
-    double total_weight = 0.0;
-    for (const auto& s : k.territory.settlements) {
-        double dist = std::sqrt((s.pos.x - capital_pos.x)*(s.pos.x - capital_pos.x) +
-                                (s.pos.y - capital_pos.y)*(s.pos.y - capital_pos.y));
-        distances.push_back(dist);
-        double weight = 1.0 - dist * kBalanceDefinitions.at(BalanceKey::GARRISON_DISTANCE_DECAY_RATE);
-        if (s.is_capital) weight *= kBalanceDefinitions.at(BalanceKey::GARRISON_CAPITAL_BONUS);
-        weight = std::max(0.1, weight);
-        weights.push_back(weight);
-        total_weight += weight;
+    for (const Person& person : ctx.persons) {
+        if (!person.is_alive || person.kingdom_id != k.id) continue;
+        total += std::max(0.0, person.led_troops);
     }
 
-    double total_army = k.military.army();
-    double remaining_army = total_army;
-    std::vector<double> assigned(k.territory.settlements.size(), 0.0);
-    for (size_t i = 0; i < k.territory.settlements.size(); ++i) {
-        double max_garrison = k.territory.settlements[i].population * kBalanceDefinitions.at(BalanceKey::GARRISON_MAX_RATIO);
-        double min_garrison = k.territory.settlements[i].population * kBalanceDefinitions.at(BalanceKey::GARRISON_MIN_RATIO);
-        double raw = (weights[i] / total_weight) * total_army;
-        assigned[i] = std::max(min_garrison, std::min(max_garrison, raw));
-        remaining_army -= assigned[i];
+    const double old_total = k.military.army();
+    if (total <= 1e-9) {
+        k.military.infantry = 0.0;
+        k.military.cavalry = 0.0;
+        k.military.archers = 0.0;
+        return;
     }
-
-    if (remaining_army > 0.001) {
-        double total_remaining_capacity = 0.0;
-        std::vector<double> remaining_capacity(k.territory.settlements.size(), 0.0);
-        for (size_t i = 0; i < k.territory.settlements.size(); ++i) {
-            double max_garrison = k.territory.settlements[i].population * kBalanceDefinitions.at(BalanceKey::GARRISON_MAX_RATIO);
-            double cap = max_garrison - assigned[i];
-            if (cap > 0) {
-                remaining_capacity[i] = cap;
-                total_remaining_capacity += cap;
-            }
-        }
-        if (total_remaining_capacity > 0) {
-            for (size_t i = 0; i < k.territory.settlements.size(); ++i) {
-                double extra = remaining_army * (remaining_capacity[i] / total_remaining_capacity);
-                assigned[i] += extra;
-                remaining_army -= extra;
-                if (remaining_army < 0.001) break;
-            }
-        }
+    if (old_total > 1e-9) {
+        const double scale = total / old_total;
+        k.military.infantry *= scale;
+        k.military.cavalry *= scale;
+        k.military.archers *= scale;
+    } else {
+        k.military.infantry = total;
     }
+}
 
-    if (remaining_army > 0.001) {
-        for (auto& s : k.territory.settlements) {
-            if (s.is_capital) {
-                s.garrison += remaining_army;
-                remaining_army = 0;
+void distribute_garrison(GameContext& ctx, Kingdom& k) {
+    if (k.territory.settlements.empty()) return;
+
+    double city_total = 0.0;
+    for (const Settlement& settlement : k.territory.settlements) {
+        city_total += std::max(0.0, settlement.garrison);
+    }
+    // 旧存档/旧测试没有城市驻军时，把国家军队落到首都；此后驻军是权威数据。
+    if (city_total <= 1e-9 && k.military.army() > 1e-9) {
+        Settlement* capital = nullptr;
+        for (Settlement& settlement : k.territory.settlements) {
+            if (settlement.is_capital) {
+                capital = &settlement;
                 break;
             }
         }
+        if (capital == nullptr) capital = &k.territory.settlements.front();
+        capital->garrison = k.military.army();
     }
-
-    for (size_t i = 0; i < k.territory.settlements.size(); ++i) {
-        k.territory.settlements[i].garrison = assigned[i];
-    }
+    sync_military_from_garrisons(ctx, k);
 }
+
 void grow_population(GameContext& ctx, Kingdom& k, int turn) {
     // 人口系统主循环，顺序不能随意调整：
     // 1) 先用外部系统（战争/灾害/难民）写入的 population 校正年龄组，再执行 10% 年龄迁移；

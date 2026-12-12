@@ -113,6 +113,9 @@ struct Person {
     double loyalty = 50.0;   // 对当前王国的忠诚；被盟友背叛时会被直接击穿
     double pref_raid = 0.0;  // 掠夺/暴力倾向，由经历与性格形成，不受器物影响
     double private_wealth = 0.0;  // OS1: 个人可被征税、可被继承的私产
+    // OS3: 将领离开城市时随身携带的野战军；来源城市驻军相应减少。
+    double led_troops = 0.0;
+    int army_source_settlement_id = -1;
     std::vector<std::string> hidden_secrets;  // OS1: 逃税、贪污等隐性账本
     bool dangerous_rebel = false;  // P >= theta_meta * I
     bool merchant_supply_cut = false;  // 战时富商断供，持续抽干国库
@@ -177,6 +180,17 @@ struct Settlement {
     double garrison = 0.0;
     int support_arrival_turn = -1;
     int support_source_settlement_id = -1;
+    // OS3: 局部围城与军阀化状态；粮食/税款按城市独立消耗。
+    bool is_besieged = false;
+    int besieged_by_kingdom_id = -1;
+    int siege_start_turn = -1;
+    int siege_turns = 0;
+    int siege_initial_population = 0;
+    double siege_remaining_food = 0.0;
+    int siege_last_tick_turn = -1;
+    bool warlord_controlled = false;
+    int warlord_person_id = -1;
+    int mutiny_cooldown_until = -1;
     std::vector<BuildingType> buildings;
     Settlement() = default;
     Settlement(int x, int y, int pop, bool capital, const std::string& nm,

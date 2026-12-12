@@ -35,6 +35,7 @@
 #include "RoadSystem.h"
 #include "DataRegistry.h"
 #include "contracts/ContractAdapters.h"
+#include "PopulationSystem.h"
 
 namespace {
 
@@ -84,9 +85,21 @@ void pay_army(GameContext& ctx, Kingdom& k, double payroll, int turn) {
     for (Commander& commander : k.military.commanders) {
         if (commander.active) active.push_back(&commander);
     }
-    if (active.empty()) return;
     double available = std::max(0.0, k.economy.treasury - Balance::GOLD_DEBT_FLOOR);
+    if (active.empty()) {
+        if (available + 1e-9 < payroll) {
+            k.military.unpaid_turns++;
+        } else {
+            k.military.unpaid_turns = std::max(0, k.military.unpaid_turns - 1);
+        }
+        return;
+    }
     double paid = std::min(payroll, available);
+    if (paid + 1e-9 < payroll) {
+        k.military.unpaid_turns++;
+    } else {
+        k.military.unpaid_turns = std::max(0, k.military.unpaid_turns - 1);
+    }
     if (paid <= 0.0) return;
     k.economy.treasury -= paid;
     double share = paid / static_cast<double>(active.size());
@@ -338,6 +351,11 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
 
     double local_tax_total = 0.0;
     for (Settlement& s : k.territory.settlements) {
+        if (s.warlord_controlled) {
+            // 军阀截留地方税款，只把一小部分用于本城驻军。
+            s.garrison += s.local_treasury * 0.01;
+            continue;
+        }
         local_tax_total += s.local_treasury;
     }
     k.economy.treasury += local_tax_total;
@@ -528,6 +546,7 @@ void apply_resource_degradation(GameContext& ctx, Kingdom& k, WorldData& world, 
     }
 }
 void recruit_army(GameContext& ctx, Kingdom& k, int turn) {
+    if (k.territory.settlements.empty()) return;
     double pop = static_cast<double>(k.total_population());
     double max_army = pop * ARMY_POP_RATIO_LIMIT + ARMY_BASE_LIMIT;
     if (k.military.army() >= max_army) return;
@@ -537,8 +556,29 @@ void recruit_army(GameContext& ctx, Kingdom& k, int turn) {
     double willingness = AIDecision::mobilization_ratio(ai, k) * shortage;
     if (willingness <= 0.0) return;
 
+    // OS3: 征兵必须落到具体城市；优先人口多、驻军压力小的城市。
+    Settlement* recruit_city = nullptr;
+    double best_score = -1.0;
+    for (Settlement& settlement : k.territory.settlements) {
+        if (settlement.population <= kBalanceCounts.at(BalanceCountKey::MIN_SETTLEMENT_POP)) continue;
+        double score = static_cast<double>(settlement.population);
+        if (settlement.is_capital) score *= 1.1;
+        score -= settlement.garrison * 0.25;
+        if (score > best_score) {
+            best_score = score;
+            recruit_city = &settlement;
+        }
+    }
+    if (recruit_city == nullptr) return;
+
     double base_recruit = std::max(1.0, pop * 0.02);
     double max_recruitable = std::min(max_army - k.military.army(), base_recruit);
+    const int min_pop = kBalanceCounts.at(BalanceCountKey::MIN_SETTLEMENT_POP);
+    double city_capacity = std::max(1.0, (recruit_city->population - min_pop) * 0.15);
+    double garrison_capacity = std::max(
+        1.0, recruit_city->population * kBalanceDefinitions.at(BalanceKey::GARRISON_MAX_RATIO) -
+                 recruit_city->garrison);
+    max_recruitable = std::min(max_recruitable, std::min(city_capacity, garrison_capacity));
 
     double gold_cost_multiplier = 1.0 - (k.personality.greed * 0.5);
     double gold_limit = (k.economy.treasury * gold_cost_multiplier) / 2.0;
@@ -592,18 +632,29 @@ void recruit_army(GameContext& ctx, Kingdom& k, int turn) {
     if (total <= 0) return;
     double gold_cost = gold_needed(inf, cav, arc);
     k.economy.treasury -= gold_cost;
+
+    const int old_city_pop = recruit_city->population;
+    recruit_city->population = std::max(min_pop, recruit_city->population - total);
+    recruit_city->garrison += total;
+    recruit_city->update_total_workers();
+    const int drained = old_city_pop - recruit_city->population;
+    if (drained > 0 && (drained * 5 >= old_city_pop || recruit_city->population <= min_pop + 5)) {
+        if (recruit_city->local_issues.size() < 8) {
+            recruit_city->local_issues.push_back(
+                "反战情绪：" + recruit_city->name + " 被抽丁 " + std::to_string(drained) + " 人");
+        }
+        recruit_city->happiness = std::max(0.0, recruit_city->happiness - 8.0);
+        for (Person& person : ctx.persons) {
+            if (!person.is_alive || person.kingdom_id != k.id ||
+                person.settlement_id != recruit_city->id) continue;
+            person.pressure = std::min(100.0, person.pressure + 6.0);
+        }
+    }
+
     k.military.infantry += inf;
     k.military.cavalry += cav;
     k.military.archers += arc;
-
-    int total_pop = k.total_population();
-    if (total_pop > 0 && !k.territory.settlements.empty()) {
-        double ratio = std::min(0.1, static_cast<double>(total) / total_pop);
-        for (auto& s : k.territory.settlements) {
-            int loss = static_cast<int>(std::llround(s.population * ratio));
-            s.population = std::max(kBalanceCounts.at(BalanceCountKey::MIN_SETTLEMENT_POP), s.population - loss);
-        }
-    }
+    sync_military_from_garrisons(ctx, k);
 
     k.military.infantry = std::max(0.0, k.military.infantry);
     k.military.cavalry = std::max(0.0, k.military.cavalry);

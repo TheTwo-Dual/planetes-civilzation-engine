@@ -12,6 +12,7 @@
 
 std::vector<int> get_enemy_border_tiles(GameContext& ctx, const Kingdom& attacker, const Kingdom& defender);
 void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldData& world, int turn);
+void process_sieges(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldData& world, int turn);
 void process_support_arrivals(GameContext& ctx, Kingdom& k, int turn);
 void check_surrender(GameContext& ctx, Kingdom& a, Kingdom& b, int turn);
 void apply_surrender(GameContext& ctx, Kingdom& loser, Kingdom& winner, int turn);

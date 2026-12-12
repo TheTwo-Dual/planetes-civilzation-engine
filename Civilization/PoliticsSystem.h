@@ -19,6 +19,7 @@ void update_person_satisfaction(GameContext& ctx, Kingdom& k);
 void update_personality_dynamics(GameContext& ctx, Kingdom& k);
 void update_cohesion(GameContext& ctx, Kingdom& k, const std::vector<Kingdom>& kingdoms);
 void handle_rebellion(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdoms, const WorldData& world, int turn);
+void process_garrison_mutiny(GameContext& ctx, Kingdom& k, int turn);
 void check_revolution(GameContext& ctx, Kingdom& k, int turn, bool forced = false);
 void check_king_death(GameContext& ctx, Kingdom& k, int turn);
 void check_king_death(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdoms,

@@ -10,7 +10,8 @@
 #include "WorldData.h"
 #include "GameContext.h"
 
-void distribute_garrison(Kingdom& k);
+void distribute_garrison(GameContext& ctx, Kingdom& k);
+void sync_military_from_garrisons(GameContext& ctx, Kingdom& k);
 void update_sanitation(Kingdom& k);
 void update_literacy(GameContext& ctx, Kingdom& k);
 void update_settlement_tiers(Kingdom& k);

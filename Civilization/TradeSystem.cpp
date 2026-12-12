@@ -419,6 +419,16 @@ static void add_trade_gold(Kingdom& k, double amount) {
     if (k.economy.treasury > MAX_GOLD) k.economy.treasury = MAX_GOLD;
 }
 
+static bool settlement_is_besieged(const std::vector<Kingdom>& kingdoms, int settlement_id) {
+    for (const Kingdom& kingdom : kingdoms) {
+        if (!kingdom.alive) continue;
+        for (const Settlement& settlement : kingdom.territory.settlements) {
+            if (settlement.id == settlement_id) return settlement.is_besieged;
+        }
+    }
+    return false;
+}
+
 static void settle_active_routes(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn) {
     double cycle_mod = 1.0;
     if (ctx.market_cycle == MarketCycle::SELLERS) cycle_mod = 2.0;
@@ -429,6 +439,11 @@ static void settle_active_routes(GameContext& ctx, std::vector<Kingdom>& kingdom
         auto it_from = ctx.trade.records.find(route.from_id);
         auto it_to = ctx.trade.records.find(route.to_id);
         if (it_from == ctx.trade.records.end() || it_to == ctx.trade.records.end()) continue;
+        // 围城中的城市无法与外界通商。
+        if (settlement_is_besieged(kingdoms, route.from_id) ||
+            settlement_is_besieged(kingdoms, route.to_id)) {
+            continue;
+        }
 
         const SettlementRecord& from = it_from->second;
         const SettlementRecord& to = it_to->second;

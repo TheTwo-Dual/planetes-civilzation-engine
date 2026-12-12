@@ -105,6 +105,8 @@ struct MilitaryState {
     std::vector<Commander> commanders;
     // OS1: 军饷被克扣后，军队战斗力临时下降；每回合自然衰减。
     double corruption_penalty = 0.0;
+    // OS3: 连续欠饷回合数，驱动城市驻军哗变。
+    int unpaid_turns = 0;
 
     double army() const { return infantry + cavalry + archers; }
 };

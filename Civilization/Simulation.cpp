@@ -418,7 +418,7 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
             update_classes(ctx, k, turn);
             k.update_cached_effects(ctx);
             adjust_tax_rate(ctx, k);
-            distribute_garrison(k);
+            distribute_garrison(ctx, k);
             process_support_arrivals(ctx, k, turn);
             collect_resources(ctx, k, world, turn);
             recover_disaster_environment(k, world, turn);
@@ -433,6 +433,7 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
             update_cohesion(ctx, k, kingdoms);
             if (turn > 20) {
                 handle_rebellion(ctx, k, kingdoms, world, turn);
+                process_garrison_mutiny(ctx, k, turn);
                 PersonSystem::handle_defection(ctx, k, kingdoms, turn);
                 check_king_death(ctx, k, kingdoms, world, turn);
                 check_revolution(ctx, k, turn);
@@ -468,6 +469,7 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
         propagate_tech_globally(ctx, kingdoms, turn);
         ally_join_wars(ctx, kingdoms, turn);
         process_wars(ctx, kingdoms, world, turn);
+        process_sieges(ctx, kingdoms, world, turn);
         // U2: 复仇之战逼宫（不依赖主战派标签，直接检查将领仇恨极深时强制宣战）
         for (auto& k : kingdoms) {
             if (!k.alive) continue;

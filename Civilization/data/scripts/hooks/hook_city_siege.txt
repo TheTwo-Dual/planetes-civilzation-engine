@@ -1,0 +1,11 @@
+[script]
+id = city_siege
+scope = person
+
+trigger_all:
+    settlement.is_besieged > 0.5
+    settlement.siege_remaining_food < 25
+
+effect_all:
+    person.pressure = 85
+    spawn_event = "围城已持续多日，城内粮食将尽；饥饿的居民开始怀疑守军与文官，城中出现人吃人的传闻。"

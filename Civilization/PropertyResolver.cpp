@@ -111,6 +111,24 @@ PropertyResolver::PropertyResolver() {
     });
     register_property("settlement.culture_clash_pressure",
                       [](const Person*, const Kingdom*) { return 0.0; });
+    register_property("settlement.garrison", [](const Person* p, const Kingdom* k) {
+        const Settlement* settlement = settlement_for(p, k);
+        return settlement != nullptr ? settlement->garrison : 0.0;
+    });
+    register_property("settlement.is_besieged", [](const Person* p, const Kingdom* k) {
+        const Settlement* settlement = settlement_for(p, k);
+        return settlement != nullptr && settlement->is_besieged ? 1.0 : 0.0;
+    });
+    register_property("settlement.siege_remaining_food",
+                      [](const Person* p, const Kingdom* k) {
+        const Settlement* settlement = settlement_for(p, k);
+        return settlement != nullptr ? settlement->siege_remaining_food : 0.0;
+    });
+    register_property("settlement.warlord_controlled",
+                      [](const Person* p, const Kingdom* k) {
+        const Settlement* settlement = settlement_for(p, k);
+        return settlement != nullptr && settlement->warlord_controlled ? 1.0 : 0.0;
+    });
 
     register_property("kingdom.gold", [](const Person*, const Kingdom* k) {
         return k != nullptr ? k->economy.treasury : 0.0;

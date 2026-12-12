@@ -322,7 +322,17 @@ void write_kingdom_file(GameContext& ctx, const Kingdom& k, const std::string& d
         if (s.is_capital) out << " [首都]";
         out << "\n    人口: " << s.population << ", 等级: " << s.tier
             << ", 幸福度: " << s.happiness << ", 政治权重: " << s.political_weight
-            << ", 军事权重: " << s.military_weight << "\n";
+            << ", 军事权重: " << s.military_weight
+            << ", 驻军: " << s.garrison << "\n";
+        if (s.is_besieged) {
+            out << "    围城状态: 被王国 " << s.besieged_by_kingdom_id
+                << " 包围，剩余粮储 " << s.siege_remaining_food
+                << "，围城回合 " << s.siege_turns << "\n";
+        }
+        if (s.warlord_controlled) {
+            out << "    军政府: 军阀 " << s.warlord_person_id
+                << " 控制本城，地方税款被截留\n";
+        }
         out << "    地方文化: [";
         for (int c = 0; c < CULTURE_DIM; ++c) {
             if (c) out << ", ";

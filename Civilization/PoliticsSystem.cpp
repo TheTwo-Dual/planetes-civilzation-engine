@@ -658,6 +658,66 @@ void update_religion(GameContext& ctx, Kingdom& k, int turn) {
     }
 }
 
+void process_garrison_mutiny(GameContext& ctx, Kingdom& k, int turn) {
+    if (k.territory.settlements.empty()) return;
+    const bool payroll_crisis = k.military.unpaid_turns >= 3 || k.economy.treasury < 0.0;
+    const bool corrupt = k.military.corruption_penalty >= 0.18 ||
+                         k.personality.greed >= 0.75;
+    if (!payroll_crisis && !corrupt) return;
+
+    for (Settlement& settlement : k.territory.settlements) {
+        if (settlement.warlord_controlled) continue;
+        if (settlement.mutiny_cooldown_until > turn) continue;
+        const double minimum_garrison = std::max(
+            15.0, static_cast<double>(settlement.population) * 0.12);
+        if (settlement.garrison < minimum_garrison) continue;
+
+        Person* leader = nullptr;
+        double best_score = -1.0;
+        for (Person& person : ctx.persons) {
+            if (!person.is_alive || person.kingdom_id != k.id ||
+                person.settlement_id != settlement.id) continue;
+            double score = person.martial + person.pressure * 0.2;
+            bool is_commander = false;
+            for (const Commander& commander : k.military.commanders) {
+                if (commander.active && commander.person_id == person.id) {
+                    is_commander = true;
+                    break;
+                }
+            }
+            if (is_commander) score += 25.0;
+            if (!person.is_commoner) score += 8.0;
+            if (score > best_score) {
+                best_score = score;
+                leader = &person;
+            }
+        }
+        if (leader == nullptr) continue;
+
+        settlement.warlord_controlled = true;
+        settlement.warlord_person_id = leader->id;
+        settlement.mutiny_cooldown_until = turn + 40;
+        if (settlement.local_issues.size() < 8) {
+            settlement.local_issues.push_back(
+                "军政府：" + leader->name + " 驱逐文官，截留地方税款");
+        }
+        k.politics.stability = std::max(MIN_STABILITY, k.politics.stability - 8.0);
+        k.politics.cohesion = std::max(0.0, k.politics.cohesion - 5.0);
+        k.military.unpaid_turns = 0;
+
+        std::ostringstream text;
+        text << "【哗变】" << settlement.name << " 驻军因欠饷发生哗变，将领 "
+             << leader->name << " 宣布建立军政府。";
+        EventRecord event(turn, format_time(turn), EventType::POLITICAL, k.id,
+                          text.str(), true, settlement.pos.x, settlement.pos.y);
+        event.involved_kingdom_ids = {k.id};
+        ctx.globalEventLog.push_back(event);
+        std::cout << "[" << turn << "] " << text.str() << std::endl;
+        PersonSystem::append_life_event(ctx, leader->id, text.str());
+        break;
+    }
+}
+
 void update_classes(GameContext& ctx, Kingdom& k, int turn) {
     auto drift = [](double& p) {
         p += (33.3 - p) * 0.01;

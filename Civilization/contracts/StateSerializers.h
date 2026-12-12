@@ -245,6 +245,8 @@ inline void write_person(SnapshotWriter& out, const Person& p) {
     out.write_u32(static_cast<uint32_t>(p.memory_event_ids.size()));
     for (int event_id : p.memory_event_ids) out.write_i64(event_id);
     out.write_double(p.private_wealth);
+    out.write_double(p.led_troops);
+    out.write_i64(p.army_source_settlement_id);
     write_string_vector(out, p.hidden_secrets);
 }
 
@@ -289,6 +291,8 @@ inline Person read_person(SnapshotReader& in) {
     for (uint32_t i = 0; i < memory_count; ++i)
         p.memory_event_ids.push_back(static_cast<int>(in.read_i64()));
     p.private_wealth = in.read_double();
+    p.led_troops = in.read_double();
+    p.army_source_settlement_id = static_cast<int>(in.read_i64());
     read_string_vector(in, p.hidden_secrets);
     return p;
 }
@@ -364,6 +368,16 @@ inline void write_settlement(SnapshotWriter& out, const Settlement& s) {
     for (int i = 0; i < CULTURE_DIM; ++i) out.write_double(s.local_culture[i]);
     write_religion_map(out, s.local_religions);
     out.write_i64(s.culture_clash_cooldown_until);
+    out.write_u32(s.is_besieged ? 1u : 0u);
+    out.write_i64(s.besieged_by_kingdom_id);
+    out.write_i64(s.siege_start_turn);
+    out.write_i64(s.siege_turns);
+    out.write_i64(s.siege_initial_population);
+    out.write_double(s.siege_remaining_food);
+    out.write_i64(s.siege_last_tick_turn);
+    out.write_u32(s.warlord_controlled ? 1u : 0u);
+    out.write_i64(s.warlord_person_id);
+    out.write_i64(s.mutiny_cooldown_until);
 }
 
 inline Settlement read_settlement(SnapshotReader& in) {
@@ -403,6 +417,16 @@ inline Settlement read_settlement(SnapshotReader& in) {
     for (int i = 0; i < CULTURE_DIM; ++i) s.local_culture[i] = in.read_double();
     read_religion_map(in, s.local_religions);
     s.culture_clash_cooldown_until = static_cast<int>(in.read_i64());
+    s.is_besieged = in.read_u32() != 0;
+    s.besieged_by_kingdom_id = static_cast<int>(in.read_i64());
+    s.siege_start_turn = static_cast<int>(in.read_i64());
+    s.siege_turns = static_cast<int>(in.read_i64());
+    s.siege_initial_population = static_cast<int>(in.read_i64());
+    s.siege_remaining_food = in.read_double();
+    s.siege_last_tick_turn = static_cast<int>(in.read_i64());
+    s.warlord_controlled = in.read_u32() != 0;
+    s.warlord_person_id = static_cast<int>(in.read_i64());
+    s.mutiny_cooldown_until = static_cast<int>(in.read_i64());
     return s;
 }
 
@@ -638,6 +662,7 @@ public:
         for (const Commander& c : state_.commanders)
             snapshot_detail::write_commander(out, c);
         out.write_double(state_.corruption_penalty);
+        out.write_i64(state_.unpaid_turns);
     }
 
     void deserialize_from(SnapshotReader& in) override {
@@ -649,6 +674,7 @@ public:
         for (uint32_t i = 0; i < count; ++i)
             state_.commanders.push_back(snapshot_detail::read_commander(in));
         state_.corruption_penalty = in.read_double();
+        state_.unpaid_turns = static_cast<int>(in.read_i64());
     }
 
 private:

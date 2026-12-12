@@ -10,6 +10,7 @@
 #include "Constants.h"
 #include "DataRegistry.h"
 #include "PoliticsSystem.h"
+#include "PopulationSystem.h"
 #include "TradeSystem.h"
 
 Kingdom* GameCommandAdapter::find(int kingdom_id) {
@@ -58,13 +59,18 @@ CommandResult GameCommandAdapter::recruit(int kingdom_id, int count, TroopType t
     else if (type == TroopType::ARCHERS) k->military.archers += static_cast<double>(count);
     else k->military.infantry += static_cast<double>(count);
 
-    int total_pop = k->total_population();
-    if (total_pop > 0 && !k->territory.settlements.empty()) {
-        double ratio = std::min(0.1, static_cast<double>(count) / total_pop);
-        for (auto& s : k->territory.settlements) {
-            int loss = static_cast<int>(std::llround(s.population * ratio));
-            s.population = std::max(Balance::MIN_SETTLEMENT_POP, s.population - loss);
+    if (!k->territory.settlements.empty()) {
+        Settlement* city = &k->territory.settlements.front();
+        for (Settlement& settlement : k->territory.settlements) {
+            if (settlement.is_capital) {
+                city = &settlement;
+                break;
+            }
         }
+        city->garrison += static_cast<double>(count);
+        city->population = std::max(Balance::MIN_SETTLEMENT_POP, city->population - count);
+        city->update_total_workers();
+        sync_military_from_garrisons(ctx_, *k);
     }
 
     k->politics.stability =

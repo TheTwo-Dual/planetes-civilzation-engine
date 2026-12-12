@@ -2,6 +2,33 @@
 
 本文件记录 Planetes Civilization Engine 的版本变更。版本号使用四段式，日期为 UTC。
 
+## [2.10.0.0] - 2026-12-06
+
+### Added
+
+- OS3 军事下沉：`Settlement.garrison` 成为城市驻军的权威数据；国家军队总量由各城驻军与将领野战军汇总，不再由全国人口一键生成。
+- 局部征兵：`recruit_army` 只从具体城市抽取人口，扣减该城劳动力并增加该城 `garrison`；抽丁过重的城市会积累反战隐性事件与居民压力。
+- 将领野战军：`Person.led_troops` 与 `Person.army_source_settlement_id` 记录离开城市的部队及来源；出征时来源城市驻军减少，停战后归还。
+- 局部围城：新增 `Settlement.is_besieged`、`besieged_by_kingdom_id`、`siege_start_turn`、`siege_turns`、`siege_initial_population`、`siege_remaining_food` 与 `siege_last_tick_turn`；围城按城市独立消耗粮食、地方金库与居民压力。
+- 围城结局：长期围城会触发【开城】、献祭城主或城内暴动；粮食耗尽后人口下降，超过时限或人口跌破警戒线时强制结束围城，避免无休止围城循环。
+- 驻军哗变：欠饷或高腐败时，驻军可发动【哗变】，由城中最高将领建立军政府；军阀城市截留地方税款，并写入城市隐性事件。
+- 城墙防御：`WALL`、`FORTRESS`、`MOAT`、`WATCHTOWER` 为城市防御提供额外加成。
+- 脚本反射新增 `settlement.garrison`、`settlement.is_besieged`、`settlement.siege_remaining_food`、`settlement.warlord_controlled`；新增 Hook `data/scripts/hooks/hook_city_siege.txt`。
+- `world_history` 新增 `siege`、`mutiny`、`siege_surrender`、`siege_sacrifice`、`siege_riot` 分类；城市输出显示驻军、围城粮储与军政府状态。
+
+### Changed
+
+- `Simulation` 在 `process_wars` 后调用 `process_sieges`；战争输入改为使用目标城市驻军与将领野战军，守城方不再默认使用全国军队。
+- 征兵、命令征兵与战争伤亡改为按城市结算；`MilitaryState.unpaid_turns` 记录连续欠饷回合。
+- 快照 schema 25 -> 26，同步序列化城市围城/军阀状态、将领野战军与欠饷回合。
+
+### Verification
+
+- `make clean && make test`
+- `checks=4697 failures=0 failed_cases=0`
+- baseline：`turns=500 sim_seed=12345 map_seed=12345 files=34 hash=e425957a80423047`
+- 500 回合样例包含 212 次【围城】、41 次【哗变】、43 次【开城】与 5 次【城内暴动】；围城城市输出剩余粮储与驻军，停战后野战军归还来源城市。
+
 ## [2.9.0.0] - 2026-12-06
 
 ### Added

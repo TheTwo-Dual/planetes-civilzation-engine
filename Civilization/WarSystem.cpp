@@ -49,6 +49,7 @@
 #include "war/CasualtyCalc.h"
 #include "war/ExhaustionUpdater.h"
 #include "TradeSystem.h"
+#include "PopulationSystem.h"
 
 std::vector<int> get_enemy_border_tiles(GameContext& ctx, const Kingdom& attacker, const Kingdom& defender) {
     std::vector<int> enemy_tiles;
@@ -70,6 +71,172 @@ std::vector<int> get_enemy_border_tiles(GameContext& ctx, const Kingdom& attacke
     }
     return enemy_tiles;
 }
+static Settlement* find_city(Kingdom& kingdom, int settlement_id) {
+    if (settlement_id < 0) return nullptr;
+    for (Settlement& settlement : kingdom.territory.settlements) {
+        if (settlement.id == settlement_id) return &settlement;
+    }
+    return nullptr;
+}
+
+static const Settlement* find_city(const Kingdom& kingdom, int settlement_id) {
+    if (settlement_id < 0) return nullptr;
+    for (const Settlement& settlement : kingdom.territory.settlements) {
+        if (settlement.id == settlement_id) return &settlement;
+    }
+    return nullptr;
+}
+
+static bool kingdom_has_city_garrisons(const Kingdom& kingdom) {
+    for (const Settlement& settlement : kingdom.territory.settlements) {
+        if (settlement.garrison > 1e-9) return true;
+    }
+    return false;
+}
+
+static double city_wall_bonus(const Settlement& settlement) {
+    double bonus = 0.0;
+    for (BuildingType bt : settlement.buildings) {
+        if (bt == BuildingType::WALL) bonus += 0.15;
+        else if (bt == BuildingType::FORTRESS) bonus += 0.35;
+        else if (bt == BuildingType::MOAT) bonus += 0.10;
+        else if (bt == BuildingType::WATCHTOWER) bonus += 0.05;
+    }
+    return std::min(0.8, bonus);
+}
+
+static Settlement* choose_army_source(Kingdom& kingdom, const Settlement* target) {
+    Settlement* best = nullptr;
+    double best_score = -1e18;
+    for (Settlement& settlement : kingdom.territory.settlements) {
+        if (settlement.is_besieged) continue;
+        if (settlement.garrison <= 5.0) continue;
+        double score = settlement.garrison;
+        if (target != nullptr) {
+            const double dist = std::abs(settlement.pos.x - target->pos.x) +
+                                std::abs(settlement.pos.y - target->pos.y);
+            score -= dist * 2.0;
+        }
+        if (score > best_score) {
+            best_score = score;
+            best = &settlement;
+        }
+    }
+    return best;
+}
+
+static double mobilize_army(Kingdom& kingdom, Person& leader, const Settlement* target) {
+    if (leader.led_troops > 1e-9) return leader.led_troops;
+    Settlement* source = choose_army_source(kingdom, target);
+    if (source == nullptr) return 0.0;
+    const double available = source->garrison - 5.0;
+    if (available <= 0.0) return 0.0;
+    const double take = std::min(available, std::max(10.0, source->garrison * 0.6));
+    source->garrison -= take;
+    leader.led_troops = take;
+    leader.army_source_settlement_id = source->id;
+    return take;
+}
+
+static void return_led_troops(Kingdom& kingdom, Person& leader) {
+    if (leader.led_troops <= 1e-9) return;
+    Settlement* source = find_city(kingdom, leader.army_source_settlement_id);
+    if (source == nullptr) {
+        for (Settlement& settlement : kingdom.territory.settlements) {
+            if (settlement.is_capital) {
+                source = &settlement;
+                break;
+            }
+        }
+    }
+    if (source == nullptr && !kingdom.territory.settlements.empty()) {
+        source = &kingdom.territory.settlements.front();
+    }
+    if (source != nullptr) source->garrison += leader.led_troops;
+    leader.led_troops = 0.0;
+    leader.army_source_settlement_id = -1;
+}
+
+static Person* city_representative(GameContext& ctx, const Kingdom& kingdom,
+                                   const Settlement& settlement) {
+    Person* fallback = nullptr;
+    for (Person& person : ctx.persons) {
+        if (!person.is_alive || person.kingdom_id != kingdom.id ||
+            person.settlement_id != settlement.id) continue;
+        if (!person.is_commoner) return &person;
+        if (fallback == nullptr) fallback = &person;
+    }
+    return fallback;
+}
+
+static void add_city_issue(Settlement& settlement, const std::string& issue) {
+    if (settlement.local_issues.size() >= 8) return;
+    settlement.local_issues.push_back(issue);
+}
+
+static void begin_siege(Kingdom& attacker, Settlement& target, int turn) {
+    if (target.is_besieged && target.besieged_by_kingdom_id == attacker.id) return;
+    target.is_besieged = true;
+    target.besieged_by_kingdom_id = attacker.id;
+    target.siege_start_turn = turn;
+    target.siege_turns = 0;
+    target.siege_initial_population = target.population;
+    target.siege_remaining_food = std::max(
+        20.0, static_cast<double>(target.population) * 2.5 + target.garrison * 2.0);
+    target.siege_last_tick_turn = -1;
+    add_city_issue(target, "围城：" + attacker.name + " 的军队切断了商路与粮道");
+}
+
+static void lift_siege(Settlement& settlement) {
+    settlement.is_besieged = false;
+    settlement.besieged_by_kingdom_id = -1;
+    settlement.siege_start_turn = -1;
+    settlement.siege_turns = 0;
+    settlement.siege_initial_population = 0;
+    settlement.siege_remaining_food = 0.0;
+    settlement.siege_last_tick_turn = -1;
+}
+
+static bool city_touches_kingdom(const GameContext& ctx, const Settlement& city, int kingdom_id) {
+    const int dx[4] = {1, -1, 0, 0};
+    const int dy[4] = {0, 0, 1, -1};
+    for (int d = 0; d < 4; ++d) {
+        const int nx = city.pos.x + dx[d];
+        const int ny = city.pos.y + dy[d];
+        if (nx < 0 || nx >= WORLD_WIDTH || ny < 0 || ny >= WORLD_HEIGHT) continue;
+        if (ctx.ownerMap[ny][nx] == kingdom_id) return true;
+    }
+    return false;
+}
+
+static void apply_city_pop_loss(Kingdom& kingdom, int settlement_id, int loss) {
+    if (loss <= 0) return;
+    Settlement* city = find_city(kingdom, settlement_id);
+    if (city != nullptr) {
+        city->population = std::max(
+            kBalanceCounts.at(BalanceCountKey::MIN_SETTLEMENT_POP), city->population - loss);
+        return;
+    }
+    if (kingdom.territory.settlements.empty()) return;
+    const double ratio = std::min(
+        0.2, static_cast<double>(loss) / std::max(1, kingdom.total_population()));
+    for (Settlement& settlement : kingdom.territory.settlements) {
+        settlement.population = std::max(
+            kBalanceCounts.at(BalanceCountKey::MIN_SETTLEMENT_POP),
+            settlement.population - static_cast<int>(settlement.population * ratio));
+    }
+}
+
+static void apply_city_garrison_loss(Kingdom& kingdom, int settlement_id, double loss) {
+    if (loss <= 0.0) return;
+    Settlement* city = find_city(kingdom, settlement_id);
+    if (city != nullptr) {
+        city->garrison = std::max(0.0, city->garrison - loss);
+    } else if (kingdom.territory.settlements.empty()) {
+        kingdom.military.infantry = std::max(0.0, kingdom.military.infantry - loss);
+    }
+}
+
 static bool capital_has_wonder(const Kingdom& k) {
     for (const auto& s : k.territory.settlements) {
         if (!s.is_capital) continue;
@@ -257,6 +424,16 @@ void apply_surrender(GameContext& ctx, Kingdom& loser, Kingdom& winner, int turn
     // 战争状态即将被清空，先保留战败方统帅供微观结算。
     const int defeated_commander_id =
         ctx.warStateMatrix[loser.id][winner.id].commander_person_id;
+    const int winning_commander_id =
+        ctx.warStateMatrix[winner.id][loser.id].commander_person_id;
+    Person* defeated_leader = ctx.find_person(defeated_commander_id);
+    if (defeated_leader != nullptr && defeated_leader->is_alive) {
+        return_led_troops(loser, *defeated_leader);
+    }
+    Person* winning_leader = ctx.find_person(winning_commander_id);
+    if (winning_leader != nullptr && winning_leader->is_alive) {
+        return_led_troops(winner, *winning_leader);
+    }
     // 立即结束战争并完成割地/赔款，避免双方在回合剩余阶段继续按“交战”处理。
     ctx.warMatrix[loser.id][winner.id] = 0;
     ctx.warMatrix[winner.id][loser.id] = 0;
@@ -292,6 +469,8 @@ void apply_surrender(GameContext& ctx, Kingdom& loser, Kingdom& winner, int turn
     loser.politics.stability = std::min(MAX_STABILITY, loser.politics.stability + 15.0);
     CultureWeightSystem::recompute_official(loser);
     CultureWeightSystem::recompute_official(winner);
+    sync_military_from_garrisons(ctx, loser);
+    sync_military_from_garrisons(ctx, winner);
 
     Person* defeated = ctx.find_person(defeated_commander_id);
     if (defeated != nullptr && defeated->is_alive) {
@@ -499,8 +678,18 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
             PersonSystem::prepare_war(ctx, attacker, defender, turn);
         }
         
-		double initial_atk_army = attacker.military.army();
-		double initial_def_army = defender.military.army();
+        Person* atk_leader_person = ctx.find_person(atk_ws.commander_person_id);
+        double field_army = 0.0;
+        if (atk_leader_person != nullptr) {
+            field_army = mobilize_army(attacker, *atk_leader_person, nullptr);
+        }
+        if (field_army <= 1e-9 &&
+            (atk_leader_person == nullptr || !kingdom_has_city_garrisons(attacker))) {
+            field_army = attacker.military.army();
+        }
+        if (field_army <= 1e-9) continue;
+        double initial_atk_army = field_army;
+        double initial_def_army = defender.military.army();
 
         Position atk_cap = attacker.get_capital_position();
         Position def_cap = defender.get_capital_position();
@@ -530,13 +719,15 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
             in.terrain = static_cast<int>(world.get(LAYER_TERRAIN, tx, ty));
             in.coast = static_cast<int>(world.get(LAYER_COASTTYPE, tx, ty));
             in.road = (world_q.road_at(tx, ty) != 0);
-            in.attacker_army = attacker.military.army();
-            in.attacker_infantry = attacker.military.infantry;
-            in.attacker_cavalry = attacker.military.cavalry;
-            in.attacker_archers = attacker.military.archers;
-            in.defender_infantry = defender.military.infantry;
-            in.defender_cavalry = defender.military.cavalry;
-            in.defender_archers = defender.military.archers;
+            const double atk_scale = field_army /
+                std::max(1.0, attacker.military.army());
+            in.attacker_army = field_army;
+            in.attacker_infantry = attacker.military.infantry * atk_scale;
+            in.attacker_cavalry = attacker.military.cavalry * atk_scale;
+            in.attacker_archers = attacker.military.archers * atk_scale;
+            if (in.attacker_infantry + in.attacker_cavalry + in.attacker_archers <= 1e-9) {
+                in.attacker_infantry = field_army;
+            }
             in.attacker_aggression = 0.5;
             const Person* atk_person = ctx.find_person(atk_ws.commander_person_id);
             if (atk_person != nullptr) {
@@ -561,11 +752,14 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
             double atk_power = war::compute_attack_power(in);
 
             int settlement_idx = -1;
+            int target_settlement_id = -1;
+            bool target_captured = false;
             double garrison_at_target = 0.0;
             for (size_t si = 0; si < defender.territory.settlements.size(); ++si) {
                 const auto& s = defender.territory.settlements[si];
                 if (s.pos.x == tx && s.pos.y == ty) {
                     settlement_idx = static_cast<int>(si);
+                    target_settlement_id = s.id;
                     garrison_at_target = s.garrison;
                     break;
                 }
@@ -597,9 +791,21 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
 		    }
 		}
 			
-            in.defender_army = defender.military.army();
+            double defender_force = garrison_at_target;
+            if (defender_force <= 1e-9 && !kingdom_has_city_garrisons(defender)) {
+                defender_force = defender.military.army();
+            }
+            const double def_scale = defender_force /
+                std::max(1.0, defender.military.army());
+            in.defender_army = defender_force;
+            in.defender_infantry = defender.military.infantry * def_scale;
+            in.defender_cavalry = defender.military.cavalry * def_scale;
+            in.defender_archers = defender.military.archers * def_scale;
+            if (in.defender_infantry + in.defender_cavalry + in.defender_archers <= 1e-9) {
+                in.defender_infantry = defender_force;
+            }
             in.on_settlement = (settlement_idx != -1);
-            in.defender_garrison = garrison_at_target;
+            in.defender_garrison = defender_force;
             in.defender_caution = 0.5;
             const Person* def_person = ctx.find_person(def_ws.commander_person_id);
             if (def_person != nullptr) {
@@ -611,6 +817,10 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
             in.defender_military_mod = defender.mods.military_mod *
                 std::max(0.0, 1.0 - defender.military.corruption_penalty);
             in.defender_defense_bonus = defender.mods.defense_bonus;
+            if (settlement_idx != -1) {
+                in.defender_defense_bonus += city_wall_bonus(
+                    defender.territory.settlements[settlement_idx]);
+            }
             in.defender_capital_x = def_cap.x;
             in.defender_capital_y = def_cap.y;
             double def_power = war::compute_defense_power(in);
@@ -821,8 +1031,11 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                         Settlement transferred_city =
                             defender.territory.settlements[settlement_idx];
                         transferred_city.is_capital = false;
+                        transferred_city.garrison = std::max(0.0, transferred_city.garrison * 0.25);
+                        lift_siege(transferred_city);
                         attacker.territory.settlements.push_back(transferred_city);
                         defender.territory.settlements.erase(defender.territory.settlements.begin() + settlement_idx);
+                        target_captured = true;
                         CultureWeightSystem::recompute_official(attacker);
                         CultureWeightSystem::recompute_official(defender);
                         defender.update_cached_effects(ctx);
@@ -948,37 +1161,45 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                     cin.attacker_wins = true;
                     cin.attack_power = effective_atk;
                     cin.defense_power = effective_def;
-                    cin.attacker_army = attacker.military.army();
-                    cin.defender_army = defender.military.army();
+                    cin.attacker_army = field_army;
+                    cin.defender_army = defender_force;
                     cas = war::compute_casualties(cin, ctx.global_rng);
                     casualties_computed = true;
                     ArtifactSystem::on_battle_blood(
                         ctx, atk_artifact_owner,
                         cas.defender_loss + cas.defender_percent_loss, turn);
 
-                    defender.military.infantry = std::max(0.0, defender.military.infantry - cas.defender_loss - cas.defender_percent_loss);
-                    attacker.military.infantry = std::max(0.0, attacker.military.infantry - cas.attacker_loss - cas.attacker_percent_loss);
-
-                    if (!defender.territory.settlements.empty()) {
-                        int total_pop = defender.total_population();
-                        if (total_pop > 0) {
-                            double ratio_pop = std::min(0.2, static_cast<double>(cas.defender_pop_loss) / total_pop);
-                            for (auto& s : defender.territory.settlements) {
-                                s.population = std::max(kBalanceCounts.at(BalanceCountKey::MIN_SETTLEMENT_POP),
-                                                        s.population - static_cast<int>(s.population * ratio_pop));
-                            }
-                        }
+                    const double atk_loss = cas.attacker_loss + cas.attacker_percent_loss;
+                    const double def_loss = cas.defender_loss + cas.defender_percent_loss;
+                    if (atk_leader_person != nullptr && atk_leader_person->led_troops > 1e-9) {
+                        atk_leader_person->led_troops =
+                            std::max(0.0, atk_leader_person->led_troops - atk_loss);
+                    } else {
+                        attacker.military.infantry =
+                            std::max(0.0, attacker.military.infantry - atk_loss);
                     }
-                    if (!attacker.territory.settlements.empty()) {
-                        int total_pop = attacker.total_population();
-                        if (total_pop > 0) {
-                            double ratio_pop = std::min(0.2, static_cast<double>(cas.attacker_pop_loss) / total_pop);
-                            for (auto& s : attacker.territory.settlements) {
-                                s.population = std::max(kBalanceCounts.at(BalanceCountKey::MIN_SETTLEMENT_POP),
-                                                        s.population - static_cast<int>(s.population * ratio_pop));
-                            }
-                        }
+                    if (garrison_at_target > 1e-9 || kingdom_has_city_garrisons(defender)) {
+                        apply_city_garrison_loss(target_captured ? attacker : defender,
+                                                 target_settlement_id, def_loss);
+                    } else {
+                        defender.military.infantry =
+                            std::max(0.0, defender.military.infantry - def_loss);
                     }
+                    if (target_settlement_id >= 0) {
+                        apply_city_pop_loss(target_captured ? attacker : defender,
+                                            target_settlement_id, cas.defender_pop_loss);
+                    } else if (!defender.territory.settlements.empty()) {
+                        apply_city_pop_loss(defender, -1, cas.defender_pop_loss);
+                    }
+                    const int atk_source_id = atk_leader_person != nullptr
+                        ? atk_leader_person->army_source_settlement_id : -1;
+                    if (atk_source_id >= 0) {
+                        apply_city_pop_loss(attacker, atk_source_id, cas.attacker_pop_loss);
+                    } else if (!attacker.territory.settlements.empty()) {
+                        apply_city_pop_loss(attacker, -1, cas.attacker_pop_loss);
+                    }
+                    sync_military_from_garrisons(ctx, defender);
+                    sync_military_from_garrisons(ctx, attacker);
 
                     defender.economy.treasury = std::max(0.0, defender.economy.treasury + cas.defender_gold_delta);
                     attacker.economy.treasury = std::max(0.0, attacker.economy.treasury + cas.attacker_gold_delta);
@@ -1004,12 +1225,27 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                 attacker.last_battle_commander_person_id = atk_ws.commander_person_id;
                 war::CasualtyInputs cin;
                 cin.attacker_wins = false;
-                cin.attacker_army = attacker.military.army();
-                cin.defender_army = defender.military.army();
+                cin.attacker_army = field_army;
+                cin.defender_army = defender_force;
                 war::CasualtyResult cas = war::compute_casualties(cin, ctx.global_rng);
 
-                attacker.military.infantry = std::max(0.0, attacker.military.infantry - cas.attacker_loss - cas.attacker_percent_loss);
-                defender.military.infantry = std::max(0.0, defender.military.infantry - cas.defender_loss - cas.defender_percent_loss);
+                const double atk_loss = cas.attacker_loss + cas.attacker_percent_loss;
+                const double def_loss = cas.defender_loss + cas.defender_percent_loss;
+                if (atk_leader_person != nullptr && atk_leader_person->led_troops > 1e-9) {
+                    atk_leader_person->led_troops =
+                        std::max(0.0, atk_leader_person->led_troops - atk_loss);
+                } else {
+                    attacker.military.infantry =
+                        std::max(0.0, attacker.military.infantry - atk_loss);
+                }
+                if (garrison_at_target > 1e-9 || kingdom_has_city_garrisons(defender)) {
+                    apply_city_garrison_loss(defender, target_settlement_id, def_loss);
+                } else {
+                    defender.military.infantry =
+                        std::max(0.0, defender.military.infantry - def_loss);
+                }
+                sync_military_from_garrisons(ctx, defender);
+                sync_military_from_garrisons(ctx, attacker);
 
                 attacker.economy.treasury = std::max(0.0, attacker.economy.treasury + cas.attacker_gold_delta);
                 defender.economy.treasury = std::max(0.0, defender.economy.treasury + cas.defender_gold_delta);
@@ -1020,6 +1256,11 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                 report_battle_deaths(ctx, attacker, defender, cas, false,
                                      attacker_commander_killed,
                                      atk_ws.commander_person_id, turn, tx, ty);
+            }
+
+            if (settlement_idx != -1 && !target_captured) {
+                Settlement* besieged = find_city(defender, target_settlement_id);
+                if (besieged != nullptr) begin_siege(attacker, *besieged, turn);
             }
 
             Person* battle_hook_person = ctx.find_person(atk_ws.commander_person_id);
@@ -1065,6 +1306,203 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
         }
     }
 }
+static bool transfer_city_to_besieger(GameContext& ctx, Kingdom& owner,
+                                       Kingdom& besieger, Settlement& city,
+                                       int turn) {
+    int city_id = city.id;
+    Position city_pos = city.pos;
+    auto it = std::find_if(owner.territory.settlements.begin(),
+                           owner.territory.settlements.end(),
+                           [city_id](const Settlement& s) { return s.id == city_id; });
+    if (it == owner.territory.settlements.end()) return false;
+    Settlement moved = *it;
+    moved.is_besieged = false;
+    moved.besieged_by_kingdom_id = -1;
+    moved.siege_start_turn = -1;
+    moved.siege_turns = 0;
+    moved.siege_initial_population = 0;
+    moved.siege_remaining_food = 0.0;
+    moved.siege_last_tick_turn = -1;
+    moved.is_capital = false;
+    moved.garrison = std::max(0.0, moved.garrison * 0.5);
+    owner.territory.settlements.erase(it);
+    besieger.territory.settlements.push_back(moved);
+
+    const int tile = linear_index(city_pos.x, city_pos.y, WORLD_WIDTH);
+    if (owner.territory.tiles.erase(tile) > 0) {
+        besieger.territory.tiles.insert(tile);
+        ctx.ownerMap[city_pos.y][city_pos.x] = besieger.id;
+        ctx.controlMap[city_pos.y][city_pos.x] = 0.5;
+        ctx.cultureMap[city_pos.y][city_pos.x] = besieger.culture.values;
+    }
+    owner.update_cached_effects(ctx);
+    besieger.update_cached_effects(ctx);
+    CultureWeightSystem::recompute_official(owner);
+    CultureWeightSystem::recompute_official(besieger);
+    sync_military_from_garrisons(ctx, owner);
+    sync_military_from_garrisons(ctx, besieger);
+
+    std::ostringstream text;
+    text << "【开城】" << moved.name << " 城内异端与饥民打开城门，"
+         << besieger.name << " 接管了这座城市，守军被解除武装。";
+    EventRecord event(turn, format_time(turn), EventType::WAR, besieger.id,
+                      text.str(), true, city_pos.x, city_pos.y);
+    event.involved_kingdom_ids = {owner.id, besieger.id};
+    ctx.globalEventLog.push_back(event);
+    std::cout << "[" << turn << "] " << text.str() << std::endl;
+    return true;
+}
+
+static void trigger_siege_crisis(GameContext& ctx, std::vector<Kingdom>& kingdoms,
+                                 Kingdom& owner, Kingdom& besieger,
+                                 Settlement& city, int turn) {
+    const double heresy = CultureWeightSystem::heresy_rate(
+        city, owner.politics.religion_type);
+    const bool starving = city.siege_remaining_food <= 0.0 ||
+        (city.siege_initial_population > 0 &&
+         city.population * 2 <= city.siege_initial_population);
+    // 长期围城必须有终点，避免无休止的围城循环。
+    const int siege_duration = city.siege_start_turn >= 0
+        ? turn - city.siege_start_turn : 0;
+    const bool collapsed = siege_duration >= 18 ||
+        (city.siege_initial_population > 0 &&
+         city.population * 3 <= city.siege_initial_population);
+    if (collapsed) {
+        transfer_city_to_besieger(ctx, owner, besieger, city, turn);
+        return;
+    }
+    if (heresy > 0.5 && starving) {
+        std::uniform_real_distribution<double> roll(0.0, 1.0);
+        if (roll(ctx.global_rng) < 0.55) {
+            transfer_city_to_besieger(ctx, owner, besieger, city, turn);
+            return;
+        }
+
+        Person* sacrifice = nullptr;
+        for (Person& person : ctx.persons) {
+            if (!person.is_alive || person.kingdom_id != owner.id ||
+                person.settlement_id != city.id) continue;
+            if (sacrifice == nullptr || (!person.is_commoner && sacrifice->is_commoner) ||
+                (person.is_commoner == sacrifice->is_commoner &&
+                 person.martial > sacrifice->martial)) {
+                sacrifice = &person;
+            }
+        }
+        if (sacrifice != nullptr) {
+            const std::string victim = sacrifice->name;
+            PersonSystem::mark_person_dead(ctx, sacrifice->id, turn,
+                                           "被围城中的市民献祭，以换取开城条件。");
+            std::ostringstream text;
+            text << "【献祭】" << city.name << " 的饥民将城主 " << victim
+                 << " 献给了围城军，只求换取一线生机。";
+            EventRecord event(turn, format_time(turn), EventType::POLITICAL, owner.id,
+                              text.str(), true, city.pos.x, city.pos.y);
+            event.involved_kingdom_ids = {owner.id, besieger.id};
+            ctx.globalEventLog.push_back(event);
+            std::cout << "[" << turn << "] " << text.str() << std::endl;
+            city.siege_remaining_food += 15.0;
+            city.siege_turns = 0;
+            add_city_issue(city, "献祭城主：" + victim);
+            owner.politics.stability = std::max(MIN_STABILITY, owner.politics.stability - 5.0);
+            return;
+        }
+    }
+
+    std::ostringstream text;
+    text << "【城内暴动】" << city.name << " 在围城中粮尽，居民冲击粮仓与官署，"
+         << "守军士气崩溃。";
+    EventRecord event(turn, format_time(turn), EventType::POLITICAL, owner.id,
+                      text.str(), true, city.pos.x, city.pos.y);
+    event.involved_kingdom_ids = {owner.id, besieger.id};
+    ctx.globalEventLog.push_back(event);
+    std::cout << "[" << turn << "] " << text.str() << std::endl;
+    add_city_issue(city, "城内暴动：围城饥荒引发抢粮");
+    city.garrison = std::max(0.0, city.garrison * 0.75);
+    city.local_treasury = 0.0;
+    city.siege_turns = 0;
+    for (Person& person : ctx.persons) {
+        if (!person.is_alive || person.kingdom_id != owner.id ||
+            person.settlement_id != city.id) continue;
+        person.pressure = std::min(100.0, person.pressure + 15.0);
+    }
+    (void)kingdoms;
+}
+
+void process_sieges(GameContext& ctx, std::vector<Kingdom>& kingdoms,
+                    const WorldData& world, int turn) {
+    (void)world;
+    for (size_t ki = 0; ki < kingdoms.size(); ++ki) {
+        Kingdom& owner = kingdoms[ki];
+        if (!owner.alive) continue;
+        for (size_t si = 0; si < owner.territory.settlements.size();) {
+            Settlement& city = owner.territory.settlements[si];
+            if (!city.is_besieged) {
+                ++si;
+                continue;
+            }
+            const int besieger_id = city.besieged_by_kingdom_id;
+            if (besieger_id < 0 || besieger_id >= static_cast<int>(kingdoms.size()) ||
+                besieger_id == owner.id || !kingdoms[besieger_id].alive ||
+                owner.id < 0 || owner.id >= static_cast<int>(ctx.warMatrix.size()) ||
+                ctx.warMatrix[owner.id][besieger_id] == 0 ||
+                !city_touches_kingdom(ctx, city, besieger_id)) {
+                lift_siege(city);
+                ++si;
+                continue;
+            }
+            if (city.siege_last_tick_turn == turn) {
+                ++si;
+                continue;
+            }
+            Kingdom& besieger = kingdoms[besieger_id];
+            city.siege_last_tick_turn = turn;
+            city.siege_turns++;
+            if (city.siege_turns == 1) {
+                std::ostringstream text;
+                text << "【围城】" << besieger.name << " 包围了 " << owner.name
+                     << " 的 " << city.name << "，商路与粮道被切断。";
+                EventRecord event(turn, format_time(turn), EventType::WAR, besieger.id,
+                                  text.str(), true, city.pos.x, city.pos.y);
+                event.involved_kingdom_ids = {owner.id, besieger.id};
+                ctx.globalEventLog.push_back(event);
+                std::cout << "[" << turn << "] " << text.str() << std::endl;
+            }
+
+            const double food_cost = std::max(
+                1.0, static_cast<double>(city.population) * 0.12 + city.garrison * 0.05);
+            city.siege_remaining_food = std::max(0.0, city.siege_remaining_food - food_cost);
+            city.local_treasury = std::max(
+                0.0, city.local_treasury - std::max(1.0, city.population * 0.01));
+            city.happiness = std::max(0.0, city.happiness - 3.0);
+            for (Person& person : ctx.persons) {
+                if (!person.is_alive || person.kingdom_id != owner.id ||
+                    person.settlement_id != city.id) continue;
+                person.pressure = std::min(100.0, person.pressure + 4.0 + city.siege_turns);
+            }
+
+            if (city.siege_remaining_food <= 0.0) {
+                const int starvation = std::max(
+                    1, static_cast<int>(city.population * 0.06));
+                city.population = std::max(
+                    kBalanceCounts.at(BalanceCountKey::MIN_SETTLEMENT_POP),
+                    city.population - starvation);
+                add_city_issue(city, "围城饥荒：粮食耗尽，居民开始饿死");
+                if (city.siege_turns % 3 == 0) {
+                    const int before = static_cast<int>(owner.territory.settlements.size());
+                    trigger_siege_crisis(ctx, kingdoms, owner, besieger, city, turn);
+                    if (static_cast<int>(owner.territory.settlements.size()) < before) {
+                        continue;
+                    }
+                }
+            }
+
+            Person* representative = city_representative(ctx, owner, city);
+            ScriptHooks::trigger_hook("hook_city_siege", ctx, representative, &owner);
+            ++si;
+        }
+    }
+}
+
 static bool join_war_with_person(GameContext& ctx, Kingdom& ally, Kingdom& target,
                                  int turn, int related_kingdom_id) {
     PersonSystem::WarLeader instigator =
