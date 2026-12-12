@@ -52,6 +52,12 @@ PropertyResolver::PropertyResolver() {
     register_property("person.martial", [](const Person* p, const Kingdom*) {
         return p != nullptr ? p->martial : 0.0;
     });
+    register_property("person.research_skill", [](const Person* p, const Kingdom*) {
+        return p != nullptr ? p->research_skill : 0.0;
+    });
+    register_property("person.is_scholar", [](const Person* p, const Kingdom*) {
+        return p != nullptr && p->is_scholar ? 1.0 : 0.0;
+    });
     register_property("person.is_alive", [](const Person* p, const Kingdom*) {
         return p != nullptr && p->is_alive ? 1.0 : 0.0;
     });
@@ -217,6 +223,14 @@ void PropertyResolver::set_property(const std::string& prop_name, Person* person
         person->martial = clamp(value, 0.0, 100.0);
         return;
     }
+    if (name == "person.research_skill" && person != nullptr) {
+        person->research_skill = clamp(value, 0.0, 100.0);
+        return;
+    }
+    if (name == "person.is_scholar" && person != nullptr) {
+        person->is_scholar = value != 0.0;
+        return;
+    }
     if (name == "person.age" && person != nullptr) {
         person->age = static_cast<int>(clamp(value, 0.0, 200.0));
         return;
@@ -291,6 +305,7 @@ bool PropertyResolver::is_writable(const std::string& prop_name) const {
     const std::string name = trim(prop_name);
     return name == "person.pressure" || name == "person.inertia" ||
            name == "person.loyalty" || name == "person.martial" ||
+           name == "person.research_skill" || name == "person.is_scholar" ||
            name == "person.age" || name == "person.is_commoner" ||
            name == "person.dangerous_rebel" || name == "person.private_wealth" ||
            name == "kingdom.gold" || name == "kingdom.treasury" ||

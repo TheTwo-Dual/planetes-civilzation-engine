@@ -4,12 +4,17 @@
 #include "NarrativeSystem.h"
 #include "ArtifactSystem.h"
 #include "ScriptHooks.h"
+#include "SystemCalc.h"
+#include "CultureWeight.h"
+#include "Common.h"
 
 #include <algorithm>
 #include <cstdint>
 #include <cmath>
+#include <iostream>
 #include <random>
 #include <set>
+#include <sstream>
 
 #include "GameContext.h"
 #include "Kingdom.h"
@@ -100,6 +105,101 @@ Person make_commoner(GameContext& ctx, const Kingdom& k, int turn) {
     return p;
 }
 
+double education_score(const Settlement& settlement) {
+    double score = 0.0;
+    for (BuildingType building : settlement.buildings) {
+        switch (building) {
+            case BuildingType::ACADEMY: score += 1.0; break;
+            case BuildingType::LIBRARY: score += 1.0; break;
+            case BuildingType::UNIVERSITY: score += 2.5; break;
+            case BuildingType::OBSERVATORY: score += 1.5; break;
+            case BuildingType::SAGE_HALL: score += 1.5; break;
+            case BuildingType::GRAND_LIBRARY: score += 3.0; break;
+            default: break;
+        }
+    }
+    return score;
+}
+
+Person make_scholar(GameContext& ctx, const Kingdom& k, int turn, int settlement_id,
+                    double education_bonus) {
+    std::uniform_int_distribution<int> age_dist(23, 62);
+    std::uniform_real_distribution<double> jitter(0.0, 1.0);
+
+    Person p;
+    p.is_commoner = jitter(ctx.global_rng) < 0.65;
+    p.name = p.is_commoner ? generate_commoner_name(ctx) : generate_commander_name(ctx);
+    p.kingdom_id = k.id;
+    p.settlement_id = settlement_id;
+    p.age = age_dist(ctx.global_rng);
+    p.birth_turn = std::max(0, turn - p.age);
+    p.religion_type = k.politics.religion_type;
+    p.is_alive = true;
+    p.is_scholar = true;
+    p.education = clamp01(0.45 + jitter(ctx.global_rng) * 0.45);
+    p.research_skill = std::max(
+        12.0, std::min(95.0,
+            22.0 + p.education * 35.0 + education_bonus * 8.0 +
+            jitter(ctx.global_rng) * 20.0 + k.population.literacy * 20.0));
+    p.martial = 20.0 + jitter(ctx.global_rng) * 25.0;
+    p.preference[NeedType::WEALTH] = 0.8 + jitter(ctx.global_rng) * 0.5;
+    p.preference[NeedType::POWER] = 0.5 + jitter(ctx.global_rng) * 0.5;
+    p.preference[NeedType::SECURITY] = 1.0 + jitter(ctx.global_rng) * 0.5;
+    p.satisfaction[NeedType::WEALTH] = 40.0 + jitter(ctx.global_rng) * 25.0;
+    p.satisfaction[NeedType::POWER] = 25.0 + jitter(ctx.global_rng) * 20.0;
+    p.satisfaction[NeedType::SECURITY] = 50.0 + jitter(ctx.global_rng) * 25.0;
+    p.last_idle_turn = turn;
+    p.life_events.push_back(year_prefix(turn) + "以学者身份加入 " + k.name + "。");
+    return p;
+}
+
+const Settlement* find_settlement(const Kingdom& k, int settlement_id) {
+    for (const Settlement& settlement : k.territory.settlements) {
+        if (settlement.id == settlement_id) return &settlement;
+    }
+    return nullptr;
+}
+
+double scholar_pressure(const Person& person, const Kingdom& k, int turn) {
+    double pressure = 0.0;
+    double inertia = 0.0;
+    compute_pressure_inertia(person, k, pressure, inertia);
+    const bool civil_war = k.politics.stability < 30.0 || k.politics.cohesion < 30.0;
+    const bool plague = k.population.plague_timer > 0;
+    const bool high_tax = k.politics.tax_rate > 0.35;
+    const bool persecution = k.politics.religion_type == ReligionType::MONOTHEIST &&
+                             (k.politics.has_heresy || k.politics.clergy_power >= 45.0) &&
+                             person.religion_type != k.politics.religion_type;
+    if (civil_war) pressure += 2.5;
+    if (plague) pressure += 2.0;
+    if (high_tax) pressure += 1.5;
+    if (k.economy.treasury < 0.0) pressure += 1.5;
+    if (persecution) pressure += 2.0;
+    if (k.war.timer > 0) pressure += 1.0;
+    const Settlement* city = find_settlement(k, person.settlement_id);
+    if (city != nullptr && (city->is_besieged || city->plague_timer > 0)) pressure += 2.0;
+    if (person.research_skill >= 65.0) pressure += 0.5;
+    (void)turn;
+    return pressure - inertia;
+}
+
+int target_scholar_city(const Kingdom& k) {
+    int best_id = -1;
+    double best_score = -1.0;
+    for (const Settlement& settlement : k.territory.settlements) {
+        double score = education_score(settlement) * 2.0;
+        if (settlement.is_capital) score += 1.5;
+        if (settlement.is_besieged) score -= 3.0;
+        if (settlement.plague_timer > 0) score -= 2.0;
+        score += settlement.happiness / 100.0;
+        if (score > best_score) {
+            best_score = score;
+            best_id = settlement.id;
+        }
+    }
+    return best_id;
+}
+
 }  // namespace
 
 void append_life_event(GameContext& ctx, int person_id, const std::string& text) {
@@ -154,13 +254,17 @@ std::string memory_narrative(const GameContext& ctx, const Person& person,
     return "";
 }
 
-void mark_person_dead(GameContext& ctx, int person_id, int turn, const std::string& reason) {
+void mark_person_dead(GameContext& ctx, int person_id, int turn,
+                      const std::string& reason, Kingdom* kingdom) {
     Person* p = ctx.find_person(person_id);
     if (p == nullptr || !p->is_alive) return;
 
     p->is_alive = false;
     if (p->death_turn < 0) p->death_turn = turn;
     if (!reason.empty()) p->life_events.push_back(year_prefix(turn) + reason);
+    if (p->is_scholar && p->research_skill >= 55.0) {
+        ScriptHooks::trigger_hook("hook_scholar_death", ctx, p, kingdom);
+    }
 
     // 父/母死亡会给存活子嗣留下动荡与仇恨：忠诚 -5，负面的王国关系继承 30%。
     std::vector<std::pair<int, double>> inherited;
@@ -379,6 +483,208 @@ void seed_founding_people(GameContext& ctx, Kingdom& k, int turn) {
     ctx.add_person(make_commoner(ctx, k, turn));
 
     refresh_notable_people(ctx, k);
+}
+
+double settlement_education_score(const Settlement& settlement) {
+    return education_score(settlement);
+}
+
+void spawn_scholars(GameContext& ctx, Kingdom& k, int turn) {
+    if (!k.alive || k.territory.settlements.empty()) return;
+    std::uniform_real_distribution<double> chance(0.0, 1.0);
+    int kingdom_scholars = 0;
+    for (const Person& person : ctx.persons) {
+        if (person.is_alive && person.is_scholar && person.kingdom_id == k.id) {
+            ++kingdom_scholars;
+        }
+    }
+    if (kingdom_scholars >= Balance::MAX_SCHOLARS_PER_KINGDOM) return;
+    for (const Settlement& settlement : k.territory.settlements) {
+        int scholar_count = 0;
+        for (const Person& person : ctx.persons) {
+            if (person.is_alive && person.is_scholar &&
+                person.kingdom_id == k.id &&
+                person.settlement_id == settlement.id) {
+                ++scholar_count;
+            }
+        }
+        const double score = education_score(settlement);
+        const int target = (settlement.population >= 700 ? 1 : 0) +
+                           std::min(4, static_cast<int>(score));
+        const bool first_scholar = kingdom_scholars == 0;
+        if (scholar_count >= target && !(first_scholar && settlement.is_capital)) continue;
+        const double spawn_chance =
+            std::min(0.55, 0.08 + score * 0.05 + k.population.literacy * 0.10);
+        if (!first_scholar && chance(ctx.global_rng) >= spawn_chance) continue;
+        Person scholar = make_scholar(ctx, k, turn, settlement.id, score);
+        const int scholar_id = ctx.add_person(scholar);
+        ++kingdom_scholars;
+        append_life_event(ctx, scholar_id,
+                          year_prefix(turn) + "在 " + settlement.name + " 讲学，成为当地学者。");
+        if (kingdom_scholars >= Balance::MAX_SCHOLARS_PER_KINGDOM) break;
+    }
+    refresh_notable_people(ctx, k);
+}
+
+void process_scholar_exile(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn) {
+    std::uniform_real_distribution<double> chance(0.0, 1.0);
+    for (Kingdom& from : kingdoms) {
+        if (!from.alive || from.territory.settlements.empty()) continue;
+        bool plague = from.population.plague_timer > 0;
+        bool besieged = false;
+        for (const Settlement& settlement : from.territory.settlements) {
+            plague = plague || settlement.plague_timer > 0;
+            besieged = besieged || settlement.is_besieged;
+        }
+        const bool civil_war = from.politics.stability < 30.0 ||
+                               from.politics.cohesion < 30.0;
+        const bool high_tax = from.politics.tax_rate > 0.35;
+        const bool bankrupt = from.economy.treasury < 0.0;
+        const bool persecution = from.politics.religion_type == ReligionType::MONOTHEIST &&
+                                 (from.politics.has_heresy ||
+                                  from.politics.clergy_power >= 45.0);
+        if (!civil_war && !plague && !high_tax && !besieged && !bankrupt &&
+            !persecution) {
+            continue;
+        }
+
+        std::vector<std::pair<double, int>> candidates;
+        for (const Person& person : ctx.persons) {
+            if (!person.is_alive || !person.is_scholar ||
+                person.kingdom_id != from.id ||
+                person.id == from.ruler.person_id) continue;
+            const double margin = scholar_pressure(person, from, turn);
+            if (margin > 0.0) candidates.push_back(std::make_pair(margin, person.id));
+        }
+        std::sort(candidates.begin(), candidates.end(),
+                  [](const std::pair<double, int>& a,
+                     const std::pair<double, int>& b) {
+                      if (std::abs(a.first - b.first) > 1e-9) return a.first > b.first;
+                      return a.second < b.second;
+                  });
+
+        int exiled = 0;
+        for (const auto& candidate : candidates) {
+            if (exiled >= 2) break;
+            Person* scholar = ctx.find_person(candidate.second);
+            if (scholar == nullptr || !scholar->is_alive) continue;
+            if (chance(ctx.global_rng) >= 0.35) continue;
+
+            Kingdom* best = nullptr;
+            double best_score = -1.0;
+            for (Kingdom& to : kingdoms) {
+                if (!to.alive || to.id == from.id || to.territory.settlements.empty()) continue;
+                if (SystemCalc::at_war(ctx, from, to)) continue;
+                if (!SystemCalc::kingdoms_share_border(ctx, from, to)) continue;
+                if (to.politics.stability < 35.0 || to.politics.cohesion < 30.0) continue;
+                double score = to.politics.stability * 0.01 +
+                               to.politics.cohesion * 0.01 -
+                               to.politics.tax_rate;
+                if (to.politics.religion_type == ReligionType::HUMANIST) score += 1.5;
+                else if (to.politics.religion_type == ReligionType::POLYTHEIST) score += 0.6;
+                bool safe = true;
+                for (const Settlement& settlement : to.territory.settlements) {
+                    if (settlement.is_besieged || settlement.plague_timer > 0) safe = false;
+                }
+                if (!safe) continue;
+                if (score > best_score) {
+                    best_score = score;
+                    best = &to;
+                }
+            }
+            if (best == nullptr) continue;
+
+            const int target_city = target_scholar_city(*best);
+            if (target_city < 0) continue;
+
+            for (auto it = from.military.commanders.begin();
+                 it != from.military.commanders.end();) {
+                if (it->person_id == scholar->id) it = from.military.commanders.erase(it);
+                else ++it;
+            }
+            if (from.active_cmd_index >= static_cast<int>(from.military.commanders.size())) {
+                from.active_cmd_index = 0;
+            }
+
+            std::string reason;
+            if (civil_war) reason = "国内战乱与迫害";
+            else if (plague) reason = "瘟疫与迫害";
+            else if (high_tax) reason = "苛捐杂税与迫害";
+            else if (bankrupt) reason = "国库破产与迫害";
+            else if (persecution) reason = "宗教迫害";
+            else reason = "围城与迫害";
+
+            const double carried = std::min(
+                0.25, std::max(0.0, 0.02 + scholar->research_skill * 0.002));
+            const double actual = std::min(carried, std::max(0.0, from.tech.level));
+            from.tech.level = std::max(0.0, from.tech.level - actual);
+            best->tech.level = std::min(MAX_TECH_LEVEL, best->tech.level + actual);
+
+            scholar->kingdom_id = best->id;
+            scholar->settlement_id = target_city;
+            scholar->last_idle_turn = turn;
+            scholar->pressure = std::max(0.0, scholar->pressure - 20.0);
+            scholar->loyalty = std::max(0.0, scholar->loyalty - 10.0);
+            scholar->life_events.push_back(
+                year_prefix(turn) + "因不满" + reason + "，携带书籍逃往 " +
+                best->name + "。");
+
+            std::ostringstream oss;
+            oss << "【学者流亡】" << scholar->name << " 因不满" << reason
+                << "，携带着珍贵的书籍逃往了 " << best->name << "。";
+            EventRecord event(turn, format_time(turn), EventType::TECHNOLOGICAL,
+                              from.id, oss.str(), true);
+            event.involved_kingdom_ids = {from.id, best->id};
+            const Settlement* target_settlement = find_settlement(*best, target_city);
+            if (target_settlement != nullptr) {
+                event.x = target_settlement->pos.x;
+                event.y = target_settlement->pos.y;
+            }
+            ctx.globalEventLog.push_back(event);
+            std::cout << "[" << turn << "] " << oss.str() << std::endl;
+            refresh_notable_people(ctx, from);
+            refresh_notable_people(ctx, *best);
+            ++exiled;
+        }
+    }
+}
+
+void process_scholar_persecution(GameContext& ctx, Kingdom& k, int turn) {
+    if (!k.alive || k.politics.religion_type != ReligionType::MONOTHEIST) return;
+    const bool zealot = k.politics.has_heresy || k.politics.clergy_power >= 45.0;
+    if (!zealot) return;
+
+    std::uniform_real_distribution<double> chance(0.0, 1.0);
+    std::vector<int> victims;
+    for (const Person& person : ctx.persons) {
+        if (!person.is_alive || !person.is_scholar || person.kingdom_id != k.id) continue;
+        const Settlement* city = find_settlement(k, person.settlement_id);
+        double heresy = 0.0;
+        if (city != nullptr) {
+            heresy = CultureWeightSystem::heresy_rate(*city, k.politics.religion_type);
+        }
+        const bool different_faith = person.religion_type != k.politics.religion_type;
+        const bool suspect = different_faith || heresy > 0.15 || zealot;
+        if (!suspect) continue;
+        const double risk = std::min(
+            0.35, 0.02 + k.politics.clergy_power / 500.0 + heresy * 0.08);
+        if (chance(ctx.global_rng) < risk) victims.push_back(person.id);
+    }
+
+    for (int person_id : victims) {
+        Person* person = ctx.find_person(person_id);
+        if (person == nullptr || !person->is_alive) continue;
+        mark_person_dead(ctx, person_id, turn,
+                         "被宗教裁判所裁定为异端，处以火刑。", &k);
+        std::ostringstream oss;
+        oss << "【异端审判】学者 " << person->name
+            << " 因异端思想被处死，其手稿与藏书在火中化为灰烬。";
+        EventRecord event(turn, format_time(turn), EventType::RELIGIOUS, k.id,
+                          oss.str(), true);
+        event.involved_kingdom_ids = {k.id};
+        ctx.globalEventLog.push_back(event);
+        std::cout << "[" << turn << "] " << oss.str() << std::endl;
+    }
 }
 
 void advance_kingdom_age(GameContext& ctx, Kingdom& k, int turn) {

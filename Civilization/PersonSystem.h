@@ -114,7 +114,9 @@ std::string memory_narrative(const GameContext& ctx, const Person& person,
                              const std::string& context);
 
 // 统一死亡入口：标记死亡、记录死因，并结算子嗣的忠诚与仇恨继承。
-void mark_person_dead(GameContext& ctx, int person_id, int turn, const std::string& reason);
+// kingdom 非空时，著名学者死亡会触发 hook_scholar_death。
+void mark_person_dead(GameContext& ctx, int person_id, int turn,
+                      const std::string& reason, Kingdom* kingdom = nullptr);
 
 // 每年一月调用：成年子女继承父母对敌国的仇恨。
 void process_adulthood(GameContext& ctx, const std::vector<Kingdom>& kingdoms, int turn);
@@ -124,6 +126,18 @@ void annual_reproduction(GameContext& ctx, Kingdom& k, int turn);
 
 // 叛军首领成功建国后，原王国处决其留在国内的父母与子嗣。
 void purge_rebel_family(GameContext& ctx, Kingdom& mother, int rebel_person_id, int turn);
+
+// OS4: 城市教育建筑提供的学术容量/加成。
+double settlement_education_score(const Settlement& settlement);
+
+// OS4: 根据人口与教育建筑定期孵化学者。
+void spawn_scholars(GameContext& ctx, Kingdom& k, int turn);
+
+// OS4: 战乱/瘟疫/高税/围城下，P > I 的学者逃往接壤的和平邻国。
+void process_scholar_exile(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn);
+
+// OS4: 极端宗教国家以异端罪名处死学者。
+void process_scholar_persecution(GameContext& ctx, Kingdom& k, int turn);
 
 }  // namespace PersonSystem
 

@@ -247,6 +247,8 @@ inline void write_person(SnapshotWriter& out, const Person& p) {
     out.write_double(p.private_wealth);
     out.write_double(p.led_troops);
     out.write_i64(p.army_source_settlement_id);
+    out.write_double(p.research_skill);
+    out.write_u32(p.is_scholar ? 1u : 0u);
     write_string_vector(out, p.hidden_secrets);
 }
 
@@ -293,6 +295,8 @@ inline Person read_person(SnapshotReader& in) {
     p.private_wealth = in.read_double();
     p.led_troops = in.read_double();
     p.army_source_settlement_id = static_cast<int>(in.read_i64());
+    p.research_skill = in.read_double();
+    p.is_scholar = in.read_u32() != 0;
     read_string_vector(in, p.hidden_secrets);
     return p;
 }

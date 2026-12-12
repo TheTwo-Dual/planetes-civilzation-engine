@@ -113,6 +113,9 @@ namespace Balance {
 	constexpr double STABILITY_TAX_PENALTY = 50.0;
 
 	constexpr double RESEARCH_BASE_POINTS  = 0.012;
+	// OS4: 每点学者科研能力每回合产生的基础研究点，以及学术阶层规模上限。
+	constexpr double SCHOLAR_RESEARCH_PER_SKILL = 0.000005;
+	constexpr int    MAX_SCHOLARS_PER_KINGDOM   = 24;
 	constexpr double TECH_DISCOVERY_BASE   = 0.02;
 	constexpr double TECH_SPREAD_PROB      = 0.02;
 

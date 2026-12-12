@@ -2,6 +2,32 @@
 
 本文件记录 Planetes Civilization Engine 的版本变更。版本号使用四段式，日期为 UTC。
 
+## [2.9.3.0] - 2026-12-12
+
+### Added
+
+- OS4 科技人本化：`Person.research_skill` 与 `Person.is_scholar` 成为科技产出的权威来源；国家不再按性格公式直接获得研究点。
+- 学者孵化：城市按人口与 `ACADEMY` / `LIBRARY` / `UNIVERSITY` / `OBSERVATORY` / `SAGE_HALL` / `GRAND_LIBRARY` 提供学术容量，定期产生学者 NPC；每国学者数量有上限，避免学术阶层无限膨胀。
+- 科技压制：学者所在城市被围城、发生饥荒或瘟疫，或学者压力 `P` 极高时，其科研产出减半；国家战争、负国库与高税率进一步压低总产出。
+- 学术流亡：内战、瘟疫、高税、破产、围城或宗教迫害下，`P > I` 的学者会迁往接壤、和平且文化包容度高的邻国；旧国损失科技进度，新国获得学者与知识转移。
+- 宗教迫害：一神教且神权高压/异端活跃时，学者有概率被裁定为异端并处死；新增显性【异端审判】事件。
+- 科技解锁门槛读取学者状态：古典/中世纪/文艺复兴科技分别要求至少 1/2/4 名存活学者。
+- 脚本属性新增 `person.research_skill`、`person.is_scholar`；新增 Hook `data/scripts/hooks/hook_scholar_death.txt`，著名学者死亡可触发全国性【知识断层】。
+- `world_history` 新增 `scholar_exile`、`scholar_execution`、`knowledge_gap` 分类；`legends.txt` 显示学者身份与科研能力。
+
+### Changed
+
+- `TechSystem::update_technology` 改为汇总全国存活学者的科研产出，再乘以所在城市教育加成与战争/经济/灾害压制系数。
+- 快照 schema 26 -> 27，序列化 `Person.research_skill` 与 `Person.is_scholar`。
+- 年度流程新增学者孵化、流亡与宗教迫害结算。
+
+### Verification
+
+- `make clean && make test`
+- `checks=4716 failures=0 failed_cases=0`
+- baseline：`turns=500 sim_seed=12345 map_seed=12345 files=32 hash=914a0c117fe6c2bb`
+- 500 回合基线包含 589 次【学者流亡】、527 次【围城】与 42 次【哗变】；`history.bin` 可直接检索到学者携书流亡事件。
+
 ## [2.9.2.0] - 2026-12-12
 
 ### Added

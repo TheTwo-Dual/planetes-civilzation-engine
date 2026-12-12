@@ -129,6 +129,12 @@ std::string classify_event(const EventRecord& ev) {
     if (desc.find("【开城】") != std::string::npos) return "siege_surrender";
     if (desc.find("【献祭】") != std::string::npos) return "siege_sacrifice";
     if (desc.find("【城内暴动】") != std::string::npos) return "siege_riot";
+    if (desc.find("【学者流亡】") != std::string::npos) return "scholar_exile";
+    if (desc.find("【异端审判】") != std::string::npos ||
+        desc.find("【学者遇害】") != std::string::npos) {
+        return "scholar_execution";
+    }
+    if (desc.find("【知识断层】") != std::string::npos) return "knowledge_gap";
     if (ev.type == EventType::FOUNDATION) return "foundation";
     if (ev.type == EventType::EXTINCTION) return "extinction";
     if (desc.find("灭亡！") != std::string::npos) return "extinction";

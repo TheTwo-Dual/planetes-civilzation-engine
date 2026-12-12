@@ -815,6 +815,8 @@ void write_legends_file(GameContext& ctx, const std::vector<Kingdom>& kingdoms,
                 << " | 权力" << static_cast<int>(std::lround(need_sat(NeedType::POWER)))
                 << " | 安全" << static_cast<int>(std::lround(need_sat(NeedType::SECURITY)))
                 << " | 武勇" << static_cast<int>(std::lround(p.martial)) << "\n";
+            out << "学术: " << (p.is_scholar ? "学者" : "非学者")
+                << " | 科研能力 " << static_cast<int>(std::lround(p.research_skill)) << "\n";
             {
                 std::ostringstream money;
                 money << std::fixed << std::setprecision(2) << p.private_wealth;

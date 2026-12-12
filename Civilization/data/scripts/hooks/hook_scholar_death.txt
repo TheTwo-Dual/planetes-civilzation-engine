@@ -1,0 +1,12 @@
+[script]
+id = scholar_death
+scope = person
+
+trigger_all:
+    person.is_scholar > 0.5
+    person.research_skill > 55
+
+effect_all:
+    kingdom.stability -= 6
+    kingdom.legitimacy -= 4
+    spawn_event = "【知识断层】著名学者遇害，藏书与手稿散佚，全国士人噤声，学术传承出现断裂。"

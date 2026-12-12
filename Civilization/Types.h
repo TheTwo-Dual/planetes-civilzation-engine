@@ -116,6 +116,9 @@ struct Person {
     // OS3: 将领离开城市时随身携带的野战军；来源城市驻军相应减少。
     double led_troops = 0.0;
     int army_source_settlement_id = -1;
+    // OS4: 学者/工匠的科研能力；科技产出由具体人物而非国家公式决定。
+    double research_skill = 0.0;
+    bool is_scholar = false;
     std::vector<std::string> hidden_secrets;  // OS1: 逃税、贪污等隐性账本
     bool dangerous_rebel = false;  // P >= theta_meta * I
     bool merchant_supply_cut = false;  // 战时富商断供，持续抽干国库

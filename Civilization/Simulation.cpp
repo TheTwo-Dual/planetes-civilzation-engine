@@ -457,6 +457,13 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
             for (auto& k : kingdoms) {
                 if (k.alive) PersonSystem::annual_reproduction(ctx, k, turn);
             }
+            for (auto& k : kingdoms) {
+                if (k.alive) PersonSystem::spawn_scholars(ctx, k, turn);
+            }
+            PersonSystem::process_scholar_exile(ctx, kingdoms, turn);
+            for (auto& k : kingdoms) {
+                if (k.alive) PersonSystem::process_scholar_persecution(ctx, k, turn);
+            }
         }
 
         if (turn % CULTURE_SPREAD_INTERVAL == 0) {

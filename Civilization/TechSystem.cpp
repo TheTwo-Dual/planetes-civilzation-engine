@@ -32,12 +32,74 @@
 #include "Common.h"
 #include "DataRegistry.h"
 #include "contracts/ContractAdapters.h"
+#include "PersonSystem.h"
+
+namespace {
+
+const Settlement* find_city(const Kingdom& k, int settlement_id) {
+    for (const Settlement& settlement : k.territory.settlements) {
+        if (settlement.id == settlement_id) return &settlement;
+    }
+    return nullptr;
+}
+
+int count_scholars(const GameContext& ctx, const Kingdom& k) {
+    int count = 0;
+    for (const Person& person : ctx.persons) {
+        if (person.is_alive && person.is_scholar && person.kingdom_id == k.id) ++count;
+    }
+    return count;
+}
+
+int required_scholars_for_era(TechEra era) {
+    if (era == TechEra::CLASSICAL) return 1;
+    if (era == TechEra::MEDIEVAL) return 2;
+    if (era == TechEra::RENAISSANCE) return 4;
+    return 0;
+}
+
+}  // namespace
+
+double scholar_research_points(const GameContext& ctx, const Kingdom& k, int turn) {
+    double total = 0.0;
+    for (const Person& person : ctx.persons) {
+        if (!person.is_alive || !person.is_scholar || person.kingdom_id != k.id) continue;
+        const Settlement* city = find_city(k, person.settlement_id);
+        double education_bonus = 1.0 + k.population.literacy * 0.25;
+        double suppression = 1.0;
+        if (city != nullptr) {
+            education_bonus += PersonSystem::settlement_education_score(*city) * 0.35;
+            if (city->is_besieged || city->famine_cooldown_until > turn ||
+                city->plague_timer > 0) {
+                suppression *= 0.5;
+            }
+        }
+        if (person.pressure >= 65.0) suppression *= 0.5;
+        if (k.population.food <= 0.0) suppression *= 0.5;
+        education_bonus = std::min(3.0, education_bonus);
+        total += person.research_skill * Balance::SCHOLAR_RESEARCH_PER_SKILL *
+                 education_bonus * suppression;
+    }
+    total *= k.mods.research_mod;
+    if (k.war.timer > 0) total *= Balance::TECH_WAR_RESEARCH_PENALTY;
+    if (k.economy.treasury < 0.0) total *= 0.5;
+    if (k.politics.tax_rate > 0.35) total *= 0.7;
+    if (k.tech.level > Balance::TECH_BOTTLENECK_START_LEVEL) {
+        double penalty = 1.0 - (k.tech.level - Balance::TECH_BOTTLENECK_START_LEVEL) *
+                                   Balance::TECH_BOTTLENECK_PER_LEVEL;
+        penalty = std::max(Balance::TECH_BOTTLENECK_MIN_PENALTY, penalty);
+        total *= penalty;
+    }
+    return std::max(0.0, total);
+}
 
 void update_technology(GameContext& ctx, Kingdom& k, const WorldData& world, int turn) {
-    // ---------- 1. 计算基础研究点 ----------
-    double research_points = SystemCalc::tech_research_points(k);
+    // ---------- 1. 研究点来自具体学者，而非国家公式 ----------
+    const int scholar_count = count_scholars(ctx, k);
+    const double research_points = scholar_research_points(ctx, k, turn);
     k.tech.level += research_points;
     k.tech.level = std::max(0.0, std::min(MAX_TECH_LEVEL, k.tech.level));
+    if (research_points <= 0.0) return;
 
     // ---------- 2. 需求推导：由当前处境计算各领域紧迫度 ----------
     bool at_war = (k.war.timer > 0);
@@ -79,6 +141,8 @@ void update_technology(GameContext& ctx, Kingdom& k, const WorldData& world, int
             if (conflict) break;
         }
         if (conflict) continue;
+        // OS4: 高级知识需要活着的学者承载；学者凋零会锁住上层科技。
+        if (scholar_count < required_scholars_for_era(tech.era)) continue;
 
         // 时代仅作软偏好：消化当代与旧时代更易，跨越时代更难但不禁
         double era_factor = SystemCalc::tech_era_factor(k.tech.level, static_cast<int>(tech.era));
