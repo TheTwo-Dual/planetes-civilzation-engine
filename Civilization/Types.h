@@ -148,6 +148,7 @@ struct Person {
     int mother_id = -1;               // 母系 PersonID
     std::vector<int> children_ids;    // 子嗣 PersonID 列表
     int last_idle_turn = 0;           // 上次参与战斗或治理的回合
+    int last_action_turn = -999;      // MA2: 上次动作回合，防止每回合重复暗杀
     bool adulthood_processed = false; // 是否已结算 16 岁成年继承
 
     // 关系与记忆
@@ -206,6 +207,7 @@ struct Settlement {
     bool is_besieged = false;
     int besieged_by_kingdom_id = -1;
     int siege_start_turn = -1;
+    int siege_parent_event_id = -1;  // MA2: 引发本次围城的宣战/动作事件
     int siege_turns = 0;
     int siege_initial_population = 0;
     double siege_remaining_food = 0.0;
@@ -296,7 +298,9 @@ struct Caravan {
 };
 
 struct EventRecord {
-    int id = -1;                 // 史诗事件唯一 ID；普通事件保持 -1
+    int id = -1;                 // 兼容旧字段：与 event_id 同步
+    int event_id = -1;           // MA2: 事件唯一 ID
+    int parent_event_id = -1;    // MA2: 因果链父事件 ID
     std::string name;            // NPC 生成的专属事件名
     int turn;
     std::string timestamp;
@@ -332,6 +336,7 @@ struct WarState {
     double exhaustion;
     bool offered_peace;
     int peace_offer_turn;
+    int parent_event_id = -1;  // MA2: 宣战事件 ID，供围城/哗变事件继承
     // 本方向战争由哪位人物统帅，以及他是否因私仇获得攻击加成。
     int commander_person_id = -1;
     bool private_grudge = false;

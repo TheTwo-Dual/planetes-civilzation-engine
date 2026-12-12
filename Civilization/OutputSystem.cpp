@@ -196,6 +196,9 @@ void write_kingdom_file(GameContext& ctx, const Kingdom& k, const std::string& d
         << " | 反间谍能力 " << static_cast<int>(k.politics.counter_intel + 0.5)
         << "\n";
     out << "国王: " << k.ruler.name << " (年龄 " << k.ruler.age << ")\n";
+    if (k.is_vassal) {
+        out << "附庸状态: 附庸于王国 " << k.overlord_kingdom_id << "\n";
+    }
     out << "建立回合: " << k.establish_turn << " (" << format_time(k.establish_turn) << ")\n";
     if (!k.alive) out << "灭亡回合: " << k.death_turn << " (" << format_time(k.death_turn) << ")\n";
     out << "----------------------------------------\n";
@@ -632,7 +635,9 @@ void write_history_file(const std::vector<EventRecord>& events, const std::strin
         default:
             out << "其他";
         }
-        out << "\n  主要王国: " << ev.primary_kingdom_id << "\n";
+        out << "\n  事件ID: " << (ev.event_id >= 0 ? ev.event_id : ev.id)
+            << " | 父事件ID: " << ev.parent_event_id << "\n";
+        out << "  主要王国: " << ev.primary_kingdom_id << "\n";
         if (!ev.involved_kingdom_ids.empty()) {
             out << "  涉及王国: ";
             for (size_t i = 0; i < ev.involved_kingdom_ids.size(); ++i) {

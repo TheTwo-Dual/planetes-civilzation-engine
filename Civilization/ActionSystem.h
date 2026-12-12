@@ -10,8 +10,7 @@
 struct GameContext;
 struct Kingdom;
 
-// MA1: 动作总线总编排。它只做“枚举 -> 打分 -> 选最高 -> 执行”，
-// 不直接修改 DiplomacySystem / WarSystem 的既有决策路径。
+// MA2: 动作总线总编排。Kingdom 动作与 Person 动作都通过同一套效用评分。
 class ActionSystem {
 public:
     ActionSystem();
@@ -19,19 +18,22 @@ public:
                  UtilityEvaluator& evaluator,
                  ActionExecutor& executor);
 
-    // 返回本回合是否至少执行了一个动作。threshold 默认 50。
     bool tick(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn,
-              double threshold = 50.0);
+              double threshold = 60.0);
     bool run(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn,
-             double threshold = 50.0) {
+             double threshold = 60.0) {
         return tick(ctx, kingdoms, turn, threshold);
     }
 
-    // 使用默认注册表、评估器与执行器跑一回合。
     static bool run_action_tick(GameContext& ctx,
                                 std::vector<Kingdom>& kingdoms,
                                 int turn,
-                                double threshold = 50.0);
+                                double threshold = 60.0);
+
+    // 每年一月：附庸向宗主上缴 20% local_treasury；宗主死亡则解除附庸关系。
+    static void process_vassal_tribute(GameContext& ctx,
+                                       std::vector<Kingdom>& kingdoms,
+                                       int turn);
 
     ActionRegistry& registry() { return *registry_; }
     const ActionRegistry& registry() const { return *registry_; }

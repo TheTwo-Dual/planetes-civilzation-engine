@@ -3,6 +3,7 @@
 
 #include <functional>
 #include <string>
+#include <vector>
 
 #include "Types.h"
 
@@ -10,8 +11,7 @@ struct GameContext;
 struct Kingdom;
 struct Person;
 
-// MA1: 动作执行器。第一版只负责叙事与事件记录，不修改底层状态。
-// apply_effect 回调留给后续版本真正落地附庸、联姻、战争或暗杀效果。
+// MA2: 动作执行器。动作会真正改变底层状态；EffectCallback 仍保留给外部脚本扩展。
 class ActionExecutor {
 public:
     using EffectCallback = std::function<void(const ActionDescriptor&, GameContext&,
@@ -22,17 +22,19 @@ public:
     void set_effect_callback(EffectCallback callback);
 
     ActionResult execute(const ActionDescriptor& action,
-                         const Kingdom& actor,
-                         const Kingdom& target,
+                         Kingdom& actor,
+                         Kingdom& target,
                          GameContext& ctx,
-                         int turn) const;
+                         int turn,
+                         std::vector<Kingdom>* kingdoms = nullptr) const;
     ActionResult execute(const ActionDescriptor& action,
-                         const Person& actor,
-                         const Person& target,
+                         Person& actor,
+                         Person& target,
                          GameContext& ctx,
-                         int turn) const;
+                         int turn,
+                         std::vector<Kingdom>* kingdoms = nullptr) const;
 
-    // 按 scope 从 ctx 中查找实体；actor_scope 决定 actor_id 的解释。
+    // 按 scope 从 ctx 中查找人物；王国动作需要调用方直接传入 Kingdom 引用。
     ActionResult execute(const ActionDescriptor& action,
                          GameContext& ctx,
                          int actor_id,
@@ -40,14 +42,16 @@ public:
                          int turn) const;
 
 private:
-    ActionResult execute_vassalize(const Kingdom& actor, const Kingdom& target,
-                                   GameContext& ctx, int turn) const;
-    ActionResult execute_marry(const Kingdom& actor, const Kingdom& target,
+    ActionResult execute_vassalize(Kingdom& actor, Kingdom& target,
+                                   GameContext& ctx, int turn,
+                                   std::vector<Kingdom>* kingdoms) const;
+    ActionResult execute_marry(Kingdom& actor, Kingdom& target,
                                GameContext& ctx, int turn) const;
-    ActionResult execute_declare_war(const Kingdom& actor, const Kingdom& target,
+    ActionResult execute_declare_war(Kingdom& actor, Kingdom& target,
                                      GameContext& ctx, int turn) const;
-    ActionResult execute_assassinate(const Person& actor, const Person& target,
-                                     GameContext& ctx, int turn) const;
+    ActionResult execute_assassinate(Person& actor, Person& target,
+                                     GameContext& ctx, int turn,
+                                     std::vector<Kingdom>* kingdoms) const;
 
     EffectCallback effect_callback_;
 };

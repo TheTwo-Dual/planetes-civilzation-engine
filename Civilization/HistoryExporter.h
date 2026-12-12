@@ -48,6 +48,9 @@ struct KingdomHistoryState {
     double average_wealth_satisfaction = 0.0;
     int ruler_person_id = -1;
     std::string ruler_name;
+    bool is_vassal = false;
+    int overlord_kingdom_id = -1;
+    std::string overlord_name;
 };
 
 struct TurnHistorySnapshot {

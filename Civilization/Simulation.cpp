@@ -203,7 +203,7 @@ static void log_internal_event(GameContext& ctx, int turn, EventType type, int p
                                int other_id = -1) {
     EventRecord event(turn, format_time(turn), type, primary_id, text, international);
     if (other_id >= 0) event.involved_kingdom_ids = {primary_id, other_id};
-    ctx.globalEventLog.push_back(event);
+    ctx.push_global_event(event);
     std::cout << "[" << turn << "] " << text << std::endl;
 }
 
@@ -229,6 +229,8 @@ static void drain_internal_event_queue(GameContext& ctx, std::vector<Kingdom>& k
         ctx.eventQueue.pop();
         if (ev.kingdom_id < 0 || ev.kingdom_id >= static_cast<int>(kingdoms.size())) continue;
         Kingdom& k = kingdoms[ev.kingdom_id];
+        const int old_causal_parent = ctx.current_causal_parent_event_id;
+        ctx.current_causal_parent_event_id = ev.parent_event_id;
         switch (ev.type) {
             case InternalEventType::REBELLION:
                 // create_kingdom 会扩容 kingdoms；reserve + 上限守卫保证引用不失效。
@@ -282,6 +284,7 @@ static void drain_internal_event_queue(GameContext& ctx, std::vector<Kingdom>& k
             default:
                 break;
         }
+        ctx.current_causal_parent_event_id = old_causal_parent;
     }
 }
 void run_simulation(GameContext& ctx, const std::string& world_file, const std::string& output_dir, int max_turns) {
@@ -465,6 +468,9 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
             for (auto& k : kingdoms) {
                 if (k.alive) PersonSystem::process_scholar_persecution(ctx, k, turn);
             }
+            if (FeatureToggle::ENABLE_ACTION_SYSTEM) {
+                ActionSystem::process_vassal_tribute(ctx, kingdoms, turn);
+            }
         }
 
         if (turn % CULTURE_SPREAD_INTERVAL == 0) {
@@ -597,6 +603,7 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
         HistoryExporter::capture_turn(ctx, kingdoms, turn);
     } // end for turn
 
+    ctx.ensure_event_ids();
     std::cout << "\n模拟结束，开始输出文件...\n";
     for (const auto& k : kingdoms) if (k.alive) write_kingdom_file(ctx, k, output_dir);
     write_fallen_kingdoms_file(kingdoms, output_dir);

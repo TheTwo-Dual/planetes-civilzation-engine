@@ -166,6 +166,14 @@ struct Kingdom {
     int establish_turn = 0;
     int death_turn = -1;
     std::string death_reason;
+    // MA2: 附庸关系。一个附庸只能有一个宗主，且不允许附庸再拥有附庸。
+    bool is_vassal = false;
+    int overlord_kingdom_id = -1;
+    int vassalized_by_event_id = -1;
+    // MA2: 联姻冷却，避免每回合重复联姻把全球外交刷成同盟。
+    int last_marriage_turn = -999;
+    // MA2: 王国级人物动作冷却，避免每个精英每回合都派刺客。
+    int last_person_action_turn = -999;
     int last_auto_settlement_turn = -999;
     int last_failed_coup_turn = -999;
 

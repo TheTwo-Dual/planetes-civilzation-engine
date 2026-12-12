@@ -711,7 +711,8 @@ void process_garrison_mutiny(GameContext& ctx, Kingdom& k, int turn) {
         EventRecord event(turn, format_time(turn), EventType::POLITICAL, k.id,
                           text.str(), true, settlement.pos.x, settlement.pos.y);
         event.involved_kingdom_ids = {k.id};
-        ctx.globalEventLog.push_back(event);
+        event.parent_event_id = settlement.siege_parent_event_id;
+        ctx.push_global_event(event);
         std::cout << "[" << turn << "] " << text.str() << std::endl;
         PersonSystem::append_life_event(ctx, leader->id, text.str());
         break;
@@ -1390,6 +1391,7 @@ void apply_king_death(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdo
         ev.value = old_age;
         ev.turn = turn;
         ev.sub_type = 1;
+        ev.parent_event_id = ctx.current_causal_parent_event_id;
         for (size_t i = 0; i < log_lines.size(); ++i) {
             if (i) ev.extra_data += '\x1f';
             ev.extra_data += log_lines[i];
@@ -1447,6 +1449,7 @@ void apply_king_death(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdo
     ev.value = old_age;
     ev.turn = turn;
     ev.sub_type = 1;
+    ev.parent_event_id = ctx.current_causal_parent_event_id;
     for (size_t i = 0; i < log_lines.size(); ++i) {
         if (i) ev.extra_data += '\x1f';
         ev.extra_data += log_lines[i];

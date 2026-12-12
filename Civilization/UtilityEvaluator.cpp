@@ -125,10 +125,11 @@ double UtilityEvaluator::evaluate(const ActionDescriptor& action,
     const int shared_memories = shared_memory_count(actor, target);
     double utility = action.base_utility;
     if (action.id == "assassinate") {
-        utility += actor.martial * 0.3;
-        utility += shared_memories * 4.0;
-        utility += target.martial * 0.15;
+        utility += actor.martial * 0.5;
+        utility += shared_memories * 5.0;
+        utility += target.martial * 0.1;
         utility += actor.pressure >= 65.0 ? 10.0 : 0.0;
+        utility += target.kingdom_id != actor.kingdom_id ? 20.0 : 0.0;
         utility -= target.martial * 0.2;
         utility -= target.research_skill * 0.05;
         utility += target.id == actor.id ? -100.0 : 0.0;

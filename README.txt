@@ -1,6 +1,6 @@
 # Planetes Civilization Engine — Quick Start
 
-当前版本：v2.10.0.0（2026-12-12）
+当前版本：v2.11.0.0（2026-12-12）
 
 变更记录见 `CHANGELOG.md`。
 
@@ -60,6 +60,6 @@ Civilization/build/civsim 12345 500 --no-log
 
 ## 状态
 
-- 最后更新：MA1 通用动作总线与效用评估引擎
-- 生成状态：4742 checks / 0 failures
-- 黄金指纹：`turns=500 sim_seed=12345 map_seed=12345 files=17 hash=ee279fec9d846339`
+- 最后更新：MA2 动作落地与因果链追踪
+- 生成状态：4777 checks / 0 failures
+- 黄金指纹：`turns=500 sim_seed=12345 map_seed=12345 files=14 hash=7b93982c63dc1240`

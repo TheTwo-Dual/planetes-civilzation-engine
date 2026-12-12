@@ -850,3 +850,9 @@ ma.declare_war=【宣战】{actor} 以旧恨与新仇为由，向 {target} 正�
 ma.declare_war=【战鼓】{actor} 的军队在边境集结，{target} 收到最后通牒，战争爆发。
 ma.assassinate=【暗杀】{actor} 派出的刺客潜入 {target} 的居所，刀锋在夜色中闪过。
 ma.assassinate=【毒酒】{actor} 收买的近侍向 {target} 献上毒酒，一场无声的谋杀就此完成。
+
+# MA2: 动作落地与因果链
+ma.effect.vassal_tribute=【附庸纳贡】{vassal} 按约向宗主 {overlord} 上缴 {amount} 金币，地方财政被抽走一层。
+ma.effect.war_caused_by_vassalize=由于 {actor} 将 {target} 纳为附庸，{third_party} 深感威胁，随即点燃了战火。
+ma.effect.assassination_succession=【继承危机】{target} 遇刺身亡，{kingdom} 的王位空缺引发贵族争夺。
+ma.effect.marriage=【政治联姻】{actor} 与 {target} 的贵族结为姻亲，两国的外交关系因此升温。

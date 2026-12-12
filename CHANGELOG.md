@@ -2,6 +2,35 @@
 
 本文件记录 Planetes Civilization Engine 的版本变更。版本号使用四段式，日期为 UTC。
 
+## [2.11.0.0] - 2026-12-12
+
+### Added
+
+- MA2 动作落地：`ActionExecutor` 不再只写叙事，`vassalize`、`declare_war`、`marry`、`assassinate` 会真正修改王国/人物/外交/战争状态。
+- 附庸：`Kingdom.is_vassal`、`overlord_kingdom_id`、`vassalized_by_event_id`；附庸每年向宗主上缴 20% `local_treasury`，并阻止“附庸的附庸”与反向附庸。
+- 宣战：新增 `WarSystem::declare_war`，写入 `warMatrix` / `warStateMatrix`，生成带父事件的战争事件。
+- 暗杀：目标 `Person` 直接死亡；若目标是君主，调用 `PoliticsSystem` 的王位继承逻辑。
+- 联姻：双方外交关系 +20，并在两国各随机抽取一名 `Person` 写入 `memory_event_ids`；加入 20 回合联姻冷却。
+- 因果链：`EventRecord` 新增 `event_id` / `parent_event_id`；`GameContext` 新增 `next_event_id`、`current_causal_parent_event_id` 与 `push_global_event`。
+- 宣战 -> 围城 -> 哗变等事件继承父事件；暗杀 -> 继承危机通过内部事件队列保留父事件。
+- `data/narrative.txt` 新增 `ma.effect.*` 因果叙事模板。
+- 新增 `tests/test_action_effects.cpp`，覆盖事件 ID、附庸、宣战、联姻、暗杀继承与附庸纳贡。
+
+### Changed
+
+- `FeatureToggle::ENABLE_ACTION_SYSTEM` 默认改为 `true`；动作阈值默认 60。
+- `ActionSystem` 扩展 Person 动作，并对行动者、王国和联姻设置冷却，避免每回合无限暗杀/联姻。
+- 快照 schema 27 -> 28，序列化 `EventRecord.event_id` / `parent_event_id`、`Settlement.siege_parent_event_id`、`Person.last_action_turn`。
+- `history.bin` 输出事件 ID 与父事件 ID；`world_history.txt` 输出因果父事件与附庸阵营。
+- baseline 因动作真实落地而大幅变动。
+
+### Verification
+
+- `make clean && make test`
+- `checks=4777 failures=0 failed_cases=0`
+- baseline：`turns=500 sim_seed=12345 map_seed=12345 files=14 hash=7b93982c63dc1240`
+- 500 回合基线包含【暗杀】/【毒酒】、附庸化、政治联姻、附庸纳贡、围城与哗变；`world_history.txt` 可直接看到“因果父事件”与附庸阵营变化。
+
 ## [2.10.0.0] - 2026-12-12
 
 ### Added

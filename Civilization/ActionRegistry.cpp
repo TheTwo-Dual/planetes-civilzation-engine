@@ -18,7 +18,7 @@ ActionRegistry::ActionRegistry() {
 
 void ActionRegistry::register_default_actions() {
     register_action("vassalize", ActionScope::KINGDOM, ActionTargetScope::KINGDOM, 30.0);
-    register_action("marry", ActionScope::KINGDOM, ActionTargetScope::KINGDOM, 35.0);
+    register_action("marry", ActionScope::KINGDOM, ActionTargetScope::KINGDOM, 40.0);
     register_action("declare_war", ActionScope::KINGDOM, ActionTargetScope::KINGDOM, 25.0);
     register_action("assassinate", ActionScope::PERSON, ActionTargetScope::PERSON, 20.0);
 }

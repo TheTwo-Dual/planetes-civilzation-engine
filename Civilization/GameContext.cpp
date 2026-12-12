@@ -68,18 +68,56 @@ const Artifact* GameContext::find_artifact(int id) const {
 }
 
 int GameContext::register_global_event(EventRecord& event) {
-    if (event.id >= 0 && find_event(event.id) == nullptr) return event.id;
-    int candidate = next_global_event_id;
+    int existing_id = event.event_id >= 0 ? event.event_id : event.id;
+    if (existing_id >= 0 && find_event(existing_id) == nullptr) {
+        event.id = existing_id;
+        event.event_id = existing_id;
+        if (event.parent_event_id < 0) {
+            event.parent_event_id = current_causal_parent_event_id;
+        }
+        if (existing_id >= next_event_id) next_event_id = existing_id + 1;
+        if (existing_id >= next_global_event_id) next_global_event_id = existing_id + 1;
+        return existing_id;
+    }
+    int candidate = next_event_id;
     while (find_event(candidate) != nullptr) ++candidate;
     event.id = candidate;
-    next_global_event_id = candidate + 1;
-    return event.id;
+    event.event_id = candidate;
+    if (event.parent_event_id < 0) {
+        event.parent_event_id = current_causal_parent_event_id;
+    }
+    next_event_id = candidate + 1;
+    next_global_event_id = next_event_id;
+    return candidate;
+}
+
+int GameContext::push_global_event(EventRecord& event) {
+    const int id = register_global_event(event);
+    globalEventLog.push_back(event);
+    return id;
+}
+void GameContext::ensure_event_ids() {
+    for (EventRecord& event : globalEventLog) {
+        if (event.event_id >= 0) {
+            if (event.id < 0) event.id = event.event_id;
+            if (event.event_id >= next_event_id) next_event_id = event.event_id + 1;
+            continue;
+        }
+        if (event.id >= 0) {
+            event.event_id = event.id;
+            if (event.event_id >= next_event_id) next_event_id = event.event_id + 1;
+            continue;
+        }
+        event.event_id = next_event_id++;
+        event.id = event.event_id;
+    }
+    next_global_event_id = next_event_id;
 }
 
 EventRecord* GameContext::find_event(int id) {
     if (id < 0) return nullptr;
     for (EventRecord& event : globalEventLog) {
-        if (event.id == id) return &event;
+        if (event.id == id || event.event_id == id) return &event;
     }
     return nullptr;
 }
@@ -87,7 +125,7 @@ EventRecord* GameContext::find_event(int id) {
 const EventRecord* GameContext::find_event(int id) const {
     if (id < 0) return nullptr;
     for (const EventRecord& event : globalEventLog) {
-        if (event.id == id) return &event;
+        if (event.id == id || event.event_id == id) return &event;
     }
     return nullptr;
 }

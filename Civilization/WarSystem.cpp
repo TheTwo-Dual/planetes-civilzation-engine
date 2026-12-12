@@ -191,6 +191,7 @@ static void lift_siege(Settlement& settlement) {
     settlement.is_besieged = false;
     settlement.besieged_by_kingdom_id = -1;
     settlement.siege_start_turn = -1;
+    settlement.siege_parent_event_id = -1;
     settlement.siege_turns = 0;
     settlement.siege_initial_population = 0;
     settlement.siege_remaining_food = 0.0;
@@ -628,6 +629,49 @@ static void append_court_war_report(GameContext& ctx, const Kingdom& k, int turn
                       k.id, text, false);
     ctx.globalEventLog.push_back(event);
     std::cout << "[" << turn << "] " << text << std::endl;
+}
+
+bool declare_war(GameContext& ctx, Kingdom& aggressor, Kingdom& target, int turn,
+                 int parent_event_id) {
+    if (!aggressor.alive || !target.alive || aggressor.id < 0 || target.id < 0 ||
+        aggressor.id == target.id) {
+        return false;
+    }
+    const int max_id = std::max(aggressor.id, target.id);
+    if (static_cast<int>(ctx.warMatrix.size()) <= max_id) {
+        ctx.resize_matrices(static_cast<size_t>(max_id + 1));
+    }
+    if (ctx.warMatrix[aggressor.id][target.id] != 0) return false;
+
+    ctx.warMatrix[aggressor.id][target.id] = 1;
+    ctx.warMatrix[target.id][aggressor.id] = 1;
+    WarState& forward = ctx.warStateMatrix[aggressor.id][target.id];
+    WarState& reverse = ctx.warStateMatrix[target.id][aggressor.id];
+    forward.start_turn = turn;
+    reverse.start_turn = turn;
+    forward.exhaustion = 0.0;
+    reverse.exhaustion = 0.0;
+    forward.offered_peace = false;
+    reverse.offered_peace = false;
+    forward.parent_event_id = parent_event_id;
+    reverse.parent_event_id = parent_event_id;
+
+    aggressor.war.timer = 0;
+    target.war.timer = 0;
+    aggressor.war.peace_timer = 0;
+    target.war.peace_timer = 0;
+    aggressor.war.total_wars++;
+    target.war.total_wars++;
+
+    PersonSystem::WarLeader leader = PersonSystem::prepare_war(
+        ctx, aggressor, target, turn);
+    const std::string text = PersonSystem::war_declaration_text(aggressor, target, leader);
+    EventRecord event(turn, format_time(turn), EventType::WAR, aggressor.id, text, true);
+    event.parent_event_id = parent_event_id;
+    event.involved_kingdom_ids = {aggressor.id, target.id};
+    ctx.push_global_event(event);
+    std::cout << "[" << turn << "] " << text << std::endl;
+    return true;
 }
 
 void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldData& world, int turn) {
@@ -1348,7 +1392,8 @@ static bool transfer_city_to_besieger(GameContext& ctx, Kingdom& owner,
     EventRecord event(turn, format_time(turn), EventType::WAR, besieger.id,
                       text.str(), true, city_pos.x, city_pos.y);
     event.involved_kingdom_ids = {owner.id, besieger.id};
-    ctx.globalEventLog.push_back(event);
+    event.parent_event_id = city.siege_parent_event_id;
+    ctx.push_global_event(event);
     std::cout << "[" << turn << "] " << text.str() << std::endl;
     return true;
 }
@@ -1398,7 +1443,8 @@ static void trigger_siege_crisis(GameContext& ctx, std::vector<Kingdom>& kingdom
             EventRecord event(turn, format_time(turn), EventType::POLITICAL, owner.id,
                               text.str(), true, city.pos.x, city.pos.y);
             event.involved_kingdom_ids = {owner.id, besieger.id};
-            ctx.globalEventLog.push_back(event);
+            event.parent_event_id = city.siege_parent_event_id;
+            ctx.push_global_event(event);
             std::cout << "[" << turn << "] " << text.str() << std::endl;
             city.siege_remaining_food += 15.0;
             city.siege_turns = 0;
@@ -1414,7 +1460,8 @@ static void trigger_siege_crisis(GameContext& ctx, std::vector<Kingdom>& kingdom
     EventRecord event(turn, format_time(turn), EventType::POLITICAL, owner.id,
                       text.str(), true, city.pos.x, city.pos.y);
     event.involved_kingdom_ids = {owner.id, besieger.id};
-    ctx.globalEventLog.push_back(event);
+    event.parent_event_id = city.siege_parent_event_id;
+    ctx.push_global_event(event);
     std::cout << "[" << turn << "] " << text.str() << std::endl;
     add_city_issue(city, "城内暴动：围城饥荒引发抢粮");
     city.garrison = std::max(0.0, city.garrison * 0.75);
@@ -1464,7 +1511,10 @@ void process_sieges(GameContext& ctx, std::vector<Kingdom>& kingdoms,
                 EventRecord event(turn, format_time(turn), EventType::WAR, besieger.id,
                                   text.str(), true, city.pos.x, city.pos.y);
                 event.involved_kingdom_ids = {owner.id, besieger.id};
-                ctx.globalEventLog.push_back(event);
+                event.parent_event_id =
+                    ctx.warStateMatrix[owner.id][besieger.id].parent_event_id;
+                const int siege_event_id = ctx.push_global_event(event);
+                city.siege_parent_event_id = siege_event_id;
                 std::cout << "[" << turn << "] " << text.str() << std::endl;
             }
 

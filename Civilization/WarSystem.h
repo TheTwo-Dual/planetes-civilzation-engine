@@ -11,6 +11,9 @@
 #include "GameContext.h"
 
 std::vector<int> get_enemy_border_tiles(GameContext& ctx, const Kingdom& attacker, const Kingdom& defender);
+// MA2: 真正的宣战入口。写入战争矩阵、战争状态，并生成带父事件的宣战事件。
+bool declare_war(GameContext& ctx, Kingdom& aggressor, Kingdom& target, int turn,
+                 int parent_event_id = -1);
 void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldData& world, int turn);
 void process_sieges(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldData& world, int turn);
 void process_support_arrivals(GameContext& ctx, Kingdom& k, int turn);

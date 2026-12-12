@@ -237,6 +237,7 @@ inline void write_person(SnapshotWriter& out, const Person& p) {
     out.write_u32(static_cast<uint32_t>(p.children_ids.size()));
     for (int child_id : p.children_ids) out.write_i64(child_id);
     out.write_i64(p.last_idle_turn);
+    out.write_i64(p.last_action_turn);
     out.write_u32(p.adulthood_processed ? 1u : 0u);
     out.write_i64(p.settlement_id);
     out.write_i64(static_cast<int>(p.religion_type));
@@ -283,6 +284,7 @@ inline Person read_person(SnapshotReader& in) {
     for (uint32_t i = 0; i < child_count; ++i)
         p.children_ids.push_back(static_cast<int>(in.read_i64()));
     p.last_idle_turn = static_cast<int>(in.read_i64());
+    p.last_action_turn = static_cast<int>(in.read_i64());
     p.adulthood_processed = in.read_u32() != 0;
     p.settlement_id = static_cast<int>(in.read_i64());
     p.religion_type = static_cast<ReligionType>(in.read_i64());
@@ -375,6 +377,7 @@ inline void write_settlement(SnapshotWriter& out, const Settlement& s) {
     out.write_u32(s.is_besieged ? 1u : 0u);
     out.write_i64(s.besieged_by_kingdom_id);
     out.write_i64(s.siege_start_turn);
+    out.write_i64(s.siege_parent_event_id);
     out.write_i64(s.siege_turns);
     out.write_i64(s.siege_initial_population);
     out.write_double(s.siege_remaining_food);
@@ -424,6 +427,7 @@ inline Settlement read_settlement(SnapshotReader& in) {
     s.is_besieged = in.read_u32() != 0;
     s.besieged_by_kingdom_id = static_cast<int>(in.read_i64());
     s.siege_start_turn = static_cast<int>(in.read_i64());
+    s.siege_parent_event_id = static_cast<int>(in.read_i64());
     s.siege_turns = static_cast<int>(in.read_i64());
     s.siege_initial_population = static_cast<int>(in.read_i64());
     s.siege_remaining_food = in.read_double();
@@ -812,6 +816,67 @@ public:
 
 private:
     std::vector<TradeRoute>& state_;
+};
+
+namespace snapshot_detail {
+
+inline void write_event(SnapshotWriter& out, const EventRecord& event) {
+    out.write_i64(event.id);
+    out.write_i64(event.event_id);
+    out.write_i64(event.parent_event_id);
+    out.write_string(event.name);
+    out.write_i64(event.turn);
+    out.write_string(event.timestamp);
+    out.write_u32(static_cast<uint32_t>(event.type));
+    out.write_i64(event.primary_kingdom_id);
+    write_int_vector(out, event.involved_kingdom_ids);
+    out.write_string(event.description);
+    out.write_u32(event.is_international ? 1u : 0u);
+    out.write_i64(event.x);
+    out.write_i64(event.y);
+}
+
+inline EventRecord read_event(SnapshotReader& in) {
+    EventRecord event;
+    event.id = static_cast<int>(in.read_i64());
+    event.event_id = static_cast<int>(in.read_i64());
+    event.parent_event_id = static_cast<int>(in.read_i64());
+    event.name = in.read_string();
+    event.turn = static_cast<int>(in.read_i64());
+    event.timestamp = in.read_string();
+    event.type = static_cast<EventType>(in.read_u32());
+    event.primary_kingdom_id = static_cast<int>(in.read_i64());
+    read_int_vector(in, event.involved_kingdom_ids);
+    event.description = in.read_string();
+    event.is_international = in.read_u32() != 0;
+    event.x = static_cast<int>(in.read_i64());
+    event.y = static_cast<int>(in.read_i64());
+    return event;
+}
+
+}  // namespace snapshot_detail
+
+class EventLogSerializer : public ISerializable {
+public:
+    explicit EventLogSerializer(std::vector<EventRecord>& state) : state_(state) {}
+
+    uint32_t schema_version() const override { return kSnapshotSchemaVersion; }
+
+    void serialize_into(SnapshotWriter& out) const override {
+        out.write_u32(static_cast<uint32_t>(state_.size()));
+        for (const EventRecord& event : state_) snapshot_detail::write_event(out, event);
+    }
+
+    void deserialize_from(SnapshotReader& in) override {
+        state_.clear();
+        uint32_t count = in.read_u32();
+        for (uint32_t i = 0; i < count; ++i) {
+            state_.push_back(snapshot_detail::read_event(in));
+        }
+    }
+
+private:
+    std::vector<EventRecord>& state_;
 };
 
 class CaravanRegistrySerializer : public ISerializable {

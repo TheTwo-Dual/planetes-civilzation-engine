@@ -27,7 +27,10 @@ struct GameContext {
     std::vector<std::vector<bool>> allianceMatrix;
     std::vector<std::vector<double>> diplomacyMatrix;
     std::vector<EventRecord> globalEventLog;
-    int next_global_event_id = 0;
+    int next_global_event_id = 0;  // 兼容旧分配器
+    int next_event_id = 0;         // MA2: 事件 ID 权威分配器
+    // MA2: 当前动作/事件的因果父节点；register_global_event 会自动继承。
+    int current_causal_parent_event_id = -1;
 
     // Z23: 具体外交条约。矩阵是条约状态的投影，条约才是可追溯的实体。
     std::vector<Treaty> active_treaties;
@@ -46,6 +49,7 @@ struct GameContext {
         int turn;
         int sub_type;
         std::string extra_data;
+        int parent_event_id = -1;  // MA2: 延迟事件保留因果父节点
     };
     std::queue<InternalEvent> eventQueue;
     std::mt19937 global_rng;
@@ -84,6 +88,10 @@ struct GameContext {
     const Artifact* find_artifact(int id) const;
 
     int register_global_event(EventRecord& event);
+    // 分配 ID、继承因果父节点并写入 globalEventLog。
+    int push_global_event(EventRecord& event);
+    // 为历史上直接 push 的普通事件补齐唯一 ID。
+    void ensure_event_ids();
     EventRecord* find_event(int id);
     const EventRecord* find_event(int id) const;
 

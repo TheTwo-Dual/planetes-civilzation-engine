@@ -135,6 +135,15 @@ std::string classify_event(const EventRecord& ev) {
         return "scholar_execution";
     }
     if (desc.find("【知识断层】") != std::string::npos) return "knowledge_gap";
+    if (desc.find("【附庸纳贡】") != std::string::npos) return "vassal_tribute";
+    if (desc.find("【附庸】") != std::string::npos ||
+        desc.find("【臣服】") != std::string::npos) return "vassalize";
+    if (desc.find("【联姻】") != std::string::npos ||
+        desc.find("【婚盟】") != std::string::npos) return "marriage";
+    if (desc.find("【暗杀】") != std::string::npos ||
+        desc.find("【毒酒】") != std::string::npos) return "assassination";
+    if (desc.find("【继承危机】") != std::string::npos ||
+        desc.find("[继承危机]") != std::string::npos) return "succession";
     if (ev.type == EventType::FOUNDATION) return "foundation";
     if (ev.type == EventType::EXTINCTION) return "extinction";
     if (desc.find("灭亡！") != std::string::npos) return "extinction";
@@ -433,6 +442,11 @@ void write_anchor(std::ostream& out, const GameContext& ctx,
     else if (kind == "treaty") title = name + "的外交条约";
     else if (kind == "betrayal") title = name + "的背信弃义";
     else if (kind == "caravan_raid") title = name + "的商路劫案";
+    else if (kind == "vassalize") title = name + "的附庸化";
+    else if (kind == "marriage") title = name + "的政治联姻";
+    else if (kind == "assassination") title = name + "的暗杀事件";
+    else if (kind == "vassal_tribute") title = name + "的附庸纳贡";
+    else if (kind == "succession") title = name + "的王位继承危机";
     else if (kind == "black_death") title = name + "的黑死病爆发";
     else if (kind == "plague") title = name + "的瘟疫爆发";
     else if (kind == "famine") title = name + "的饥荒";
@@ -441,6 +455,14 @@ void write_anchor(std::ostream& out, const GameContext& ctx,
 
     out << "\n【重大转折点：" << title << "】\n";
     out << "触发时间：第 " << ev.turn << " 回合。\n";
+    out << "事件ID：" << (ev.event_id >= 0 ? ev.event_id : ev.id)
+        << "；父事件ID：" << ev.parent_event_id << "。\n";
+    if (ev.parent_event_id >= 0) {
+        const EventRecord* parent = ctx.find_event(ev.parent_event_id);
+        if (parent != nullptr) {
+            out << "因果父事件：" << parent->description << "\n";
+        }
+    }
     out << "导火索：" << ev.description << "\n";
 
     if (kind != "foundation" && before != nullptr) {
@@ -882,6 +904,16 @@ void capture_turn(const GameContext& ctx, const std::vector<Kingdom>& kingdoms, 
         state.gold = k.economy.treasury;
         state.ruler_person_id = k.ruler.person_id;
         state.ruler_name = k.ruler.name;
+        state.is_vassal = k.is_vassal;
+        state.overlord_kingdom_id = k.overlord_kingdom_id;
+        if (k.overlord_kingdom_id >= 0) {
+            for (const Kingdom& overlord : kingdoms) {
+                if (overlord.id == k.overlord_kingdom_id) {
+                    state.overlord_name = overlord.name;
+                    break;
+                }
+            }
+        }
 
         double pressure_sum = 0.0;
         double inertia_sum = 0.0;
@@ -1157,7 +1189,12 @@ void write_world_history_file(const GameContext& ctx, const std::vector<Kingdom>
                         << "，稳定 " << fixed1(k->stability)
                         << "，平均生存 "
                         << fixed2(k->average_survival_satisfaction / 100.0)
-                        << "，平均 P " << fixed1(k->average_pressure) << "）";
+                        << "，平均 P " << fixed1(k->average_pressure);
+                    if (k->is_vassal) {
+                        out << "，附庸于 "
+                            << (k->overlord_name.empty() ? "未知宗主" : k->overlord_name);
+                    }
+                    out << "）";
                 }
                 out << "。\n";
             }
