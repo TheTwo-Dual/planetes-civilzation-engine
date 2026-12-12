@@ -10,7 +10,11 @@ permissions:
 jobs:
   build-and-test:
     name: build, tests, baseline
-    runs-on: ubuntu-latest
+    # Pin the runner: the committed golden baseline is tied to the libstdc++
+    # implementation that generated it. Newer Ubuntu images ship a different
+    # GCC/libstdc++, which changes <random> distributions and therefore the
+    # generated world map. Determinism is guaranteed for the pinned toolchain.
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: Civilization
@@ -38,7 +42,7 @@ jobs:
 
   sanitizers:
     name: ASan + UBSan tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: Civilization
