@@ -31,6 +31,7 @@
 - 初始化 `EventRecord` 的 `turn`、`type`、`primary_kingdom_id`、`is_international` 默认值，消除 UBSan 未初始化读取。
 - 删除过时的 `Hello1.txt`；`README.txt` 不再引用不存在的 `PLEASE_README.txt` / `Hello2.txt` / `struct.txt`。
 - `README.txt` / `README.md` / `VERSION` 更新到 `2.14.0.0`。
+- CI 固定 `ubuntu-24.04`：`<random>` 分布和 `std::shuffle` 的实现随 libstdc++ 版本变化；Ubuntu 26.04 / GCC 15 会生成不同地图与历史。升级 runner 时必须重新捕获 golden。
 
 ### Verification
 

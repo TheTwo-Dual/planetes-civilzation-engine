@@ -70,6 +70,9 @@ CI 配置在 `.github/workflows/ci.yml`：
 - `Civilization/tools/baseline.sh check`
 - `make -j4 test-asan`（ASan + UBSan）
 
+CI 固定 `ubuntu-24.04`。golden baseline 依赖 libstdc++ 的 `<random>` 实现；
+升级 CI 镜像后必须重新捕获基线，否则地图和历史会不同。
+
 ## 改动前必读（硬约束）
 
 1. `Civilization/` 下 `.h` `.cpp` 已统一为 **UTF-8（无 BOM）+ LF**。不要写回 GBK，否则运行输出会出现乱码并使 golden 全部失配。若下游需要 GBK，应在导出层转码。

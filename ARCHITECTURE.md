@@ -273,6 +273,11 @@ FR-1 将影响决策/输出的无序迭代改为有序：
 - 测试中验证 RNG 抽取次数
 - 插入、删除、重排随机调用会改变 golden
 
+注意：`std::uniform_real_distribution`、`std::normal_distribution`、`std::shuffle`
+的具体实现由 libstdc++ 版本决定。因此 golden baseline 绑定到生成它的
+GCC/libstdc++ 工具链；CI 固定 `ubuntu-24.04`，不要在未重新捕获基线的情况下
+直接升级 CI 镜像。
+
 ### 7.5 回归测试
 
 新增：
@@ -338,6 +343,12 @@ CI：
 - `make clean && make -j4 test`
 - `./tools/baseline.sh check`
 - `make -j4 test-asan`（ASan + UBSan）
+
+CI 固定 `runs-on: ubuntu-24.04`。原因是 `<random>` 分布和 `std::shuffle`
+的实现随 libstdc++ 版本变化；在 Ubuntu 26.04 / GCC 15 上，地图生成和
+500 回合历史会与当前 golden 不同。固定 runner 保证 CI 与基线使用同一
+工具链。若升级 runner，必须在该环境重新执行 `tools/baseline.sh capture`
+并提交新的 golden。
 
 ---
 
