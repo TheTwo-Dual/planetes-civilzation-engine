@@ -804,6 +804,11 @@ void write_legends_file(GameContext& ctx, const std::vector<Kingdom>& kingdoms,
     for (const Kingdom& k : kingdoms) {
         for (const Person& p : k.notable_people) {
             out << "=== 人物: " << p.name << " (王国 " << k.id << ") ===\n";
+            if (p.is_commoner_representative) {
+                out << "身份: 平民代表 | 职业: " << p.occupation
+                    << " | 代表人口: " << p.family_size
+                    << " | 压力: " << static_cast<int>(p.pressure + 0.5) << "\n";
+            }
             out << "生卒: 第 " << p.birth_turn << " 回合 - ";
             if (p.is_alive) out << "至今";
             else out << "第 " << p.death_turn << " 回合";

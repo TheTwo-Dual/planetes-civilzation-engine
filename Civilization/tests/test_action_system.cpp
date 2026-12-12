@@ -31,7 +31,7 @@ Kingdom make_kingdom(int id, const std::string& name, double army,
 TEST_CASE(ma1_action_registry_registers_and_queries_actions) {
     ActionRegistry registry;
     CHECK_EQ(registry.get_actions(ActionScope::KINGDOM).size(), static_cast<size_t>(7));
-    CHECK_EQ(registry.get_actions(ActionScope::PERSON).size(), static_cast<size_t>(3));
+    CHECK_EQ(registry.get_actions(ActionScope::PERSON).size(), static_cast<size_t>(6));
 
     const ActionDescriptor* vassalize = registry.find_action("vassalize");
     CHECK(vassalize != nullptr);

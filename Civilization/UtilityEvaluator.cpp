@@ -201,6 +201,40 @@ double UtilityEvaluator::evaluate(const ActionDescriptor& action,
                                   const Person& actor,
                                   const Kingdom& target,
                                   const GameContext* ctx) const {
+    if (action.id == "petition") {
+        if (!actor.is_commoner_representative || actor.kingdom_id != target.id) {
+            return 0.0;
+        }
+        const Settlement* city = nullptr;
+        for (const Settlement& settlement : target.territory.settlements) {
+            if (settlement.id == actor.settlement_id) {
+                city = &settlement;
+                break;
+            }
+        }
+        if (city == nullptr || actor.pressure < 30.0) return 0.0;
+        double utility = 45.0 + actor.pressure * 0.65;
+        utility += std::max(0.0, 60.0 - city->happiness) * 0.4;
+        utility += std::max(0.0, 50.0 - target.politics.legitimacy) * 0.2;
+        utility -= target.politics.stability * 0.08;
+        if (actor.pressure >= 80.0) utility -= 15.0;
+        return clamp_utility(utility);
+    }
+    if (action.id == "join_rebellion") {
+        if (!actor.is_commoner_representative ||
+            actor.kingdom_id == target.id) {
+            return 0.0;
+        }
+        const bool heretic_target = target.politics.has_heresy ||
+            has_high_weight_heretic_city(target);
+        if (!heretic_target && target.politics.stability >= 45.0) return 0.0;
+        if (actor.pressure < 50.0) return 0.0;
+        double utility = 35.0 + actor.pressure * 0.55;
+        utility += std::max(0.0, 100.0 - target.politics.stability) * 0.25;
+        utility += heretic_target ? 20.0 : 0.0;
+        utility += std::max(0.0, 100.0 - actor.loyalty) * 0.15;
+        return clamp_utility(utility);
+    }
     if (action.id == "usurp") {
         if (actor.id == target.ruler.person_id || actor.kingdom_id != target.id) return 0.0;
         const Person* ruler = ruler_person(target, ctx);
@@ -224,6 +258,23 @@ double UtilityEvaluator::evaluate(const ActionDescriptor& action,
         return clamp_utility(utility);
     }
     return action.base_utility;
+}
+
+double UtilityEvaluator::evaluate(const ActionDescriptor& action,
+                                  const Person& actor,
+                                  const Settlement& target,
+                                  const GameContext* ctx) const {
+    (void)ctx;
+    if (action.id != "riot") return action.base_utility;
+    if (!actor.is_commoner_representative ||
+        actor.settlement_id != target.id ||
+        actor.pressure <= 70.0 || target.happiness >= 30.0) {
+        return 0.0;
+    }
+    double utility = 85.0 + (actor.pressure - 70.0) * 0.6 +
+                     (30.0 - target.happiness) * 0.6;
+    utility -= std::min(20.0, std::max(0.0, target.garrison) * 0.15);
+    return clamp_utility(utility);
 }
 
 double UtilityEvaluator::evaluate(const ActionDescriptor& action,

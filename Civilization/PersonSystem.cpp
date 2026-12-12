@@ -160,6 +160,67 @@ const Settlement* find_settlement(const Kingdom& k, int settlement_id) {
     return nullptr;
 }
 
+Settlement* find_settlement_mutable(Kingdom& k, int settlement_id) {
+    for (Settlement& settlement : k.territory.settlements) {
+        if (settlement.id == settlement_id) return &settlement;
+    }
+    return nullptr;
+}
+
+bool has_local_issue(const Settlement& city, const std::string& text) {
+    return std::find(city.local_issues.begin(), city.local_issues.end(), text) !=
+           city.local_issues.end();
+}
+
+void push_local_issue(Settlement& city, const std::string& text) {
+    if (text.empty() || has_local_issue(city, text)) return;
+    if (city.local_issues.size() >= 12) city.local_issues.erase(city.local_issues.begin());
+    city.local_issues.push_back(text);
+}
+
+bool city_trade_disrupted_by_war(const GameContext& ctx, int city_id) {
+    for (const TradeLane& lane : ctx.trade.routes) {
+        if (lane.status != RouteStatus::Interrupted ||
+            lane.reason != InterruptReason::War) {
+            continue;
+        }
+        if (lane.from_id == city_id || lane.to_id == city_id) return true;
+    }
+    return false;
+}
+
+constexpr int kMaxCommonerRepresentatives = 64;
+
+double commoner_city_pressure(const GameContext& ctx, const Kingdom& k,
+                              const Settlement& city, int turn,
+                              bool& trade_disrupted) {
+    double pressure = std::max(0.0, 100.0 - city.happiness) * 0.7;
+    if (city.happiness < 55.0) pressure += (55.0 - city.happiness) * 0.4;
+    pressure += static_cast<double>(city.local_issues.size()) * 6.0;
+    pressure += std::max(0.0, 100.0 - k.politics.legitimacy) * 0.2;
+    pressure += 25.0;  // 底层固定负担：房租、徭役与日常生计。
+    if (city.famine_cooldown_until > turn) pressure += 35.0;
+    if (k.politics.tax_rate > 0.35) pressure += 25.0;
+    if (city.is_besieged) pressure += 25.0;
+    if (city.plague_timer > 0) pressure += 15.0;
+    if (k.economy.treasury < 0.0) pressure += 10.0;
+    trade_disrupted = city_trade_disrupted_by_war(ctx, city.id);
+    if (trade_disrupted) pressure += 15.0;
+    return std::max(0.0, std::min(100.0, pressure));
+}
+
+std::string choose_commoner_occupation(const Kingdom& k, const Settlement& city,
+                                       int turn) {
+    const double heresy = CultureWeightSystem::heresy_rate(
+        city, k.politics.religion_type);
+    if (heresy > 0.25 || k.politics.has_heresy) return "异端牧师";
+    if (city.famine_cooldown_until > turn ||
+        k.population.food < static_cast<double>(std::max(1, k.total_population())) * 0.75) {
+        return "农夫领袖";
+    }
+    return ((city.id + turn) % 3 == 0) ? "农夫领袖" : "铁匠";
+}
+
 double scholar_pressure(const Person& person, const Kingdom& k, int turn) {
     double pressure = 0.0;
     double inertia = 0.0;
@@ -524,6 +585,182 @@ void spawn_scholars(GameContext& ctx, Kingdom& k, int turn) {
         if (kingdom_scholars >= Balance::MAX_SCHOLARS_PER_KINGDOM) break;
     }
     refresh_notable_people(ctx, k);
+}
+
+void update_commoner_pressure(GameContext& ctx, Kingdom& k, int turn) {
+    if (!k.alive) return;
+    for (Person& person : ctx.persons) {
+        if (!person.is_alive || !person.is_commoner_representative ||
+            person.kingdom_id != k.id) {
+            continue;
+        }
+        Settlement* city = find_settlement_mutable(k, person.settlement_id);
+        if (city == nullptr) {
+            // 城市已易主/消失：代表失去生计来源，压力拉满并等待动作总线裁决。
+            person.pressure = 100.0;
+            const bool homeless_noted = std::any_of(
+                person.life_events.begin(), person.life_events.end(),
+                [](const std::string& event) {
+                    return event.find("失去家园") != std::string::npos;
+                });
+            if (!homeless_noted) {
+                person.life_events.push_back(
+                    year_prefix(turn) + person.occupation + " " + person.name +
+                    " 失去家园，流离失所。");
+            }
+            continue;
+        }
+        bool trade_disrupted = false;
+        person.pressure = commoner_city_pressure(ctx, k, *city, turn, trade_disrupted);
+        if (!trade_disrupted) continue;
+        push_local_issue(
+            *city,
+            "商路断绝：" + city->name +
+            " 因战争导致商路中断，物价飞涨，底层市民苦不堪言。");
+        const bool already_noted = std::any_of(
+            person.life_events.begin(), person.life_events.end(),
+            [](const std::string& event) {
+                return event.find("商路") != std::string::npos &&
+                       event.find("断绝") != std::string::npos;
+            });
+        if (!already_noted) {
+            person.life_events.push_back(
+                year_prefix(turn) + "商路因战争断绝，物价飞涨，" + person.occupation +
+                " " + person.name + " 的生计日益艰难。");
+        }
+    }
+}
+
+void promote_commoners(GameContext& ctx, Kingdom& k, int turn, bool force) {
+    if (!k.alive) return;
+    update_commoner_pressure(ctx, k, turn);
+
+    std::map<int, int> representative_count;
+    int global_representatives = 0;
+    for (const Person& person : ctx.persons) {
+        if (!person.is_commoner_representative) continue;
+        ++global_representatives;
+        if (person.is_alive && person.kingdom_id == k.id) {
+            ++representative_count[person.settlement_id];
+        }
+    }
+    if (global_representatives >= kMaxCommonerRepresentatives) return;
+
+    const int family_size = 20;
+    bool has_large_city = false;
+    for (const Settlement& city : k.territory.settlements) {
+        if (city.population > 500) {
+            has_large_city = true;
+            break;
+        }
+    }
+
+    // 本世界城市人口尺度较小（默认种子最大城市约 140 人）。单城 > 500
+    // 严格按规格触发；否则每个总人口 > 500 的王国只选一个城市化聚集区，
+    // 避免代表随城市数量无限增长。
+    Settlement* fallback_city = nullptr;
+    if (!has_large_city && k.total_population() > 500) {
+        double best_score = -1.0;
+        for (Settlement& city : k.territory.settlements) {
+            double score = static_cast<double>(city.population);
+            if (city.happiness < 30.0) score += 1000.0;
+            if (score > best_score ||
+                (std::abs(score - best_score) < 1e-9 &&
+                 (fallback_city == nullptr || city.id < fallback_city->id))) {
+                best_score = score;
+                fallback_city = &city;
+            }
+        }
+    }
+
+    bool promoted_any = false;
+    int kingdom_representatives = 0;
+    for (const auto& entry : representative_count) {
+        kingdom_representatives += entry.second;
+    }
+    std::uniform_real_distribution<double> chance(0.0, 1.0);
+    for (Settlement& city : k.territory.settlements) {
+        const bool large_city = city.population > 500;
+        const bool urban_center = !has_large_city && &city == fallback_city;
+        if (!large_city && (!urban_center || kingdom_representatives >= 2)) continue;
+        const int reserve = large_city ? 500 : 0;
+        int reps = representative_count[city.id];
+        while (reps < 2) {
+            const int minimum = reps == 0
+                ? (large_city ? reserve + 1 : family_size)
+                : reserve + family_size;
+            if (city.population < minimum) break;
+            bool trade_disrupted = false;
+            const double pressure = commoner_city_pressure(
+                ctx, k, city, turn, trade_disrupted);
+            const double promote_chance = force ? 1.0 :
+                std::min(0.75, (reps == 0 ? 0.18 : 0.06) + pressure / 300.0);
+            if (!force && chance(ctx.global_rng) >= promote_chance) break;
+
+            const std::string occupation = choose_commoner_occupation(k, city, turn);
+            Person p;
+            p.name = generate_commoner_name(ctx);
+            p.is_commoner = true;
+            p.is_commoner_representative = true;
+            p.occupation = occupation;
+            p.family_size = family_size;
+            p.kingdom_id = k.id;
+            p.settlement_id = city.id;
+            p.religion_type = k.politics.religion_type;
+            if (occupation == "异端牧师") {
+                p.religion_type = k.politics.religion_type == ReligionType::PAGAN
+                    ? ReligionType::POLYTHEIST : ReligionType::PAGAN;
+            }
+            std::uniform_int_distribution<int> age_dist(18, 40);
+            std::uniform_real_distribution<double> jitter(0.0, 1.0);
+            p.age = age_dist(ctx.global_rng);
+            p.birth_turn = std::max(0, turn - p.age);
+            p.is_alive = true;
+            p.pressure = pressure;
+            p.loyalty = 45.0 + jitter(ctx.global_rng) * 15.0;
+            p.private_wealth = 2.0 + jitter(ctx.global_rng) * 8.0;
+            p.preference[NeedType::POWER] = 0.6 + jitter(ctx.global_rng) * 0.4;
+            p.preference[NeedType::WEALTH] = 1.1 + jitter(ctx.global_rng) * 0.5;
+            p.preference[NeedType::SECURITY] = 1.2 + jitter(ctx.global_rng) * 0.5;
+            p.satisfaction[NeedType::POWER] = 20.0 + jitter(ctx.global_rng) * 15.0;
+            p.satisfaction[NeedType::WEALTH] = 25.0 + jitter(ctx.global_rng) * 15.0;
+            p.satisfaction[NeedType::SECURITY] =
+                std::max(5.0, 65.0 - pressure * 0.45 + jitter(ctx.global_rng) * 10.0);
+            p.martial = occupation == "农夫领袖" ? 42.0 + jitter(ctx.global_rng) * 18.0
+                       : occupation == "异端牧师" ? 20.0 + jitter(ctx.global_rng) * 15.0
+                       : 38.0 + jitter(ctx.global_rng) * 20.0;
+            p.education = occupation == "异端牧师" ? 0.30 + jitter(ctx.global_rng) * 0.20
+                                                   : 0.05 + jitter(ctx.global_rng) * 0.15;
+            p.last_idle_turn = turn;
+            p.life_events.push_back(
+                year_prefix(turn) + "作为" + occupation + "被推举为 " + city.name +
+                " 的平民代表，代表 " + std::to_string(family_size) + " 名家人。");
+            ctx.add_person(p);
+            promoted_any = true;
+            ++kingdom_representatives;
+            city.population = std::max(1, city.population - family_size);
+            city.sync_age_groups_to_population(ctx);
+            push_local_issue(
+                city, "平民代表：" + occupation + " " + p.name + " 代表 " +
+                      std::to_string(family_size) + " 名家人进入城市议事。");
+            if (trade_disrupted) {
+                push_local_issue(
+                    city,
+                    "商路断绝：" + city.name +
+                    " 因战争导致商路中断，物价飞涨，底层市民苦不堪言。");
+            }
+            ++reps;
+        }
+        representative_count[city.id] = reps;
+    }
+    if (promoted_any) refresh_notable_people(ctx, k);
+}
+
+void promote_commoners(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn,
+                       bool force) {
+    for (Kingdom& kingdom : kingdoms) {
+        if (kingdom.alive) promote_commoners(ctx, kingdom, turn, force);
+    }
 }
 
 void process_scholar_exile(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn) {
@@ -952,6 +1189,8 @@ int find_rebel_candidate(GameContext& ctx, Kingdom& k) {
     double best_pressure = -1.0;
     for (const Person& p : k.notable_people) {
         if (!p.is_alive || p.id == k.ruler.person_id) continue;
+        // CR-1: 平民代表只通过 ActionSystem 的 petition/riot/join_rebellion 行动。
+        if (p.is_commoner_representative) continue;
         // 战时富商更倾向于断供而不是武装叛乱。
         if (p.merchant_supply_cut &&
             PersonDecision::preference_value(p, NeedType::WEALTH) > 1.5) continue;
@@ -985,6 +1224,7 @@ bool defect_person(GameContext& ctx, Kingdom& from, Kingdom& to,
     Person* p = ctx.find_person(person_id);
     if (p == nullptr || !p->is_alive || from.id == to.id) return false;
     if (person_id == from.ruler.person_id) return false;
+    if (p->is_commoner_representative) return false;
 
     for (auto it = from.military.commanders.begin(); it != from.military.commanders.end();) {
         if (it->person_id == person_id) {
@@ -1015,6 +1255,8 @@ void handle_defection(GameContext& ctx, Kingdom& k,
     double best_utility = -1.0;
     for (const Person& p : k.notable_people) {
         if (!p.is_alive || p.id == k.ruler.person_id) continue;
+        // CR-1: 平民代表的流亡/投奔由 MA 动作总线裁决，避免旧系统重复行动。
+        if (p.is_commoner_representative) continue;
         PersonDecision::Evaluation evaluation = PersonDecision::evaluate(p, k, kingdoms);
         if (evaluation.best == PersonDecision::Action::DEFECT &&
             evaluation.defect >= PersonDecision::kActionThreshold &&

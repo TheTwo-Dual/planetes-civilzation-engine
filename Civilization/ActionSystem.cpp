@@ -470,14 +470,19 @@ bool ActionSystem::tick(GameContext& ctx, std::vector<Kingdom>& kingdoms, int tu
         }
     }
 
-    // Person 层：每国只取 top 10 重臣/将领，目标也限制在 top 10，避免平民 x 城市。
+    // Person 层：重臣/将领与高压平民代表共享动作总线；每国最多处理 10 人。
     struct PersonRef { int id; int kingdom_id; double score; };
     std::map<int, std::vector<PersonRef>> top_people;
     for (const Person& person : ctx.persons) {
-        if (!person.is_alive || person.is_commoner || person.kingdom_id < 0) continue;
-        const double score = person.martial + person.pressure * 0.5 +
-                             person.education * 20.0 + person.led_troops * 0.1 +
-                             (person.is_scholar ? 15.0 : 0.0);
+        if (!person.is_alive || person.kingdom_id < 0) continue;
+        if (person.is_commoner && !person.is_commoner_representative) continue;
+        double score = person.martial + person.pressure * 0.5 +
+                       person.education * 20.0 + person.led_troops * 0.1 +
+                       (person.is_scholar ? 15.0 : 0.0);
+        if (person.is_commoner_representative) {
+            // 平民代表只有 1~2 人/城，给高压力者稳定的入池权重，避免被重臣淹没。
+            score += 120.0 + person.pressure * 1.5;
+        }
         top_people[person.kingdom_id].push_back(PersonRef{person.id, person.kingdom_id, score});
     }
     for (auto& entry : top_people) {
@@ -505,8 +510,57 @@ bool ActionSystem::tick(GameContext& ctx, std::vector<Kingdom>& kingdoms, int tu
             if (turn - actor->last_action_turn < 20) continue;
             if (turn - actor_kingdom->last_person_action_turn < 10) continue;
 
+            const bool commoner = actor->is_commoner_representative;
+            bool person_executed = false;
             BestAction best;
             for (const ActionDescriptor& action : person_actions) {
+                if (commoner) {
+                    if (action.id == "riot" &&
+                        action.target_scope == ActionTargetScope::SETTLEMENT) {
+                        Settlement* city = find_city(*actor_kingdom, actor->settlement_id);
+                        if (city == nullptr) continue;
+                        const double raw = evaluator_->evaluate(action, *actor, *city, &ctx);
+                        BestAction candidate;
+                        candidate.action = &action;
+                        candidate.target_id = city->id;
+                        candidate.utility = apply_script_interventions(
+                            ctx, action, raw, actor, actor_kingdom, city);
+                        if (better(candidate, best)) best = candidate;
+                    } else if (action.id == "petition" &&
+                               action.target_scope == ActionTargetScope::KINGDOM) {
+                        const double raw = evaluator_->evaluate(
+                            action, *actor, *actor_kingdom, &ctx);
+                        BestAction candidate;
+                        candidate.action = &action;
+                        candidate.target_id = actor_kingdom->id;
+                        candidate.utility = apply_script_interventions(
+                            ctx, action, raw, actor, actor_kingdom, nullptr);
+                        if (better(candidate, best)) best = candidate;
+                    } else if (action.id == "join_rebellion" &&
+                               action.target_scope == ActionTargetScope::KINGDOM) {
+                        if (actor->pressure < 50.0) continue;
+                        for (Kingdom& target : kingdoms) {
+                            if (!target.alive || target.id == actor_kingdom->id) continue;
+                            if (!SystemCalc::kingdoms_share_border(
+                                    ctx, *actor_kingdom, target)) continue;
+                            const double raw = evaluator_->evaluate(
+                                action, *actor, target, &ctx);
+                            BestAction candidate;
+                            candidate.action = &action;
+                            candidate.target_id = target.id;
+                            candidate.utility = apply_script_interventions(
+                                ctx, action, raw, actor, &target, nullptr);
+                            if (better(candidate, best)) best = candidate;
+                        }
+                    }
+                    continue;
+                }
+
+                if (action.id == "petition" || action.id == "join_rebellion" ||
+                    (action.id == "riot" &&
+                     action.actor_scope == ActionScope::PERSON)) {
+                    continue;
+                }
                 if (action.target_scope == ActionTargetScope::PERSON) {
                     if (action.id != "assassinate") continue;
                     std::vector<Person*> targets;
@@ -583,13 +637,26 @@ bool ActionSystem::tick(GameContext& ctx, std::vector<Kingdom>& kingdoms, int tu
                 if (target == nullptr || !target->is_alive) continue;
                 if (executor_->execute(*best.action, *actor, *target, ctx, turn, &kingdoms).executed) {
                     executed_any = true;
+                    person_executed = true;
+                }
+            } else if (best.action->target_scope == ActionTargetScope::SETTLEMENT) {
+                Settlement* target = find_city(*actor_kingdom, best.target_id);
+                if (target == nullptr) continue;
+                if (executor_->execute(*best.action, *actor, *target, ctx, turn, &kingdoms).executed) {
+                    executed_any = true;
+                    person_executed = true;
                 }
             } else {
                 Kingdom* target = find_kingdom(kingdoms, best.target_id);
                 if (target == nullptr) continue;
                 if (executor_->execute(*best.action, *actor, *target, ctx, turn, &kingdoms).executed) {
                     executed_any = true;
+                    person_executed = true;
                 }
+            }
+            if (person_executed) {
+                notables.rebuild(ctx);
+                ctx.rebuild_person_pressure_cache();
             }
         }
     }

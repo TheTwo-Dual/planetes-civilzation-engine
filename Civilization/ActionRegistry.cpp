@@ -29,12 +29,17 @@ void ActionRegistry::register_default_actions() {
     register_action("assassinate", ActionScope::PERSON, ActionTargetScope::PERSON, 20.0);
     register_action("usurp", ActionScope::PERSON, ActionTargetScope::KINGDOM, 0.0);
     register_action("flee", ActionScope::PERSON, ActionTargetScope::KINGDOM, 0.0);
+    // CR-1: 平民代表动作。与 SETTLEMENT 层的 riot 同名但 actor_scope 不同。
+    register_action("riot", ActionScope::PERSON, ActionTargetScope::SETTLEMENT, 0.0);
+    register_action("petition", ActionScope::PERSON, ActionTargetScope::KINGDOM, 0.0);
+    register_action("join_rebellion", ActionScope::PERSON, ActionTargetScope::KINGDOM, 0.0);
 }
 
 bool ActionRegistry::register_action(const ActionDescriptor& descriptor) {
     if (descriptor.id.empty()) return false;
     for (ActionDescriptor& existing : actions_) {
-        if (existing.id == descriptor.id) {
+        if (existing.id == descriptor.id &&
+            existing.actor_scope == descriptor.actor_scope) {
             existing = descriptor;
             return true;
         }
@@ -57,6 +62,14 @@ bool ActionRegistry::register_action(const std::string& id,
 
 const ActionDescriptor* ActionRegistry::find_action(const std::string& id) const {
     return find_in(actions_, id);
+}
+
+const ActionDescriptor* ActionRegistry::find_action(
+    const std::string& id, ActionScope actor_scope) const {
+    for (const ActionDescriptor& action : actions_) {
+        if (action.id == id && action.actor_scope == actor_scope) return &action;
+    }
+    return nullptr;
 }
 
 std::vector<ActionDescriptor> ActionRegistry::get_actions(ActionScope actor_scope) const {

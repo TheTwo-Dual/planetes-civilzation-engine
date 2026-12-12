@@ -23,6 +23,8 @@ public:
     void register_default_actions();
 
     const ActionDescriptor* find_action(const std::string& id) const;
+    const ActionDescriptor* find_action(const std::string& id,
+                                        ActionScope actor_scope) const;
     std::vector<ActionDescriptor> get_actions(ActionScope actor_scope) const;
     std::vector<ActionDescriptor> all_actions() const;
 

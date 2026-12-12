@@ -36,20 +36,24 @@ EventType event_type_for(const std::string& action_id) {
     if (action_id == "siege_and_massacre") return EventType::WAR;
     if (action_id == "flee" || action_id == "secede" || action_id == "riot" ||
         action_id == "usurp" || action_id == "assassinate" ||
-        action_id == "incite_heresy") {
+        action_id == "incite_heresy" || action_id == "petition" ||
+        action_id == "join_rebellion") {
         return EventType::POLITICAL;
     }
     return EventType::INTERNATIONAL;
 }
 
-std::string narrative_key_for(const std::string& action_id) {
-    return "ma." + action_id;
+std::string narrative_key_for(const ActionDescriptor& action) {
+    if (action.id == "riot" && action.actor_scope == ActionScope::PERSON) {
+        return "ma.commoner_riot";
+    }
+    return "ma." + action.id;
 }
 
 void fill_common_context(ActionResult& result, const ActionDescriptor& action,
                          const std::string& actor_name,
                          const std::string& target_name, int turn) {
-    result.narrative_key = narrative_key_for(action.id);
+    result.narrative_key = narrative_key_for(action);
     result.context["action"] = action.id;
     result.context["actor"] = actor_name;
     result.context["target"] = target_name;
@@ -580,6 +584,174 @@ ActionResult ActionExecutor::execute_flee(Person& actor, Kingdom& target,
     return result;
 }
 
+ActionResult ActionExecutor::execute_commoner_riot(Person& actor, Settlement& city,
+                                                   GameContext& ctx, int turn,
+                                                   std::vector<Kingdom>* kingdoms) const {
+    if (!actor.is_alive || !actor.is_commoner_representative ||
+        actor.settlement_id != city.id || city.population <= 0 ||
+        kingdoms == nullptr) {
+        return ActionResult{};
+    }
+    Kingdom* parent = find_kingdom_for_city(kingdoms, city.id);
+    if (parent == nullptr) return ActionResult{};
+
+    ActionDescriptor action;
+    action.id = "riot";
+    action.actor_scope = ActionScope::PERSON;
+    action.target_scope = ActionTargetScope::SETTLEMENT;
+    const bool success = actor.pressure > 70.0 && city.happiness < 30.0 &&
+                         city.garrison < 15.0 + actor.martial * 0.5;
+    std::map<std::string, std::string> extra;
+    extra["city"] = city.name;
+    extra["occupation"] = actor.occupation;
+    extra["family_size"] = std::to_string(actor.family_size);
+    extra["actor_id"] = std::to_string(actor.id);
+    extra["kingdom_id"] = std::to_string(parent->id);
+
+    ActionResult result;
+    if (success) {
+        const int old_parent = ctx.current_causal_parent_event_id;
+        if (old_parent < 0) {
+            ctx.current_causal_parent_event_id = push_structural_cause(
+                ctx, parent->id, turn,
+                "【结构性压力】" + city.name + " 的饥荒、税负与商路断绝让底层再也无法忍受。");
+        }
+        result = push_event(ctx, action, actor.name, city.name, parent->id,
+                            parent->id, turn, extra, false);
+        ctx.current_causal_parent_event_id = old_parent;
+        if (!result.executed) return result;
+    } else {
+        fill_common_context(result, action, actor.name, city.name, turn);
+        for (const auto& entry : extra) result.context[entry.first] = entry.second;
+        result.executed = true;
+    }
+
+    city.last_action_turn = turn;
+    city.local_treasury = std::max(0.0, city.local_treasury * (success ? 0.4 : 0.7));
+    city.happiness = std::max(0.0, city.happiness - (success ? 20.0 : 8.0));
+    const int loss = std::max(1, city.population / (success ? 60 : 150));
+    city.population = std::max(0, city.population - loss);
+    city.sync_age_groups_to_population(ctx);
+    parent->politics.stability = std::max(0.0, parent->politics.stability - (success ? 4.0 : 1.0));
+    parent->politics.legitimacy = std::max(0.0, parent->politics.legitimacy - (success ? 2.0 : 1.0));
+    actor.pressure = std::max(0.0, actor.pressure - (success ? 15.0 : 5.0));
+    actor.life_events.push_back(
+        "第 " + std::to_string(turn) + " 年，" + actor.occupation + " " + actor.name +
+        (success ? " 带领市民暴动，冲击官署。" : " 试图发动暴动，但被驻军镇压。"));
+    if (city.local_issues.size() < 12) {
+        city.local_issues.push_back(
+            "平民暴动：" + actor.occupation + " " + actor.name +
+            (success ? " 率众冲击官署，城市秩序短暂失控。"
+                     : " 的暴动被驻军镇压。"));
+    }
+    result.context["riot_success"] = success ? "1" : "0";
+    result.context["population_loss"] = std::to_string(loss);
+    return result;
+}
+
+ActionResult ActionExecutor::execute_petition(Person& actor, Kingdom& kingdom,
+                                              GameContext& ctx, int turn) const {
+    if (!actor.is_alive || !actor.is_commoner_representative ||
+        actor.kingdom_id != kingdom.id) {
+        return ActionResult{};
+    }
+    Settlement* city = find_city(kingdom, actor.settlement_id);
+    if (city == nullptr) return ActionResult{};
+
+    ActionDescriptor action;
+    action.id = "petition";
+    action.actor_scope = ActionScope::PERSON;
+    action.target_scope = ActionTargetScope::KINGDOM;
+    ActionResult result;
+    fill_common_context(result, action, actor.name, kingdom.name, turn);
+    result.context["city"] = city->name;
+    result.context["occupation"] = actor.occupation;
+    result.context["family_size"] = std::to_string(actor.family_size);
+    result.executed = true;
+
+    const double cost = std::min(std::max(0.0, kingdom.economy.treasury * 0.01), 5.0);
+    kingdom.economy.treasury = std::max(0.0, kingdom.economy.treasury - cost);
+    kingdom.politics.legitimacy = std::max(0.0, kingdom.politics.legitimacy - 2.0);
+    city->local_treasury += cost;
+    city->happiness = std::min(100.0, city->happiness + 6.0);
+    if (!city->local_issues.empty()) city->local_issues.pop_back();
+    for (Person& person : ctx.persons) {
+        if (!person.is_alive || person.kingdom_id != kingdom.id ||
+            person.settlement_id != city->id) {
+            continue;
+        }
+        person.pressure = std::max(0.0, person.pressure - 8.0);
+    }
+    actor.pressure = std::max(0.0, actor.pressure - 20.0);
+    actor.life_events.push_back(
+        "第 " + std::to_string(turn) + " 年，" + actor.occupation + " " + actor.name +
+        " 代表 " + city->name + " 向国王请愿，换来少量赈济。");
+    if (city->local_issues.size() < 12) {
+        city->local_issues.push_back(
+            "请愿：" + actor.occupation + " " + actor.name + " 代表市民向国王请愿，城市压力暂时缓解。");
+    }
+    result.context["petition"] = "1";
+    result.context["amount"] = std::to_string(static_cast<int>(cost + 0.5));
+    return result;
+}
+
+ActionResult ActionExecutor::execute_join_rebellion(Person& actor, Kingdom& target,
+                                                    GameContext& ctx, int turn,
+                                                    std::vector<Kingdom>* kingdoms) const {
+    if (!actor.is_alive || !actor.is_commoner_representative ||
+        !target.alive || actor.kingdom_id == target.id || kingdoms == nullptr) {
+        return ActionResult{};
+    }
+    Kingdom* source = find_kingdom_in(kingdoms, actor.kingdom_id);
+    if (source == nullptr) return ActionResult{};
+    const Settlement* target_capital = CultureWeightSystem::capital_settlement(target);
+    if (target_capital == nullptr) return ActionResult{};
+    Settlement* target_city = find_city(target, target_capital->id);
+    if (target_city == nullptr) return ActionResult{};
+    Settlement* source_city = find_city(*source, actor.settlement_id);
+
+    ActionDescriptor action;
+    action.id = "join_rebellion";
+    action.actor_scope = ActionScope::PERSON;
+    action.target_scope = ActionTargetScope::KINGDOM;
+    ActionResult result;
+    fill_common_context(result, action, actor.name, target.name, turn);
+    result.context["source_kingdom"] = source->name;
+    result.context["source_kingdom_id"] = std::to_string(source->id);
+    result.context["target_kingdom_id"] = std::to_string(target.id);
+    result.context["target_settlement_id"] = std::to_string(target_city->id);
+    result.context["occupation"] = actor.occupation;
+    result.context["family_size"] = std::to_string(actor.family_size);
+    result.executed = true;
+
+    const int family = std::max(0, actor.family_size);
+    if (family > 0) {
+        target_city->population += family;
+        target_city->sync_age_groups_to_population(ctx);
+    }
+    if (source_city != nullptr && source_city->local_issues.size() < 12) {
+        source_city->local_issues.push_back(
+            "流亡：" + actor.occupation + " " + actor.name + " 带领 " +
+            std::to_string(family) + " 名家人投奔 " + target.name + "。");
+    }
+    if (target_city->local_issues.size() < 12) {
+        target_city->local_issues.push_back(
+            "接纳：" + actor.occupation + " " + actor.name + " 带领 " +
+            std::to_string(family) + " 名家人从 " + source->name + " 来投。");
+    }
+    actor.kingdom_id = target.id;
+    actor.settlement_id = target_city->id;
+    actor.pressure = std::max(0.0, actor.pressure - 25.0);
+    actor.loyalty = std::max(0.0, actor.loyalty - 15.0);
+    actor.life_events.push_back(
+        "第 " + std::to_string(turn) + " 年，" + actor.occupation + " " + actor.name +
+        " 带领 " + std::to_string(family) + " 名家人离开 " + source->name +
+        "，投奔 " + target.name + " 的异端起义。");
+    source->politics.stability = std::max(0.0, source->politics.stability - 2.0);
+    result.context["joined"] = "1";
+    return result;
+}
+
 ActionResult ActionExecutor::execute_aid(Kingdom& actor, Settlement& city,
                                          GameContext& ctx, int turn) const {
     if (!actor.alive || actor.economy.treasury < 1.0) return ActionResult{};
@@ -914,12 +1086,38 @@ ActionResult ActionExecutor::execute(const ActionDescriptor& action,
         result = execute_usurp(actor, target, ctx, turn, kingdoms);
     } else if (action.id == "flee") {
         result = execute_flee(actor, target, ctx, turn, kingdoms);
+    } else if (action.id == "petition") {
+        result = execute_petition(actor, target, ctx, turn);
+    } else if (action.id == "join_rebellion") {
+        result = execute_join_rebellion(actor, target, ctx, turn, kingdoms);
     } else {
         std::map<std::string, std::string> extra;
         extra["actor_id"] = std::to_string(actor.id);
         extra["target_id"] = std::to_string(target.id);
         result = push_event(ctx, action, actor.name, target.name, actor.kingdom_id,
                             target.id, turn, extra, true);
+    }
+    if (result.executed && effect_callback_) {
+        effect_callback_(action, ctx, actor.id, target.id, turn);
+    }
+    return result;
+}
+
+ActionResult ActionExecutor::execute(const ActionDescriptor& action,
+                                     Person& actor,
+                                     Settlement& target,
+                                     GameContext& ctx,
+                                     int turn,
+                                     std::vector<Kingdom>* kingdoms) const {
+    ActionResult result;
+    if (action.id == "riot") {
+        result = execute_commoner_riot(actor, target, ctx, turn, kingdoms);
+    } else {
+        std::map<std::string, std::string> extra;
+        extra["actor_id"] = std::to_string(actor.id);
+        extra["target_id"] = std::to_string(target.id);
+        result = push_event(ctx, action, actor.name, target.name, actor.kingdom_id,
+                            actor.kingdom_id, turn, extra, false);
     }
     if (result.executed && effect_callback_) {
         effect_callback_(action, ctx, actor.id, target.id, turn);

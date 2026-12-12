@@ -103,6 +103,10 @@ struct Person {
     int id = -1;
     std::string name;
     bool is_commoner = false;  // 名字池阶级：true=平民/叛乱者，false=贵族/王室
+    // CR-1: 从城市人口中提拔的具名平民代表。每位代表承载 family_size 人。
+    bool is_commoner_representative = false;
+    std::string occupation;    // 铁匠 / 农夫领袖 / 异端牧师
+    int family_size = 0;       // 已从城市人口中扣除的代表人口
     int kingdom_id = -1;
     int settlement_id = -1;  // 所在 Settlement::id，-1 表示尚未分配
     ReligionType religion_type = ReligionType::PAGAN;

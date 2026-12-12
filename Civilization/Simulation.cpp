@@ -473,6 +473,11 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
             }
         }
 
+        // CR-1: 每回合更新城市平民代表压力，并在人口 > 500 的城市提拔代表。
+        for (auto& k : kingdoms) {
+            if (k.alive) PersonSystem::promote_commoners(ctx, k, turn);
+        }
+
         if (turn % CULTURE_SPREAD_INTERVAL == 0) {
             spread_culture(ctx, kingdoms, world, turn);
         }
@@ -539,8 +544,19 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
             if (k.alive) update_personality_dynamics(ctx, k);
         }
 
+        // CR-1: 旧人格系统会重算所有人物的 P；平民代表的 P 必须由城市
+        // 饥荒/税负/商路中断重新覆盖，保证动作总线读取的是底层压力。
+        for (auto& k : kingdoms) {
+            if (k.alive) PersonSystem::update_commoner_pressure(ctx, k, turn);
+        }
+
         // Z7: 多维距离 -> 压力共振 -> 网络化集体叛乱。
         NetworkSystem::process_resonance(ctx, kingdoms, world, turn);
+        for (Person& person : ctx.persons) {
+            if (person.is_commoner_representative) {
+                person.pressure = std::max(0.0, std::min(100.0, person.pressure));
+            }
+        }
 
         update_diplomacy(ctx, kingdoms, world, turn);
         update_espionage(ctx, kingdoms, turn);

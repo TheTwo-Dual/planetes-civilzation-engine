@@ -1,7 +1,7 @@
 # Planetes Civilization Engine — Architecture
 
 当前分支：`feature/micro-macro-integration`  
-当前版本：`2.14.0.0`（FR-1 工程加固）  
+当前版本：`2.16.0.0`（CR-1 平民代表）
 模拟器入口：`Civilization/Simulation.cpp`  
 构建系统：`Civilization/Makefile`（C++14，无第三方库）
 
@@ -114,6 +114,7 @@
 - 贵族/平民种子
 - 后代
 - 学者
+- 平民代表（CR-1）
 
 `Person` 包含：
 
@@ -129,6 +130,26 @@
 
 普通人口仍以城市年龄组和统计量存在。  
 因此“微观驱动宏观”是**精英人物 + 城市聚合 + 王国系统**，不是逐人人口模拟。
+
+### CR-1：平民代表
+
+城市人口超过 500 时，`PersonSystem::promote_commoners` 最多提拔 1~2 名
+`is_commoner_representative` 人物，并从城市人口中扣除其家庭规模。默认地图
+城市尺度较小，因此总人口 >500 的王国会选一个城市化聚集区作为回退入口；
+每座城市最多 2 名代表，全图最多 64 名代表，避免代表数量随人口无限增长。
+
+平民代表的压力 P 由城市幸福度、地方隐性事件、饥荒、税负、围城、瘟疫、
+商路战争中断与王国合法性共同计算；`update_commoner_pressure` 在旧人格系统
+之后再次覆盖，保证动作总线读取的是底层压力。
+
+代表动作与 MA 总线共用评分/执行/叙事链路：
+
+- `petition`：向国王请愿，消耗国库与合法性，降低城市压力
+- `riot`：P>70 且城市幸福度<30 时冲击官署；成功才写世界历史
+- `join_rebellion`：带领家庭投奔邻国异端起义
+
+这些动作不修改王国/城市之外的状态；暴动成功会写入城市隐性事件和
+`world_history.txt`，流亡/请愿写入人物生平与城市账本。
 
 ---
 
@@ -338,12 +359,13 @@ turns=500 sim_seed=12345 map_seed=12345
 files=26 hash=4883e56d641acf59
 ```
 
-FR-1 将空间/人物/贸易/宗教迭代改为确定顺序后，历史分支发生变化，重新捕获基线：
+FR-1 将空间/人物/贸易/宗教迭代改为确定顺序后，历史分支发生变化，重新捕获基线；
+CR-1 接入平民代表后再次重新捕获：
 
 ```text
-checks=5000 failures=0 failed_cases=0
+checks=5052 failures=0 failed_cases=0
 turns=500 sim_seed=12345 map_seed=12345
-files=24 hash=518454a08af2e2a4
+files=21 hash=41223321dc417c5a
 Baseline OK: all output files match golden
 ```
 

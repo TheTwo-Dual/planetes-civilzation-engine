@@ -65,7 +65,7 @@ TEST_CASE(ma3_registry_exposes_cross_layer_actions) {
     CHECK(registry.find_action("flee") != nullptr);
     CHECK(registry.find_action("aid") != nullptr);
     CHECK_EQ(registry.get_actions(ActionScope::SETTLEMENT).size(), static_cast<size_t>(2));
-    CHECK_EQ(registry.get_actions(ActionScope::PERSON).size(), static_cast<size_t>(3));
+    CHECK_EQ(registry.get_actions(ActionScope::PERSON).size(), static_cast<size_t>(6));
 }
 
 TEST_CASE(ma3_utility_uses_heresy_pressure_troops_and_treasury) {

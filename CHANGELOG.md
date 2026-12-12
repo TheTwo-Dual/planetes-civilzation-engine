@@ -2,6 +2,29 @@
 
 本文件记录 Planetes Civilization Engine 的版本变更。版本号使用四段式，日期为 UTC。
 
+## [2.16.0.0] - 2026-12-06
+
+### Added
+
+- CR-1 平民代表：`Person` 新增 `is_commoner_representative`、`occupation`、`family_size`、`settlement_id`、`loyalty`、`private_wealth`、`life_events` 等字段；快照 schema 从 29 升到 30。
+- `PersonSystem::promote_commoners`：城市人口 >500 时最多提拔 1~2 名代表并扣除家庭人口；默认小尺度地图按王国总人口 >500 选一个城市化聚集区作为回退；每城最多 2 名、全图最多 64 名代表。
+- 平民代表压力 `P`：城市幸福度、地方隐性事件、饥荒、税负、围城、瘟疫、商路战争中断与合法性共同决定；旧人格系统之后再次覆盖。
+- 平民动作 `petition` / `riot` / `join_rebellion` 接入 MA 动作总线；`riot` 成功才写 `world_history.txt`，请愿/流亡写入人物生平与城市账本。
+- `UtilityEvaluator` 新增 `Person x Settlement` 重载；`ActionRegistry` 支持同 id 不同 actor scope 的 `riot`。
+
+### Changed
+
+- `ActionSystem` 的 Person 层现在包含高压平民代表，每国仍最多处理 10 人；平民代表使用 `petition`/`riot`/`join_rebellion`，不再走旧系统的贵族叛逃/叛乱路径。
+- `ActionExecutor` 新增平民动作执行、叙事键和事件类型；`narrative.txt` 新增 `ma.*` 平民叙事。
+- 输出 `legends.txt` 为平民代表增加职业、代表人口与压力。
+- 更新 golden baseline 到 21 文件，指纹 `turns=500 sim_seed=12345 map_seed=12345 files=21 hash=41223321dc417c5a`。
+
+### Verification
+
+- `make -j4 test`：`checks=5052 failures=0 failed_cases=0`
+- `tools/baseline.sh check`：21 文件全部 SAME。
+- 本机 500 回合基准约 `5.2s` / `131 MB`；1000 回合约 `41.4s`。
+
 ## [2.9.0.0] - 2026-12-12
 
 ### Changed

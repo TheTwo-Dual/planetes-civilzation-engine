@@ -1,6 +1,6 @@
 # Planetes Civilization Engine — Quick Start
 
-当前版本：v2.9.0.0（2026-12-12，FR-2 性能底座）
+当前版本：v2.16.0.0（2026-12-06，CR-1 平民代表）
 当前分支：`feature/micro-macro-integration`
 
 C++14 程序化文明模拟器，为文字 RPG「Planetes」提供世界史引擎。
@@ -78,9 +78,9 @@ FR-2 前同一环境的 1000 回合约为 `40.2s`；500 回合约 `6.4s`，优�
 
 ## 当前状态
 
-- 测试：5000 checks / 0 failures / 0 failed cases
-- 金标准：24 文件（含 `timeline.csv` / `legends.txt`），指纹
-  `turns=500 sim_seed=12345 map_seed=12345 files=24 hash=518454a08af2e2a4`
+- 测试：5052 checks / 0 failures / 0 failed cases
+- 金标准：21 文件（含 `timeline.csv` / `legends.txt`），指纹
+  `turns=500 sim_seed=12345 map_seed=12345 files=21 hash=41223321dc417c5a`
 - FR-1 前的 MA4 基线为 `4855 / 26 / 4883e56d641acf59`；确定性容器改造后已重新捕获。
 
 ## CI 与 Sanitizer

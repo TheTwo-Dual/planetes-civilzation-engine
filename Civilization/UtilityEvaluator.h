@@ -33,6 +33,10 @@ public:
                     const Kingdom& target,
                     const GameContext* ctx = nullptr) const;
     double evaluate(const ActionDescriptor& action,
+                    const Person& actor,
+                    const Settlement& target,
+                    const GameContext* ctx = nullptr) const;
+    double evaluate(const ActionDescriptor& action,
                     const Kingdom& actor,
                     const Settlement& target,
                     const GameContext* ctx = nullptr) const;

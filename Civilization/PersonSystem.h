@@ -136,6 +136,15 @@ void spawn_scholars(GameContext& ctx, Kingdom& k, int turn);
 // OS4: 战乱/瘟疫/高税/围城下，P > I 的学者逃往接壤的和平邻国。
 void process_scholar_exile(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn);
 
+// CR-1: 更新城市平民代表的压力 P（饥荒/高税/瘟疫/围城/商路战争中断）。
+void update_commoner_pressure(GameContext& ctx, Kingdom& k, int turn);
+
+// CR-1: 在人口 > 500 的城市提拔 1~2 名具名平民代表，并从城市人口中
+// 扣除 family_size；每城最多 2 名、全图最多 64 名；force 仅用于确定性测试。
+void promote_commoners(GameContext& ctx, Kingdom& k, int turn, bool force = false);
+void promote_commoners(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn,
+                       bool force = false);
+
 // OS4: 极端宗教国家以异端罪名处死学者。
 void process_scholar_persecution(GameContext& ctx, Kingdom& k, int turn);
 

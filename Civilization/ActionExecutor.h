@@ -52,6 +52,12 @@ public:
                          int turn,
                          std::vector<Kingdom>* kingdoms = nullptr) const;
     ActionResult execute(const ActionDescriptor& action,
+                         Person& actor,
+                         Settlement& target,
+                         GameContext& ctx,
+                         int turn,
+                         std::vector<Kingdom>* kingdoms = nullptr) const;
+    ActionResult execute(const ActionDescriptor& action,
                          Kingdom& actor,
                          Settlement& target,
                          GameContext& ctx,
@@ -88,6 +94,14 @@ private:
     ActionResult execute_flee(Person& actor, Kingdom& target,
                               GameContext& ctx, int turn,
                               std::vector<Kingdom>* kingdoms) const;
+    ActionResult execute_commoner_riot(Person& actor, Settlement& city,
+                                       GameContext& ctx, int turn,
+                                       std::vector<Kingdom>* kingdoms) const;
+    ActionResult execute_petition(Person& actor, Kingdom& kingdom,
+                                  GameContext& ctx, int turn) const;
+    ActionResult execute_join_rebellion(Person& actor, Kingdom& target,
+                                        GameContext& ctx, int turn,
+                                        std::vector<Kingdom>* kingdoms) const;
     ActionResult execute_aid(Kingdom& actor, Settlement& city,
                              GameContext& ctx, int turn) const;
     ActionResult execute_subjugate_and_marry(Kingdom& actor, Kingdom& target,

@@ -252,6 +252,10 @@ inline void write_person(SnapshotWriter& out, const Person& p) {
     out.write_double(p.research_skill);
     out.write_u32(p.is_scholar ? 1u : 0u);
     write_string_vector(out, p.hidden_secrets);
+    // CR-1: representative metadata appended after the legacy payload.
+    out.write_u32(p.is_commoner_representative ? 1u : 0u);
+    out.write_string(p.occupation);
+    out.write_i64(p.family_size);
 }
 
 inline Person read_person(SnapshotReader& in) {
@@ -301,6 +305,9 @@ inline Person read_person(SnapshotReader& in) {
     p.research_skill = in.read_double();
     p.is_scholar = in.read_u32() != 0;
     read_string_vector(in, p.hidden_secrets);
+    p.is_commoner_representative = in.read_u32() != 0;
+    p.occupation = in.read_string();
+    p.family_size = static_cast<int>(in.read_i64());
     return p;
 }
 
