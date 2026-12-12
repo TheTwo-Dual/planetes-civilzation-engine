@@ -39,8 +39,8 @@ Civilization/build/civsim 12345 500 --no-log
 ## 当前状态
 
 - 测试：4716 checks / 0 failures
-- 金标准：32 文件（含 `timeline.csv` / `legends.txt`），指纹
-  `turns=500 sim_seed=12345 map_seed=12345 files=32 hash=914a0c117fe6c2bb`
+- 金标准：17 文件（含 `timeline.csv` / `legends.txt`），指纹
+  `turns=500 sim_seed=12345 map_seed=12345 files=17 hash=ee279fec9d846339`
 
 ## 改动前必读（硬约束）
 
@@ -62,4 +62,4 @@ Civilization/build/civsim 12345 500 --no-log
 
 - 最后更新：OS4 科技人本化与知识流亡
 - 生成状态：4716 checks / 0 failures
-- 黄金指纹：`turns=500 sim_seed=12345 map_seed=12345 files=32 hash=914a0c117fe6c2bb`
+- 黄金指纹：`turns=500 sim_seed=12345 map_seed=12345 files=17 hash=ee279fec9d846339`

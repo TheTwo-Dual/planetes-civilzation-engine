@@ -527,7 +527,6 @@ void spawn_scholars(GameContext& ctx, Kingdom& k, int turn) {
 }
 
 void process_scholar_exile(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn) {
-    std::uniform_real_distribution<double> chance(0.0, 1.0);
     for (Kingdom& from : kingdoms) {
         if (!from.alive || from.territory.settlements.empty()) continue;
         bool plague = from.population.plague_timer > 0;
@@ -568,7 +567,6 @@ void process_scholar_exile(GameContext& ctx, std::vector<Kingdom>& kingdoms, int
             if (exiled >= 2) break;
             Person* scholar = ctx.find_person(candidate.second);
             if (scholar == nullptr || !scholar->is_alive) continue;
-            if (chance(ctx.global_rng) >= 0.35) continue;
 
             Kingdom* best = nullptr;
             double best_score = -1.0;

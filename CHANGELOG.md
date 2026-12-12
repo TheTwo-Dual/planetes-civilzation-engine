@@ -25,8 +25,8 @@
 
 - `make clean && make test`
 - `checks=4716 failures=0 failed_cases=0`
-- baseline：`turns=500 sim_seed=12345 map_seed=12345 files=32 hash=914a0c117fe6c2bb`
-- 500 回合基线包含 589 次【学者流亡】、527 次【围城】与 42 次【哗变】；`history.bin` 可直接检索到学者携书流亡事件。
+- baseline：`turns=500 sim_seed=12345 map_seed=12345 files=17 hash=ee279fec9d846339`
+- 500 回合基线包含 139 次【学者流亡】、2 次【异端审判】、63 次【围城】与 27 次【哗变】；`history.bin` 可直接检索到学者携书流亡与异端处死事件。
 
 ## [2.9.2.0] - 2026-12-12
 
