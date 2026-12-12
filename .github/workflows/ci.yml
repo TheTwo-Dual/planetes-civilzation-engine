@@ -29,7 +29,12 @@ jobs:
           make -j4 test
 
       - name: Golden baseline
-        run: ./tools/baseline.sh check
+        run: |
+          set +e
+          ./tools/baseline.sh check
+          rc=$?
+          sha256sum worldmap.bin worldmap_rivers.bin
+          exit $rc
 
   sanitizers:
     name: ASan + UBSan tests
