@@ -140,6 +140,15 @@ std::string classify_event(const EventRecord& ev) {
         return "scholar_execution";
     }
     if (desc.find("【知识断层】") != std::string::npos) return "knowledge_gap";
+    if (desc.find("【屠城】") != std::string::npos) return "massacre";
+    if (desc.find("【羁縻联姻】") != std::string::npos ||
+        desc.find("【婚盟与臣服】") != std::string::npos) {
+        return "subjugate_and_marry";
+    }
+    if (desc.find("【煽动异端】") != std::string::npos ||
+        desc.find("【异端之火】") != std::string::npos) {
+        return "incite_heresy";
+    }
     if (desc.find("【附庸纳贡】") != std::string::npos) return "vassal_tribute";
     if (desc.find("【附庸】") != std::string::npos ||
         desc.find("【臣服】") != std::string::npos) return "vassalize";
@@ -456,6 +465,9 @@ void write_anchor(std::ostream& out, const GameContext& ctx,
     else if (kind == "usurp") title = name + "的篡位政变";
     else if (kind == "flee") title = name + "的人物叛逃";
     else if (kind == "aid") title = name + "的赈灾";
+    else if (kind == "massacre") title = name + "的屠城";
+    else if (kind == "subjugate_and_marry") title = name + "的羁縻联姻";
+    else if (kind == "incite_heresy") title = name + "的异端煽动";
     else if (kind == "scholar_exile") title = name + "的学者流亡";
     else if (kind == "succession") title = name + "的王位继承危机";
     else if (kind == "black_death") title = name + "的黑死病爆发";

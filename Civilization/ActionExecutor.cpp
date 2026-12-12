@@ -33,8 +33,10 @@ std::uint64_t stable_hash(const std::string& value) {
 EventType event_type_for(const std::string& action_id) {
     if (action_id == "declare_war") return EventType::WAR;
     if (action_id == "aid") return EventType::ECONOMIC;
+    if (action_id == "siege_and_massacre") return EventType::WAR;
     if (action_id == "flee" || action_id == "secede" || action_id == "riot" ||
-        action_id == "usurp" || action_id == "assassinate") {
+        action_id == "usurp" || action_id == "assassinate" ||
+        action_id == "incite_heresy") {
         return EventType::POLITICAL;
     }
     return EventType::INTERNATIONAL;
@@ -121,6 +123,16 @@ Settlement* find_city(Kingdom& kingdom, int id) {
 const Settlement* find_city(const Kingdom& kingdom, int id) {
     for (const Settlement& city : kingdom.territory.settlements) {
         if (city.id == id) return &city;
+    }
+    return nullptr;
+}
+
+Kingdom* find_kingdom_for_city(std::vector<Kingdom>* kingdoms, int city_id,
+                               int exclude_id = -1) {
+    if (kingdoms == nullptr) return nullptr;
+    for (Kingdom& kingdom : *kingdoms) {
+        if (!kingdom.alive || kingdom.id == exclude_id) continue;
+        if (find_city(kingdom, city_id) != nullptr) return &kingdom;
     }
     return nullptr;
 }
@@ -610,6 +622,194 @@ ActionResult ActionExecutor::execute_aid(Kingdom& actor, Settlement& city,
     return result;
 }
 
+ActionResult ActionExecutor::execute_subjugate_and_marry(
+    Kingdom& actor, Kingdom& target, GameContext& ctx, int turn,
+    std::vector<Kingdom>* kingdoms) const {
+    if (!actor.alive || !target.alive || actor.id == target.id ||
+        actor.is_vassal || target.is_vassal || target.overlord_kingdom_id >= 0 ||
+        actor.overlord_kingdom_id == target.id ||
+        target.overlord_kingdom_id == actor.id ||
+        actor.politics.religion_type != target.politics.religion_type) {
+        return ActionResult{};
+    }
+    if (turn - actor.last_marriage_turn < 20 ||
+        turn - target.last_marriage_turn < 20) {
+        return ActionResult{};
+    }
+    if (kingdoms != nullptr) {
+        for (const Kingdom& kingdom : *kingdoms) {
+            if (kingdom.is_vassal &&
+                (kingdom.overlord_kingdom_id == actor.id ||
+                 kingdom.overlord_kingdom_id == target.id)) {
+                return ActionResult{};
+            }
+        }
+    }
+
+    ActionDescriptor action;
+    action.id = "subjugate_and_marry";
+    std::map<std::string, std::string> extra;
+    extra["kingdom"] = actor.name;
+    extra["target"] = target.name;
+    const int old_parent = ctx.current_causal_parent_event_id;
+    if (old_parent < 0) {
+        ctx.current_causal_parent_event_id = push_structural_cause(
+            ctx, actor.id, turn,
+            "【结构性压力】" + actor.name + " 与 " + target.name +
+            " 兵势相近、宗教同源，联姻附庸成为比战争更便宜的选项。");
+    }
+    ActionResult result = push_event(ctx, action, actor.name, target.name,
+                                     actor.id, target.id, turn, extra, true);
+    ctx.current_causal_parent_event_id = old_parent;
+    if (!result.executed) return result;
+
+    const int macro_event_id = result_event_id(result);
+    const int previous_parent = ctx.current_causal_parent_event_id;
+    ctx.current_causal_parent_event_id = macro_event_id;
+    ActionResult marriage = execute_marry(actor, target, ctx, turn);
+    ActionResult vassal = execute_vassalize(actor, target, ctx, turn, kingdoms);
+    ctx.current_causal_parent_event_id = previous_parent;
+
+    // 宏动作打包价：比单独操作更便宜；附庸获得短暂政治缓冲，不会立刻造反。
+    actor.economy.treasury = std::max(0.0, actor.economy.treasury - 20.0);
+    target.politics.stability = std::max(target.politics.stability, 60.0);
+    target.politics.cohesion = std::max(target.politics.cohesion, 60.0);
+    target.last_person_action_turn = turn;
+
+    result.context["subjugated"] = vassal.executed ? "1" : "0";
+    result.context["married"] = marriage.executed ? "1" : "0";
+    result.context["target_is_vassal"] = target.is_vassal ? "1" : "0";
+    return result;
+}
+
+ActionResult ActionExecutor::execute_siege_and_massacre(
+    Kingdom& actor, Settlement& city, GameContext& ctx, int turn,
+    std::vector<Kingdom>* kingdoms) const {
+    if (!actor.alive || city.population <= 0) return ActionResult{};
+    Kingdom* enemy = find_kingdom_for_city(kingdoms, city.id, actor.id);
+    if (enemy == nullptr || !enemy->alive) return ActionResult{};
+
+    const int killed = city.population;
+    const double loot = std::max(0.0, city.local_treasury);
+    ActionDescriptor action;
+    action.id = "siege_and_massacre";
+    std::map<std::string, std::string> extra;
+    extra["kingdom"] = actor.name;
+    extra["target_kingdom"] = enemy->name;
+    extra["city"] = city.name;
+    extra["killed"] = std::to_string(killed);
+    extra["loot"] = std::to_string(static_cast<int>(loot + 0.5));
+    const int old_parent = ctx.current_causal_parent_event_id;
+    if (old_parent < 0) {
+        ctx.current_causal_parent_event_id = push_structural_cause(
+            ctx, actor.id, turn,
+            "【结构性压力】" + actor.name + " 的军队已抵近 " + city.name +
+            "，战争逻辑开始压过外交逻辑。");
+    }
+    ActionResult result = push_event(ctx, action, actor.name, city.name,
+                                     actor.id, enemy->id, turn, extra, true);
+    ctx.current_causal_parent_event_id = old_parent;
+    if (!result.executed) return result;
+
+    const int macro_event_id = result_event_id(result);
+    const int previous_parent = ctx.current_causal_parent_event_id;
+    ctx.current_causal_parent_event_id = macro_event_id;
+    bool already_at_war = false;
+    if (actor.id < static_cast<int>(ctx.warMatrix.size()) &&
+        enemy->id < static_cast<int>(ctx.warMatrix.size())) {
+        already_at_war = ctx.warMatrix[actor.id][enemy->id] != 0;
+    }
+    if (!already_at_war) execute_declare_war(actor, *enemy, ctx, turn);
+    ctx.current_causal_parent_event_id = previous_parent;
+
+    actor.economy.treasury = std::min(MAX_GOLD, actor.economy.treasury + loot);
+    city.local_treasury = 0.0;
+    city.population = 0;
+    city.sync_age_groups_to_population(ctx);
+    city.garrison = 0.0;
+    city.happiness = 0.0;
+    city.is_besieged = false;
+    city.local_issues.push_back("屠城：城市被攻破后遭到洗劫与焚毁。");
+    enemy->politics.stability = std::max(0.0, enemy->politics.stability - 8.0);
+    enemy->politics.legitimacy = std::max(0.0, enemy->politics.legitimacy - 5.0);
+
+    result.context["massacred"] = "1";
+    result.context["killed"] = std::to_string(killed);
+    result.context["loot"] = std::to_string(static_cast<int>(loot + 0.5));
+    result.context["target_kingdom_id"] = std::to_string(enemy->id);
+    return result;
+}
+
+ActionResult ActionExecutor::execute_incite_heresy(
+    Kingdom& actor, Settlement& city, GameContext& ctx, int turn,
+    std::vector<Kingdom>* kingdoms) const {
+    if (!actor.alive || city.population <= 0 || actor.economy.treasury < 1.0) {
+        return ActionResult{};
+    }
+    Kingdom* enemy = find_kingdom_for_city(kingdoms, city.id, actor.id);
+    if (enemy == nullptr || !enemy->alive) return ActionResult{};
+
+    const double cost = std::min(actor.economy.treasury,
+                                 std::max(10.0, actor.economy.treasury * 0.03));
+    ActionDescriptor action;
+    action.id = "incite_heresy";
+    std::map<std::string, std::string> extra;
+    extra["kingdom"] = actor.name;
+    extra["target_kingdom"] = enemy->name;
+    extra["city"] = city.name;
+    extra["amount"] = std::to_string(static_cast<int>(cost + 0.5));
+    const int old_parent = ctx.current_causal_parent_event_id;
+    if (old_parent < 0) {
+        ctx.current_causal_parent_event_id = push_structural_cause(
+            ctx, actor.id, turn,
+            "【结构性压力】" + city.name + " 的宗教裂痕被外部势力视为可乘之机。");
+    }
+    ActionResult result = push_event(ctx, action, actor.name, city.name,
+                                     actor.id, enemy->id, turn, extra, true);
+    ctx.current_causal_parent_event_id = old_parent;
+    if (!result.executed) return result;
+
+    actor.economy.treasury = std::max(0.0, actor.economy.treasury - cost);
+    const ReligionType official = enemy->politics.religion_type;
+    if (city.local_religions.empty()) {
+        city.local_religions[official] = 1.0;
+    }
+    ReligionType chosen = official;
+    double best_share = 0.0;
+    for (const auto& entry : city.local_religions) {
+        if (entry.first == official) continue;
+        if (entry.second > best_share) {
+            best_share = entry.second;
+            chosen = entry.first;
+        }
+    }
+    if (chosen == official) {
+        chosen = official == ReligionType::POLYTHEIST
+            ? ReligionType::PAGAN : ReligionType::POLYTHEIST;
+    }
+    const double official_share = city.local_religions[official];
+    city.local_religions[official] = std::max(0.05, official_share - 0.25);
+    city.local_religions[chosen] += 0.25;
+    CultureWeightSystem::normalize_religion_map(city.local_religions);
+    city.local_treasury += cost * 0.2;
+    city.happiness = std::max(0.0, city.happiness - 15.0);
+    city.culture_clash_cooldown_until = turn + 5;
+    city.local_issues.push_back("异端煽动：外部资金扶持地方教派，宗教冲突加剧。");
+    for (Person& person : ctx.persons) {
+        if (!person.is_alive || person.kingdom_id != enemy->id ||
+            person.settlement_id != city.id) {
+            continue;
+        }
+        person.pressure = std::min(100.0, person.pressure + 20.0);
+    }
+    enemy->politics.stability = std::max(0.0, enemy->politics.stability - 3.0);
+
+    result.context["incited"] = "1";
+    result.context["amount"] = std::to_string(static_cast<int>(cost + 0.5));
+    result.context["target_kingdom_id"] = std::to_string(enemy->id);
+    return result;
+}
+
 ActionResult ActionExecutor::execute(const ActionDescriptor& action,
                                      Kingdom& actor,
                                      Kingdom& target,
@@ -621,6 +821,9 @@ ActionResult ActionExecutor::execute(const ActionDescriptor& action,
     if (action.id == "vassalize") result = execute_vassalize(actor, target, ctx, turn, kingdoms);
     else if (action.id == "marry") result = execute_marry(actor, target, ctx, turn);
     else if (action.id == "declare_war") result = execute_declare_war(actor, target, ctx, turn);
+    else if (action.id == "subjugate_and_marry") {
+        result = execute_subjugate_and_marry(actor, target, ctx, turn, kingdoms);
+    }
     else {
         std::map<std::string, std::string> extra;
         extra["actor_id"] = std::to_string(actor.id);
@@ -734,6 +937,10 @@ ActionResult ActionExecutor::execute(const ActionDescriptor& action,
     ActionResult result;
     if (action.id == "aid") {
         result = execute_aid(actor, target, ctx, turn);
+    } else if (action.id == "siege_and_massacre") {
+        result = execute_siege_and_massacre(actor, target, ctx, turn, kingdoms);
+    } else if (action.id == "incite_heresy") {
+        result = execute_incite_heresy(actor, target, ctx, turn, kingdoms);
     } else {
         std::map<std::string, std::string> extra;
         extra["actor_id"] = std::to_string(actor.id);

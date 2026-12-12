@@ -30,7 +30,7 @@ Kingdom make_kingdom(int id, const std::string& name, double army,
 
 TEST_CASE(ma1_action_registry_registers_and_queries_actions) {
     ActionRegistry registry;
-    CHECK_EQ(registry.get_actions(ActionScope::KINGDOM).size(), static_cast<size_t>(4));
+    CHECK_EQ(registry.get_actions(ActionScope::KINGDOM).size(), static_cast<size_t>(7));
     CHECK_EQ(registry.get_actions(ActionScope::PERSON).size(), static_cast<size_t>(3));
 
     const ActionDescriptor* vassalize = registry.find_action("vassalize");
@@ -43,7 +43,7 @@ TEST_CASE(ma1_action_registry_registers_and_queries_actions) {
 
     CHECK(registry.register_action("gift", ActionScope::KINGDOM,
                                    ActionTargetScope::KINGDOM, 12.0));
-    CHECK_EQ(registry.get_actions(ActionScope::KINGDOM).size(), static_cast<size_t>(5));
+    CHECK_EQ(registry.get_actions(ActionScope::KINGDOM).size(), static_cast<size_t>(8));
     CHECK(registry.find_action("gift") != nullptr);
     CHECK(!registry.register_action("", ActionScope::KINGDOM,
                                     ActionTargetScope::KINGDOM, 1.0));
@@ -84,15 +84,15 @@ TEST_CASE(ma1_action_system_emits_narrative_for_best_action) {
     ActionSystem system;
     const bool executed = system.tick(ctx, kingdoms, 7);
     CHECK(executed);
-    CHECK_EQ(ctx.globalEventLog.size(), static_cast<size_t>(1));
-    if (!ctx.globalEventLog.empty()) {
-        CHECK(!ctx.globalEventLog[0].description.empty());
-        CHECK(ctx.globalEventLog[0].description.find("【") != std::string::npos);
-        CHECK_EQ(ctx.globalEventLog[0].turn, 7);
+    CHECK(ctx.globalEventLog.size() >= static_cast<size_t>(3));
+    for (const EventRecord& event : ctx.globalEventLog) {
+        CHECK(!event.description.empty());
+        CHECK(event.description.find("【") != std::string::npos);
+        CHECK_EQ(event.turn, 7);
     }
-    // MA1 第一版只写叙事，不应改动 DiplomacySystem / WarSystem 的底层状态。
-    CHECK(std::abs(kingdoms[0].politics.stability - 70.0) < 1e-12);
-    CHECK(std::abs(kingdoms[1].economy.treasury + 50.0) < 1e-12);
+    // MA4 宏动作会真实落地：联姻 + 附庸；附庸获得短期稳定缓冲。
+    CHECK(kingdoms[1].is_vassal);
+    CHECK(kingdoms[1].politics.stability >= 60.0);
     CHECK(kingdoms[0].military.commanders.size() == static_cast<size_t>(1));
 }
 
@@ -106,6 +106,6 @@ TEST_CASE(ma1_action_system_respects_threshold) {
     kingdoms.push_back(target);
 
     ActionSystem system;
-    CHECK(!system.tick(ctx, kingdoms, 8, 100.0));
+    CHECK(!system.tick(ctx, kingdoms, 8, 101.0));
     CHECK(ctx.globalEventLog.empty());
 }

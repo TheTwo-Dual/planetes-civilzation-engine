@@ -36,6 +36,11 @@ public:
                     const Kingdom& actor,
                     const Settlement& target,
                     const GameContext* ctx = nullptr) const;
+    double evaluate(const ActionDescriptor& action,
+                    const Kingdom& actor,
+                    const Settlement& target,
+                    const Kingdom& target_kingdom,
+                    const GameContext* ctx = nullptr) const;
 
     // 便于测试与调用方按“actor, target, action”顺序调用。
     double evaluate(const Kingdom& actor,

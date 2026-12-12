@@ -6,5 +6,6 @@ trigger_all:
     person.aggression > 80
 
 effect_all:
-    # 给宣战动作额外增加 50 分（MA3 评分 Hook 示例）
+    # 给宣战与屠城动作增加分数（MA4 评分 Hook 示例）
     action.declare_war_score += 50
+    action.siege_and_massacre_score += 30

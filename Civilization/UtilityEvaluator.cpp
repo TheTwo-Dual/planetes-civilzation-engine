@@ -1,6 +1,7 @@
 #include "UtilityEvaluator.h"
 
 #include <algorithm>
+#include <cmath>
 #include <set>
 
 #include "CultureWeight.h"
@@ -110,6 +111,23 @@ double UtilityEvaluator::evaluate(const ActionDescriptor& action,
         utility += (stability - 50.0) * 0.2;
         utility += treasury > 0.0 ? 3.0 : -8.0;
         utility += shared_memories * 3.0;
+    } else if (action.id == "subjugate_and_marry") {
+        if (actor.is_vassal || target.is_vassal || target.overlord_kingdom_id >= 0 ||
+            heathen) {
+            return 0.0;
+        }
+        const double closeness = std::max(0.0, 1.0 - std::fabs(ratio - 1.0));
+        if (closeness < 0.45) return 0.0;
+        // 宏动作 = 联姻与附庸两个子动作的加权平均 + 连贯性加成。
+        const double marry_component =
+            40.0 + (heathen ? -15.0 : 15.0) +
+            (stability - 50.0) * 0.2 + aggression * 2.0;
+        const double vassal_component =
+            30.0 + ratio * 20.0 + (collapsed ? 30.0 : 0.0) +
+            aggression * 8.0 + (treasury > 0.0 ? 5.0 : -5.0);
+        const double weighted = (marry_component + vassal_component) * 0.5;
+        const double coherence = closeness * 20.0 + 15.0;
+        utility = weighted + coherence;
     } else {
         // 未注册的自定义动作只使用基础效用与稳定度/国力修正。
         utility += (stability - 50.0) * 0.1;
@@ -211,6 +229,30 @@ double UtilityEvaluator::evaluate(const ActionDescriptor& action,
                                   const Kingdom& actor,
                                   const Settlement& target,
                                   const GameContext* ctx) const {
+    if (action.id == "siege_and_massacre") {
+        if (!actor.alive || target.population <= 0) return 0.0;
+        const double army = std::max(0.0, actor.military.army());
+        const double garrison = std::max(1.0, target.garrison);
+        if (army < garrison * 0.9) return 0.0;
+        double utility = 25.0;
+        utility += std::min(30.0, army / garrison * 10.0);
+        utility += std::min(20.0, std::max(0.0, target.local_treasury) * 0.02);
+        utility -= target.is_capital ? 5.0 : 0.0;
+        return clamp_utility(utility);
+    }
+    if (action.id == "incite_heresy") {
+        if (!actor.alive || target.population <= 0 ||
+            actor.economy.treasury < 10.0) {
+            return 0.0;
+        }
+        const double heresy = CultureWeightSystem::heresy_rate(
+            target, actor.politics.religion_type);
+        double utility = 20.0;
+        utility += heresy * 60.0;
+        utility += static_cast<double>(target.local_issues.size()) * 5.0;
+        utility += std::max(0.0, 100.0 - target.happiness) * 0.1;
+        return clamp_utility(utility);
+    }
     if (action.id != "aid") return action.base_utility;
     const double pressure = settlement_pressure(target, ctx, &actor);
     const double culture_gap = CultureWeightSystem::culture_diff_to_capital(actor, target);
@@ -221,6 +263,27 @@ double UtilityEvaluator::evaluate(const ActionDescriptor& action,
     utility += std::max(0.0, 100.0 - pressure) * 0.4;
     utility -= culture_gap * 10.0;
     utility -= heresy * 10.0;
+    return clamp_utility(utility);
+}
+
+double UtilityEvaluator::evaluate(const ActionDescriptor& action,
+                                  const Kingdom& actor,
+                                  const Settlement& target,
+                                  const Kingdom& target_kingdom,
+                                  const GameContext* ctx) const {
+    if (action.id != "incite_heresy") {
+        return evaluate(action, actor, target, ctx);
+    }
+    if (!actor.alive || target.population <= 0 || actor.economy.treasury < 10.0) {
+        return 0.0;
+    }
+    const double heresy = CultureWeightSystem::heresy_rate(
+        target, target_kingdom.politics.religion_type);
+    if (heresy < 0.35) return 0.0;
+    double utility = 20.0;
+    utility += heresy * 60.0;
+    utility += static_cast<double>(target.local_issues.size()) * 5.0;
+    utility += std::max(0.0, 100.0 - target.happiness) * 0.1;
     return clamp_utility(utility);
 }
 

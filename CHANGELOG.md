@@ -2,6 +2,30 @@
 
 本文件记录 Planetes Civilization Engine 的版本变更。版本号使用四段式，日期为 UTC。
 
+## [2.13.0.0] - 2026-12-12
+
+### Added
+
+- MA4 脚本效用注入：`ActionSystem::apply_script_interventions` 不再是空桩，会从 `data/scripts/hooks/hook_action_score.txt` 读取脚本并执行；脚本可读取 Actor / Target / Kingdom / Action 属性，并通过 `action.<id>_score` 或 `action.score` 调整最终效用。
+- `PropertyResolver` 新增动作评分上下文 `begin_action_score` / `end_action_score`，并暴露 `person.aggression`、`person.caution` 等脚本属性；无 Hook 文件时仍返回原始分数，保持确定性。
+- 新增复合/宏动作：`subjugate_and_marry`（联姻 + 附庸）、`siege_and_massacre`（宣战 + 屠城）、`incite_heresy`（资助异端 + 宗教裂痕）。宏动作由微脚本或特定效用阈值触发，不会在基线中无条件执行。
+- `ActionExecutor` 为宏动作实现真实状态变更：附庸获得短期稳定缓冲；屠城清零城市人口并掠夺财富；煽动异端改变城市宗教权重、提高人物压力并设置文化冲突冷却。
+- 宏动作生成 `【结构性压力】` 父事件，并把联姻、附庸、宣战等子事件挂到宏事件下；`world_history.txt` 新增 `massacre`、`subjugate_and_marry`、`incite_heresy` 分类与标题。
+- `data/narrative.txt` 新增 `ma.subjugate_and_marry`、`ma.siege_and_massacre`、`ma.incite_heresy` 叙事模板；新增 `tests/test_action_macro_ma4.cpp` 覆盖脚本注入、宏动作状态变更与效用门槛。
+
+### Changed
+
+- `ActionSystem` 的王国层动作现在可遍历敌国城市，但仍是“国家 x 敌城”范围，不展开为平民 x 全城市笛卡尔积；`aid` 仍只作用于本国城市。
+- `UtilityEvaluator` 增加目标国语境下的异端煽动效用，只有目标城市自身异端比例足够高时才触发；屠城要求进攻军力接近/超过城市驻军，避免无脑首选。
+- `ActionRegistry` 王国层动作数量 4 -> 7；`HistoryExporter` 将宏动作纳入重大转折点。
+
+### Verification
+
+- `make clean && make test`
+- `checks=4855 failures=0 failed_cases=0`
+- baseline：`turns=500 sim_seed=12345 map_seed=12345 files=26 hash=4883e56d641acf59`
+- 500 回合基线包含 32 次【城市独立】、27 次【暴动】、4 次【篡位】、52 次【叛逃】、267 次【学者流亡】、284 次【赈灾】、15 次【屠城】、48 次【羁縻联姻】与 16 次【煽动异端】；宏事件均有非负父事件 ID。
+
 ## [2.12.0.0] - 2026-12-12
 
 ### Added

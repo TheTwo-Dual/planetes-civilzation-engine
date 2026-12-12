@@ -90,6 +90,15 @@ private:
                               std::vector<Kingdom>* kingdoms) const;
     ActionResult execute_aid(Kingdom& actor, Settlement& city,
                              GameContext& ctx, int turn) const;
+    ActionResult execute_subjugate_and_marry(Kingdom& actor, Kingdom& target,
+                                             GameContext& ctx, int turn,
+                                             std::vector<Kingdom>* kingdoms) const;
+    ActionResult execute_siege_and_massacre(Kingdom& actor, Settlement& city,
+                                            GameContext& ctx, int turn,
+                                            std::vector<Kingdom>* kingdoms) const;
+    ActionResult execute_incite_heresy(Kingdom& actor, Settlement& city,
+                                       GameContext& ctx, int turn,
+                                       std::vector<Kingdom>* kingdoms) const;
 
     EffectCallback effect_callback_;
 };

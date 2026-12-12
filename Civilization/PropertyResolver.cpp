@@ -7,6 +7,7 @@
 #include "GameContext.h"
 #include "CultureWeight.h"
 #include "Kingdom.h"
+#include "PersonSystem.h"
 #include "Types.h"
 
 namespace {
@@ -51,6 +52,12 @@ PropertyResolver::PropertyResolver() {
     });
     register_property("person.martial", [](const Person* p, const Kingdom*) {
         return p != nullptr ? p->martial : 0.0;
+    });
+    register_property("person.aggression", [](const Person* p, const Kingdom*) {
+        return p != nullptr ? PersonSystem::derive_aggression(*p) * 100.0 : 0.0;
+    });
+    register_property("person.caution", [](const Person* p, const Kingdom*) {
+        return p != nullptr ? PersonSystem::derive_caution(*p) * 100.0 : 0.0;
     });
     register_property("person.research_skill", [](const Person* p, const Kingdom*) {
         return p != nullptr ? p->research_skill : 0.0;
@@ -184,6 +191,10 @@ void PropertyResolver::register_property(const std::string& name, Getter getter)
 double PropertyResolver::resolve_property(const std::string& prop_name, const Person* person,
                                           const Kingdom* kingdom) const {
     const std::string name = trim(prop_name);
+    if (action_score_active_ &&
+        (name == action_score_key_ || name == "action.score")) {
+        return action_score_;
+    }
     const auto it = getters_.find(name);
     if (it != getters_.end()) return it->second(person, kingdom);
 
@@ -207,6 +218,11 @@ void PropertyResolver::set_property(const std::string& prop_name, Person* person
         return std::max(low, std::min(high, v));
     };
 
+    if (action_score_active_ &&
+        (name == action_score_key_ || name == "action.score")) {
+        action_score_ = clamp(value, 0.0, 200.0);
+        return;
+    }
     if (name == "person.pressure" && person != nullptr) {
         person->pressure = clamp(value, 0.0, 100.0);
         return;
@@ -295,6 +311,10 @@ void PropertyResolver::set_property(const std::string& prop_name, Person* person
 
 bool PropertyResolver::has_property(const std::string& prop_name) const {
     const std::string name = trim(prop_name);
+    if (action_score_active_ &&
+        (name == action_score_key_ || name == "action.score")) {
+        return true;
+    }
     if (getters_.find(name) != getters_.end()) return true;
     return name.compare(0, std::string("kingdom.has_treaty(").size(),
                         "kingdom.has_treaty(") == 0 &&
@@ -303,6 +323,10 @@ bool PropertyResolver::has_property(const std::string& prop_name) const {
 
 bool PropertyResolver::is_writable(const std::string& prop_name) const {
     const std::string name = trim(prop_name);
+    if (action_score_active_ &&
+        (name == action_score_key_ || name == "action.score")) {
+        return true;
+    }
     return name == "person.pressure" || name == "person.inertia" ||
            name == "person.loyalty" || name == "person.martial" ||
            name == "person.research_skill" || name == "person.is_scholar" ||
@@ -316,4 +340,16 @@ bool PropertyResolver::is_writable(const std::string& prop_name) const {
 
 void PropertyResolver::set_treaty_query(TreatyQuery query) {
     treaty_query_ = std::move(query);
+}
+
+void PropertyResolver::begin_action_score(const std::string& action_id, double score) {
+    action_score_active_ = true;
+    action_score_key_ = "action." + action_id + "_score";
+    action_score_ = score;
+}
+
+void PropertyResolver::end_action_score() {
+    action_score_active_ = false;
+    action_score_key_.clear();
+    action_score_ = 0.0;
 }

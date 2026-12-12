@@ -32,10 +32,19 @@ public:
     // kingdom.has_treaty(TRADE). Without a bridge the value is false.
     void set_treaty_query(TreatyQuery query);
 
+    // MA4: 脚本效用注入上下文。active 时暴露 action.<id>_score 与 action.score。
+    void begin_action_score(const std::string& action_id, double score);
+    void end_action_score();
+    double action_score() const { return action_score_; }
+    bool action_score_active() const { return action_score_active_; }
+
 private:
     std::unordered_map<std::string, Getter> getters_;
     TreatyQuery treaty_query_;
     GameContext* context_ = nullptr;
+    bool action_score_active_ = false;
+    std::string action_score_key_;
+    double action_score_ = 0.0;
 };
 
 #endif  // CIVILIZATION_PROPERTYRESOLVER_H
