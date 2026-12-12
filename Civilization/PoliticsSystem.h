@@ -24,6 +24,7 @@ void check_revolution(GameContext& ctx, Kingdom& k, int turn, bool forced = fals
 void check_king_death(GameContext& ctx, Kingdom& k, int turn);
 void check_king_death(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdoms,
                       const WorldData& world, int turn);
+void install_claimant_as_ruler(GameContext& ctx, Kingdom& k, int person_id, int turn);
 void apply_king_death(GameContext& ctx, Kingdom& k, int turn);
 void apply_king_death(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdoms,
                       const WorldData& world, int turn);

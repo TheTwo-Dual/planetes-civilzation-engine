@@ -245,6 +245,8 @@ struct Settlement {
     std::array<double, CULTURE_DIM> local_culture{};
     std::unordered_map<ReligionType, double> local_religions;
     int culture_clash_cooldown_until = -1;
+    // MA3: 城市级动作冷却，避免高危城市每回合重复暴动/独立。
+    int last_action_turn = -999;
     // Z21: 灾害与卫生状态按聚落独立记录，避免全国一刀切。
     double sanitation = 100.0;
     int plague_timer = 0;

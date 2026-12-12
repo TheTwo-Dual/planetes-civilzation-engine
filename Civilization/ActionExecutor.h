@@ -33,6 +33,30 @@ public:
                          GameContext& ctx,
                          int turn,
                          std::vector<Kingdom>* kingdoms = nullptr) const;
+    ActionResult execute(const ActionDescriptor& action,
+                         Settlement& actor,
+                         Kingdom& target,
+                         GameContext& ctx,
+                         int turn,
+                         std::vector<Kingdom>* kingdoms = nullptr) const;
+    ActionResult execute(const ActionDescriptor& action,
+                         Settlement& actor,
+                         Settlement& target,
+                         GameContext& ctx,
+                         int turn,
+                         std::vector<Kingdom>* kingdoms = nullptr) const;
+    ActionResult execute(const ActionDescriptor& action,
+                         Person& actor,
+                         Kingdom& target,
+                         GameContext& ctx,
+                         int turn,
+                         std::vector<Kingdom>* kingdoms = nullptr) const;
+    ActionResult execute(const ActionDescriptor& action,
+                         Kingdom& actor,
+                         Settlement& target,
+                         GameContext& ctx,
+                         int turn,
+                         std::vector<Kingdom>* kingdoms = nullptr) const;
 
     // 按 scope 从 ctx 中查找人物；王国动作需要调用方直接传入 Kingdom 引用。
     ActionResult execute(const ActionDescriptor& action,
@@ -52,6 +76,20 @@ private:
     ActionResult execute_assassinate(Person& actor, Person& target,
                                      GameContext& ctx, int turn,
                                      std::vector<Kingdom>* kingdoms) const;
+    ActionResult execute_secede(Settlement& city, Kingdom& parent,
+                                GameContext& ctx, int turn,
+                                std::vector<Kingdom>* kingdoms) const;
+    ActionResult execute_riot(Settlement& city, Settlement& target,
+                              GameContext& ctx, int turn,
+                              std::vector<Kingdom>* kingdoms) const;
+    ActionResult execute_usurp(Person& actor, Kingdom& kingdom,
+                               GameContext& ctx, int turn,
+                               std::vector<Kingdom>* kingdoms) const;
+    ActionResult execute_flee(Person& actor, Kingdom& target,
+                              GameContext& ctx, int turn,
+                              std::vector<Kingdom>* kingdoms) const;
+    ActionResult execute_aid(Kingdom& actor, Settlement& city,
+                             GameContext& ctx, int turn) const;
 
     EffectCallback effect_callback_;
 };

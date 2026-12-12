@@ -2,6 +2,34 @@
 
 本文件记录 Planetes Civilization Engine 的版本变更。版本号使用四段式，日期为 UTC。
 
+## [2.12.0.0] - 2026-12-12
+
+### Added
+
+- MA3 泛化动作网络：动作不再只属于国家，城市与人物都可以成为行动者。
+- 新增 `secede`（settlement -> kingdom，城市独立）、`riot`（settlement -> settlement，平民暴动）、`usurp`（person -> kingdom，篡位）、`flee`（person -> kingdom，叛逃/学者流亡）与 `aid`（kingdom -> settlement，赈灾）。
+- 城市独立会创建新政权、迁移城市与城内人口、重设首都与宗教文化，并把母国与新国家推入战争；新王国的建国事件以独立动作事件为父事件。
+- 篡位会杀死旧统治者、安装新统治者、转移王冠并降低稳定度与合法性；叛逃会迁移学者/将领、携带科技知识并移除原国指挥链。
+- 新增 `UtilityEvaluator` 城市/人物/王国多维重载：城市独立接入异端比例、城市压力、与首都文化差和驻军威慑；篡位接入人物压力、手中兵力与国王威望；赈灾接入国库与城市离心力。
+- 新增 `data/scripts/hooks/hook_action_score.txt` 示例与 `ActionSystem::apply_script_interventions` Hook 桩；外部脚本可在动作执行前调整最终得分。
+- 新增 `tests/test_action_network_ma3.cpp`，覆盖跨层级注册、多维效用、独立、暴动、篡位、叛逃与赈灾。
+
+### Changed
+
+- `ActionSystem::tick` 按 Kingdom / Settlement / Person 三层遍历：城市只处理人口 >1000 或压力 P>60 的高危城市；人物每国只取 top 10 重臣/将领，目标也限制在 top 10，避免平民 x 城市全量笛卡尔积。
+- `Settlement` 新增 `last_action_turn` 城市动作冷却；`Kingdom` 新增 `last_aid_turn` 赈灾冷却。
+- 新动作事件统一写入 `EventRecord`，顶层动作会生成【结构性压力】父事件，动作事件再作为建国等后续事件的父事件。
+- 快照 schema 28 -> 29，序列化 `Settlement.last_action_turn`。
+- `world_history.txt` 新增 `secession` / `riot` / `usurp` / `flee` / `aid` 分类与标题；`【学者流亡】` 也接入父事件链。
+- `data/narrative.txt` 新增 `ma.secede`、`ma.riot`、`ma.usurp`、`ma.flee`、`ma.flee_scholar`、`ma.aid` 叙事模板。
+
+### Verification
+
+- `make clean && make test`
+- `checks=4818 failures=0 failed_cases=0`
+- baseline：`turns=500 sim_seed=12345 map_seed=12345 files=22 hash=f9ffc96087264d71`
+- 500 回合基线包含 19 次【城市独立】、23 次【暴动】、2 次【篡位】、100 次【叛逃】、255 次【学者流亡】与 192 次【赈灾】；`world_history.txt` 中这些事件均带有非负父事件 ID。
+
 ## [2.11.0.0] - 2026-12-12
 
 ### Added

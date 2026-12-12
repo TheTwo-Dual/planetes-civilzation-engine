@@ -30,6 +30,13 @@ public:
                                 int turn,
                                 double threshold = 60.0);
 
+    // MA3: 外部脚本干预动作最终得分。默认是空桩；脚本 Hook 可在此接入。
+    static double apply_script_interventions(const ActionDescriptor& action,
+                                             double score,
+                                             const Person* person,
+                                             const Kingdom* kingdom,
+                                             const Settlement* settlement);
+
     // 每年一月：附庸向宗主上缴 20% local_treasury；宗主死亡则解除附庸关系。
     static void process_vassal_tribute(GameContext& ctx,
                                        std::vector<Kingdom>& kingdoms,

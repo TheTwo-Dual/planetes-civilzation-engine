@@ -118,6 +118,112 @@ double UtilityEvaluator::evaluate(const ActionDescriptor& action,
     return clamp_utility(utility);
 }
 
+double UtilityEvaluator::settlement_pressure(const Settlement& city,
+                                            const GameContext* ctx,
+                                            const Kingdom* kingdom) {
+    double person_sum = 0.0;
+    int person_count = 0;
+    if (ctx != nullptr) {
+        for (const Person& person : ctx->persons) {
+            if (!person.is_alive || person.settlement_id != city.id) continue;
+            person_sum += std::max(0.0, person.pressure);
+            ++person_count;
+        }
+    }
+    const double person_pressure = person_count > 0
+        ? person_sum / static_cast<double>(person_count) : 0.0;
+    const double unrest = std::max(0.0, 100.0 - city.happiness) * 0.5 +
+                          static_cast<double>(city.local_issues.size()) * 8.0;
+    double religious_pressure = 0.0;
+    if (kingdom != nullptr) {
+        religious_pressure =
+            CultureWeightSystem::heresy_rate(city, kingdom->politics.religion_type) * 100.0;
+    }
+    return std::max(0.0, std::min(100.0,
+        std::max(person_pressure, std::max(unrest, religious_pressure))));
+}
+
+double UtilityEvaluator::evaluate(const ActionDescriptor& action,
+                                  const Settlement& actor,
+                                  const Kingdom& target,
+                                  const GameContext* ctx) const {
+    if (action.id != "secede") return action.base_utility;
+    if (actor.is_capital || target.territory.settlements.size() <= 1) return 0.0;
+    const double heresy = CultureWeightSystem::heresy_rate(
+        actor, target.politics.religion_type);
+    const double pressure = settlement_pressure(actor, ctx, &target);
+    const double culture_gap = CultureWeightSystem::culture_diff_to_capital(target, actor);
+    const double garrison = std::max(0.0, actor.garrison);
+    // 独立不是单纯不满，而是“地方共同体已经形成”：给政治门槛一个固定底盘。
+    double utility = 25.0;
+    utility += heresy * 30.0;
+    utility += pressure * 0.5;
+    utility += culture_gap * 20.0;
+    utility -= std::min(30.0, garrison * 0.15);
+    return clamp_utility(utility);
+}
+
+double UtilityEvaluator::evaluate(const ActionDescriptor& action,
+                                  const Settlement& actor,
+                                  const Settlement& target,
+                                  const GameContext* ctx) const {
+    (void)target;
+    if (action.id != "riot") return action.base_utility;
+    const double pressure = settlement_pressure(actor, ctx, nullptr);
+    const double garrison = std::max(0.0, actor.garrison);
+    double utility = 5.0;
+    utility += pressure * 0.8;
+    utility += std::max(0.0, 100.0 - actor.happiness) * 0.2;
+    utility -= std::min(20.0, garrison * 0.1);
+    return clamp_utility(utility);
+}
+
+double UtilityEvaluator::evaluate(const ActionDescriptor& action,
+                                  const Person& actor,
+                                  const Kingdom& target,
+                                  const GameContext* ctx) const {
+    if (action.id == "usurp") {
+        if (actor.id == target.ruler.person_id || actor.kingdom_id != target.id) return 0.0;
+        const Person* ruler = ruler_person(target, ctx);
+        const double ruler_prestige = ruler == nullptr ? 0.0
+            : ruler->martial * 0.3 + target.politics.legitimacy * 0.3 +
+              target.politics.stability * 0.2;
+        double utility = 5.0;
+        utility += std::max(0.0, actor.pressure) * 0.6;
+        utility += std::max(0.0, actor.led_troops) * 1.5;
+        utility += actor.martial * 0.2;
+        utility -= ruler_prestige;
+        return clamp_utility(utility);
+    }
+    if (action.id == "flee") {
+        if (actor.kingdom_id == target.id) return 0.0;
+        double utility = 5.0;
+        utility += std::max(0.0, actor.pressure) * 0.5;
+        utility += std::max(0.0, 100.0 - actor.loyalty) * 0.4;
+        utility += actor.is_scholar ? 20.0 : 0.0;
+        utility += target.politics.stability * 0.1;
+        return clamp_utility(utility);
+    }
+    return action.base_utility;
+}
+
+double UtilityEvaluator::evaluate(const ActionDescriptor& action,
+                                  const Kingdom& actor,
+                                  const Settlement& target,
+                                  const GameContext* ctx) const {
+    if (action.id != "aid") return action.base_utility;
+    const double pressure = settlement_pressure(target, ctx, &actor);
+    const double culture_gap = CultureWeightSystem::culture_diff_to_capital(actor, target);
+    const double heresy = CultureWeightSystem::heresy_rate(
+        target, actor.politics.religion_type);
+    double utility = 35.0;
+    utility += std::min(40.0, std::max(0.0, actor.economy.treasury) * 0.04);
+    utility += std::max(0.0, 100.0 - pressure) * 0.4;
+    utility -= culture_gap * 10.0;
+    utility -= heresy * 10.0;
+    return clamp_utility(utility);
+}
+
 double UtilityEvaluator::evaluate(const ActionDescriptor& action,
                                   const Person& actor,
                                   const Person& target,

@@ -374,6 +374,7 @@ inline void write_settlement(SnapshotWriter& out, const Settlement& s) {
     for (int i = 0; i < CULTURE_DIM; ++i) out.write_double(s.local_culture[i]);
     write_religion_map(out, s.local_religions);
     out.write_i64(s.culture_clash_cooldown_until);
+    out.write_i64(s.last_action_turn);
     out.write_u32(s.is_besieged ? 1u : 0u);
     out.write_i64(s.besieged_by_kingdom_id);
     out.write_i64(s.siege_start_turn);
@@ -424,6 +425,7 @@ inline Settlement read_settlement(SnapshotReader& in) {
     for (int i = 0; i < CULTURE_DIM; ++i) s.local_culture[i] = in.read_double();
     read_religion_map(in, s.local_religions);
     s.culture_clash_cooldown_until = static_cast<int>(in.read_i64());
+    s.last_action_turn = static_cast<int>(in.read_i64());
     s.is_besieged = in.read_u32() != 0;
     s.besieged_by_kingdom_id = static_cast<int>(in.read_i64());
     s.siege_start_turn = static_cast<int>(in.read_i64());

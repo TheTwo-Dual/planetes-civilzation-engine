@@ -240,6 +240,8 @@ std::vector<Claimant> collect_claimants(GameContext& ctx, const Kingdom& k,
     return claimants;
 }
 
+}  // namespace
+
 void install_claimant_as_ruler(GameContext& ctx, Kingdom& k, int person_id, int turn) {
     Person* p = ctx.find_person(person_id);
     if (p == nullptr || !p->is_alive) return;
@@ -266,6 +268,8 @@ void install_claimant_as_ruler(GameContext& ctx, Kingdom& k, int person_id, int 
         PersonDecision::preference_value(*p, NeedType::SECURITY) / 2.0));
     PersonSystem::sync_kingdom_persons(ctx, k, turn);
 }
+
+namespace {
 
 void assign_crown_to(GameContext& ctx, int old_kingdom_id, int person_id,
                      int target_kingdom_id, int turn) {

@@ -122,6 +122,11 @@ std::string classify_event(const EventRecord& ev) {
     if (desc.find("【缔约】") != std::string::npos) return "treaty";
     if (desc.find("【商路被劫】") != std::string::npos) return "caravan_raid";
     if (desc.find("【抗税暴动】") != std::string::npos) return "rebellion";
+    if (desc.find("【城市独立】") != std::string::npos) return "secession";
+    if (desc.find("【暴动】") != std::string::npos) return "riot";
+    if (desc.find("【篡位】") != std::string::npos) return "usurp";
+    if (desc.find("【叛逃】") != std::string::npos) return "flee";
+    if (desc.find("【赈灾】") != std::string::npos) return "aid";
     if (desc.find("【异端起义】") != std::string::npos) return "heresy_rebellion";
     if (desc.find("【文化冲突】") != std::string::npos) return "culture_clash";
     if (desc.find("【围城】") != std::string::npos) return "siege";
@@ -446,6 +451,12 @@ void write_anchor(std::ostream& out, const GameContext& ctx,
     else if (kind == "marriage") title = name + "的政治联姻";
     else if (kind == "assassination") title = name + "的暗杀事件";
     else if (kind == "vassal_tribute") title = name + "的附庸纳贡";
+    else if (kind == "secession") title = name + "的城市独立";
+    else if (kind == "riot") title = name + "的城市暴动";
+    else if (kind == "usurp") title = name + "的篡位政变";
+    else if (kind == "flee") title = name + "的人物叛逃";
+    else if (kind == "aid") title = name + "的赈灾";
+    else if (kind == "scholar_exile") title = name + "的学者流亡";
     else if (kind == "succession") title = name + "的王位继承危机";
     else if (kind == "black_death") title = name + "的黑死病爆发";
     else if (kind == "plague") title = name + "的瘟疫爆发";

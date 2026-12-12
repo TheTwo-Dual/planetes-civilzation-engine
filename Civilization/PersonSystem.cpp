@@ -638,7 +638,17 @@ void process_scholar_exile(GameContext& ctx, std::vector<Kingdom>& kingdoms, int
                 event.x = target_settlement->pos.x;
                 event.y = target_settlement->pos.y;
             }
-            ctx.globalEventLog.push_back(event);
+            const int old_parent = ctx.current_causal_parent_event_id;
+            if (old_parent < 0) {
+                EventRecord cause(turn, format_time(turn), EventType::POLITICAL,
+                                  from.id,
+                                  "【结构性压力】" + from.name +
+                                  " 的战乱、迫害或财政危机迫使学者外流。",
+                                  false);
+                ctx.current_causal_parent_event_id = ctx.push_global_event(cause);
+            }
+            ctx.push_global_event(event);
+            ctx.current_causal_parent_event_id = old_parent;
             std::cout << "[" << turn << "] " << oss.str() << std::endl;
             refresh_notable_people(ctx, from);
             refresh_notable_people(ctx, *best);

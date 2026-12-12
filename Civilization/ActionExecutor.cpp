@@ -7,9 +7,12 @@
 #include <string>
 #include <utility>
 
+#include "ArtifactSystem.h"
 #include "Common.h"
+#include "CultureWeight.h"
 #include "GameContext.h"
 #include "Kingdom.h"
+#include "KingdomFactory.h"
 #include "NarrativeSystem.h"
 #include "PersonSystem.h"
 #include "PoliticsSystem.h"
@@ -29,7 +32,11 @@ std::uint64_t stable_hash(const std::string& value) {
 
 EventType event_type_for(const std::string& action_id) {
     if (action_id == "declare_war") return EventType::WAR;
-    if (action_id == "assassinate") return EventType::POLITICAL;
+    if (action_id == "aid") return EventType::ECONOMIC;
+    if (action_id == "flee" || action_id == "secede" || action_id == "riot" ||
+        action_id == "usurp" || action_id == "assassinate") {
+        return EventType::POLITICAL;
+    }
     return EventType::INTERNATIONAL;
 }
 
@@ -79,6 +86,13 @@ ActionResult push_event(GameContext& ctx, const ActionDescriptor& action,
     return result;
 }
 
+int push_structural_cause(GameContext& ctx, int kingdom_id, int turn,
+                          const std::string& text) {
+    EventRecord cause(turn, format_time(turn), EventType::POLITICAL,
+                      kingdom_id, text, false);
+    return ctx.push_global_event(cause);
+}
+
 int result_event_id(const ActionResult& result) {
     auto it = result.context.find("event_id");
     if (it == result.context.end()) return -1;
@@ -87,6 +101,28 @@ int result_event_id(const ActionResult& result) {
     } catch (...) {
         return -1;
     }
+}
+
+Kingdom* find_kingdom_in(std::vector<Kingdom>* kingdoms, int id) {
+    if (kingdoms == nullptr) return nullptr;
+    for (Kingdom& kingdom : *kingdoms) {
+        if (kingdom.alive && kingdom.id == id) return &kingdom;
+    }
+    return nullptr;
+}
+
+Settlement* find_city(Kingdom& kingdom, int id) {
+    for (Settlement& city : kingdom.territory.settlements) {
+        if (city.id == id) return &city;
+    }
+    return nullptr;
+}
+
+const Settlement* find_city(const Kingdom& kingdom, int id) {
+    for (const Settlement& city : kingdom.territory.settlements) {
+        if (city.id == id) return &city;
+    }
+    return nullptr;
 }
 
 Person* random_living_person(GameContext& ctx, int kingdom_id) {
@@ -253,6 +289,327 @@ ActionResult ActionExecutor::execute_assassinate(Person& actor, Person& target,
     return result;
 }
 
+ActionResult ActionExecutor::execute_secede(Settlement& city, Kingdom& parent,
+                                               GameContext& ctx, int turn,
+                                               std::vector<Kingdom>* kingdoms) const {
+    if (kingdoms == nullptr || !parent.alive || city.is_capital ||
+        parent.territory.settlements.size() <= 1 || ctx.ownerMap.empty()) {
+        return ActionResult{};
+    }
+    // 独立城市允许突破动态建国上限：分裂本身就是对“只兼并”的反向修正。
+
+    const int parent_id = parent.id;
+    const int city_id = city.id;
+    const std::string city_name = city.name;
+    const std::string parent_name = parent.name;
+
+    ActionDescriptor action;
+    action.id = "secede";
+    std::map<std::string, std::string> extra;
+    extra["city"] = city_name;
+    extra["kingdom"] = parent_name;
+    extra["parent_kingdom_id"] = std::to_string(parent_id);
+    const int old_parent = ctx.current_causal_parent_event_id;
+    if (old_parent < 0) {
+        ctx.current_causal_parent_event_id = push_structural_cause(
+            ctx, parent_id, turn,
+            "【结构性压力】" + city_name + " 的宗教与文化张力已越过地方承受阈值。");
+    }
+    ActionResult result = push_event(ctx, action, city_name, parent_name,
+                                     parent_id, parent_id, turn, extra, true);
+    ctx.current_causal_parent_event_id = old_parent;
+    if (!result.executed) return result;
+    const int action_event_id = result_event_id(result);
+
+    WorldData world(WORLD_WIDTH, WORLD_HEIGHT);
+    const size_t event_start = ctx.globalEventLog.size();
+    const int new_id = create_kingdom(ctx, *kingdoms, world,
+                                      city.pos.x, city.pos.y, turn);
+    Kingdom* rebel = find_kingdom_in(kingdoms, new_id);
+    Kingdom* parent_now = find_kingdom_in(kingdoms, parent_id);
+    if (rebel == nullptr || parent_now == nullptr) return result;
+
+    Settlement* source = find_city(*parent_now, city_id);
+    if (source == nullptr) return result;
+
+    Settlement moved = *source;
+    parent_now->territory.settlements.erase(
+        std::remove_if(parent_now->territory.settlements.begin(),
+                       parent_now->territory.settlements.end(),
+                       [city_id](const Settlement& s) { return s.id == city_id; }),
+        parent_now->territory.settlements.end());
+
+    // create_kingdom 会先造一座临时首都；独立城市取代它成为新政权首都。
+    for (int tile : rebel->territory.tiles) parent_now->territory.tiles.erase(tile);
+    rebel->territory.settlements.clear();
+    moved.is_capital = true;
+    rebel->territory.settlements.push_back(moved);
+    rebel->territory.tiles.insert(linear_index(moved.pos.x, moved.pos.y, WORLD_WIDTH));
+    rebel->territory.max_territory_size = 1;
+    rebel->name = moved.name + "共和国";
+    rebel->economy.treasury = std::max(rebel->economy.treasury, moved.local_treasury);
+    rebel->culture.values = moved.local_culture;
+    rebel->politics.religion_type = CultureWeightSystem::dominant_local_religion(
+        moved, parent_now->politics.religion_type);
+    rebel->politics.stability = 40.0;
+    rebel->politics.legitimacy = 10.0;
+    CultureWeightSystem::recompute_official(*rebel);
+
+    parent_now->territory.max_territory_size =
+        static_cast<int>(parent_now->territory.settlements.size());
+    parent_now->politics.stability = std::max(0.0, parent_now->politics.stability - 10.0);
+    parent_now->politics.legitimacy = std::max(0.0, parent_now->politics.legitimacy - 10.0);
+
+    if (moved.pos.y >= 0 && moved.pos.y < static_cast<int>(ctx.ownerMap.size()) &&
+        moved.pos.x >= 0 && moved.pos.x < static_cast<int>(ctx.ownerMap[moved.pos.y].size())) {
+        ctx.ownerMap[moved.pos.y][moved.pos.x] = new_id;
+        ctx.controlMap[moved.pos.y][moved.pos.x] = 1.0;
+        ctx.cultureMap[moved.pos.y][moved.pos.x] = rebel->culture.values;
+    }
+
+    for (Person& person : ctx.persons) {
+        if (!person.is_alive) continue;
+        if (person.kingdom_id == parent_id && person.settlement_id == city_id) {
+            person.kingdom_id = new_id;
+        }
+    }
+
+    if (new_id < static_cast<int>(ctx.warMatrix.size()) &&
+        parent_id < static_cast<int>(ctx.warMatrix.size())) {
+        ctx.warMatrix[parent_id][new_id] = 1;
+        ctx.warMatrix[new_id][parent_id] = 1;
+        ctx.warStateMatrix[parent_id][new_id].start_turn = turn;
+        ctx.warStateMatrix[new_id][parent_id].start_turn = turn;
+        ctx.diplomacyMatrix[parent_id][new_id] = -100.0;
+        ctx.diplomacyMatrix[new_id][parent_id] = -100.0;
+    }
+    for (size_t i = event_start; i < ctx.globalEventLog.size(); ++i) {
+        if (ctx.globalEventLog[i].parent_event_id < 0) {
+            ctx.globalEventLog[i].parent_event_id = action_event_id;
+        }
+    }
+
+    result.context["new_kingdom_id"] = std::to_string(new_id);
+    result.context["seceded"] = "1";
+    return result;
+}
+
+ActionResult ActionExecutor::execute_riot(Settlement& city, Settlement& target,
+                                          GameContext& ctx, int turn,
+                                          std::vector<Kingdom>* kingdoms) const {
+    (void)target;
+    if (city.population <= 0) return ActionResult{};
+
+    ActionDescriptor action;
+    int parent_id = -1;
+    if (kingdoms != nullptr) {
+        for (Kingdom& kingdom : *kingdoms) {
+            if (!kingdom.alive) continue;
+            if (find_city(kingdom, city.id) != nullptr) {
+                parent_id = kingdom.id;
+                break;
+            }
+        }
+    }
+    action.id = "riot";
+    std::map<std::string, std::string> extra;
+    extra["city"] = city.name;
+    extra["kingdom_id"] = std::to_string(parent_id);
+    const int old_parent = ctx.current_causal_parent_event_id;
+    if (old_parent < 0) {
+        ctx.current_causal_parent_event_id = push_structural_cause(
+            ctx, parent_id, turn,
+            "【结构性压力】" + city.name + " 的民怨与地方经济压力持续累积。");
+    }
+    ActionResult result = push_event(ctx, action, city.name, city.name,
+                                     parent_id, parent_id, turn, extra, false);
+    ctx.current_causal_parent_event_id = old_parent;
+    if (!result.executed) return result;
+
+    city.last_action_turn = turn;
+    city.local_treasury = std::max(0.0, city.local_treasury * 0.6);
+    city.happiness = std::max(0.0, city.happiness - 20.0);
+    const int loss = std::max(1, city.population / 50);
+    city.population = std::max(0, city.population - loss);
+    city.sync_age_groups_to_population(ctx);
+    city.local_issues.push_back("暴动：平民冲击官署，地方经济受损。");
+
+    if (kingdoms != nullptr) {
+        for (Kingdom& kingdom : *kingdoms) {
+            if (!kingdom.alive) continue;
+            if (find_city(kingdom, city.id) == nullptr) continue;
+            kingdom.politics.stability = std::max(0.0, kingdom.politics.stability - 3.0);
+            kingdom.politics.legitimacy = std::max(0.0, kingdom.politics.legitimacy - 2.0);
+            break;
+        }
+    }
+    result.context["riot"] = "1";
+    result.context["population_loss"] = std::to_string(loss);
+    return result;
+}
+
+ActionResult ActionExecutor::execute_usurp(Person& actor, Kingdom& kingdom,
+                                           GameContext& ctx, int turn,
+                                           std::vector<Kingdom>* kingdoms) const {
+    (void)kingdoms;
+    if (!actor.is_alive || !kingdom.alive || actor.kingdom_id != kingdom.id ||
+        kingdom.ruler.person_id == actor.id) {
+        return ActionResult{};
+    }
+
+    ActionDescriptor action;
+    action.id = "usurp";
+    std::map<std::string, std::string> extra;
+    extra["kingdom"] = kingdom.name;
+    extra["old_ruler"] = kingdom.ruler.name;
+    extra["new_ruler"] = actor.name;
+    const int old_parent = ctx.current_causal_parent_event_id;
+    if (old_parent < 0) {
+        ctx.current_causal_parent_event_id = push_structural_cause(
+            ctx, kingdom.id, turn,
+            "【结构性压力】" + kingdom.name + " 的军权与王权失衡，野心家看到了机会。");
+    }
+    ActionResult result = push_event(ctx, action, actor.name, kingdom.name,
+                                     kingdom.id, kingdom.id, turn, extra, false);
+    ctx.current_causal_parent_event_id = old_parent;
+    if (!result.executed) return result;
+
+    const int event_id = result_event_id(result);
+    const int old_ruler_id = kingdom.ruler.person_id;
+    const std::string old_ruler_name = kingdom.ruler.name;
+    const int new_ruler_id = actor.id;
+    const std::string new_ruler_name = actor.name;
+    const int previous_parent = ctx.current_causal_parent_event_id;
+    ctx.current_causal_parent_event_id = event_id;
+    if (old_ruler_id >= 0) {
+        PersonSystem::retire_ruler_person(ctx, kingdom, turn,
+                                          old_ruler_name + " 被篡位者推翻。");
+    }
+    install_claimant_as_ruler(ctx, kingdom, new_ruler_id, turn);
+    ArtifactSystem::on_usurpation(ctx, old_ruler_id, new_ruler_id,
+                                  old_ruler_name, new_ruler_name, turn);
+    ctx.current_causal_parent_event_id = previous_parent;
+
+    kingdom.politics.stability = std::max(0.0, kingdom.politics.stability - 15.0);
+    kingdom.politics.legitimacy = std::max(0.0, kingdom.politics.legitimacy - 10.0);
+    kingdom.military.infantry *= 0.95;
+    result.context["usurped"] = "1";
+    result.context["old_ruler_id"] = std::to_string(old_ruler_id);
+    return result;
+}
+
+ActionResult ActionExecutor::execute_flee(Person& actor, Kingdom& target,
+                                          GameContext& ctx, int turn,
+                                          std::vector<Kingdom>* kingdoms) const {
+    if (!actor.is_alive || !target.alive || target.territory.settlements.empty() ||
+        actor.kingdom_id == target.id) {
+        return ActionResult{};
+    }
+    if (kingdoms != nullptr) {
+        Kingdom* source = find_kingdom_in(kingdoms, actor.kingdom_id);
+        if (source != nullptr && source->ruler.person_id == actor.id) {
+            return ActionResult{};
+        }
+    }
+
+    const Settlement* target_city = CultureWeightSystem::capital_settlement(target);
+    if (target_city == nullptr) return ActionResult{};
+    const int target_city_id = target_city->id;
+
+    Kingdom* source = find_kingdom_in(kingdoms, actor.kingdom_id);
+    const std::string source_name = source == nullptr ? std::string("故国") : source->name;
+
+    ActionDescriptor action;
+    action.id = "flee";
+    std::map<std::string, std::string> extra;
+    extra["source_kingdom"] = source_name;
+    extra["source_kingdom_id"] = std::to_string(actor.kingdom_id);
+    extra["target_kingdom_id"] = std::to_string(target.id);
+    extra["scholar"] = actor.is_scholar ? "1" : "0";
+    const int old_parent = ctx.current_causal_parent_event_id;
+    if (old_parent < 0) {
+        ctx.current_causal_parent_event_id = push_structural_cause(
+            ctx, actor.kingdom_id, turn,
+            "【结构性压力】" + source_name + " 的局势让人才开始寻找退路。");
+    }
+    ActionResult result = push_event(ctx, action, actor.name, target.name,
+                                     actor.kingdom_id, target.id, turn, extra, true);
+    ctx.current_causal_parent_event_id = old_parent;
+    if (!result.executed) return result;
+
+    if (source != nullptr) {
+        for (auto it = source->military.commanders.begin();
+             it != source->military.commanders.end();) {
+            if (it->person_id == actor.id) it = source->military.commanders.erase(it);
+            else ++it;
+        }
+        if (source->active_cmd_index >=
+            static_cast<int>(source->military.commanders.size())) {
+            source->active_cmd_index = 0;
+        }
+        if (actor.is_scholar) {
+            const double carried = std::min(
+                0.25, std::max(0.0, 0.02 + actor.research_skill * 0.002));
+            const double actual = std::min(carried, std::max(0.0, source->tech.level));
+            source->tech.level = std::max(0.0, source->tech.level - actual);
+            target.tech.level = std::min(MAX_TECH_LEVEL, target.tech.level + actual);
+        }
+    }
+
+    actor.kingdom_id = target.id;
+    actor.settlement_id = target_city_id;
+    actor.pressure = std::max(0.0, actor.pressure - 20.0);
+    actor.loyalty = std::max(0.0, actor.loyalty - 10.0);
+    actor.last_idle_turn = turn;
+    actor.life_events.push_back(
+        "第 " + std::to_string(turn) + " 年，因不满局势，逃往 " + target.name + "。");
+    result.context["fled"] = "1";
+    result.context["target_settlement_id"] = std::to_string(target_city_id);
+    return result;
+}
+
+ActionResult ActionExecutor::execute_aid(Kingdom& actor, Settlement& city,
+                                         GameContext& ctx, int turn) const {
+    if (!actor.alive || actor.economy.treasury < 1.0) return ActionResult{};
+    const double cost = std::min(actor.economy.treasury,
+                                 std::max(10.0, actor.economy.treasury * 0.05));
+
+    ActionDescriptor action;
+    action.id = "aid";
+    std::map<std::string, std::string> extra;
+    extra["kingdom"] = actor.name;
+    extra["city"] = city.name;
+    extra["amount"] = std::to_string(static_cast<int>(cost + 0.5));
+    const int old_parent = ctx.current_causal_parent_event_id;
+    if (old_parent < 0) {
+        ctx.current_causal_parent_event_id = push_structural_cause(
+            ctx, actor.id, turn,
+            "【结构性压力】" + city.name + " 的灾情与民怨需要国库介入。");
+    }
+    ActionResult result = push_event(ctx, action, actor.name, city.name,
+                                     actor.id, actor.id, turn, extra, false);
+    ctx.current_causal_parent_event_id = old_parent;
+    if (!result.executed) return result;
+
+    actor.economy.treasury = std::max(0.0, actor.economy.treasury - cost);
+    actor.last_aid_turn = turn;
+    city.local_treasury += cost * 0.5;
+    city.happiness = std::min(100.0, city.happiness + 8.0);
+    if (!city.local_issues.empty()) city.local_issues.pop_back();
+    for (Person& person : ctx.persons) {
+        if (!person.is_alive || person.kingdom_id != actor.id ||
+            person.settlement_id != city.id) {
+            continue;
+        }
+        person.pressure = std::max(0.0, person.pressure - 15.0);
+        person.satisfaction[NeedType::SECURITY] =
+            std::min(100.0, person.satisfaction[NeedType::SECURITY] + 5.0);
+    }
+    result.context["aid"] = "1";
+    result.context["amount"] = std::to_string(static_cast<int>(cost + 0.5));
+    return result;
+}
+
 ActionResult ActionExecutor::execute(const ActionDescriptor& action,
                                      Kingdom& actor,
                                      Kingdom& target,
@@ -292,6 +649,97 @@ ActionResult ActionExecutor::execute(const ActionDescriptor& action,
         extra["target_id"] = std::to_string(target.id);
         result = push_event(ctx, action, actor.name, target.name, actor.kingdom_id,
                             target.kingdom_id, turn, extra, false);
+    }
+    if (result.executed && effect_callback_) {
+        effect_callback_(action, ctx, actor.id, target.id, turn);
+    }
+    return result;
+}
+
+ActionResult ActionExecutor::execute(const ActionDescriptor& action,
+                                     Settlement& actor,
+                                     Kingdom& target,
+                                     GameContext& ctx,
+                                     int turn,
+                                     std::vector<Kingdom>* kingdoms) const {
+    ActionResult result;
+    if (action.id == "secede") {
+        result = execute_secede(actor, target, ctx, turn, kingdoms);
+    } else {
+        std::map<std::string, std::string> extra;
+        extra["actor_id"] = std::to_string(actor.id);
+        extra["target_id"] = std::to_string(target.id);
+        result = push_event(ctx, action, actor.name, target.name, target.id,
+                            target.id, turn, extra, true);
+    }
+    if (result.executed && effect_callback_) {
+        effect_callback_(action, ctx, actor.id, target.id, turn);
+    }
+    return result;
+}
+
+ActionResult ActionExecutor::execute(const ActionDescriptor& action,
+                                     Settlement& actor,
+                                     Settlement& target,
+                                     GameContext& ctx,
+                                     int turn,
+                                     std::vector<Kingdom>* kingdoms) const {
+    ActionResult result;
+    if (action.id == "riot") {
+        result = execute_riot(actor, target, ctx, turn, kingdoms);
+    } else {
+        std::map<std::string, std::string> extra;
+        extra["actor_id"] = std::to_string(actor.id);
+        extra["target_id"] = std::to_string(target.id);
+        result = push_event(ctx, action, actor.name, target.name, actor.id,
+                            target.id, turn, extra, false);
+    }
+    if (result.executed && effect_callback_) {
+        effect_callback_(action, ctx, actor.id, target.id, turn);
+    }
+    return result;
+}
+
+ActionResult ActionExecutor::execute(const ActionDescriptor& action,
+                                     Person& actor,
+                                     Kingdom& target,
+                                     GameContext& ctx,
+                                     int turn,
+                                     std::vector<Kingdom>* kingdoms) const {
+    ActionResult result;
+    if (action.id == "usurp") {
+        result = execute_usurp(actor, target, ctx, turn, kingdoms);
+    } else if (action.id == "flee") {
+        result = execute_flee(actor, target, ctx, turn, kingdoms);
+    } else {
+        std::map<std::string, std::string> extra;
+        extra["actor_id"] = std::to_string(actor.id);
+        extra["target_id"] = std::to_string(target.id);
+        result = push_event(ctx, action, actor.name, target.name, actor.kingdom_id,
+                            target.id, turn, extra, true);
+    }
+    if (result.executed && effect_callback_) {
+        effect_callback_(action, ctx, actor.id, target.id, turn);
+    }
+    return result;
+}
+
+ActionResult ActionExecutor::execute(const ActionDescriptor& action,
+                                     Kingdom& actor,
+                                     Settlement& target,
+                                     GameContext& ctx,
+                                     int turn,
+                                     std::vector<Kingdom>* kingdoms) const {
+    (void)kingdoms;
+    ActionResult result;
+    if (action.id == "aid") {
+        result = execute_aid(actor, target, ctx, turn);
+    } else {
+        std::map<std::string, std::string> extra;
+        extra["actor_id"] = std::to_string(actor.id);
+        extra["target_id"] = std::to_string(target.id);
+        result = push_event(ctx, action, actor.name, target.name, actor.id,
+                            actor.id, turn, extra, false);
     }
     if (result.executed && effect_callback_) {
         effect_callback_(action, ctx, actor.id, target.id, turn);

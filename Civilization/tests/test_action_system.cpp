@@ -30,8 +30,8 @@ Kingdom make_kingdom(int id, const std::string& name, double army,
 
 TEST_CASE(ma1_action_registry_registers_and_queries_actions) {
     ActionRegistry registry;
-    CHECK_EQ(registry.get_actions(ActionScope::KINGDOM).size(), static_cast<size_t>(3));
-    CHECK_EQ(registry.get_actions(ActionScope::PERSON).size(), static_cast<size_t>(1));
+    CHECK_EQ(registry.get_actions(ActionScope::KINGDOM).size(), static_cast<size_t>(4));
+    CHECK_EQ(registry.get_actions(ActionScope::PERSON).size(), static_cast<size_t>(3));
 
     const ActionDescriptor* vassalize = registry.find_action("vassalize");
     CHECK(vassalize != nullptr);
@@ -43,7 +43,7 @@ TEST_CASE(ma1_action_registry_registers_and_queries_actions) {
 
     CHECK(registry.register_action("gift", ActionScope::KINGDOM,
                                    ActionTargetScope::KINGDOM, 12.0));
-    CHECK_EQ(registry.get_actions(ActionScope::KINGDOM).size(), static_cast<size_t>(4));
+    CHECK_EQ(registry.get_actions(ActionScope::KINGDOM).size(), static_cast<size_t>(5));
     CHECK(registry.find_action("gift") != nullptr);
     CHECK(!registry.register_action("", ActionScope::KINGDOM,
                                     ActionTargetScope::KINGDOM, 1.0));

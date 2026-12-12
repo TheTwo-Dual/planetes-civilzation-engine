@@ -174,6 +174,8 @@ struct Kingdom {
     int last_marriage_turn = -999;
     // MA2: 王国级人物动作冷却，避免每个精英每回合都派刺客。
     int last_person_action_turn = -999;
+    // MA3: 赈灾冷却，避免富国每回合把钱撒进同一座城。
+    int last_aid_turn = -999;
     int last_auto_settlement_turn = -999;
     int last_failed_coup_turn = -999;
 
