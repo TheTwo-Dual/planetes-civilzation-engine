@@ -7,7 +7,9 @@
 #include <array>
 #include <random>
 #include <queue>
+#include <map>
 #include <unordered_map>
+#include <utility>
 
 #include "Constants.h"
 #include "Enums.h"
@@ -62,6 +64,11 @@ struct GameContext {
 
     // 微观人物实体库。ID 从 0 单调递增，不回收，保证决定论。
     std::vector<Person> persons;
+    // ID -> persons 下标。只做查找，不参与遍历；避免动作检索反复 O(N) 扫描。
+    mutable std::map<int, size_t> person_index;
+    // 城市 -> (存活人物压力合计, 人数)，供城市压力查询复用。
+    mutable std::map<int, std::pair<double, int>> person_pressure_by_city;
+    mutable bool person_pressure_cache_valid = false;
     int next_person_id = 0;
 
     // 文物库。ID 同样单调递增，按 ID 排序输出即得到稳定的列传顺序。
@@ -82,6 +89,8 @@ struct GameContext {
     void remove_person(int id);
     Person* find_person(int id);
     const Person* find_person(int id) const;
+    void rebuild_person_pressure_cache() const;
+    const std::map<int, std::pair<double, int>>& person_pressure_cache() const;
 
     int add_artifact(Artifact artifact);
     Artifact* find_artifact(int id);

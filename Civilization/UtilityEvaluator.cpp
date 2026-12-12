@@ -142,10 +142,11 @@ double UtilityEvaluator::settlement_pressure(const Settlement& city,
     double person_sum = 0.0;
     int person_count = 0;
     if (ctx != nullptr) {
-        for (const Person& person : ctx->persons) {
-            if (!person.is_alive || person.settlement_id != city.id) continue;
-            person_sum += std::max(0.0, person.pressure);
-            ++person_count;
+        const auto& cache = ctx->person_pressure_cache();
+        const auto found = cache.find(city.id);
+        if (found != cache.end()) {
+            person_sum = found->second.first;
+            person_count = found->second.second;
         }
     }
     const double person_pressure = person_count > 0

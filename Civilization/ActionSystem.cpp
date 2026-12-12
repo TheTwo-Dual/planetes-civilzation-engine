@@ -51,23 +51,114 @@ Person* ruler_of(GameContext& ctx, Kingdom& kingdom) {
     return ruler != nullptr && ruler->is_alive ? ruler : nullptr;
 }
 
-Person* notable_in_city(GameContext& ctx, Settlement& city) {
+// One pass over ctx.persons per refresh, then O(city population) lookups.
+// The cache stores pointers only for the duration of an action evaluation;
+// callers must rebuild it after any executor call that may mutate persons.
+struct CityNotablesCache {
+    std::map<int, std::vector<Person*>> by_city;
+
+    void rebuild(GameContext& ctx) {
+        by_city.clear();
+        for (Person& person : ctx.persons) {
+            if (!person.is_alive || person.kingdom_id < 0) continue;
+            by_city[person.settlement_id].push_back(&person);
+        }
+    }
+};
+
+Person* notable_in_city(const CityNotablesCache& cache, const Settlement& city) {
+    const auto found = cache.by_city.find(city.id);
+    if (found == cache.by_city.end()) return nullptr;
     Person* best = nullptr;
     double best_score = -1.0;
-    for (Person& person : ctx.persons) {
-        if (!person.is_alive || person.kingdom_id < 0 ||
-            person.settlement_id != city.id) {
-            continue;
-        }
-        const double score = person.martial + person.pressure * 0.5 +
-                             person.education * 20.0;
+    for (Person* person : found->second) {
+        const double score = person->martial + person->pressure * 0.5 +
+                             person->education * 20.0;
         if (score > best_score || (std::abs(score - best_score) <= 1e-9 &&
-                                   (best == nullptr || person.id < best->id))) {
-            best = &person;
+                                   (best == nullptr || person->id < best->id))) {
+            best = person;
             best_score = score;
         }
     }
     return best;
+}
+
+constexpr int MAX_ACTION_CANDIDATES = 5;
+constexpr int LARGE_SCALE_KINGDOMS = 32;
+
+struct ScoredTarget {
+    int id;
+    double score;
+};
+
+bool scored_better(const ScoredTarget& a, const ScoredTarget& b) {
+    if (a.score > b.score + 1e-9) return true;
+    if (std::abs(a.score - b.score) <= 1e-9) return a.id < b.id;
+    return false;
+}
+
+void keep_top(std::vector<ScoredTarget>& targets, size_t limit) {
+    if (targets.size() <= limit) return;
+    std::partial_sort(targets.begin(), targets.begin() + limit,
+                      targets.end(), scored_better);
+    targets.resize(limit);
+}
+
+Settlement* find_city(Kingdom& kingdom, int id) {
+    for (Settlement& city : kingdom.territory.settlements) {
+        if (city.id == id) return &city;
+    }
+    return nullptr;
+}
+
+bool large_scale_world(const std::vector<Kingdom>& kingdoms) {
+    int alive = 0;
+    for (const Kingdom& kingdom : kingdoms) {
+        if (kingdom.alive && ++alive > LARGE_SCALE_KINGDOMS) return true;
+    }
+    return false;
+}
+
+bool has_diplomatic_contact(const GameContext& ctx, int a, int b) {
+    if (a < 0 || b < 0 ||
+        a >= static_cast<int>(ctx.diplomacyMatrix.size()) ||
+        b >= static_cast<int>(ctx.diplomacyMatrix[a].size())) {
+        return false;
+    }
+    return std::abs(ctx.diplomacyMatrix[a][b]) > 1e-9;
+}
+
+bool coarse_kingdom_relevant(const GameContext& ctx, const Kingdom& actor,
+                             const Kingdom& target) {
+    if (SystemCalc::at_war(ctx, actor, target) ||
+        SystemCalc::kingdoms_share_border(ctx, actor, target) ||
+        has_diplomatic_contact(ctx, actor.id, target.id)) {
+        return true;
+    }
+    const Position a = actor.get_capital_position();
+    const Position b = target.get_capital_position();
+    return std::abs(a.x - b.x) + std::abs(a.y - b.y) <= 80;
+}
+
+double coarse_kingdom_score(const GameContext& ctx, const Kingdom& actor,
+                            const Kingdom& target) {
+    double score = target.military.army() * 0.05 +
+                   std::max(0.0, target.economy.treasury) * 0.01;
+    if (SystemCalc::at_war(ctx, actor, target)) score += 100.0;
+    if (SystemCalc::kingdoms_share_border(ctx, actor, target)) score += 50.0;
+    if (has_diplomatic_contact(ctx, actor.id, target.id)) score += 25.0;
+    return score;
+}
+
+double coarse_city_score(const Settlement& city) {
+    return static_cast<double>(city.population) +
+           std::max(0.0, city.local_treasury) * 0.01 +
+           std::max(0.0, 100.0 - city.happiness);
+}
+
+double coarse_person_score(const Person& person) {
+    return person.martial + person.pressure + person.led_troops * 0.1 +
+           (person.is_scholar ? 15.0 : 0.0);
 }
 
 struct ActionScoreHookCache {
@@ -141,6 +232,13 @@ ActionSystem::ActionSystem(ActionRegistry& registry,
 bool ActionSystem::tick(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn,
                         double threshold) {
     bool executed_any = false;
+    CityNotablesCache notables;
+    notables.rebuild(ctx);
+    ctx.rebuild_person_pressure_cache();
+    // The coarse filter and 5-target cap are enabled only beyond the current
+    // golden-world scale. This keeps the 21-kingdom baseline byte-identical
+    // while preventing O(64^2) target scans in larger worlds.
+    const bool large_scale = large_scale_world(kingdoms);
     const std::vector<ActionDescriptor> kingdom_actions =
         registry_->get_actions(ActionScope::KINGDOM);
 
@@ -156,13 +254,38 @@ bool ActionSystem::tick(GameContext& ctx, std::vector<Kingdom>& kingdoms, int tu
                     (actor.is_vassal || turn - actor.last_marriage_turn < 20)) {
                     continue;
                 }
-                for (Kingdom& target : kingdoms) {
-                    if (!target.alive || target.id == actor.id) continue;
-                    if ((action.id == "vassalize" ||
-                         action.id == "subjugate_and_marry") &&
-                        (target.is_vassal || target.overlord_kingdom_id >= 0)) {
-                        continue;
+                std::vector<Kingdom*> target_kingdoms;
+                if (large_scale) {
+                    std::vector<ScoredTarget> scored;
+                    for (Kingdom& target : kingdoms) {
+                        if (!target.alive || target.id == actor.id) continue;
+                        if ((action.id == "vassalize" ||
+                             action.id == "subjugate_and_marry") &&
+                            (target.is_vassal || target.overlord_kingdom_id >= 0)) {
+                            continue;
+                        }
+                        if (!coarse_kingdom_relevant(ctx, actor, target)) continue;
+                        scored.push_back(ScoredTarget{
+                            target.id, coarse_kingdom_score(ctx, actor, target)});
                     }
+                    keep_top(scored, MAX_ACTION_CANDIDATES);
+                    for (const ScoredTarget& item : scored) {
+                        Kingdom* target = find_kingdom(kingdoms, item.id);
+                        if (target != nullptr) target_kingdoms.push_back(target);
+                    }
+                } else {
+                    for (Kingdom& target : kingdoms) {
+                        if (!target.alive || target.id == actor.id) continue;
+                        if ((action.id == "vassalize" ||
+                             action.id == "subjugate_and_marry") &&
+                            (target.is_vassal || target.overlord_kingdom_id >= 0)) {
+                            continue;
+                        }
+                        target_kingdoms.push_back(&target);
+                    }
+                }
+                for (Kingdom* target_ptr : target_kingdoms) {
+                    Kingdom& target = *target_ptr;
                     const double raw = evaluator_->evaluate(action, actor, target, &ctx);
                     BestAction candidate;
                     candidate.action = &action;
@@ -176,19 +299,41 @@ bool ActionSystem::tick(GameContext& ctx, std::vector<Kingdom>& kingdoms, int tu
                     continue;
                 }
                 if (action.id == "aid") {
-                    for (Settlement& city : actor.territory.settlements) {
-                        if (city.population <= 0) continue;
+                    std::vector<Settlement*> target_cities;
+                    if (large_scale &&
+                        actor.territory.settlements.size() > MAX_ACTION_CANDIDATES) {
+                        std::vector<ScoredTarget> scored;
+                        for (Settlement& city : actor.territory.settlements) {
+                            if (city.population <= 0) continue;
+                            scored.push_back(ScoredTarget{
+                                city.id, UtilityEvaluator::settlement_pressure(
+                                             city, &ctx, &actor)});
+                        }
+                        keep_top(scored, MAX_ACTION_CANDIDATES);
+                        for (const ScoredTarget& item : scored) {
+                            Settlement* city = find_city(actor, item.id);
+                            if (city != nullptr) target_cities.push_back(city);
+                        }
+                    } else {
+                        for (Settlement& city : actor.territory.settlements) {
+                            if (city.population > 0) target_cities.push_back(&city);
+                        }
+                    }
+                    for (Settlement* city_ptr : target_cities) {
+                        Settlement& city = *city_ptr;
                         const double raw = evaluator_->evaluate(action, actor, city, &ctx);
                         BestAction candidate;
                         candidate.action = &action;
                         candidate.target_id = city.id;
                         candidate.utility = apply_script_interventions(
-                            ctx, action, raw, notable_in_city(ctx, city), &actor, &city);
+                            ctx, action, raw, notable_in_city(notables, city), &actor, &city);
                         if (better(candidate, best)) best = candidate;
                     }
                 } else {
                     // 屠城/煽动异端只针对敌国城市；遍历范围仍是“国家 x 敌城”，
                     // 不做平民 x 全城市笛卡尔积。
+                    struct CityTarget { Settlement* city; Kingdom* kingdom; };
+                    std::vector<CityTarget> target_cities;
                     for (Kingdom& target_kingdom : kingdoms) {
                         if (!target_kingdom.alive || target_kingdom.id == actor.id) continue;
                         for (Settlement& city : target_kingdom.territory.settlements) {
@@ -197,17 +342,40 @@ bool ActionSystem::tick(GameContext& ctx, std::vector<Kingdom>& kingdoms, int tu
                                 turn < city.culture_clash_cooldown_until) {
                                 continue;
                             }
-                            const double raw = action.id == "incite_heresy"
-                                ? evaluator_->evaluate(action, actor, city,
-                                                       target_kingdom, &ctx)
-                                : evaluator_->evaluate(action, actor, city, &ctx);
-                            BestAction candidate;
-                            candidate.action = &action;
-                            candidate.target_id = city.id;
-                            candidate.utility = apply_script_interventions(
-                                ctx, action, raw, ruler_of(ctx, actor), &actor, &city);
-                            if (better(candidate, best)) best = candidate;
+                            target_cities.push_back(CityTarget{&city, &target_kingdom});
                         }
+                    }
+                    if (large_scale && target_cities.size() > MAX_ACTION_CANDIDATES) {
+                        std::vector<ScoredTarget> scored;
+                        for (const CityTarget& item : target_cities) {
+                            scored.push_back(ScoredTarget{
+                                item.city->id, coarse_city_score(*item.city)});
+                        }
+                        keep_top(scored, MAX_ACTION_CANDIDATES);
+                        std::vector<CityTarget> limited;
+                        for (const ScoredTarget& item : scored) {
+                            for (const CityTarget& candidate : target_cities) {
+                                if (candidate.city->id == item.id) {
+                                    limited.push_back(candidate);
+                                    break;
+                                }
+                            }
+                        }
+                        target_cities.swap(limited);
+                    }
+                    for (const CityTarget& item : target_cities) {
+                        Settlement& city = *item.city;
+                        Kingdom& target_kingdom = *item.kingdom;
+                        const double raw = action.id == "incite_heresy"
+                            ? evaluator_->evaluate(action, actor, city,
+                                                   target_kingdom, &ctx)
+                            : evaluator_->evaluate(action, actor, city, &ctx);
+                        BestAction candidate;
+                        candidate.action = &action;
+                        candidate.target_id = city.id;
+                        candidate.utility = apply_script_interventions(
+                            ctx, action, raw, ruler_of(ctx, actor), &actor, &city);
+                        if (better(candidate, best)) best = candidate;
                     }
                 }
             }
@@ -218,6 +386,8 @@ bool ActionSystem::tick(GameContext& ctx, std::vector<Kingdom>& kingdoms, int tu
             if (target == nullptr) continue;
             if (executor_->execute(*best.action, actor, *target, ctx, turn, &kingdoms).executed) {
                 executed_any = true;
+                notables.rebuild(ctx);
+                ctx.rebuild_person_pressure_cache();
             }
         } else {
             Settlement* target = nullptr;
@@ -231,6 +401,8 @@ bool ActionSystem::tick(GameContext& ctx, std::vector<Kingdom>& kingdoms, int tu
             if (target == nullptr) continue;
             if (executor_->execute(*best.action, actor, *target, ctx, turn, &kingdoms).executed) {
                 executed_any = true;
+                notables.rebuild(ctx);
+                ctx.rebuild_person_pressure_cache();
             }
         }
     }
@@ -268,7 +440,7 @@ bool ActionSystem::tick(GameContext& ctx, std::vector<Kingdom>& kingdoms, int tu
                 candidate.action = &action;
                 candidate.target_id = kingdom->id;
                 candidate.utility = apply_script_interventions(
-                    ctx, action, raw, notable_in_city(ctx, *city), kingdom, city);
+                    ctx, action, raw, notable_in_city(notables, *city), kingdom, city);
                 if (better(candidate, best)) best = candidate;
             } else if (action.target_scope == ActionTargetScope::SETTLEMENT) {
                 const double raw = evaluator_->evaluate(action, *city, *city, &ctx);
@@ -276,7 +448,7 @@ bool ActionSystem::tick(GameContext& ctx, std::vector<Kingdom>& kingdoms, int tu
                 candidate.action = &action;
                 candidate.target_id = city->id;
                 candidate.utility = apply_script_interventions(
-                    ctx, action, raw, notable_in_city(ctx, *city), kingdom, city);
+                    ctx, action, raw, notable_in_city(notables, *city), kingdom, city);
                 if (better(candidate, best)) best = candidate;
             }
         }
@@ -286,10 +458,14 @@ bool ActionSystem::tick(GameContext& ctx, std::vector<Kingdom>& kingdoms, int tu
         if (best.action->target_scope == ActionTargetScope::KINGDOM) {
             if (executor_->execute(*best.action, *city, *kingdom, ctx, turn, &kingdoms).executed) {
                 executed_any = true;
+                notables.rebuild(ctx);
+                ctx.rebuild_person_pressure_cache();
             }
         } else {
             if (executor_->execute(*best.action, *city, *city, ctx, turn, &kingdoms).executed) {
                 executed_any = true;
+                notables.rebuild(ctx);
+                ctx.rebuild_person_pressure_cache();
             }
         }
     }
@@ -305,12 +481,17 @@ bool ActionSystem::tick(GameContext& ctx, std::vector<Kingdom>& kingdoms, int tu
         top_people[person.kingdom_id].push_back(PersonRef{person.id, person.kingdom_id, score});
     }
     for (auto& entry : top_people) {
-        std::sort(entry.second.begin(), entry.second.end(),
-                  [](const PersonRef& a, const PersonRef& b) {
-                      if (std::abs(a.score - b.score) > 1e-9) return a.score > b.score;
-                      return a.id < b.id;
-                  });
-        if (entry.second.size() > 10) entry.second.resize(10);
+        const auto order = [](const PersonRef& a, const PersonRef& b) {
+            if (std::abs(a.score - b.score) > 1e-9) return a.score > b.score;
+            return a.id < b.id;
+        };
+        if (entry.second.size() > 10) {
+            std::partial_sort(entry.second.begin(), entry.second.begin() + 10,
+                              entry.second.end(), order);
+            entry.second.resize(10);
+        } else {
+            std::sort(entry.second.begin(), entry.second.end(), order);
+        }
     }
 
     const std::vector<ActionDescriptor> person_actions =
@@ -328,19 +509,40 @@ bool ActionSystem::tick(GameContext& ctx, std::vector<Kingdom>& kingdoms, int tu
             for (const ActionDescriptor& action : person_actions) {
                 if (action.target_scope == ActionTargetScope::PERSON) {
                     if (action.id != "assassinate") continue;
+                    std::vector<Person*> targets;
                     for (const auto& other : top_people) {
                         if (other.first == actor->kingdom_id) continue;
                         for (const PersonRef& target_ref : other.second) {
                             Person* target = ctx.find_person(target_ref.id);
-                            if (target == nullptr || !target->is_alive) continue;
-                            const double raw = evaluator_->evaluate(action, *actor, *target, &ctx);
-                            BestAction candidate;
-                            candidate.action = &action;
-                            candidate.target_id = target->id;
-                            candidate.utility = apply_script_interventions(
-                                ctx, action, raw, actor, actor_kingdom, nullptr);
-                            if (better(candidate, best)) best = candidate;
+                            if (target != nullptr && target->is_alive) {
+                                targets.push_back(target);
+                            }
                         }
+                    }
+                    if (large_scale && targets.size() > MAX_ACTION_CANDIDATES) {
+                        std::vector<ScoredTarget> scored;
+                        for (const Person* target : targets) {
+                            scored.push_back(ScoredTarget{
+                                target->id, coarse_person_score(*target)});
+                        }
+                        keep_top(scored, MAX_ACTION_CANDIDATES);
+                        std::vector<Person*> limited;
+                        for (const ScoredTarget& item : scored) {
+                            Person* target = ctx.find_person(item.id);
+                            if (target != nullptr && target->is_alive) {
+                                limited.push_back(target);
+                            }
+                        }
+                        targets.swap(limited);
+                    }
+                    for (Person* target : targets) {
+                        const double raw = evaluator_->evaluate(action, *actor, *target, &ctx);
+                        BestAction candidate;
+                        candidate.action = &action;
+                        candidate.target_id = target->id;
+                        candidate.utility = apply_script_interventions(
+                            ctx, action, raw, actor, actor_kingdom, nullptr);
+                        if (better(candidate, best)) best = candidate;
                     }
                 } else if (action.target_scope == ActionTargetScope::KINGDOM) {
                     if (action.id == "usurp") {

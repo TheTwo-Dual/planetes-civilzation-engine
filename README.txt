@@ -1,6 +1,6 @@
 # Planetes Civilization Engine — Quick Start
 
-当前版本：v2.14.0.0（2026-12-12，FR-1 工程加固）
+当前版本：v2.15.0.0（2026-12-12，FR-2 性能底座）
 当前分支：`feature/micro-macro-integration`
 
 C++14 程序化文明模拟器，为文字 RPG「Planetes」提供世界史引擎。
@@ -51,9 +51,34 @@ cd <run_dir>
 
 第一个参数是仿真种子，第二个是回合数。运行目录需要 `worldmap.bin` 和 `output/`。
 
+## 性能基准
+
+```bash
+make -C Civilization benchmark
+```
+
+等价于：
+
+```bash
+Civilization/tools/benchmark.sh 1000 12345 12345
+```
+
+脚本会自动构建、生成缺失地图，在临时目录运行 1000 回合，并打印
+`elapsed_sec` 与 `peak_rss_mb`。
+
+当前参考值（本机 Linux / g++ 14.2，`-O2`）：
+
+```text
+benchmark: turns=1000 sim_seed=12345 elapsed_sec=34.6 peak_rss_mb=361.0 rc=0
+```
+
+FR-2 前同一环境的 1000 回合约为 `40.2s`；500 回合约 `6.4s`，优化后约
+`6.1s`。1000 回合的其余主要耗时在 `recover_control` / 地图控制查询，
+不在 ActionSystem 本身。
+
 ## 当前状态
 
-- 测试：4862 checks / 0 failures / 0 failed cases
+- 测试：5000 checks / 0 failures / 0 failed cases
 - 金标准：24 文件（含 `timeline.csv` / `legends.txt`），指纹
   `turns=500 sim_seed=12345 map_seed=12345 files=24 hash=518454a08af2e2a4`
 - FR-1 前的 MA4 基线为 `4855 / 26 / 4883e56d641acf59`；确定性容器改造后已重新捕获。

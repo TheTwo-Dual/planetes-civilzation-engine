@@ -11,6 +11,7 @@
 #include "TradeState.h"
 #include "TradeSystem.h"
 #include "Types.h"
+#include "UtilityEvaluator.h"
 
 namespace {
 
@@ -95,4 +96,45 @@ TEST_CASE(fr1_ordered_containers_are_insertion_order_independent) {
     CHECK(SystemCalc::kingdoms_share_border(ctx2, a2, b2));
     CHECK(SystemCalc::kingdoms_share_border(ctx1, a1, b1) ==
           SystemCalc::kingdoms_share_border(ctx2, a2, b2));
+}
+
+TEST_CASE(fr2_person_index_tracks_add_remove_and_reallocation) {
+    GameContext ctx;
+    for (int i = 0; i < 128; ++i) {
+        Person person;
+        person.name = "person-" + std::to_string(i);
+        CHECK_EQ(ctx.add_person(person), i);
+    }
+    CHECK(ctx.find_person(0) != nullptr);
+    CHECK(ctx.find_person(127) != nullptr);
+    CHECK_EQ(ctx.find_person(0)->name, std::string("person-0"));
+    ctx.remove_person(64);
+    CHECK(ctx.find_person(64) == nullptr);
+    CHECK(ctx.find_person(63) != nullptr);
+    CHECK(ctx.find_person(65) != nullptr);
+    CHECK_EQ(ctx.find_person(127)->name, std::string("person-127"));
+}
+
+TEST_CASE(fr2_person_pressure_cache_invalidates_on_person_changes) {
+    GameContext ctx;
+    Settlement city = make_city(7, "cache-city");
+    city.happiness = 100.0;
+    city.local_issues.clear();
+
+    Person first;
+    first.kingdom_id = 0;
+    first.settlement_id = city.id;
+    first.pressure = 0.0;
+    ctx.add_person(first);
+    CHECK(std::abs(UtilityEvaluator::settlement_pressure(city, &ctx)) < 1e-12);
+
+    Person second;
+    second.kingdom_id = 0;
+    second.settlement_id = city.id;
+    second.pressure = 100.0;
+    const int second_id = ctx.add_person(second);
+    CHECK(std::abs(UtilityEvaluator::settlement_pressure(city, &ctx) - 50.0) < 1e-12);
+
+    ctx.remove_person(second_id);
+    CHECK(std::abs(UtilityEvaluator::settlement_pressure(city, &ctx)) < 1e-12);
 }

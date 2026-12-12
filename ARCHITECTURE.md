@@ -291,6 +291,40 @@ Civilization/tests/test_determinism_fr1.cpp
 - 宗教映射不同插入顺序 -> 相同主导宗教/异端率
 - 贸易记录不同插入顺序 -> 相同快照
 - 领土集合不同插入顺序 -> 相同边界判断
+- FR-2：人物 ID 索引在扩容/删除后仍正确
+- FR-2：城市人物压力缓存在增删人物后失效并重建
+
+### 7.6 性能底座（FR-2）
+
+ActionSystem 的目标检索不再反复扫描全量实体：
+
+- `GameContext::person_index`：`PersonID -> persons` 下标，`find_person`
+  从 O(N) 降为 O(log N)。`add_person` / `remove_person` 自动维护；若调用方
+  直接写 `persons`，查找时会线性修复索引。
+- `GameContext::person_pressure_cache()`：一次遍历统计每城存活人物压力
+  总和/人数；`UtilityEvaluator::settlement_pressure` 直接查缓存。
+- `CityNotablesCache`：`ActionSystem::tick` 开始时一次遍历 `ctx.persons`，
+  按城市缓存候选人物；`notable_in_city` 只扫描该城市，不再扫描全图。
+- `MAX_ACTION_CANDIDATES = 5`、`LARGE_SCALE_KINGDOMS = 32`：存活王国超过
+  32 时，王国/城市/暗杀目标先做低成本粗筛，再截断到 Top 5；当前 21 王国
+  基线不进入该分支，保证 golden 不变。
+- 动作执行可能移动/杀死人物，因此缓存会在每个已执行动作后刷新；这保证
+  与逐次全量扫描等价。
+
+基准：
+
+```bash
+make -C Civilization benchmark
+```
+
+本机 `-O2`、1000 回合、`sim_seed=12345` 的参考值：
+
+```text
+benchmark: turns=1000 sim_seed=12345 elapsed_sec=34.6 peak_rss_mb=361.0 rc=0
+```
+
+FR-2 前同一环境约 `40.2s`。1000 回合的剩余主要热点是
+`recover_control` / `WorldQueryAdapter` 地图控制查询，不在 ActionSystem。
 
 ---
 
@@ -307,7 +341,7 @@ files=26 hash=4883e56d641acf59
 FR-1 将空间/人物/贸易/宗教迭代改为确定顺序后，历史分支发生变化，重新捕获基线：
 
 ```text
-checks=4862 failures=0 failed_cases=0
+checks=5000 failures=0 failed_cases=0
 turns=500 sim_seed=12345 map_seed=12345
 files=24 hash=518454a08af2e2a4
 Baseline OK: all output files match golden
@@ -323,6 +357,7 @@ Baseline OK: all output files match golden
 ```bash
 make -C Civilization app
 make -C Civilization test
+make -C Civilization benchmark
 Civilization/tools/baseline.sh check
 ```
 

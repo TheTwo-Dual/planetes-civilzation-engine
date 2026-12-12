@@ -2,6 +2,29 @@
 
 本文件记录 Planetes Civilization Engine 的版本变更。版本号使用四段式，日期为 UTC。
 
+## [2.15.0.0] - 2026-12-12
+
+### Added
+
+- FR-2 `GameContext::person_index`：人物 ID -> `persons` 下标的有序索引，`find_person` 从 O(N) 线性扫描降为 O(log N)；`add_person` / `remove_person` 自动维护，直接写入 `persons` 时保留线性修复回退。
+- FR-2 城市人物压力缓存：`GameContext::person_pressure_cache()` 一次遍历统计每城存活人物压力总和/人数，`UtilityEvaluator::settlement_pressure` 直接查询；ActionSystem 在每个动作执行后刷新。
+- FR-2 `CityNotablesCache`：每回合开始时一次遍历 `ctx.persons`，按城市缓存可选人物；`notable_in_city` 不再对每个城市/动作扫描全图人物。
+- FR-2 `MAX_ACTION_CANDIDATES = 5` 与 `LARGE_SCALE_KINGDOMS = 32`：在超过 32 个存活王国的大世界启用目标粗筛与 Top 5 上限，覆盖王国、城市、暗杀目标。
+- 新增 `Civilization/tools/benchmark.sh` 与 `make -C Civilization benchmark`：1000 回合计时与峰值内存。
+
+### Changed
+
+- `ActionSystem::tick` 的王国/城市/暗杀目标遍历改为先收集候选，再在大型世界做粗筛与 Top 5 截断；当前 21 王国基线规模不进入该分支，因此 golden 完全不变。
+- 新增 `tests/test_determinism_fr1.cpp` 中的 FR-2 回归用例：人物索引扩容/删除、城市压力缓存失效。
+- `README.txt` / `README.md` / `VERSION` 更新到 `2.15.0.0`。
+
+### Verification
+
+- `make clean && make -j4 test`：`checks=5000 failures=0 failed_cases=0`
+- `baseline.sh check`：24 文件全部 SAME，指纹 `turns=500 sim_seed=12345 map_seed=12345 files=24 hash=518454a08af2e2a4`
+- 本机 1000 回合基准：优化前约 `40.2s`，优化后 `34.6s`，峰值 RSS `361 MB`；500 回合约 `6.4s -> 6.1s`。
+- 1000 回合剩余主要热点为 `recover_control` / `WorldQueryAdapter` 地图控制查询，不在 ActionSystem。
+
 ## [2.14.0.0] - 2026-12-12
 
 ### Added

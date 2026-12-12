@@ -16,6 +16,8 @@ int GameContext::add_person(Person person) {
         next_person_id = person.id + 1;
     }
     persons.push_back(std::move(person));
+    person_index.emplace(persons.back().id, persons.size() - 1);
+    person_pressure_cache_valid = false;
     return persons.back().id;
 }
 
@@ -23,20 +25,59 @@ void GameContext::remove_person(int id) {
     persons.erase(std::remove_if(persons.begin(), persons.end(),
                                  [id](const Person& p) { return p.id == id; }),
                   persons.end());
+    person_index.clear();
+    for (size_t i = 0; i < persons.size(); ++i) {
+        person_index.emplace(persons[i].id, i);
+    }
+    person_pressure_cache_valid = false;
 }
 
 Person* GameContext::find_person(int id) {
     if (id < 0) return nullptr;
-    for (Person& p : persons) {
-        if (p.id == id) return &p;
+    const auto found = person_index.find(id);
+    if (found != person_index.end() && found->second < persons.size() &&
+        persons[found->second].id == id) {
+        return &persons[found->second];
+    }
+    // Repair a stale index if a caller populated persons directly.
+    for (size_t i = 0; i < persons.size(); ++i) {
+        if (persons[i].id == id) {
+            person_index[id] = i;
+            return &persons[i];
+        }
     }
     return nullptr;
 }
 
+void GameContext::rebuild_person_pressure_cache() const {
+    person_pressure_by_city.clear();
+    for (const Person& person : persons) {
+        if (!person.is_alive) continue;
+        auto& entry = person_pressure_by_city[person.settlement_id];
+        entry.first += std::max(0.0, person.pressure);
+        ++entry.second;
+    }
+    person_pressure_cache_valid = true;
+}
+
+const std::map<int, std::pair<double, int>>&
+GameContext::person_pressure_cache() const {
+    if (!person_pressure_cache_valid) rebuild_person_pressure_cache();
+    return person_pressure_by_city;
+}
+
 const Person* GameContext::find_person(int id) const {
     if (id < 0) return nullptr;
-    for (const Person& p : persons) {
-        if (p.id == id) return &p;
+    const auto found = person_index.find(id);
+    if (found != person_index.end() && found->second < persons.size() &&
+        persons[found->second].id == id) {
+        return &persons[found->second];
+    }
+    for (size_t i = 0; i < persons.size(); ++i) {
+        if (persons[i].id == id) {
+            person_index[id] = i;
+            return &persons[i];
+        }
     }
     return nullptr;
 }

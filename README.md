@@ -6,5 +6,5 @@ A deterministic procedural civilization simulator for the text-based RPG "Planet
 - Architecture: [ARCHITECTURE.md](ARCHITECTURE.md)
 - Changelog: [CHANGELOG.md](CHANGELOG.md)
 
-Current version: `2.14.0.0`  
+Current version: `2.15.0.0`
 Branch: `feature/micro-macro-integration`
