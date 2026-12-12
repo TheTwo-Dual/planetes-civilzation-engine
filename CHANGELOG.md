@@ -2,6 +2,45 @@
 
 本文件记录 Planetes Civilization Engine 的版本变更。版本号使用四段式，日期为 UTC。
 
+## [2.14.0.0] - 2026-12-12
+
+### Added
+
+- FR-1 世界生成可复现：将 `Weather-Terrain.cpp` 纳入 `Civilization/tools/worldgen/`，`gen_worldmap.sh` 直接使用仓库内源码；`MAP_SEED=12345` 生成的地图与历史 `worldmap.bin` 字节完全一致（sha256 `3ad248d...`）。
+- `baseline.sh` 在缺少地图时自动生成 `worldmap.bin`，干净 clone 不再依赖预置 66 MB 地图。
+- 新增 `.github/workflows/ci.yml`：常规测试、golden baseline、ASan+UBSan 三部分。
+- `Makefile` 新增 `test-asan` 目标，使用 `-fsanitize=address,undefined` 全量重编译测试。
+- 新增 `tests/test_determinism_fr1.cpp`：验证宗教、贸易记录、领土集合在不同插入顺序下结果一致。
+- 新增 `ARCHITECTURE.md`：当前架构、Z25 微脚本、MA1-MA4 动作总线、Event ID 因果链、确定性约束、基线与 CI。
+
+### Changed
+
+- 影响决策/输出的无序容器遍历改为有序容器：
+  - `TerritoryState::tiles`、`road_tiles`、`supply_stations` -> `std::set<int>`
+  - `unlocked_flags` -> `std::set<std::string>`
+  - `Person::relations`、`kingdom_relations` -> `std::map<int,double>`
+  - `Person::satisfaction`、`preference` -> `std::map<NeedType,double>`
+  - `Settlement::local_religions` -> `std::map<ReligionType,double>`
+  - `Settlement::assigned_workers` -> `std::map<BuildingType,int>`
+  - `TradeState::records` -> `std::map<int,SettlementRecord>`
+  - `Kingdom::domain_urgency`、`domain_progress`、灾害惩罚 -> `std::map`
+  - 邻国集合、共同记忆集合、输出统计等局部容器 -> `std::set` / `std::map`
+- 仅用于 `find/count` 的无序容器保留，因为不参与遍历决策。
+- `baseline.sh capture` 现在先清理旧 golden 文件，避免已消失的 `kingdom_*.bin` 残留。
+- 修复 `apply_king_death` 在继承分裂后继续使用失效 `Kingdom&` 的 use-after-free（ASan 发现）。
+- 初始化 `EventRecord` 的 `turn`、`type`、`primary_kingdom_id`、`is_international` 默认值，消除 UBSan 未初始化读取。
+- 删除过时的 `Hello1.txt`；`README.txt` 不再引用不存在的 `PLEASE_README.txt` / `Hello2.txt` / `struct.txt`。
+- `README.txt` / `README.md` / `VERSION` 更新到 `2.14.0.0`。
+
+### Verification
+
+- `make clean && make -j4 test`
+- `checks=4862 failures=0 failed_cases=0`
+- `make -j4 test-asan`：ASan/UBSan 通过
+- baseline：`turns=500 sim_seed=12345 map_seed=12345 files=24 hash=518454a08af2e2a4`
+- 干净目录删除 `worldmap.bin` 后执行 `baseline.sh check`，自动生成地图并通过。
+- FR-1 前的 MA4 基线 `4855 / 26 / 4883e56d641acf59` 因有序容器改变历史分支而重新捕获；旧值仅作为历史记录保留。
+
 ## [2.13.0.0] - 2026-12-12
 
 ### Added

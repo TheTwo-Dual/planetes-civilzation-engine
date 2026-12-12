@@ -1,0 +1,366 @@
+# Planetes Civilization Engine — Architecture
+
+当前分支：`feature/micro-macro-integration`  
+当前版本：`2.14.0.0`（FR-1 工程加固）  
+模拟器入口：`Civilization/Simulation.cpp`  
+构建系统：`Civilization/Makefile`（C++14，无第三方库）
+
+---
+
+## 1. 项目边界
+
+本项目是一个**确定性宏观文明历史生成器**，为文字 RPG「Planetes」提供世界史后端。
+
+它不负责：
+
+- 实时渲染或玩家操作
+- 逐人物理世界模拟
+- 逐件物品、液体、温度、z-level
+- 奇幻/魔法内容
+
+它负责：
+
+- 由地图种子和仿真种子生成一段可复现的文明历史
+- 输出王国、城市、人物、战争、外交、贸易、文化、宗教、文物、事件链
+- 为下游 RPG 提供可直接消费的历史事实和因果链
+
+---
+
+## 2. 目录结构
+
+```text
+.
+├── ARCHITECTURE.md              # 本文件
+├── CHANGELOG.md                 # 版本变更
+├── README.txt                   # 快速开始
+├── VERSION                      # 当前版本
+└── Civilization/
+    ├── Simulation.cpp           # 主循环与系统编排
+    ├── GameContext.{h,cpp}      # 全局状态、RNG、地图、事件、人物
+    ├── Kingdom.{h,cpp}          # 王国聚合状态
+    ├── Types.h                  # Person/Settlement/EventRecord 等核心类型
+    ├── *System.{h,cpp}          # 经济、人口、政治、战争、外交、文化等系统
+    ├── Action*.{h,cpp}          # MA1-MA4 动作总线
+    ├── Script*.{h,cpp}          # Z25 微脚本词法/语法/求值/属性解析
+    ├── contracts/               # Query / Command / Serialization 契约
+    ├── war/                     # 纯函数战斗计算
+    ├── data/                    # 事件、叙事、脚本 Hook 数据
+    ├── tests/                   # 42+ 个测试文件
+    └── tools/
+        ├── baseline.sh          # golden capture/check
+        ├── gen_worldmap.sh      # 世界地图生成
+        └── worldgen/
+            └── Weather-Terrain.cpp   # 地图生成器源码（已入库）
+```
+
+`worldmap.bin` 和 `worldmap_rivers.bin` 是生成产物，不进入 Git。  
+`tools/baseline.sh check` 在缺少地图时会自动调用 `tools/gen_worldmap.sh` 生成。
+
+---
+
+## 3. 主循环
+
+一回合 = 3 个月。500 回合 = 125 年。
+
+`Simulation.cpp` 的回合流水线：
+
+```text
+每回合：
+  更新冷却
+  随机打乱王国顺序
+  对每个王国：
+    年龄推进、政体、宗教、阶级
+    经济、人口、卫生、领土、建城、军队、科技
+    稳定度、凝聚力、叛乱、驻军哗变、叛逃
+    王位死亡、革命、文明等级
+    道路、补给站、遗迹、国内/隐藏/剧情事件
+    灾害、灭绝检查
+  全局：
+    成年、年度生育、学者生成/流亡/迫害
+    附庸纳贡
+    文化传播
+    联盟、国际事件、强国援助
+    科技传播、盟友参战
+    战争、围城、复仇宣战
+    人物性格演化
+    压力网络共振
+    外交、间谍
+    动作总线
+    世界战争检查、新王国
+    贸易、商队、气候难民
+    内部事件队列
+    年度事件、瘟疫波
+    历史快照
+```
+
+系统之间尽量通过以下方式交互：
+
+- 只读查询：`contracts/*Query` + `ContractAdapters`
+- 写入：`contracts/IGameCommand` / `GameCommandAdapter`
+- 纯函数：`SystemCalc`、`war/`、`AIDecision`
+- 事件：`EventRecord` + `GameContext::eventQueue`
+- 数据表：`DataRegistry`、`data/narrative.txt`、`data/scripts/hooks/*`
+
+---
+
+## 4. 微观人物：Z25 与 Person
+
+`Person` 是具名人物，不是全体人口。
+
+当前人物来源：
+
+- 国王
+- 指挥官
+- 贵族/平民种子
+- 后代
+- 学者
+
+`Person` 包含：
+
+- 需求满意度：财富 / 权力 / 安全
+- 偏好权重
+- 性格：aggression / greed / caution / industriousness / diplomacy
+- 压力 `pressure`、惯性 `inertia`、忠诚
+- 家族：父/母/子女
+- 记忆：`MemoryEvent`、`memory_event_ids`
+- 人物关系：`relations`
+- 王国关系：`kingdom_relations`
+- 行为冷却、最近动作回合
+
+普通人口仍以城市年龄组和统计量存在。  
+因此“微观驱动宏观”是**精英人物 + 城市聚合 + 王国系统**，不是逐人人口模拟。
+
+---
+
+## 5. 动作总线：MA1-MA4
+
+### MA1：通用动作
+
+- `ActionRegistry`：注册动作
+- `UtilityEvaluator`：计算效用
+- `ActionExecutor`：执行状态变更
+- `ActionSystem`：按 Kingdom / Settlement / Person 三层选择动作
+
+### MA2：真实效果
+
+动作不再只写叙事：
+
+- `vassalize`：附庸、纳贡、阻止反向附庸
+- `declare_war`：写入战争矩阵
+- `marry`：改善外交、写入记忆
+- `assassinate`：目标死亡，君主死亡进入继承
+
+### MA3：跨层动作网络
+
+- `secede`：城市独立
+- `riot`：平民暴动
+- `usurp`：人物篡位
+- `flee`：人物/学者叛逃
+- `aid`：王国赈灾
+
+### MA4：复合动作与脚本效用
+
+- `subjugate_and_marry`：联姻 + 附庸
+- `siege_and_massacre`：宣战 + 屠城
+- `incite_heresy`：资助异端 + 宗教裂痕
+
+脚本 Hook：
+
+```text
+Civilization/data/scripts/hooks/hook_action_score.txt
+```
+
+脚本可读取：
+
+- `person.*`
+- `kingdom.*`
+- `settlement.*`
+- `action.*`
+
+并可通过：
+
+```text
+action.<id>_score += ...
+action.score += ...
+```
+
+调整最终效用。脚本只支持受限表达式，不执行任意代码。
+
+---
+
+## 6. 因果链：Event ID
+
+`EventRecord` 的关键字段：
+
+```cpp
+int event_id;
+int parent_event_id;
+EventType type;
+int primary_kingdom_id;
+bool is_international;
+```
+
+动作系统会为顶层动作生成【结构性压力】父事件。  
+后续事件通过 `parent_event_id` 继承父事件：
+
+- 宣战 -> 围城 -> 哗变
+- 暗杀 -> 继承危机
+- 城市独立 -> 新王国建国
+- 宏动作 -> 联姻/附庸/屠城/异端子事件
+
+这让下游 RPG 可以直接查询：
+
+```text
+某次屠城的父事件是什么？
+某次叛乱由哪次饥荒/战争/煽动引发？
+某位国王的死亡如何进入继承危机链？
+```
+
+---
+
+## 7. 确定性与可复现性
+
+### 7.1 两个种子
+
+- `MAP_SEED`：世界地图生成种子，默认 `12345`
+- `SIM_SEED`：仿真随机种子，默认 `12345`
+
+### 7.2 地图生成
+
+生成器源码：
+
+```text
+Civilization/tools/worldgen/Weather-Terrain.cpp
+```
+
+脚本：
+
+```bash
+Civilization/tools/gen_worldmap.sh [输出路径]
+```
+
+`tools/baseline.sh check` 在 `worldmap.bin` 缺失时会自动生成。
+
+已验证：
+
+```text
+seed=12345 -> worldmap.bin sha256
+3ad248ddfa0b328ab423a6b7aad85731b96c63a759f1802faedd45e999672fe5
+```
+
+该文件与仓库历史基线使用的地图字节完全一致。
+
+### 7.3 有序容器
+
+FR-1 将影响决策/输出的无序迭代改为有序：
+
+- `TerritoryState::tiles`、`road_tiles`、`supply_stations` -> `std::set<int>`
+- `unlocked_flags` -> `std::set<std::string>`
+- `Person::relations`、`kingdom_relations` -> `std::map<int,double>`
+- `Person::satisfaction`、`preference` -> `std::map<NeedType,double>`
+- `Settlement::local_religions` -> `std::map<ReligionType,double>`
+- `Settlement::assigned_workers` -> `std::map<BuildingType,int>`
+- `TradeState::records` -> `std::map<int,SettlementRecord>`
+- `Kingdom::domain_urgency`、`domain_progress`、灾害惩罚 -> `std::map`
+- 邻国集合、共同记忆集合、输出统计等局部容器 -> `std::set` / `std::map`
+
+仅用于 `find/count` 的无序容器保留，因为遍历顺序不影响结果。
+
+### 7.4 随机数
+
+- 生产代码统一使用 `GameContext::global_rng`
+- 不使用 `random_device` / `rand()` / 独立随机源
+- 测试中验证 RNG 抽取次数
+- 插入、删除、重排随机调用会改变 golden
+
+### 7.5 回归测试
+
+新增：
+
+```text
+Civilization/tests/test_determinism_fr1.cpp
+```
+
+覆盖：
+
+- 宗教映射不同插入顺序 -> 相同主导宗教/异端率
+- 贸易记录不同插入顺序 -> 相同快照
+- 领土集合不同插入顺序 -> 相同边界判断
+
+---
+
+## 8. 当前基线
+
+FR-1 前的 MA4 基线：
+
+```text
+checks=4855 failures=0
+turns=500 sim_seed=12345 map_seed=12345
+files=26 hash=4883e56d641acf59
+```
+
+FR-1 将空间/人物/贸易/宗教迭代改为确定顺序后，历史分支发生变化，重新捕获基线：
+
+```text
+checks=4862 failures=0 failed_cases=0
+turns=500 sim_seed=12345 map_seed=12345
+files=24 hash=518454a08af2e2a4
+Baseline OK: all output files match golden
+```
+
+`2.13` 的 `26/4883...` 是旧无序迭代下的历史基线，不再作为当前基线。  
+当前唯一权威基线是 `Civilization/tools/baseline/golden/` 与 `baseline.sh check` 的结果。
+
+---
+
+## 9. 构建、测试、CI
+
+```bash
+make -C Civilization app
+make -C Civilization test
+Civilization/tools/baseline.sh check
+```
+
+Sanitizer：
+
+```bash
+make -C Civilization test-asan
+```
+
+CI：
+
+```text
+.github/workflows/ci.yml
+```
+
+包含：
+
+- `make clean && make -j4 test`
+- `./tools/baseline.sh check`
+- `make -j4 test-asan`（ASan + UBSan）
+
+---
+
+## 10. 工程约束
+
+1. `Civilization/*.h` / `*.cpp` 使用 **UTF-8 无 BOM + LF**。
+2. 不要写回 GBK；下游若需要 GBK，应在导出层转码。
+3. 修改 `Kingdom.h` 字段顺序等于改 ABI，必须 `make clean` 全量重编译。
+4. 所有随机数走 `GameContext::global_rng`。
+5. 跨系统只读走 Query，写入走 Command。
+6. 任何影响决策/输出的容器遍历必须是有序的。
+7. 修改基线后必须重新 `capture`，并清理旧 golden 文件。
+
+---
+
+## 11. 已知边界
+
+- 不是《矮人要塞》式逐人/逐物/逐格模拟
+- 没有 z-level、流体、温度、物品品质、身体部位
+- 经济是聚合经济，不是逐工坊/逐商品
+- 文化/宗教是 4 维向量 + 4 种宗教，不是语言/神话/艺术体系
+- 动作目标是精英采样，不是全体人口
+- 脚本能力受限，不能注册新系统
+- 无头批处理，没有玩家交互界面
+
+这些边界是当前产品定位的一部分，不是 FR-1 的修复目标。

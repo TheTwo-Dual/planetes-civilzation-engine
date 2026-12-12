@@ -11,7 +11,7 @@
 #include <climits>
 #include <limits>
 #include <queue>
-#include <unordered_set>
+#include <set>
 #include <unordered_map>
 #include <memory>
 #include <functional>
@@ -218,12 +218,12 @@ double compute_treaty_trust(const GameContext& ctx, const Kingdom& a, const King
     trust += AIDecision::king_memory_hatred(b, a.id) * 0.15;
 
     // Z22 记忆联动：找出双方 NPC 共同记住的高烈度战役。
-    std::unordered_set<int> a_memories;
+    std::set<int> a_memories;
     for (const Person& p : ctx.persons) {
         if (!p.is_alive || p.kingdom_id != a.id) continue;
         for (int id : p.memory_event_ids) a_memories.insert(id);
     }
-    std::unordered_set<int> shared;
+    std::set<int> shared;
     for (const Person& p : ctx.persons) {
         if (!p.is_alive || p.kingdom_id != b.id) continue;
         for (int id : p.memory_event_ids) {

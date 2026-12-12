@@ -6,7 +6,7 @@
 #define CIVILIZATION_SYSTEMCALC_H
 
 #include <string>
-#include <unordered_map>
+#include <map>
 #include <vector>
 
 #include "Constants.h"
@@ -34,7 +34,7 @@ bool kingdoms_share_border(const GameContext& ctx, const Kingdom& a, const Kingd
 double tech_research_points(const Kingdom& k);
 double tech_threat(const GameContext& ctx, const Kingdom& k);
 bool tech_is_expanding(const Kingdom& k, int turn);
-std::unordered_map<std::string, double> tech_domain_urgency(
+std::map<std::string, double> tech_domain_urgency(
     const Kingdom& k, double threat, bool at_war, bool expanding, const WorldData& world);
 double tech_era_factor(double tech_level, int tech_era);
 double tech_candidate_score(double weight, double urgency, double era_factor);

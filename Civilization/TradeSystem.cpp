@@ -107,7 +107,7 @@ const Settlement* find_settlement_by_id(const Kingdom& k, int id) {
 }
 
 void reconcile_settlements(GameContext& ctx, const std::vector<Kingdom>& kingdoms, int turn) {
-    std::unordered_map<int, std::pair<int, const Settlement*>> living;
+    std::map<int, std::pair<int, const Settlement*>> living;
     for (const auto& k : kingdoms) {
         if (!k.alive) continue;
         for (const auto& s : k.territory.settlements) {
@@ -433,7 +433,7 @@ static void settle_active_routes(GameContext& ctx, std::vector<Kingdom>& kingdom
     double cycle_mod = 1.0;
     if (ctx.market_cycle == MarketCycle::SELLERS) cycle_mod = 2.0;
     else if (ctx.market_cycle == MarketCycle::BUYERS) cycle_mod = 0.5;
-    std::unordered_map<int, double> payout;
+    std::map<int, double> payout;
     for (auto& route : ctx.trade.routes) {
         if (route.status != RouteStatus::Active) continue;
         auto it_from = ctx.trade.records.find(route.from_id);
@@ -576,7 +576,7 @@ static void maybe_match_routes(GameContext& ctx, int turn, bool production_updat
     }
     std::sort(ids.begin(), ids.end());
 
-    std::unordered_map<int, int> active_count;
+    std::map<int, int> active_count;
     for (const auto& route : ctx.trade.routes) {
         if (route.status != RouteStatus::Active) continue;
         active_count[route.from_id]++;

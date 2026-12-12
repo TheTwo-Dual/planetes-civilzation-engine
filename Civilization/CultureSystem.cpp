@@ -53,8 +53,8 @@ const Settlement* nearest_settlement(const Kingdom& kingdom, int x, int y) {
     return nearest;
 }
 
-void blend_religion_map(std::unordered_map<ReligionType, double>& target,
-                        const std::unordered_map<ReligionType, double>& source,
+void blend_religion_map(std::map<ReligionType, double>& target,
+                        const std::map<ReligionType, double>& source,
                         double rate) {
     for (const auto& entry : source) {
         const auto it = target.find(entry.first);

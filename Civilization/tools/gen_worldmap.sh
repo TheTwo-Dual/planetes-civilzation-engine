@@ -16,16 +16,20 @@ OUT="${1:-$ROOT/worldmap.bin}"
 BUILD="$ROOT/build"
 WORK="$BUILD/gen_weather.cpp"
 
-GEN_SRC=""
-for f in "$ROOT"/../*/Weather-Terrain.cpp; do
-  if [ -f "$f" ]; then
-    GEN_SRC="$f"
-    break
-  fi
-done
+GEN_SRC="$ROOT/tools/worldgen/Weather-Terrain.cpp"
+if [ ! -f "$GEN_SRC" ]; then
+  # Backward-compatible fallback for older workspaces that keep the
+  # generator in a sibling directory.
+  for f in "$ROOT"/../*/Weather-Terrain.cpp; do
+    if [ -f "$f" ]; then
+      GEN_SRC="$f"
+      break
+    fi
+  done
+fi
 
-if [ -z "$GEN_SRC" ]; then
-  echo "gen_worldmap: Weather-Terrain.cpp not found next to Civilization/" >&2
+if [ ! -f "$GEN_SRC" ]; then
+  echo "gen_worldmap: worldgen/Weather-Terrain.cpp not found" >&2
   exit 1
 fi
 

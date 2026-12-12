@@ -7,6 +7,7 @@
 #include <array>
 #include <vector>
 #include <string>
+#include <set>
 #include <unordered_set>
 #include <unordered_map>
 
@@ -70,8 +71,8 @@ struct CivilizationState {
 };
 
 struct DisasterState {
-    std::unordered_map<int, double> npp_penalty;
-    std::unordered_map<int, double> soil_penalty;
+    std::map<int, double> npp_penalty;
+    std::map<int, double> soil_penalty;
 };
 
 struct PopulationState {
@@ -93,7 +94,7 @@ struct TechState {
 
 struct TerritoryState {
     std::vector<Settlement> settlements;
-    std::unordered_set<int> tiles;
+    std::set<int> tiles;
     int max_territory_size = 0;
     std::vector<BuildingType> wonders_built;
 };
@@ -195,17 +196,17 @@ struct Kingdom {
     bool lost_battle_this_turn = false;
     int last_battle_commander_person_id = -1;
     DiplomacyState diplomacy;
-    std::unordered_set<std::string> unlocked_flags;
+    std::set<std::string> unlocked_flags;
 
-    std::unordered_map<std::string, double> domain_urgency;
-    std::unordered_map<std::string, double> domain_progress;
+    std::map<std::string, double> domain_urgency;
+    std::map<std::string, double> domain_progress;
 
     CachedModifiers mods;
     // 外置事件带来的持续科研加成（0.5 表示 +50%），由 update_cached_effects 消费。
     double story_research_mod = 0.0;
 
-    std::unordered_set<int> road_tiles;
-    std::unordered_set<int> supply_stations;
+    std::set<int> road_tiles;
+    std::set<int> supply_stations;
 
     DisasterState disaster;
     

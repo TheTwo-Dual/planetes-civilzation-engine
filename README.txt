@@ -1,65 +1,91 @@
 # Planetes Civilization Engine — Quick Start
 
-当前版本：v2.13.0.0（2026-12-12）
+当前版本：v2.14.0.0（2026-12-12，FR-1 工程加固）
+当前分支：`feature/micro-macro-integration`
 
-变更记录见 `CHANGELOG.md`。
-
-C++14 程序化文明模拟器，为文字 RPG「Planetes」提供世界史引擎。本文件是快速上手指南；完整项目介绍见 `PLEASE_README.txt`，实现细节见 `Hello1.txt` / `Hello2.txt`。
+C++14 程序化文明模拟器，为文字 RPG「Planetes」提供世界史引擎。
+架构、动作总线、Z25 微脚本、因果链和确定性约束见 `ARCHITECTURE.md`。
+版本变更见 `CHANGELOG.md`。
 
 ## 环境要求
 
-- Linux + gcc（C++14）
+- Linux + g++（C++14）
 - make
 - python3（基线工具）
 
-## 构建与测试
+## 干净 clone 后的完整流程
 
 ```bash
-# 构建 civsim
-make -C Civilization app
+git clone <repo>
+cd planetes-civilzation-engine
 
-# 运行测试（当前 4855 checks / 0 failures）
+make -C Civilization app
 make -C Civilization test
 
-# 校验黄金基线
+# 自动检测并生成缺失的 worldmap.bin，然后跑 500 回合基线
 Civilization/tools/baseline.sh check
+```
+
+`worldmap.bin` / `worldmap_rivers.bin` 是生成产物，不入库。
+`baseline.sh check` 发现地图缺失时会自动调用 `Civilization/tools/gen_worldmap.sh`。
+
+也可以手动生成地图：
+
+```bash
+Civilization/tools/gen_worldmap.sh Civilization/worldmap.bin
+```
+
+生成器源码在 `Civilization/tools/worldgen/Weather-Terrain.cpp`。
+`MAP_SEED=12345` 生成的地图 sha256 为：
+
+```text
+3ad248ddfa0b328ab423a6b7aad85731b96c63a759f1802faedd45e999672fe5
 ```
 
 ## 运行
 
-工作目录必须同时存在 `worldmap.bin` 和 `output/`：
-
 ```bash
 cd <run_dir>
-Civilization/build/civsim 12345 500 --no-log
+<repo>/Civilization/build/civsim 12345 500 --no-log
 ```
 
-默认种子 `SIMULATION_RANDOM_SEED=12345`；第一个参数是仿真种子，第二个是回合数。
+第一个参数是仿真种子，第二个是回合数。运行目录需要 `worldmap.bin` 和 `output/`。
 
 ## 当前状态
 
-- 测试：4855 checks / 0 failures
-- 金标准：26 文件（含 `timeline.csv` / `legends.txt`），指纹
-  `turns=500 sim_seed=12345 map_seed=12345 files=26 hash=4883e56d641acf59`
+- 测试：4862 checks / 0 failures / 0 failed cases
+- 金标准：24 文件（含 `timeline.csv` / `legends.txt`），指纹
+  `turns=500 sim_seed=12345 map_seed=12345 files=24 hash=518454a08af2e2a4`
+- FR-1 前的 MA4 基线为 `4855 / 26 / 4883e56d641acf59`；确定性容器改造后已重新捕获。
+
+## CI 与 Sanitizer
+
+```bash
+make -C Civilization test-asan
+```
+
+CI 配置在 `.github/workflows/ci.yml`：
+
+- `make clean && make -j4 test`
+- `Civilization/tools/baseline.sh check`
+- `make -j4 test-asan`（ASan + UBSan）
 
 ## 改动前必读（硬约束）
 
-1. `Civilization/` 下 `.h` `.cpp` 已统一为 **UTF-8（无 BOM）+ LF**。直接用 UTF-8 编辑器修改即可；不要写回 GBK，否则运行输出会出现乱码并使 golden 全部失配。当前源码与输出均为 0 U+FFFD。
+1. `Civilization/` 下 `.h` `.cpp` 已统一为 **UTF-8（无 BOM）+ LF**。不要写回 GBK，否则运行输出会出现乱码并使 golden 全部失配。若下游需要 GBK，应在导出层转码。
 2. 改动 `Kingdom.h` 字段顺序等于改 ABI，必须 `make clean` 后全量重编译。
-3. 所有随机数必须走 `GameContext.global_rng`；插入/删除/重排任何 `rand` 调用都会改变 golden。
+3. 所有随机数必须走 `GameContext.global_rng`；插入/删除/重排任何随机调用都会改变 golden。
 4. 跨系统只读走 Query Adapter，跨系统写入走 Command，禁止直接翻别的系统内部容器。
+5. 任何影响决策/输出的容器遍历必须是有序的；不要新增依赖 `unordered_map` / `unordered_set` 遍历顺序的逻辑。
+6. 修改基线后必须重新 `capture`；`baseline.sh capture` 会先清理旧 golden 文件。
 
 ## 文档地图
 
 | 文件 | 用途 |
 |------|------|
-| `PLEASE_README.txt` | 项目介绍（概览、架构、系统、里程碑） |
-| `Hello1.txt` | 全源码状况说明书（架构、数据结构、枚举、字段） |
-| `Hello2.txt` | 修改工作流与实现指南（API、测试、常见问题） |
-| `struct.txt` | 代码结构文档 |
+| `ARCHITECTURE.md` | 当前架构、动作总线、Z25、因果链、确定性、基线、CI |
+| `CHANGELOG.md` | 版本变更 |
+| `README.txt` | 本快速开始 |
+| `README.md` | 仓库简介 |
 
-## 状态
-
-- 最后更新：MA4 脚本效用注入与复合动作
-- 生成状态：4855 checks / 0 failures
-- 黄金指纹：`turns=500 sim_seed=12345 map_seed=12345 files=26 hash=4883e56d641acf59`
+`Hello1.txt`、`PLEASE_README.txt`、`Hello2.txt`、`struct.txt` 已不再作为当前事实源；旧文档已删除或不再引用。

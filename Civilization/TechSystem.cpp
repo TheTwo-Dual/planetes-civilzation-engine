@@ -105,14 +105,14 @@ void update_technology(GameContext& ctx, Kingdom& k, const WorldData& world, int
     bool at_war = (k.war.timer > 0);
     bool expanding = SystemCalc::tech_is_expanding(k, turn);
     double threat = SystemCalc::tech_threat(ctx, k);
-    std::unordered_map<std::string, double> U =
+    std::map<std::string, double> U =
         SystemCalc::tech_domain_urgency(k, threat, at_war, expanding, world);
     k.domain_urgency = U;
     k.domain_progress.clear();
 
     // ---------- 3. 构建候选科技（前置 + 关键标签 + 互斥过滤，取消时代硬门槛） ----------
     struct CandidateTech { const TechNode* node; double score; };
-    std::unordered_map<std::string, std::vector<CandidateTech>> by_domain;
+    std::map<std::string, std::vector<CandidateTech>> by_domain;
 
     for (const TechNode& tech : globalTechPool) {
         bool owned = false;

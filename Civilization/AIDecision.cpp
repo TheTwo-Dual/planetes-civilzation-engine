@@ -3,7 +3,7 @@
 // 文明模拟程序 v1.0.0.0（C++14）
 // ============================================================
 #include <algorithm>
-#include <unordered_set>
+#include <set>
 #include <cmath>
 #include <sstream>
 #include <string>
@@ -48,7 +48,7 @@ Assessment assess(const GameContext& ctx, const Kingdom& k) {
     DiplomacyQueryAdapter diplo(ctx);
     const int self_id = k.id;
 
-    std::unordered_set<int> neighbors;
+    std::set<int> neighbors;
     const int dx[4] = {1, -1, 0, 0};
     const int dy[4] = {0, 0, 1, -1};
     for (int idx : k.territory.tiles) {

@@ -2,7 +2,7 @@
 #define CIVILIZATION_CULTUREWEIGHT_H
 
 #include <array>
-#include <unordered_map>
+#include <map>
 
 #include "Constants.h"
 #include "Enums.h"
@@ -26,12 +26,12 @@ struct CultureWeightSystem {
     static double culture_diff_to_capital(const Kingdom& kingdom,
                                           const Settlement& settlement);
     static const Settlement* capital_settlement(const Kingdom& kingdom);
-    static void normalize_religion_map(std::unordered_map<ReligionType, double>& religions);
+    static void normalize_religion_map(std::map<ReligionType, double>& religions);
     static void initialize_settlement_culture(Settlement& settlement,
                                               const Kingdom& kingdom);
     static void initialize_new_settlement_culture(Settlement& settlement,
                                                   const Kingdom& kingdom);
-    static std::unordered_map<ReligionType, double> weighted_religion_totals(
+    static std::map<ReligionType, double> weighted_religion_totals(
         const Kingdom& kingdom);
     static ReligionType dominant_religion(const Kingdom& kingdom);
     static void recompute_official(Kingdom& kingdom);

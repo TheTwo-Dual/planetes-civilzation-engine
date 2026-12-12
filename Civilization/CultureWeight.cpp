@@ -20,7 +20,7 @@ bool has_culture(const Settlement& settlement) {
     return total > 1e-9;
 }
 
-double religion_total(const std::unordered_map<ReligionType, double>& religions) {
+double religion_total(const std::map<ReligionType, double>& religions) {
     double total = 0.0;
     for (const auto& entry : religions) total += std::max(0.0, entry.second);
     return total;
@@ -39,8 +39,8 @@ void add_culture(std::array<double, CULTURE_DIM>& total,
     for (int i = 0; i < CULTURE_DIM; ++i) total[i] += values[i] * weight;
 }
 
-void add_religions(std::unordered_map<ReligionType, double>& total,
-                   const std::unordered_map<ReligionType, double>& values,
+void add_religions(std::map<ReligionType, double>& total,
+                   const std::map<ReligionType, double>& values,
                    double weight) {
     for (const auto& entry : values) {
         total[entry.first] += std::max(0.0, entry.second) * weight;
@@ -139,7 +139,7 @@ double CultureWeightSystem::culture_diff_to_capital(const Kingdom& kingdom,
 }
 
 void CultureWeightSystem::normalize_religion_map(
-    std::unordered_map<ReligionType, double>& religions) {
+    std::map<ReligionType, double>& religions) {
     double total = 0.0;
     for (const auto& entry : religions) total += std::max(0.0, entry.second);
     if (total <= 1e-9) {
@@ -181,7 +181,7 @@ void CultureWeightSystem::initialize_new_settlement_culture(Settlement& settleme
     settlement.local_culture = nearest != nullptr && has_culture(*nearest)
         ? nearest->local_culture : kingdom.culture.values;
     settlement.local_religions = nearest != nullptr
-        ? nearest->local_religions : std::unordered_map<ReligionType, double>();
+        ? nearest->local_religions : std::map<ReligionType, double>();
     if (settlement.local_religions.empty()) {
         settlement.local_religions[kingdom.politics.religion_type] = 1.0;
     }
@@ -216,9 +216,9 @@ void CultureWeightSystem::initialize_new_settlement_culture(Settlement& settleme
     normalize_religion_map(settlement.local_religions);
 }
 
-std::unordered_map<ReligionType, double> CultureWeightSystem::weighted_religion_totals(
+std::map<ReligionType, double> CultureWeightSystem::weighted_religion_totals(
     const Kingdom& kingdom) {
-    std::unordered_map<ReligionType, double> totals;
+    std::map<ReligionType, double> totals;
     if (kingdom.territory.settlements.empty()) return totals;
 
     for (const Settlement& settlement : kingdom.territory.settlements) {
@@ -268,7 +268,7 @@ void CultureWeightSystem::recompute_official(Kingdom& kingdom) {
 
     double total_weight = 0.0;
     std::array<double, CULTURE_DIM> culture_total{};
-    std::unordered_map<ReligionType, double> religion_totals;
+    std::map<ReligionType, double> religion_totals;
 
     for (const Settlement& settlement : kingdom.territory.settlements) {
         const double weight = elite_settlement_weight(settlement);

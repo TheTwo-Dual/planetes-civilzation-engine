@@ -12,7 +12,7 @@
 #include <limits>
 #include <queue>
 #include <unordered_set>
-#include <unordered_map>
+#include <map>
 #include <memory>
 #include <functional>
 #include <sstream>
@@ -725,7 +725,7 @@ void append_world_stability_assessment(GameContext& ctx, const std::vector<Kingd
     for (size_t i = 0; i < kingdoms.size(); ++i) {
         if (!kingdoms[i].alive) continue;
         ReligionType defender_rel = kingdoms[i].politics.religion_type;
-        std::unordered_map<ReligionType, int> attacker_counts;
+        std::map<ReligionType, int> attacker_counts;
         for (size_t j = 0; j < kingdoms.size(); ++j) {
             if (i == j || !kingdoms[j].alive) continue;
             if (!war.is_at_war(static_cast<int>(i), static_cast<int>(j))) continue;

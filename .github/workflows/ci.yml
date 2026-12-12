@@ -1,0 +1,45 @@
+name: FR-1 CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: build, tests, baseline
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Civilization
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: |
+          g++ --version
+          make --version
+
+      - name: Build and run tests
+        run: |
+          make clean
+          make -j4 test
+
+      - name: Golden baseline
+        run: ./tools/baseline.sh check
+
+  sanitizers:
+    name: ASan + UBSan tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Civilization
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build and run tests with sanitizers
+        run: make -j4 test-asan

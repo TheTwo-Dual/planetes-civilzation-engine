@@ -28,7 +28,7 @@ double relation_to(const Person& person, int kingdom_id) {
 
 }  // namespace
 
-double need_value(const std::unordered_map<NeedType, double>& values,
+double need_value(const std::map<NeedType, double>& values,
                   NeedType type, double fallback) {
     auto it = values.find(type);
     return it == values.end() ? fallback : it->second;

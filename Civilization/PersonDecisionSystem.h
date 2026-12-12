@@ -32,7 +32,7 @@ struct Evaluation {
     Action best = Action::LOYAL;
 };
 
-double need_value(const std::unordered_map<NeedType, double>& values,
+double need_value(const std::map<NeedType, double>& values,
                   NeedType type, double fallback);
 
 double preference_value(const Person& person, NeedType type);

@@ -325,7 +325,7 @@ bool split_kingdom_by_claimants(GameContext& ctx, int mother_id,
     if (states.size() < 2) return false;
     const std::vector<Settlement> old_settlements =
         kingdoms[mother_id].territory.settlements;
-    const std::unordered_set<int> old_tiles = kingdoms[mother_id].territory.tiles;
+    const std::set<int> old_tiles = kingdoms[mother_id].territory.tiles;
 
     // 清除新政权自动生成的临时首都和周边地块，随后按宣称者势力范围重划。
     for (const ClaimantState& state : states) {
@@ -1119,7 +1119,7 @@ void handle_rebellion(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdo
     const double rebel_heresy = CultureWeightSystem::heresy_rate(
         rebel_sett, k.politics.religion_type);
     const std::array<double, CULTURE_DIM> rebel_culture = rebel_sett.local_culture;
-    const std::unordered_map<ReligionType, double> rebel_religions =
+    const std::map<ReligionType, double> rebel_religions =
         rebel_sett.local_religions;
     int old_kingdom_id = k.id;
 
@@ -1401,8 +1401,12 @@ void apply_king_death(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdo
             ev.extra_data += log_lines[i];
         }
         ctx.eventQueue.push(ev);
+        Kingdom* mother = nullptr;
+        for (Kingdom& candidate : kingdoms) {
+            if (candidate.id == mother_id) { mother = &candidate; break; }
+        }
         ScriptHooks::trigger_hook("hook_king_death", ctx,
-                                  ctx.find_person(k.ruler.person_id), &k);
+                                  ctx.find_person(old_king_id), mother);
         return;
     }
 

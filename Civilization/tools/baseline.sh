@@ -122,6 +122,8 @@ case "${1:-check}" in
     tmp="$(mktemp -d)"
     run_sim "$tmp"
     mkdir -p "$GOLDEN"
+    # Remove stale snapshots from a previous run before installing the new set.
+    find "$GOLDEN" -maxdepth 1 -type f -delete
     cp -f "$tmp"/output/* "$GOLDEN"/
     echo "Captured golden baseline from $tmp into $GOLDEN"
     ls -l "$GOLDEN"

@@ -445,7 +445,7 @@ for (const auto& s : k.territory.settlements) {
                   return a.score > b.score;
               });
 
-    std::unordered_map<int, int> pop_cost_per_settlement;
+    std::map<int, int> pop_cost_per_settlement;
     int max_to_consider = std::min(MAX_BUILDINGS_PER_TURN, static_cast<int>(candidates.size()));
     for (int i = 0; i < max_to_consider; ++i) {
         int idx = candidates[i].settlement_index;

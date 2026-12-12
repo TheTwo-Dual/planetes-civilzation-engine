@@ -2,7 +2,7 @@
 #define CIVILIZATION_TRADESTATE_H
 
 #include <string>
-#include <unordered_map>
+#include <map>
 #include <vector>
 
 #include "Types.h"
@@ -87,7 +87,7 @@ struct TradeState {
 
     int next_settlement_id = 1;
     int next_route_id = 1;
-    std::unordered_map<int, SettlementRecord> records;
+    std::map<int, SettlementRecord> records;
     std::vector<TradeLane> routes;
     std::vector<TradeEvent> events;
     double price_food = 1.0;

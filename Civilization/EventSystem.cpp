@@ -37,7 +37,7 @@
 #include "NameGenerator.h"
 #include "PersonSystem.h"
 
-static std::unordered_map<int, std::unordered_map<int, int>> event_cooldowns;
+static std::map<int, std::map<int, int>> event_cooldowns;
 
 
 bool event_on_cooldown(int event_id, int kingdom_id, int current_turn, int cooldown) {

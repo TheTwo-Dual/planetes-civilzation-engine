@@ -11,7 +11,7 @@
 
 #include <array>
 #include <string>
-#include <unordered_set>
+#include <set>
 #include <vector>
 
 #include "contracts/IDiplomacyQuery.h"
@@ -45,7 +45,7 @@ public:
     int id() const override { return k_.id; }
     const std::string& name() const override { return k_.name; }
     bool alive() const override { return k_.alive; }
-    const std::unordered_set<int>& territory() const override { return k_.territory.tiles; }
+    const std::set<int>& territory() const override { return k_.territory.tiles; }
     const std::vector<Settlement>& settlements() const override { return k_.territory.settlements; }
     int total_population() const override { return k_.total_population(); }
     double army() const override { return k_.military.army(); }

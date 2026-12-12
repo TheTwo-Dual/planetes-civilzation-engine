@@ -11,6 +11,7 @@
 #define CIVILIZATION_STATESERIALIZERS_H
 
 #include <algorithm>
+#include <set>
 #include <utility>
 #include <vector>
 
@@ -55,7 +56,7 @@ inline void read_string_vector(SnapshotReader& in, std::vector<std::string>& val
 }
 
 inline void write_religion_map(
-    SnapshotWriter& out, const std::unordered_map<ReligionType, double>& values) {
+    SnapshotWriter& out, const std::map<ReligionType, double>& values) {
     std::vector<std::pair<int, double>> sorted;
     sorted.reserve(values.size());
     for (const auto& entry : values) {
@@ -70,7 +71,7 @@ inline void write_religion_map(
 }
 
 inline void read_religion_map(SnapshotReader& in,
-                              std::unordered_map<ReligionType, double>& values) {
+                              std::map<ReligionType, double>& values) {
     values.clear();
     uint32_t count = in.read_u32();
     for (uint32_t i = 0; i < count; ++i) {
@@ -160,7 +161,7 @@ inline Commander read_commander(SnapshotReader& in) {
 }
 
 inline void write_int_double_map(SnapshotWriter& out,
-                                 const std::unordered_map<int, double>& values) {
+                                 const std::map<int, double>& values) {
     std::vector<std::pair<int, double>> sorted(values.begin(), values.end());
     std::sort(sorted.begin(), sorted.end(),
               [](const std::pair<int, double>& a, const std::pair<int, double>& b) {
@@ -174,7 +175,7 @@ inline void write_int_double_map(SnapshotWriter& out,
 }
 
 inline void read_int_double_map(SnapshotReader& in,
-                                std::unordered_map<int, double>& values) {
+                                std::map<int, double>& values) {
     values.clear();
     uint32_t count = in.read_u32();
     for (uint32_t i = 0; i < count; ++i) {
@@ -184,7 +185,7 @@ inline void read_int_double_map(SnapshotReader& in,
 }
 
 inline void write_need_double_map(SnapshotWriter& out,
-                                 const std::unordered_map<NeedType, double>& values) {
+                                 const std::map<NeedType, double>& values) {
     std::vector<std::pair<int, double>> items;
     items.reserve(values.size());
     for (const auto& kv : values) {
@@ -202,7 +203,7 @@ inline void write_need_double_map(SnapshotWriter& out,
 }
 
 inline void read_need_double_map(SnapshotReader& in,
-                                std::unordered_map<NeedType, double>& values) {
+                                std::map<NeedType, double>& values) {
     values.clear();
     uint32_t count = in.read_u32();
     for (uint32_t i = 0; i < count; ++i) {
@@ -440,13 +441,13 @@ inline Settlement read_settlement(SnapshotReader& in) {
     return s;
 }
 
-inline void write_int_set(SnapshotWriter& out, const std::unordered_set<int>& values) {
+inline void write_int_set(SnapshotWriter& out, const std::set<int>& values) {
     std::vector<int> sorted(values.begin(), values.end());
     std::sort(sorted.begin(), sorted.end());
     write_int_vector(out, sorted);
 }
 
-inline void read_int_set(SnapshotReader& in, std::unordered_set<int>& values) {
+inline void read_int_set(SnapshotReader& in, std::set<int>& values) {
     std::vector<int> sorted;
     read_int_vector(in, sorted);
     values.clear();

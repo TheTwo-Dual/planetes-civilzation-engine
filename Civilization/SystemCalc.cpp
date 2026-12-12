@@ -3,7 +3,7 @@
 // 文明模拟程序 v1.0.0.0（C++14）
 // ============================================================
 #include <algorithm>
-#include <unordered_set>
+#include <set>
 
 #include "SystemCalc.h"
 #include "contracts/ContractAdapters.h"
@@ -78,7 +78,7 @@ double tech_threat(const GameContext& ctx, const Kingdom& k) {
     DiplomacyQueryAdapter diplo(ctx);
 
     double threat = Balance::THREAT_PER_WAR * war.war_count(k.id);
-    std::unordered_set<int> neighbors;
+    std::set<int> neighbors;
     const int nb_dx[4] = {1, -1, 0, 0};
     const int nb_dy[4] = {0, 0, 1, -1};
     for (int idx : k.territory.tiles) {
@@ -102,14 +102,14 @@ double tech_threat(const GameContext& ctx, const Kingdom& k) {
     return threat;
 }
 
-std::unordered_map<std::string, double> tech_domain_urgency(
+std::map<std::string, double> tech_domain_urgency(
         const Kingdom& k, double threat, bool at_war, bool expanding, const WorldData& world) {
     int total_pop = k.total_population();
     double food_per_pop = (total_pop > 0) ? (k.population.food / total_pop) : Balance::DEFAULT_FOOD_PER_POP;
     double gold_per_pop = (total_pop > 0) ? (k.economy.treasury / total_pop) : Balance::DEFAULT_GOLD_PER_POP;
     double mortality = k.get_mortality_rate();
 
-    std::unordered_map<std::string, double> U;
+    std::map<std::string, double> U;
     U["General"]     = Balance::URGENCY_BASE + std::max(0.0, Balance::URGENCY_LOW_TECH_LEVEL - k.tech.level) * Balance::URGENCY_LOW_TECH_SCALE;
     U["Agriculture"] = Balance::URGENCY_BASE + std::max(0.0, Balance::URGENCY_FOOD_TARGET - food_per_pop) * Balance::URGENCY_FOOD_SCALE;
     U["Industry"]    = Balance::URGENCY_INDUSTRY_BASE + (k.economy.treasury > Balance::URGENCY_GOLD_RICH_THRESHOLD ? Balance::URGENCY_GOLD_RICH_BONUS : 0.0) + (expanding ? Balance::URGENCY_EXPANDING_BONUS : 0.0);

@@ -112,14 +112,14 @@ struct Person {
     int death_turn = -1;
 
     // 当前需求的满足度（0~100，越低越匮乏）
-    std::unordered_map<NeedType, double> satisfaction = {
+    std::map<NeedType, double> satisfaction = {
         {NeedType::WEALTH, 50.0},
         {NeedType::POWER, 50.0},
         {NeedType::SECURITY, 50.0}
     };
 
     // 个人偏好权重（天生固定，1.0 为基准）
-    std::unordered_map<NeedType, double> preference = {
+    std::map<NeedType, double> preference = {
         {NeedType::WEALTH, 1.0},
         {NeedType::POWER, 1.0},
         {NeedType::SECURITY, 1.0}
@@ -152,8 +152,8 @@ struct Person {
     bool adulthood_processed = false; // 是否已结算 16 岁成年继承
 
     // 关系与记忆
-    std::unordered_map<int, double> relations;          // 目标 PersonID -> 好感/仇恨
-    std::unordered_map<int, double> kingdom_relations;  // 目标 KingdomID -> 好感/仇恨
+    std::map<int, double> relations;          // 目标 PersonID -> 好感/仇恨
+    std::map<int, double> kingdom_relations;  // 目标 KingdomID -> 好感/仇恨
     std::vector<std::string> life_events;               // 个人传记流水账
     std::vector<int> memory_event_ids;                  // 亲历的史诗事件 GlobalEventRecord ID
 };
@@ -226,7 +226,7 @@ struct Settlement {
     void age_population();
     void sync_age_groups_to_population(GameContext& ctx);
     int get_total_pop() const;
-    std::unordered_map<BuildingType, int> assigned_workers;
+    std::map<BuildingType, int> assigned_workers;
     int total_workers = 0;
     void init_workers(GameContext& ctx);
     void assign_worker_to_building(BuildingType bt);
@@ -243,7 +243,7 @@ struct Settlement {
     std::vector<std::string> local_issues;
     // OS2: 城市级文化与宗教构成；国家层面只做加权汇总。
     std::array<double, CULTURE_DIM> local_culture{};
-    std::unordered_map<ReligionType, double> local_religions;
+    std::map<ReligionType, double> local_religions;
     int culture_clash_cooldown_until = -1;
     // MA3: 城市级动作冷却，避免高危城市每回合重复暴动/独立。
     int last_action_turn = -999;
@@ -304,13 +304,13 @@ struct EventRecord {
     int event_id = -1;           // MA2: 事件唯一 ID
     int parent_event_id = -1;    // MA2: 因果链父事件 ID
     std::string name;            // NPC 生成的专属事件名
-    int turn;
+    int turn = 0;
     std::string timestamp;
-    EventType type;
-    int primary_kingdom_id;
+    EventType type = EventType::POLITICAL;
+    int primary_kingdom_id = -1;
     std::vector<int> involved_kingdom_ids;
     std::string description;
-    bool is_international;
+    bool is_international = false;
     int x = -1, y = -1;
     EventRecord() = default;
     EventRecord(int t, const std::string& ts, EventType ty, int k,

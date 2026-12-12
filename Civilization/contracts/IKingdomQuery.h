@@ -8,7 +8,7 @@
 #define CIVILIZATION_IKINGDOMQUERY_H
 
 #include <string>
-#include <unordered_set>
+#include <set>
 #include <vector>
 
 #include "Types.h"
@@ -21,7 +21,7 @@ public:
     virtual const std::string& name() const = 0;
     virtual bool alive() const = 0;
 
-    virtual const std::unordered_set<int>& territory() const = 0;
+    virtual const std::set<int>& territory() const = 0;
     virtual const std::vector<Settlement>& settlements() const = 0;
 
     virtual int total_population() const = 0;
