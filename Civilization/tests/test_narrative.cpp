@@ -144,6 +144,27 @@ TEST_CASE(narrative_z17_coup_corpus_is_loadable_and_resolved) {
     }
 }
 
+TEST_CASE(narrative_cr2_psychology_and_commoner_corpus_is_resolved) {
+    NarrativeTranslator::load_narrative_file("data/narrative.txt");
+    const std::map<std::string, std::string> args = {
+        {"person", "A"}, {"kingdom", "B"}, {"settlement", "C"},
+        {"trauma", "D"}, {"cause", "E"}, {"P", "7.0"}, {"I", "2.0"},
+        {"ally_count", "3"}};
+
+    for (int seed = 0; seed < 32; ++seed) {
+        for (const char* key : {"trauma.memory", "mood.collapse",
+                                "value.shift_dark", "commoner.petition",
+                                "commoner.riot_start", "commoner.riot_crush",
+                                "madness.kill", "madness.war",
+                                "tpl.commoner_riot", "tpl.trauma_effect"}) {
+            const std::string text =
+                NarrativeTranslator::get_narrative_random(key, seed, args);
+            CHECK(!text.empty());
+            CHECK(text.find('{') == std::string::npos);
+        }
+    }
+}
+
 TEST_CASE(narrative_z18_war_disaster_split_corpus_is_resolved) {
     NarrativeTranslator::load_narrative_file("data/narrative.txt");
     const std::map<std::string, std::string> args = {

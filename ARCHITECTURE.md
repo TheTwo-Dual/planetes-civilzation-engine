@@ -385,7 +385,7 @@ FR-1 将空间/人物/贸易/宗教迭代改为确定顺序后，历史分支发
 CR-1 接入平民代表后重新捕获；CR-2 接入社会心理与创伤后再次重新捕获：
 
 ```text
-checks=5085 failures=0 failed_cases=0
+checks=5725 failures=0 failed_cases=0
 turns=500 sim_seed=12345 map_seed=12345
 files=19 hash=5297157b7e4721a8
 Baseline OK: all output files match golden

@@ -10,6 +10,7 @@
 - `UtilityEvaluator` 接入心理乘数：低落情绪放大暴动、暗杀、篡位、宣战等极端动作；`honor >= 1.0` 禁止暗杀与背叛盟友；`vengeance` 对仇国宣战 +30；`mood < 10` 且 `pressure > 80` 时进入疯狂。
 - `legends.txt` 为所有 NPC 增加“心理状态: 抑郁 (Mood: 12) | 创伤: ...”和价值观行；著名人物发疯或积累 3 条创伤时写入 `world_history.txt`。
 - `data/narrative.txt` 新增 `psychology.madness` / `psychology.trauma` 叙事模板。
+- 导入 CR-2 心理与平民叙事语料 180 条：`trauma.memory`、`mood.collapse`、`value.shift_dark`、`commoner.petition`、`commoner.riot_start`、`commoner.riot_crush`、`madness.kill`、`madness.war`、`tpl.commoner_riot`、`tpl.trauma_effect`。
 
 ### Changed
 
@@ -19,8 +20,8 @@
 
 ### Verification
 
-- `make -j4 test`：`checks=5085 failures=0 failed_cases=0`
-- `make -j4 test-asan`：`checks=5085 failures=0 failed_cases=0`
+- `make -j4 test`：`checks=5725 failures=0 failed_cases=0`
+- `make -j4 test-asan`：`checks=5725 failures=0 failed_cases=0`
 - `tools/baseline.sh check`：19 文件全部 SAME。
 - 连续两次 500 回合运行输出哈希一致，保持确定性重放。
 
