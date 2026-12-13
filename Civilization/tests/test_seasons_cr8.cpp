@@ -4,6 +4,7 @@
 #include "test_framework.h"
 
 #include <cmath>
+#include <map>
 #include <string>
 
 #include "CaravanSystem.h"
@@ -12,6 +13,7 @@
 #include "Enums.h"
 #include "GameContext.h"
 #include "Kingdom.h"
+#include "NarrativeSystem.h"
 #include "Types.h"
 #include "WarSystem.h"
 #include "contracts/MemorySnapshot.h"
@@ -122,4 +124,26 @@ TEST_CASE(cr8_politics_serializer_roundtrip_pending_reforms) {
     CHECK_EQ(restored.pending_policy_turns, 1);
     CHECK_EQ(restored.pending_policy_required, 2);
     CHECK(reader.eof());
+}
+
+TEST_CASE(cr8_narrative_corpus_is_loadable) {
+    NarrativeTranslator::load_narrative_file("data/narrative.txt");
+    const std::map<std::string, std::string> args = {
+        {"person", "A"}, {"kingdom", "B"}, {"settlement", "C"},
+        {"cause", "D"}, {"turn", "50"}, {"dead", "12"}};
+    for (const char* key : {
+             "grammar.season.spring_famine", "grammar.season.autumn_harvest",
+             "grammar.season.winter_freeze", "grammar.war.winter_march",
+             "grammar.war.winter_siege", "grammar.war.winter_attrition",
+             "grammar.caravan.blizzard", "grammar.construction.winter_stall",
+             "grammar.decree.enactment", "grammar.decree.revoked",
+             "tpl.winter_campaign", "tpl.seasonal_cycle",
+             "tpl.bureaucracy_fail"}) {
+        for (std::uint64_t seed = 0; seed < 16; ++seed) {
+            const std::string text =
+                NarrativeTranslator::get_narrative_random(key, seed, args);
+            CHECK(text != "An event happened.");
+            CHECK(text.find('{') == std::string::npos);
+        }
+    }
 }

@@ -12,6 +12,7 @@
 - 税制改革与政令推行进度：`PoliticsState` 新增 `pending_tax_rate/old_rate/turns/required` 与 `pending_policy/old/turns/required`；改革/政令持续 2~3 回合，期间输出进度，完成后触发 `【税制改革】` / `【政令生效】`；内乱时税制落实中断、政令回滚并触发 `【政令作废】`。
 - `WarState.campaign_progress`：战争按进度推进，进度满后才进入会战；开战、复仇战、附庸独立战都会重置进度。
 - 新增 `tests/test_seasons_cr8.cpp`，覆盖季节轮转、粮食倍率、冬季战争进度、商队速度/暴风雪、冬季停工、税制进度字段与快照往返。
+- 补充 CR-8 语料 230 条：`grammar.season.*`、`grammar.war.winter_*`、`grammar.caravan.blizzard`、`grammar.construction.winter_stall`、`grammar.decree.*`，以及 `tpl.winter_campaign`、`tpl.seasonal_cycle`、`tpl.bureaucracy_fail`；新增语料可加载与占位符解析测试。
 
 ### Changed
 
@@ -22,8 +23,8 @@
 
 ### Verification
 
-- `make -j4 test`：`checks=6856 failures=0 failed_cases=0`
-- `make -j4 test-asan`：`checks=6856 failures=0 failed_cases=0`
+- `make -j4 test`：`checks=7272 failures=0 failed_cases=0`
+- `make -j4 test-asan`：`checks=7272 failures=0 failed_cases=0`
 - 500 回合确定性运行正常完成，季节与冬季事件可复现。
 
 ## [2.22.0.0] - 2026-12-06
