@@ -1286,11 +1286,43 @@ void update_diplomacy_values(GameContext& ctx, std::vector<Kingdom>& kingdoms, i
     }
 }
 void adjust_tax_rate(GameContext& ctx, Kingdom& k) {
-    if (k.economy.treasury < Balance::TAX_LOW_GOLD_THRESHOLD && k.politics.tax_rate < Balance::TAX_MAX_RATE) {
-        k.politics.tax_rate += Balance::TAX_INCREASE_STEP;
-        k.politics.tax_rate = std::min(Balance::TAX_MAX_RATE, k.politics.tax_rate);
-    } else if (k.economy.treasury > Balance::TAX_HIGH_GOLD_THRESHOLD && k.politics.tax_rate > Balance::TAX_MIN_RATE) {
-        k.politics.tax_rate -= Balance::TAX_DECREASE_STEP;
-        k.politics.tax_rate = std::max(Balance::TAX_MIN_RATE, k.politics.tax_rate);
+    PoliticsState& p = k.politics;
+    if (p.pending_tax_required > 0) return;
+    if (p.stability < 30.0 || p.cohesion < 30.0) return;
+
+    double desired = p.tax_rate;
+    if (k.economy.treasury < Balance::TAX_LOW_GOLD_THRESHOLD &&
+        p.tax_rate < Balance::TAX_MAX_RATE) {
+        desired = std::min(Balance::TAX_MAX_RATE,
+                           p.tax_rate + Balance::TAX_INCREASE_STEP);
+    } else if (k.economy.treasury > Balance::TAX_HIGH_GOLD_THRESHOLD &&
+               p.tax_rate > Balance::TAX_MIN_RATE) {
+        desired = std::max(Balance::TAX_MIN_RATE,
+                           p.tax_rate - Balance::TAX_DECREASE_STEP);
     }
+    if (std::abs(desired - p.tax_rate) < 1e-9) return;
+
+    // 税收立即按新税率征收；进度条记录新税制在地方落实的过程。
+    p.pending_tax_old_rate = p.tax_rate;
+    p.tax_rate = desired;
+    p.pending_tax_rate = desired;
+    p.pending_tax_required =
+        Balance::DECREE_MIN_TURNS +
+        ((ctx.current_turn + k.id) % (Balance::DECREE_MAX_TURNS - Balance::DECREE_MIN_TURNS + 1));
+    p.pending_tax_turns = p.pending_tax_required;
+
+    // 只在税率触及上下限时记录事件，避免每两回合刷屏。
+    const bool major_reform =
+        desired >= Balance::TAX_MAX_RATE - 1e-9 ||
+        desired <= Balance::TAX_MIN_RATE + 1e-9;
+    if (!major_reform || ctx.current_turn % 20 != 0) return;
+
+    std::ostringstream oss;
+    oss << "【税制改革】" << k.name << " 开始调整税率至 "
+        << std::fixed << std::setprecision(2) << desired << "，预计 "
+        << p.pending_tax_required << " 回合完成落实。";
+    EventRecord event(ctx.current_turn, format_time(ctx.current_turn),
+                      EventType::POLITICAL, k.id, oss.str(), false);
+    ctx.globalEventLog.push_back(event);
+    std::cout << "[" << ctx.current_turn << "] " << oss.str() << std::endl;
 }

@@ -204,6 +204,10 @@ double commoner_city_pressure(const GameContext& ctx, const Kingdom& k,
     if (city.is_besieged) pressure += 25.0;
     if (city.plague_timer > 0) pressure += 15.0;
     if (k.economy.treasury < 0.0) pressure += 10.0;
+    if (ctx.current_season == Season::WINTER &&
+        k.population.food < static_cast<double>(std::max(1, k.total_population())) * 0.5) {
+        pressure += Balance::WINTER_FAMINE_PRESSURE;
+    }
     trade_disrupted = city_trade_disrupted_by_war(ctx, city.id);
     if (trade_disrupted) pressure += 15.0;
     return std::max(0.0, std::min(100.0, pressure));

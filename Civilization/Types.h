@@ -269,7 +269,7 @@ struct Settlement {
     void update_total_workers();
     std::vector<BuildingType> construction_queue;
     std::vector<int> construction_progress;
-    void advance_construction();
+    void advance_construction(bool allow_progress = true);
     bool has_construction() const;
     int get_build_turns_for_type(BuildingType bt) const;
     double happiness = Balance::INITIAL_HAPPINESS;
@@ -382,6 +382,8 @@ struct WarState {
     // 本方向战争由哪位人物统帅，以及他是否因私仇获得攻击加成。
     int commander_person_id = -1;
     bool private_grudge = false;
+    // CR-8: 战争进度 0~100；冬季行军减半，进度满后才会发生会战。
+    double campaign_progress = 0.0;
     WarState() : start_turn(-1), exhaustion(0.0), offered_peace(false), peace_offer_turn(-1) {}
 };
 

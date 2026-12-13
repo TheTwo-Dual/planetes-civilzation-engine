@@ -164,8 +164,8 @@ int Settlement::get_build_turns_for_type(BuildingType bt) const {
     return std::min(turns, Balance::MAX_BUILD_TURNS);
 }
 
-void Settlement::advance_construction() {
-    if (construction_queue.empty()) return;
+void Settlement::advance_construction(bool allow_progress) {
+    if (!allow_progress || construction_queue.empty()) return;
     for (size_t i = 0; i < construction_queue.size(); ++i) {
         construction_progress[i]++;
         int required = get_build_turns_for_type(construction_queue[i]);

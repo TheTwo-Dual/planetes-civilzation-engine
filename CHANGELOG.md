@@ -1,5 +1,31 @@
 # Changelog
 
+## [2.23.0.0] - 2026-12-06
+
+### Added
+
+- CR-8 季节系统：`Season` 枚举（春/夏/秋/冬），1 回合 = 3 个月，按 `turn % 4` 轮转；`GameContext.current_season` 驱动全部季节效果。
+- 农业季节倍率：春夏粮食产出 ×0.3、秋收 ×2.0、冬季 ×0.0；王国输出新增 `当前季节`。
+- 冬季战争：行军/会战进度减半（`WINTER_MARCH_SPEED_MULT`），围城防御 +30%，军队粮耗 ×2，士气每回合 -4。
+- 冬季建设：工地停工但按建造队列消耗粮草；国库为负时工程进度回退。
+- 冬季商队：速度由 20 降至 10；暴风雪失联概率 30%，使用局部确定性 RNG，不触碰 `global_rng`。
+- 税制改革与政令推行进度：`PoliticsState` 新增 `pending_tax_rate/old_rate/turns/required` 与 `pending_policy/old/turns/required`；改革/政令持续 2~3 回合，期间输出进度，完成后触发 `【税制改革】` / `【政令生效】`；内乱时税制落实中断、政令回滚并触发 `【政令作废】`。
+- `WarState.campaign_progress`：战争按进度推进，进度满后才进入会战；开战、复仇战、附庸独立战都会重置进度。
+- 新增 `tests/test_seasons_cr8.cpp`，覆盖季节轮转、粮食倍率、冬季战争进度、商队速度/暴风雪、冬季停工、税制进度字段与快照往返。
+
+### Changed
+
+- 快照 schema 版本更新到 33，`PoliticsStateSerializer` 读写 8 个新字段。
+- `HistoryExporter` 新增 `caravan_blizzard`、`tax_reform`、`decree`、`decree_revoked` 分类。
+- 王国输出新增税制改革与政令推行剩余回合。
+- 版本号更新到 `2.23.0.0`。
+
+### Verification
+
+- `make -j4 test`：`checks=6856 failures=0 failed_cases=0`
+- `make -j4 test-asan`：`checks=6856 failures=0 failed_cases=0`
+- 500 回合确定性运行正常完成，季节与冬季事件可复现。
+
 ## [2.22.0.0] - 2026-12-06
 
 ### Added

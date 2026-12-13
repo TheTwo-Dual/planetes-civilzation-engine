@@ -135,6 +135,15 @@ struct PoliticsState {
     double merchant_power = 30.0;
     double clergy_power = 30.0;
     double counter_intel = 20.0;
+    // CR-8: 税率改革与政令推行进度；-1 表示没有待决事项。
+    double pending_tax_rate = -1.0;
+    double pending_tax_old_rate = -1.0;
+    int pending_tax_turns = 0;
+    int pending_tax_required = 0;
+    int pending_policy = -1;
+    int pending_policy_old = -1;
+    int pending_policy_turns = 0;
+    int pending_policy_required = 0;
 };
 
 struct DiplomacyState {

@@ -1,7 +1,7 @@
 # Planetes Civilization Engine — Architecture
 
 当前分支：`feature/micro-macro-integration`  
-当前版本：`2.22.0.0`（CR-5 地形、兵种克制与士气）
+当前版本：`2.23.0.0`（CR-8 季节、冬季战争与改革进度）
 模拟器入口：`Civilization/Simulation.cpp`  
 构建系统：`Civilization/Makefile`（C++14，无第三方库）
 
@@ -366,6 +366,37 @@ bool is_international;
 ---
 
 ## 7. 确定性与可复现性
+
+### CR-8：季节、冬季战争与改革进度
+
+1 回合 = 3 个月，`Season` 按 `turn % 4` 轮转，`GameContext.current_season`
+是所有季节效果的唯一入口。
+
+农业与建设：
+
+- 春夏粮食 ×0.3、秋收 ×2.0、冬季 ×0.0。
+- 冬季工地停工，但仍按建造队列消耗粮草；国库为负时进度回退。
+- 冬季缺粮会推高平民压力。
+
+战争：
+
+- `season_march_speed` 在冬季返回 0.5；`WarState.campaign_progress`
+  每回合按 `100 × 行军速度` 推进，进度满后才发生会战；非冬季每回合会战，冬季隔回合会战。
+- 冬季围城防御 +30%，军队粮耗 ×2，士气每回合 -4。
+- 冬季 AI 降低开战与劫掠效用，秋季提高劫掠效用。
+
+商队：
+
+- 冬季速度从 20 降到 10。
+- 暴风雪失联使用 `(turn, caravan_id, route_id, owner_id)` 派生的局部
+  `mt19937`，不消耗 `global_rng`。
+
+税制与政令：
+
+- `PoliticsState` 保存 `pending_tax_*` 与 `pending_policy_*`。
+- 改革持续 2~3 回合；期间输出剩余回合，完成后触发 `【税制改革】` /
+  `【政令生效】`，内乱时触发 `【政令作废】`。
+- 快照 schema 33 序列化全部进度字段。
 
 ### 7.1 两个种子
 

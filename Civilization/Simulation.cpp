@@ -91,8 +91,17 @@ static Policy policy_for_ruler(const Person& ruler, const Kingdom& k) {
     return government_policy(k.politics.gov_type);
 }
 
-static void evaluate_kingdom_policies(GameContext& ctx, const std::vector<Kingdom>& kingdoms, int turn) {
-    for (const Kingdom& k : kingdoms) {
+static const char* policy_display_name(Policy policy) {
+    switch (policy) {
+        case Policy::MERCHANT: return "重商主义";
+        case Policy::WAR_LORD: return "耕战体制";
+        case Policy::ENLIGHTENED: return "启蒙法令";
+    }
+    return "新法令";
+}
+
+static void evaluate_kingdom_policies(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn) {
+    for (Kingdom& k : kingdoms) {
         if (!k.alive) continue;
 
         auto old_it = ctx.kingdom_policies.find(k.id);
@@ -103,37 +112,110 @@ static void evaluate_kingdom_policies(GameContext& ctx, const std::vector<Kingdo
         const Policy new_policy = ruler != nullptr && ruler->is_alive
             ? policy_for_ruler(*ruler, k)
             : government_policy(k.politics.gov_type);
-        ctx.kingdom_policies[k.id] = new_policy;
-
-        if (!had_old_policy || new_policy == old_policy) continue;
-
-        const std::string ruler_name = ruler != nullptr && ruler->is_alive
-            ? ruler->name : k.ruler.name;
-        std::string narrative;
-        if (new_policy == Policy::WAR_LORD) {
-            narrative = ruler_name.empty()
-                ? NarrativeTranslator::get_narrative("policy.war_lord_none")
-                : NarrativeTranslator::get_narrative(
-                      "policy.war_lord", {{"names", ruler_name}});
-        } else if (new_policy == Policy::MERCHANT) {
-            narrative = ruler_name.empty()
-                ? NarrativeTranslator::get_narrative("policy.merchant_none")
-                : NarrativeTranslator::get_narrative(
-                      "policy.merchant", {{"name", ruler_name}});
-        } else {
-            narrative = ruler_name.empty()
-                ? NarrativeTranslator::get_narrative("policy.enlightened_none")
-                : NarrativeTranslator::get_narrative(
-                      "policy.enlightened", {{"names", ruler_name}});
+        if (!had_old_policy) {
+            ctx.kingdom_policies[k.id] = new_policy;
+            continue;
         }
+        if (new_policy == old_policy || k.politics.pending_policy >= 0) continue;
+        if (k.politics.stability < 30.0 || k.politics.cohesion < 30.0) continue;
 
+        // 政策立即执行；进度条记录新政在官僚体系中的落实过程。
+        ctx.kingdom_policies[k.id] = new_policy;
+        k.politics.pending_policy = static_cast<int>(new_policy);
+        k.politics.pending_policy_old = static_cast<int>(old_policy);
+        k.politics.pending_policy_required =
+            Balance::DECREE_MIN_TURNS +
+            ((turn + k.id) % (Balance::DECREE_MAX_TURNS - Balance::DECREE_MIN_TURNS + 1));
+        k.politics.pending_policy_turns = k.politics.pending_policy_required;
+
+        std::ostringstream oss;
+        oss << "【政令起草】" << k.name << " 开始推行"
+            << policy_display_name(new_policy) << "，预计 "
+            << k.politics.pending_policy_required << " 回合完成推行。";
         EventRecord event(turn, format_time(turn), EventType::POLITICAL,
-                          k.id, narrative, false);
+                          k.id, oss.str(), false);
         ctx.globalEventLog.push_back(event);
-        std::cout << "[" << turn << "] " << narrative << std::endl;
-
+        std::cout << "[" << turn << "] " << oss.str() << std::endl;
         if (ruler != nullptr && ruler->is_alive) {
-            PersonSystem::append_life_event(ctx, ruler->id, narrative);
+            PersonSystem::append_life_event(ctx, ruler->id, oss.str());
+        }
+    }
+}
+
+static void advance_pending_reforms(GameContext& ctx,
+                                    std::vector<Kingdom>& kingdoms, int turn) {
+    for (Kingdom& k : kingdoms) {
+        if (!k.alive) continue;
+        PoliticsState& p = k.politics;
+        const bool civil_war = p.stability < 30.0 || p.cohesion < 30.0;
+        if (p.pending_tax_required > 0) {
+            if (civil_war) {
+                p.pending_tax_rate = -1.0;
+                p.pending_tax_old_rate = -1.0;
+                p.pending_tax_turns = 0;
+                p.pending_tax_required = 0;
+                if (turn % 20 == 0) {
+                    std::ostringstream oss;
+                    oss << "【税制改革】" << k.name << " 陷入内乱，新税制落实中断。";
+                    EventRecord event(turn, format_time(turn), EventType::POLITICAL,
+                                      k.id, oss.str(), false);
+                    ctx.globalEventLog.push_back(event);
+                    std::cout << "[" << turn << "] " << oss.str() << std::endl;
+                }
+            } else if (--p.pending_tax_turns <= 0) {
+                const double target = p.pending_tax_rate;
+                const int start_turn = turn - p.pending_tax_required;
+                p.tax_rate = target;
+                p.pending_tax_rate = -1.0;
+                p.pending_tax_old_rate = -1.0;
+                p.pending_tax_turns = 0;
+                p.pending_tax_required = 0;
+                if ((target >= Balance::TAX_MAX_RATE - 1e-9 ||
+                     target <= Balance::TAX_MIN_RATE + 1e-9) &&
+                    start_turn % 20 == 0) {
+                    std::ostringstream oss;
+                    oss << "【税制改革】" << k.name << " 的新税制完成地方落实："
+                        << std::fixed << std::setprecision(2) << p.tax_rate << "。";
+                    EventRecord event(turn, format_time(turn), EventType::POLITICAL,
+                                      k.id, oss.str(), false);
+                    ctx.globalEventLog.push_back(event);
+                    std::cout << "[" << turn << "] " << oss.str() << std::endl;
+                }
+            }
+        }
+        if (p.pending_policy >= 0) {
+            if (civil_war) {
+                if (p.pending_policy_old >= 0) {
+                    ctx.kingdom_policies[k.id] =
+                        static_cast<Policy>(p.pending_policy_old);
+                }
+                p.pending_policy = -1;
+                p.pending_policy_old = -1;
+                p.pending_policy_turns = 0;
+                p.pending_policy_required = 0;
+                if (turn % 20 == 0) {
+                    std::ostringstream oss;
+                    oss << "【政令作废】" << k.name << " 陷入内乱，新政令未能推行。";
+                    EventRecord event(turn, format_time(turn), EventType::POLITICAL,
+                                      k.id, oss.str(), false);
+                    ctx.globalEventLog.push_back(event);
+                    std::cout << "[" << turn << "] " << oss.str() << std::endl;
+                }
+            } else if (--p.pending_policy_turns <= 0) {
+                const Policy policy = static_cast<Policy>(p.pending_policy);
+                ctx.kingdom_policies[k.id] = policy;
+                p.pending_policy = -1;
+                p.pending_policy_old = -1;
+                p.pending_policy_turns = 0;
+                p.pending_policy_required = 0;
+                std::ostringstream oss;
+                oss << "【政令生效】" << k.name << " 的"
+                    << policy_display_name(policy) << "已完成推行。";
+                EventRecord event(turn, format_time(turn), EventType::POLITICAL,
+                                  k.id, oss.str(), false);
+                ctx.globalEventLog.push_back(event);
+                std::cout << "[" << turn << "] " << oss.str() << std::endl;
+            }
         }
     }
 }
@@ -321,6 +403,8 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
 
     for (int turn = 0; turn < max_turns; ++turn) {
         ctx.current_turn = turn;
+        ctx.current_season = static_cast<Season>(turn % 4);
+        advance_pending_reforms(ctx, kingdoms, turn);
         // 每 20 回合评估政策法规
         if (turn % 20 == 0) {
             evaluate_kingdom_policies(ctx, kingdoms, turn);
@@ -523,6 +607,8 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
                         ctx.warStateMatrix[deepest_target][k.id].exhaustion = 0.0;
                         ctx.warStateMatrix[k.id][deepest_target].offered_peace = false;
                         ctx.warStateMatrix[deepest_target][k.id].offered_peace = false;
+                        ctx.warStateMatrix[k.id][deepest_target].campaign_progress = 0.0;
+                        ctx.warStateMatrix[deepest_target][k.id].campaign_progress = 0.0;
                         k.war.timer = 0;
                         enemy.war.timer = 0;
                         k.war.total_wars++;

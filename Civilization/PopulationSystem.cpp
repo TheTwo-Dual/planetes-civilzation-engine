@@ -299,7 +299,21 @@ void grow_population(GameContext& ctx, Kingdom& k, int turn) {
         k.population.food = 0.0;
     }
     for (auto& s : k.territory.settlements) s.update_total_workers();
-    for (auto& s : k.territory.settlements) s.advance_construction();
+    const bool winter = ctx.current_season == Season::WINTER;
+    for (auto& s : k.territory.settlements) {
+        if (winter && !s.construction_queue.empty()) {
+            // 冬季停工但粮草照耗；国库枯竭时工程烂尾、进度回退。
+            k.population.food -= static_cast<double>(s.construction_queue.size()) *
+                Balance::WINTER_CONSTRUCTION_FOOD_PER_BUILDING;
+            if (k.economy.treasury < 0.0) {
+                for (int& progress : s.construction_progress) {
+                    progress = std::max(0, progress -
+                        Balance::WINTER_CONSTRUCTION_REGRESS);
+                }
+            }
+        }
+        s.advance_construction(!winter);
+    }
 
     // Z21: 瘟疫只在具体聚落内传播；年度波次在 Simulation 中统一掷骰。
     progress_settlement_plague(ctx, k, turn);

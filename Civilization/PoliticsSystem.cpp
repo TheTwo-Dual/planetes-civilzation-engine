@@ -504,6 +504,8 @@ bool split_kingdom_by_claimants(GameContext& ctx, int mother_id,
         ctx.warMatrix[other][mother_id] = 1;
         ctx.warStateMatrix[mother_id][other].start_turn = turn;
         ctx.warStateMatrix[other][mother_id].start_turn = turn;
+        ctx.warStateMatrix[mother_id][other].campaign_progress = 0.0;
+        ctx.warStateMatrix[other][mother_id].campaign_progress = 0.0;
         ctx.diplomacyMatrix[mother_id][other] = -100.0;
         ctx.diplomacyMatrix[other][mother_id] = -100.0;
     }

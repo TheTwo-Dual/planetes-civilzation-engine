@@ -247,6 +247,7 @@ void write_kingdom_file(GameContext& ctx, const Kingdom& k, const std::string& d
     out << "政治评定: " << political_rating(k) << "\n";
     out << "军事评定: " << military_rating(k) << "\n";
     out << "文明等级: " << k.civilization.level << "\n";
+    out << "当前季节: " << season_name(ctx.current_season) << "\n";
     out << "资源: 国库=" << k.economy.treasury << ", 食物=" << k.population.food << ", 军队=" << k.military.army() << " (步:" << (int)k.military.infantry << ", 骑:" << (int)k.military.cavalry << ", 弓:" << (int)k.military.archers << ")"
         << ", 稳定度=" << k.politics.stability << ", 税率=" << k.politics.tax_rate
         << ", 士气=" << k.military.morale
@@ -272,6 +273,15 @@ void write_kingdom_file(GameContext& ctx, const Kingdom& k, const std::string& d
             case Policy::ENLIGHTENED: policy_str = "启蒙法令"; break;
         }
         out << "法令政策: " << policy_str << "\n";
+    }
+    if (k.politics.pending_tax_required > 0) {
+        out << "税制改革: 剩余 " << k.politics.pending_tax_turns
+            << " 回合，税率 " << std::fixed << std::setprecision(2)
+            << k.politics.pending_tax_old_rate << " -> "
+            << k.politics.pending_tax_rate << "\n";
+    }
+    if (k.politics.pending_policy >= 0) {
+        out << "政令推行: 剩余 " << k.politics.pending_policy_turns << " 回合\n";
     }
     // S2: 道路基础设施
     {

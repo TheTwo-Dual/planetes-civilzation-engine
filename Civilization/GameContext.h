@@ -19,6 +19,29 @@
 enum class MarketCycle : int { BALANCED = 0, SELLERS = 1, BUYERS = 2 };
 enum class Policy : int { MERCHANT = 0, WAR_LORD = 1, ENLIGHTENED = 2 };
 
+// CR-8: 1 回合 = 3 个月，四季按 turn % 4 轮转。
+enum class Season : int { SPRING = 0, SUMMER = 1, AUTUMN = 2, WINTER = 3 };
+
+inline const char* season_name(Season season) {
+    switch (season) {
+        case Season::SPRING: return "春";
+        case Season::SUMMER: return "夏";
+        case Season::AUTUMN: return "秋";
+        case Season::WINTER: return "冬";
+    }
+    return "春";
+}
+
+inline double season_food_multiplier(Season season) {
+    switch (season) {
+        case Season::SPRING:
+        case Season::SUMMER: return 0.3;
+        case Season::AUTUMN: return 2.0;
+        case Season::WINTER: return 0.0;
+    }
+    return 1.0;
+}
+
 struct GameContext {
     std::vector<std::vector<int>> ownerMap;
     std::vector<std::vector<double>> controlMap;
@@ -79,6 +102,7 @@ struct GameContext {
     std::unordered_map<int, double> network_distance;
 
     int current_turn = 0;
+    Season current_season = Season::SPRING;
 
     GameContext();
 

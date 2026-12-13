@@ -138,6 +138,8 @@ void start_war_after_raid(GameContext& ctx, Kingdom& attacker, Kingdom& victim, 
     ctx.warStateMatrix[victim.id][attacker.id].exhaustion = 0.0;
     ctx.warStateMatrix[attacker.id][victim.id].offered_peace = false;
     ctx.warStateMatrix[victim.id][attacker.id].offered_peace = false;
+    ctx.warStateMatrix[attacker.id][victim.id].campaign_progress = 0.0;
+    ctx.warStateMatrix[victim.id][attacker.id].campaign_progress = 0.0;
     attacker.war.timer = 0;
     victim.war.timer = 0;
     attacker.war.peace_timer = 0;
@@ -203,6 +205,23 @@ std::string route_location_name(const GameContext& ctx, const TradeRoute& route,
     if (a != nullptr) return a->name + "附近";
     if (b != nullptr) return b->name + "附近";
     return "边境";
+}
+
+int caravan_speed_for_season(Season season) {
+    return season == Season::WINTER ? kCaravanWinterSpeed : kCaravanSpeed;
+}
+
+bool caravan_blizzard_lost(Season season, int turn, int caravan_id,
+                           int route_id, int owner_id) {
+    if (season != Season::WINTER) return false;
+    const std::uint64_t seed =
+        static_cast<std::uint64_t>(turn) * 131u +
+        static_cast<std::uint64_t>(caravan_id + 1) * 17u +
+        static_cast<std::uint64_t>(route_id + 1) * 31u +
+        static_cast<std::uint64_t>(owner_id + 1) * 7u;
+    std::mt19937 blizzard_rng(static_cast<std::uint32_t>(seed));
+    std::uniform_real_distribution<double> blizzard(0.0, 1.0);
+    return blizzard(blizzard_rng) < Balance::CARAVAN_BLIZZARD_CHANCE;
 }
 
 void sync_trade_routes(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn) {
@@ -292,7 +311,30 @@ void update_caravans(GameContext& ctx, std::vector<Kingdom>& kingdoms,
             continue;
         }
 
-        caravan.progress += kCaravanSpeed;
+        caravan.progress += caravan_speed_for_season(ctx.current_season);
+
+        // CR-8: 冬季暴风雪用局部确定性 RNG，不触碰 global_rng 序列。
+        if (caravan.progress < 100 &&
+            caravan_blizzard_lost(ctx.current_season, turn, caravan.id,
+                                  caravan.route_id, owner->id)) {
+                const Position pos = caravan_position(ctx, *route, caravan.progress);
+                const std::string location =
+                    route_location_name(ctx, *route, caravan.progress);
+                std::ostringstream text;
+                text << "【暴风雪失联】" << owner->name << " 的 "
+                     << caravan_name(*route, caravan.id) << " 在 " << location
+                     << " 遭遇暴风雪，货物全损，商队失联。";
+                EventRecord event(turn, format_time(turn), EventType::ECONOMIC,
+                                  owner->id, text.str(), true, pos.x, pos.y);
+                event.involved_kingdom_ids = {owner->id};
+                ctx.push_global_event(event);
+                std::cout << "[" << turn << "] " << text.str() << std::endl;
+                caravan.cargo_value = 0.0;
+                ctx.active_caravans.erase(
+                    ctx.active_caravans.begin() + static_cast<std::ptrdiff_t>(i));
+                continue;
+        }
+
         if (caravan.progress >= 100) {
             const double profit = caravan.cargo_value * kCargoProfitFactor;
             owner->economy.treasury = std::min(MAX_GOLD, owner->economy.treasury + profit);

@@ -258,6 +258,8 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
 
     double industriousness_factor = 0.8 + k.personality.industriousness * 0.4;
     double total_food = base_food * k.mods.food_mod * industriousness_factor + building_food;
+    // CR-8: 春夏青黄不接，秋收暴增，冬季土地封冻。
+    total_food *= season_food_multiplier(ctx.current_season);
 
     double avg_tier = 0.0;
     int settlement_count = 0;
@@ -270,8 +272,10 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
         double tier_tax_bonus = std::min(0.2, (avg_tier - 1) * 0.05);
         tax_efficiency *= (1.0 + tier_tax_bonus);
     }
+    const double active_tax_rate = k.politics.pending_tax_rate >= 0.0
+        ? k.politics.pending_tax_rate : k.politics.tax_rate;
     const double effective_tax_rate =
-        std::max(0.0, std::min(0.8, k.politics.tax_rate * tax_efficiency));
+        std::max(0.0, std::min(0.8, active_tax_rate * tax_efficiency));
 
     double road_maintenance = 0.0;
     if (FeatureToggle::ROADS) {
@@ -283,6 +287,9 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
     if (k.war.timer > 0) {
         army_food_cost *= kBalanceDefinitions.at(BalanceKey::WAR_ARMY_COST_MULTIPLIER);
         army_gold_cost *= kBalanceDefinitions.at(BalanceKey::WAR_ARMY_COST_MULTIPLIER);
+        if (ctx.current_season == Season::WINTER) {
+            army_food_cost *= Balance::WINTER_WAR_FOOD_MULT;
+        }
         if (k.politics.noble_power > 60.0) {
             army_food_cost *= 1.2;
             army_gold_cost *= 1.2;
@@ -390,6 +397,9 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
     if (avg_dist > 0) {
         extra_food_cost = k.military.army() * kBalanceDefinitions.at(BalanceKey::ARMY_EXTRA_FOOD_COST_PER_DIST) * avg_dist;
         extra_gold_cost = k.military.army() * kBalanceDefinitions.at(BalanceKey::ARMY_EXTRA_GOLD_COST_PER_DIST) * avg_dist;
+        if (ctx.current_season == Season::WINTER && k.war.timer > 0) {
+            extra_food_cost *= Balance::WINTER_WAR_FOOD_MULT;
+        }
     }
 
     double population_food_consumption = total_pop * 0.15;

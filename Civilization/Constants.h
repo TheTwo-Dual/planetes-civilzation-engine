@@ -273,6 +273,22 @@ namespace Balance {
     constexpr double MORALE_SIEGE_LOSS = 10.0;
     constexpr double MORALE_DEFEAT_BASE_LOSS = 10.0;
     constexpr double MORALE_DEFEAT_LOSS_SCALE = 45.0;
+    // CR-8: seasons and micro-timeline.
+    constexpr double SEASON_SPRING_FOOD_MULT = 0.3;
+    constexpr double SEASON_SUMMER_FOOD_MULT = 0.3;
+    constexpr double SEASON_AUTUMN_FOOD_MULT = 2.0;
+    constexpr double SEASON_WINTER_FOOD_MULT = 0.0;
+    constexpr double WINTER_MARCH_SPEED_MULT = 0.5;
+    constexpr double WINTER_SIEGE_DEFENSE_BONUS = 0.30;
+    constexpr double WINTER_WAR_FOOD_MULT = 2.0;
+    constexpr double WINTER_MORALE_DRAIN = 4.0;
+    constexpr double WINTER_CONSTRUCTION_FOOD_PER_BUILDING = 2.0;
+    constexpr int    WINTER_CONSTRUCTION_REGRESS = 1;
+    constexpr int    DECREE_MIN_TURNS = 2;
+    constexpr int    DECREE_MAX_TURNS = 3;
+    constexpr double CARAVAN_BLIZZARD_CHANCE = 0.30;
+    constexpr int    CARAVAN_WINTER_SPEED = 10;
+    constexpr double WINTER_FAMINE_PRESSURE = 25.0;
     constexpr double MORALE_VICTORY_GAIN = 4.0;
     constexpr double MORALE_RECOVERY_BASE = 0.5;
     constexpr double MORALE_RECOVERY_MARTIAL = 0.02;

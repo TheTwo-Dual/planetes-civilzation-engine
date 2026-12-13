@@ -606,6 +606,14 @@ public:
         out.write_double(state_.merchant_power);
         out.write_double(state_.clergy_power);
         out.write_double(state_.counter_intel);
+        out.write_double(state_.pending_tax_rate);
+        out.write_double(state_.pending_tax_old_rate);
+        out.write_i64(state_.pending_tax_turns);
+        out.write_i64(state_.pending_tax_required);
+        out.write_i64(state_.pending_policy);
+        out.write_i64(state_.pending_policy_old);
+        out.write_i64(state_.pending_policy_turns);
+        out.write_i64(state_.pending_policy_required);
     }
 
     void deserialize_from(SnapshotReader& in) override {
@@ -620,6 +628,14 @@ public:
         state_.merchant_power = in.read_double();
         state_.clergy_power = in.read_double();
         state_.counter_intel = in.read_double();
+        state_.pending_tax_rate = in.read_double();
+        state_.pending_tax_old_rate = in.read_double();
+        state_.pending_tax_turns = static_cast<int>(in.read_i64());
+        state_.pending_tax_required = static_cast<int>(in.read_i64());
+        state_.pending_policy = static_cast<int>(in.read_i64());
+        state_.pending_policy_old = static_cast<int>(in.read_i64());
+        state_.pending_policy_turns = static_cast<int>(in.read_i64());
+        state_.pending_policy_required = static_cast<int>(in.read_i64());
     }
 
 private:

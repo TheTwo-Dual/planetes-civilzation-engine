@@ -122,6 +122,11 @@ std::string classify_event(const EventRecord& ev) {
     if (desc.find("【背刺】") != std::string::npos) return "betrayal";
     if (desc.find("【缔约】") != std::string::npos) return "treaty";
     if (desc.find("【商路被劫】") != std::string::npos) return "caravan_raid";
+    if (desc.find("【暴风雪失联】") != std::string::npos) return "caravan_blizzard";
+    if (desc.find("【税制改革】") != std::string::npos) return "tax_reform";
+    if (desc.find("【政令起草】") != std::string::npos ||
+        desc.find("【政令生效】") != std::string::npos) return "decree";
+    if (desc.find("【政令作废】") != std::string::npos) return "decree_revoked";
     if (desc.find("【抗税暴动】") != std::string::npos) return "rebellion";
     if (desc.find("【城市独立】") != std::string::npos) return "secession";
     if (desc.find("【暴动】") != std::string::npos) return "riot";

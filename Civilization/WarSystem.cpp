@@ -212,8 +212,20 @@ bool should_last_stand(double defender_morale, double attacker_army,
            defender_army <= attacker_army * Balance::LAST_STAND_MAX_RATIO;
 }
 
+double season_march_speed(Season season) {
+    return season == Season::WINTER ? Balance::WINTER_MARCH_SPEED_MULT : 1.0;
+}
+
+double war_progress_step(Season season, double base_step) {
+    return std::max(0.0, base_step * season_march_speed(season));
+}
+
 void update_army_morale(GameContext& ctx, Kingdom& kingdom, int turn) {
     (void)turn;
+    if (ctx.current_season == Season::WINTER && kingdom.war.timer > 0) {
+        kingdom.military.morale = std::max(
+            0.0, kingdom.military.morale - Balance::WINTER_MORALE_DRAIN);
+    }
     bool besieged = false;
     for (const Settlement& city : kingdom.territory.settlements) {
         if (city.is_besieged) {
@@ -858,6 +870,8 @@ bool declare_war(GameContext& ctx, Kingdom& aggressor, Kingdom& target, int turn
     reverse.offered_peace = false;
     forward.parent_event_id = parent_event_id;
     reverse.parent_event_id = parent_event_id;
+    forward.campaign_progress = 0.0;
+    reverse.campaign_progress = 0.0;
 
     aggressor.war.timer = 0;
     target.war.timer = 0;
@@ -921,6 +935,14 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
         // 开战时已经选定人物统帅；旧存档/外部命令缺失时在这里补齐。
         WarState& atk_ws = ctx.warStateMatrix[attacker.id][defender.id];
         WarState& def_ws = ctx.warStateMatrix[defender.id][attacker.id];
+        const double progress_step = war_progress_step(ctx.current_season, 100.0);
+        atk_ws.campaign_progress =
+            std::min(100.0, atk_ws.campaign_progress + progress_step);
+        def_ws.campaign_progress =
+            std::min(100.0, def_ws.campaign_progress + progress_step);
+        if (atk_ws.campaign_progress < 100.0) continue;
+        atk_ws.campaign_progress = 0.0;
+        def_ws.campaign_progress = 0.0;
         const Person* atk_leader = ctx.find_person(atk_ws.commander_person_id);
         const Person* def_leader = ctx.find_person(def_ws.commander_person_id);
         if (atk_ws.commander_person_id < 0 || def_ws.commander_person_id < 0 ||
@@ -1103,6 +1125,10 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
             if (settlement_idx != -1) {
                 in.defender_defense_bonus += city_wall_bonus(
                     defender.territory.settlements[settlement_idx]);
+                if (ctx.current_season == Season::WINTER) {
+                    in.defender_defense_bonus +=
+                        Balance::WINTER_SIEGE_DEFENSE_BONUS;
+                }
             }
             in.defender_capital_x = def_cap.x;
             in.defender_capital_y = def_cap.y;
@@ -1929,6 +1955,8 @@ static bool join_war_with_person(GameContext& ctx, Kingdom& ally, Kingdom& targe
     ctx.warStateMatrix[target.id][ally.id].exhaustion = 0.0;
     ctx.warStateMatrix[ally.id][target.id].offered_peace = false;
     ctx.warStateMatrix[target.id][ally.id].offered_peace = false;
+    ctx.warStateMatrix[ally.id][target.id].campaign_progress = 0.0;
+    ctx.warStateMatrix[target.id][ally.id].campaign_progress = 0.0;
     ally.war.timer = 0;
     target.war.timer = 0;
 

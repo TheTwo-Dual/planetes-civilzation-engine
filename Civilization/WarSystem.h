@@ -21,6 +21,9 @@ void update_army_morale(GameContext& ctx, Kingdom& kingdom, int turn);
 bool should_rout(double army_before, double losses, double morale);
 bool should_last_stand(double defender_morale, double attacker_army,
                        double defender_army);
+// CR-8: 冬季行军与战争进度；不消耗 RNG。
+double season_march_speed(Season season);
+double war_progress_step(Season season, double base_step);
 void process_support_arrivals(GameContext& ctx, Kingdom& k, int turn);
 void check_surrender(GameContext& ctx, Kingdom& a, Kingdom& b, int turn);
 void apply_surrender(GameContext& ctx, Kingdom& loser, Kingdom& winner, int turn);

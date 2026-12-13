@@ -215,6 +215,9 @@ double UtilityEvaluator::evaluate(const ActionDescriptor& action,
         utility += (stability - 50.0) * 0.2;
         utility += treasury > 0.0 ? 3.0 : -8.0;
         utility += shared_memories * 3.0;
+        if (ctx != nullptr && ctx->current_season == Season::WINTER) {
+            utility -= 18.0;  // 冬季行军艰难，AI 不愿开辟新战场。
+        }
     } else {
         // 未注册的自定义动作只使用基础效用与稳定度/国力修正。
         utility += (stability - 50.0) * 0.1;
@@ -432,6 +435,11 @@ double UtilityEvaluator::evaluate(const ActionDescriptor& action,
         utility += std::min(20.0, std::max(0.0, target.local_treasury) * 0.03);
         utility += std::max(0.0, 100.0 - target.happiness) * 0.08;
         utility -= target.is_capital ? 4.0 : 0.0;
+        if (ctx != nullptr && ctx->current_season == Season::WINTER) {
+            utility -= 15.0;  // 冬季劫掠队走不动。
+        } else if (ctx != nullptr && ctx->current_season == Season::AUTUMN) {
+            utility += 12.0;  // 秋收后敌方粮仓充盈，抢一把过冬。
+        }
         utility *= psychology_scale(ruler_person(actor, ctx), false);
         return clamp_utility(utility);
     }
