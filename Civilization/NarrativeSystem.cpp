@@ -115,8 +115,14 @@ std::uint64_t stable_hash(const std::string& text) {
     return hash;
 }
 
-std::string resolve_grammar(std::string text, std::uint64_t hash_seed,
-                            int depth, std::set<std::string>& active) {
+bool is_nested_template(const std::string& name) {
+    return name.rfind("grammar.", 0) == 0 ||
+           name.rfind("action.", 0) == 0 ||
+           name.rfind("tpl.", 0) == 0;
+}
+
+std::string resolve_nested_templates(std::string text, std::uint64_t hash_seed,
+                                     int depth, std::set<std::string>& active) {
     if (depth > 16) return text;
 
     size_t pos = 0;
@@ -124,7 +130,7 @@ std::string resolve_grammar(std::string text, std::uint64_t hash_seed,
         const size_t end = text.find('}', pos);
         if (end == std::string::npos) break;
         const std::string name = text.substr(pos + 1, end - pos - 1);
-        if (name.rfind("grammar.", 0) != 0) {
+        if (!is_nested_template(name)) {
             pos = end + 1;
             continue;
         }
@@ -142,7 +148,8 @@ std::string resolve_grammar(std::string text, std::uint64_t hash_seed,
         const std::string& variant =
             it->second[static_cast<std::size_t>(child_seed % it->second.size())];
         active.insert(name);
-        const std::string resolved = resolve_grammar(variant, child_seed, depth + 1, active);
+        const std::string resolved = resolve_nested_templates(
+            variant, child_seed, depth + 1, active);
         active.erase(name);
         text.replace(pos, end - pos + 1, resolved);
         pos += resolved.size();
@@ -158,7 +165,7 @@ std::string get_narrative(const std::string& key,
     auto it = g_templates.find(key);
     if (it == g_templates.end() || it->second.empty()) return "An event happened.";
     std::set<std::string> active;
-    return apply_args(resolve_grammar(it->second.front(), 0, 0, active), args);
+    return apply_args(resolve_nested_templates(it->second.front(), 0, 0, active), args);
 }
 
 std::string get_narrative_random(const std::string& key, std::uint64_t hash_seed,
@@ -168,7 +175,7 @@ std::string get_narrative_random(const std::string& key, std::uint64_t hash_seed
     if (it == g_templates.end() || it->second.empty()) return "An event happened.";
     const std::size_t index = static_cast<std::size_t>(hash_seed % it->second.size());
     std::set<std::string> active;
-    return apply_args(resolve_grammar(it->second[index], hash_seed, 0, active), args);
+    return apply_args(resolve_nested_templates(it->second[index], hash_seed, 0, active), args);
 }
 
 }  // namespace NarrativeTranslator

@@ -1,7 +1,7 @@
 # Planetes Civilization Engine — Architecture
 
 当前分支：`feature/micro-macro-integration`  
-当前版本：`2.18.0.0`（CR-2 社会心理与创伤 / 非理性动作）
+当前版本：`2.19.0.0`（CR-2 社会心理与创伤 / 非理性动作 / 动作叙事语料）
 模拟器入口：`Civilization/Simulation.cpp`  
 构建系统：`Civilization/Makefile`（C++14，无第三方库）
 
@@ -194,6 +194,16 @@
 `ActionRegistry` 现在允许同一 `id + actor_scope` 在不同 `target_scope`
 下共存，并新增三参数 `find_action` 查询；`madness_rampage` 使用
 `PERSON_OR_SETTLEMENT` 目标层，单个动作描述同时覆盖人物与城市。
+
+#### 动作叙事语料与嵌套模板
+
+`NarrativeTranslator` 支持 `{grammar.*}`、`{action.*}`、`{tpl.*}` 三类
+嵌套模板递归展开；展开结果再替换 `{attacker}`、`{defender}`、
+`{settlement}`、`{person}`、`{dead}` 等参数。2.19 导入 140 条动作叙事：
+`action.verb_declare_war` / `massacre` / `vassalize` / `marry` / `raid`
+各 20 条，以及 `tpl.combo_war_and_vassalize` / `war_and_massacre` /
+`marry_and_vassalize` / `raid_and_marry` 各 10 条。组合模板通过嵌套
+`{action.verb_*}` 引用动作动词模板，保证同一事件链的叙事风格一致。
 
 ---
 
@@ -404,10 +414,10 @@ files=26 hash=4883e56d641acf59
 ```
 
 FR-1 将空间/人物/贸易/宗教迭代改为确定顺序后，历史分支发生变化，重新捕获基线；
-CR-1 接入平民代表后重新捕获；CR-2 接入社会心理、创伤与非理性动作后再次重新捕获：
+CR-1 接入平民代表后重新捕获；CR-2 接入社会心理、创伤、非理性动作与动作叙事语料后再次重新捕获：
 
 ```text
-checks=5842 failures=0 failed_cases=0
+checks=6708 failures=0 failed_cases=0
 turns=500 sim_seed=12345 map_seed=12345
 files=19 hash=5297157b7e4721a8
 Baseline OK: all output files match golden

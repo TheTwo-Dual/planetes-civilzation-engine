@@ -166,6 +166,36 @@ TEST_CASE(narrative_cr2_psychology_and_commoner_corpus_is_resolved) {
     }
 }
 
+TEST_CASE(narrative_action_verb_and_combo_corpus_is_resolved) {
+    NarrativeTranslator::load_narrative_file("data/narrative.txt");
+    const std::map<std::string, std::string> args = {
+        {"attacker", "甲国"}, {"defender", "乙国"},
+        {"settlement", "边城"}, {"person", "A"}, {"dead", "120"}};
+
+    for (int seed = 0; seed < 32; ++seed) {
+        for (const char* key : {"action.verb_declare_war",
+                                "action.verb_massacre",
+                                "action.verb_vassalize",
+                                "action.verb_marry",
+                                "action.verb_raid",
+                                "tpl.combo_war_and_vassalize",
+                                "tpl.combo_war_and_massacre",
+                                "tpl.combo_marry_and_vassalize",
+                                "tpl.combo_raid_and_marry"}) {
+            const std::string text =
+                NarrativeTranslator::get_narrative_random(key, seed, args);
+            CHECK(!text.empty());
+            CHECK(text.find('{') == std::string::npos);
+            CHECK(text.find('}') == std::string::npos);
+        }
+    }
+
+    const std::string nested = NarrativeTranslator::get_narrative(
+        "tpl.combo_war_and_massacre", args);
+    CHECK(nested.find("action.verb_") == std::string::npos);
+    CHECK(nested.find('{') == std::string::npos);
+}
+
 TEST_CASE(narrative_z18_war_disaster_split_corpus_is_resolved) {
     NarrativeTranslator::load_narrative_file("data/narrative.txt");
     const std::map<std::string, std::string> args = {

@@ -1,5 +1,24 @@
 # Changelog
 
+## [2.19.0.0] - 2026-12-06
+
+### Added
+
+- 导入 140 条动作叙事语料：`action.verb_declare_war`、`action.verb_massacre`、`action.verb_vassalize`、`action.verb_marry`、`action.verb_raid` 各 20 条。
+- 导入 40 条组合叙事：`tpl.combo_war_and_vassalize`、`tpl.combo_war_and_massacre`、`tpl.combo_marry_and_vassalize`、`tpl.combo_raid_and_marry` 各 10 条；组合模板通过嵌套 `{action.verb_*}` 复用动作动词模板。
+- `NarrativeTranslator` 的嵌套展开从仅支持 `{grammar.*}` 扩展为支持 `{grammar.*}`、`{action.*}`、`{tpl.*}`，并保持确定性种子选择。
+- 新增 `narrative_action_verb_and_combo_corpus_is_resolved`，覆盖 32 个种子下的全部动作动词与组合模板，检查嵌套展开后无残留占位符。
+
+### Changed
+
+- 版本号更新到 `2.19.0.0`；golden baseline 保持不变（19 文件，`hash=5297157b7e4721a8`）。
+
+### Verification
+
+- `make -j4 test`：`checks=6708 failures=0 failed_cases=0`
+- `make -j4 test-asan`：`checks=6708 failures=0 failed_cases=0`
+- `tools/baseline.sh check`：19 文件全部 SAME。
+
 ## [2.18.0.0] - 2026-12-06
 
 ### Added
