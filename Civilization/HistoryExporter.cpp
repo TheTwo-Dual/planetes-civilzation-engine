@@ -141,6 +141,8 @@ std::string classify_event(const EventRecord& ev) {
     }
     if (desc.find("【知识断层】") != std::string::npos) return "knowledge_gap";
     if (desc.find("【屠城】") != std::string::npos) return "massacre";
+    if (desc.find("【暴君之殇】") != std::string::npos) return "madness";
+    if (desc.find("【痛史】") != std::string::npos) return "trauma";
     if (desc.find("【羁縻联姻】") != std::string::npos ||
         desc.find("【婚盟与臣服】") != std::string::npos) {
         return "subjugate_and_marry";
@@ -466,6 +468,8 @@ void write_anchor(std::ostream& out, const GameContext& ctx,
     else if (kind == "flee") title = name + "的人物叛逃";
     else if (kind == "aid") title = name + "的赈灾";
     else if (kind == "massacre") title = name + "的屠城";
+    else if (kind == "madness") title = name + "统治者的疯狂";
+    else if (kind == "trauma") title = name + "的集体创伤";
     else if (kind == "subjugate_and_marry") title = name + "的羁縻联姻";
     else if (kind == "incite_heresy") title = name + "的异端煽动";
     else if (kind == "scholar_exile") title = name + "的学者流亡";

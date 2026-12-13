@@ -103,6 +103,30 @@ private:
     std::ostream out_;
 };
 
+std::string mood_label(int mood) {
+    if (mood < 10) return "疯狂";
+    if (mood < 25) return "抑郁";
+    if (mood < 40) return "低落";
+    if (mood > 75) return "振奋";
+    return "平静";
+}
+
+std::string trauma_list(const std::vector<std::string>& traumas) {
+    if (traumas.empty()) return "无";
+    std::string result;
+    for (size_t i = 0; i < traumas.size(); ++i) {
+        if (i > 0) result += "、";
+        result += traumas[i];
+    }
+    return result;
+}
+
+double psychology_value(const Person& person, const std::string& key,
+                        double fallback) {
+    const auto found = person.values.find(key);
+    return found == person.values.end() ? fallback : found->second;
+}
+
 }  // namespace
 
 double economy_rating(const Kingdom& k) {
@@ -813,6 +837,13 @@ void write_legends_file(GameContext& ctx, const std::vector<Kingdom>& kingdoms,
             if (p.is_alive) out << "至今";
             else out << "第 " << p.death_turn << " 回合";
             out << "\n";
+            out << "心理状态: " << mood_label(p.mood) << " (Mood: " << p.mood
+                << ") | 创伤: " << trauma_list(p.traumas) << "\n";
+            out << "价值观: 荣誉 " << std::fixed << std::setprecision(2)
+                << psychology_value(p, "honor", 0.5)
+                << " | 复仇 " << psychology_value(p, "vengeance", 0.0)
+                << " | 生存 " << psychology_value(p, "survival", 0.5) << "\n";
+            out.unsetf(std::ios::floatfield);
             auto need_sat = [&](NeedType type) -> double {
                 auto it = p.satisfaction.find(type);
                 return it == p.satisfaction.end() ? 50.0 : it->second;

@@ -261,11 +261,188 @@ int target_scholar_city(const Kingdom& k) {
     return best_id;
 }
 
+double clamp_mood(double value) {
+    return std::max(0.0, std::min(100.0, value));
+}
+
+void set_person_value(Person& person, const std::string& key, double value) {
+    person.values[key] = std::max(0.0, std::min(1.0, value));
+}
+
+bool has_life_event(const Person& person, const std::string& needle) {
+    return std::any_of(person.life_events.begin(), person.life_events.end(),
+                       [&needle](const std::string& event) {
+                           return event.find(needle) != std::string::npos;
+                       });
+}
+
+bool is_famous_person(const Kingdom& k, const Person& person) {
+    if (person.id == k.ruler.person_id) return true;
+    for (const Commander& commander : k.military.commanders) {
+        if (commander.active && commander.person_id == person.id) return true;
+    }
+    return person.led_troops > 0.0 || person.martial >= 80.0;
+}
+
 }  // namespace
 
 void append_life_event(GameContext& ctx, int person_id, const std::string& text) {
     Person* p = ctx.find_person(person_id);
     if (p != nullptr && !text.empty()) p->life_events.push_back(text);
+}
+
+double person_value(const Person& person, const std::string& key,
+                    double fallback) {
+    const auto found = person.values.find(key);
+    return found == person.values.end() ? fallback : found->second;
+}
+
+bool is_insane(const Person& person) {
+    return person.is_alive && person.mood < 10 && person.pressure > 80.0;
+}
+
+void add_trauma(GameContext& ctx, int person_id, const std::string& tag,
+                int mood_loss, int turn, const std::string& cause) {
+    Person* person = ctx.find_person(person_id);
+    if (person == nullptr || !person->is_alive || tag.empty()) return;
+    if (std::find(person->traumas.begin(), person->traumas.end(), tag) !=
+        person->traumas.end()) {
+        return;
+    }
+
+    person->traumas.push_back(tag);
+    person->mood = static_cast<int>(clamp_mood(
+        static_cast<double>(person->mood) - std::max(0, mood_loss)));
+
+    const bool betrayal = tag.find("背叛") != std::string::npos ||
+                          cause.find("背叛") != std::string::npos;
+    const bool violent = tag.find("屠城") != std::string::npos ||
+                         tag.find("屠杀") != std::string::npos ||
+                         tag.find("家破") != std::string::npos ||
+                         tag.find("丧子") != std::string::npos ||
+                         tag.find("暗杀") != std::string::npos ||
+                         tag.find("战败") != std::string::npos;
+    const bool deprivation = tag.find("饥荒") != std::string::npos ||
+                             tag.find("围城") != std::string::npos ||
+                             tag.find("流亡") != std::string::npos ||
+                             tag.find("劫掠") != std::string::npos;
+    double honor = person_value(*person, "honor", 0.5);
+    double vengeance = person_value(*person, "vengeance", 0.0);
+    double survival = person_value(*person, "survival", 0.5);
+    if (betrayal) {
+        if (honor >= 0.7) {
+            // 高荣誉者在背叛创伤后会彻底倒向复仇。
+            honor = 0.0;
+            vengeance = 1.0;
+        } else {
+            honor -= 0.35;
+            vengeance += 0.55;
+        }
+    } else if (violent) {
+        honor -= 0.2;
+        vengeance += 0.35;
+        survival += 0.1;
+    } else if (deprivation) {
+        honor -= 0.05;
+        survival += 0.25;
+    }
+    set_person_value(*person, "honor", honor);
+    set_person_value(*person, "vengeance", vengeance);
+    set_person_value(*person, "survival", survival);
+
+    const std::string detail = cause.empty()
+        ? tag : (cause + "（" + tag + "）");
+    person->life_events.push_back(year_prefix(turn) + "【创伤】" + detail + "。");
+}
+
+void add_trauma_to_city(GameContext& ctx, int settlement_id,
+                        const std::string& tag, int mood_loss, int turn,
+                        const std::string& cause) {
+    if (settlement_id < 0) return;
+    for (const Person& person : ctx.persons) {
+        if (!person.is_alive || person.settlement_id != settlement_id) continue;
+        add_trauma(ctx, person.id, tag, mood_loss, turn, cause);
+    }
+}
+
+void add_trauma_to_kingdom(GameContext& ctx, int kingdom_id,
+                           const std::string& tag, int mood_loss, int turn,
+                           const std::string& cause) {
+    if (kingdom_id < 0) return;
+    for (const Person& person : ctx.persons) {
+        if (!person.is_alive || person.kingdom_id != kingdom_id) continue;
+        add_trauma(ctx, person.id, tag, mood_loss, turn, cause);
+    }
+}
+
+void update_mood(GameContext& ctx, Kingdom& k, int turn) {
+    if (!k.alive) return;
+    const bool at_war = k.war.in_world_war || k.war.timer > 0;
+    for (Person& person : ctx.persons) {
+        if (!person.is_alive || person.kingdom_id != k.id) continue;
+        const Settlement* city = find_settlement(k, person.settlement_id);
+        const double satisfaction =
+            (PersonDecision::need_value(person.satisfaction, NeedType::WEALTH, 50.0) +
+             PersonDecision::need_value(person.satisfaction, NeedType::POWER, 50.0) +
+             PersonDecision::need_value(person.satisfaction, NeedType::SECURITY, 50.0)) /
+            3.0;
+
+        double target = 50.0;
+        target += (satisfaction - 50.0) * 0.45;
+        target -= person.pressure * 0.35;
+        target += (k.politics.stability - 50.0) * 0.18;
+        target += (k.politics.legitimacy - 50.0) * 0.10;
+        if (k.economy.treasury > 200.0 && !at_war) target += 5.0;
+        if (k.economy.treasury < 0.0) target -= 10.0;
+        if (at_war) target -= 8.0;
+        if (k.politics.tax_rate > 0.35) target -= 6.0;
+        if (k.politics.stability < 30.0) target -= 8.0;
+        if (k.population.plague_timer > 0) target -= 6.0;
+        if (city != nullptr) {
+            target += (city->happiness - 50.0) * 0.15;
+            if (city->is_besieged) target -= 8.0;
+            if (city->plague_timer > 0) target -= 5.0;
+            if (city->famine_cooldown_until > turn) target -= 6.0;
+        }
+        target -= std::min(30.0, static_cast<double>(person.traumas.size()) * 6.0);
+        target = clamp_mood(target);
+
+        double delta = (target - static_cast<double>(person.mood)) * 0.25;
+        if (std::abs(delta) < 0.25) delta = 0.0;
+        if (is_insane(person)) delta = std::min(delta, 0.0);
+        person.mood = static_cast<int>(std::lround(clamp_mood(
+            static_cast<double>(person.mood) + delta)));
+
+        const bool deeply_traumatized = person.traumas.size() >= 3;
+        if ((is_insane(person) || deeply_traumatized) && is_famous_person(k, person)) {
+            const std::string marker = is_insane(person) ? "【暴君之殇】" : "【痛史】";
+            if (!has_life_event(person, marker)) {
+                const std::string cause = person.traumas.empty()
+                    ? std::string("漫长的苦难") : person.traumas.back();
+                std::string text = NarrativeTranslator::get_narrative_random(
+                    is_insane(person) ? "psychology.madness" : "psychology.trauma",
+                    static_cast<std::uint64_t>(turn * 97 + person.id * 13 + k.id),
+                    {{"name", person.name}, {"kingdom", k.name}, {"cause", cause}});
+                if (text.empty() || text == "An event happened.") {
+                    text = is_insane(person)
+                        ? "【暴君之殇】" + person.name + " 在绝望中陷入疯狂。"
+                        : "【痛史】" + person.name + " 背负的创伤再也无法愈合。";
+                }
+                person.life_events.push_back(year_prefix(turn) + text);
+                EventRecord event(turn, format_time(turn), EventType::POLITICAL,
+                                  k.id, text, true);
+                event.name = person.name + (is_insane(person) ? "_疯狂" : "_创伤");
+                event.involved_kingdom_ids = {k.id};
+                ctx.push_global_event(event);
+                std::cout << "[" << turn << "] " << text << std::endl;
+            }
+        }
+    }
+    refresh_notable_people(ctx, k);
+}
+
+void update_psychology(GameContext& ctx, Kingdom& k, int turn) {
+    update_mood(ctx, k, turn);
 }
 
 void remember_event(GameContext& ctx, int person_id, int event_id) {
@@ -352,6 +529,12 @@ void mark_person_dead(GameContext& ctx, int person_id, int turn,
             child->life_events.push_back(year_prefix(turn) + "继承 " + p->name +
                                          " 的遗志。");
         }
+    }
+    const std::string dead_name = p->name;
+    for (int parent_id : {p->father_id, p->mother_id}) {
+        if (parent_id < 0 || parent_id == p->id) continue;
+        add_trauma(ctx, parent_id, "丧子之痛", 25, turn,
+                   dead_name + " 死去");
     }
 }
 
@@ -1475,6 +1658,10 @@ void purge_rebel_family(GameContext& ctx, Kingdom& mother, int rebel_person_id, 
         rebel->life_events.push_back(
             year_prefix(turn) + NarrativeTranslator::get_narrative(
                 "rebellion.family_massacre"));
+        add_trauma(ctx, rebel_person_id, "家破人亡", 45, turn,
+                   "起兵时留在故国的亲人被处决");
+        add_trauma(ctx, rebel_person_id, "被国王背叛", 30, turn,
+                   mother.name + " 处决了留在国内的亲人");
     }
     rebel->kingdom_relations[mother.id] = -100.0;
     refresh_notable_people(ctx, mother);

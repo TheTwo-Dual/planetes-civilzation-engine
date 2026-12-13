@@ -286,6 +286,16 @@ ActionResult ActionExecutor::execute_assassinate(Person& actor, Person& target,
 
     const int event_id = result_event_id(result);
     const int target_kingdom_id = target.kingdom_id;
+    for (int child_id : target.children_ids) {
+        PersonSystem::add_trauma(ctx, child_id, "亲人被暗杀", 30, turn,
+                                 target.name + " 被暗杀");
+    }
+    for (int parent_id : {target.father_id, target.mother_id}) {
+        if (parent_id >= 0) {
+            PersonSystem::add_trauma(ctx, parent_id, "丧子之痛", 30, turn,
+                                     target.name + " 被暗杀");
+        }
+    }
     PersonSystem::mark_person_dead(ctx, target.id, turn, "被暗杀。");
     result.context["target_dead"] = "1";
 
@@ -579,6 +589,8 @@ ActionResult ActionExecutor::execute_flee(Person& actor, Kingdom& target,
     actor.last_idle_turn = turn;
     actor.life_events.push_back(
         "第 " + std::to_string(turn) + " 年，因不满局势，逃往 " + target.name + "。");
+    PersonSystem::add_trauma(ctx, actor.id, "流亡", 10, turn,
+                             "离开 " + source_name + " 逃往 " + target.name);
     result.context["fled"] = "1";
     result.context["target_settlement_id"] = std::to_string(target_city_id);
     return result;
@@ -638,6 +650,10 @@ ActionResult ActionExecutor::execute_commoner_riot(Person& actor, Settlement& ci
     actor.life_events.push_back(
         "第 " + std::to_string(turn) + " 年，" + actor.occupation + " " + actor.name +
         (success ? " 带领市民暴动，冲击官署。" : " 试图发动暴动，但被驻军镇压。"));
+    if (!success) {
+        PersonSystem::add_trauma(ctx, actor.id, "暴动被镇压", 20, turn,
+                                 city.name + " 的驻军镇压了暴动");
+    }
     if (city.local_issues.size() < 12) {
         city.local_issues.push_back(
             "平民暴动：" + actor.occupation + " " + actor.name +
@@ -895,6 +911,14 @@ ActionResult ActionExecutor::execute_siege_and_massacre(
     ctx.current_causal_parent_event_id = previous_parent;
 
     actor.economy.treasury = std::min(MAX_GOLD, actor.economy.treasury + loot);
+    PersonSystem::add_trauma_to_city(ctx, city.id, "目睹屠城", 40, turn,
+                                     "亲眼目睹 " + city.name + " 被攻破与屠戮");
+    Person* enemy_ruler = ctx.find_person(enemy->ruler.person_id);
+    if (enemy_ruler != nullptr) {
+        PersonSystem::add_trauma(ctx, enemy_ruler->id,
+                                 city.is_capital ? "王都陷落" : "目睹屠城",
+                                 35, turn, city.name + " 在战争中陷落");
+    }
     city.local_treasury = 0.0;
     city.population = 0;
     city.sync_age_groups_to_population(ctx);
@@ -974,6 +998,8 @@ ActionResult ActionExecutor::execute_incite_heresy(
         }
         person.pressure = std::min(100.0, person.pressure + 20.0);
     }
+    PersonSystem::add_trauma_to_city(ctx, city.id, "宗教迫害", 15, turn,
+                                     city.name + " 的宗教裂痕被外部煽动");
     enemy->politics.stability = std::max(0.0, enemy->politics.stability - 3.0);
 
     result.context["incited"] = "1";

@@ -349,6 +349,8 @@ bool break_treaty(GameContext& ctx, Treaty& treaty, Kingdom& breaker, Kingdom& v
         person.satisfaction[NeedType::SECURITY] =
             std::max(0.0, person.satisfaction[NeedType::SECURITY] - 10.0);
         person.pressure += 2.0;
+        PersonSystem::add_trauma(ctx, person.id, "被国王背叛", 25, turn,
+                                 breaker.name + " 撕毁了与 " + victim.name + " 的盟约");
     }
     const Person* victim_ruler = ctx.find_person(victim.ruler.person_id);
     if (!ctx.globalEventLog.empty()) {

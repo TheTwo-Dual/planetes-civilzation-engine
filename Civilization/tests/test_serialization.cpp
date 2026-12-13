@@ -354,6 +354,12 @@ TEST_CASE(serialize_person_roundtrip) {
     source.settlement_id = 5;
     source.religion_type = ReligionType::MONOTHEIST;
     source.pref_raid = 37.5;
+    source.mood = 13;
+    source.traumas.push_back("目睹屠城");
+    source.traumas.push_back("被国王背叛");
+    source.values["honor"] = 0.0;
+    source.values["vengeance"] = 1.0;
+    source.values["survival"] = 0.75;
 
     MemorySnapshotWriter writer;
     PersonSerializer out(source);
@@ -400,6 +406,13 @@ TEST_CASE(serialize_person_roundtrip) {
     CHECK_EQ(static_cast<int>(restored.religion_type),
              static_cast<int>(ReligionType::MONOTHEIST));
     CHECK(std::abs(restored.pref_raid - 37.5) < 1e-12);
+    CHECK_EQ(restored.mood, 13);
+    CHECK_EQ(restored.traumas.size(), static_cast<size_t>(2));
+    CHECK(restored.traumas[0] == "目睹屠城");
+    CHECK(restored.traumas[1] == "被国王背叛");
+    CHECK(std::abs(restored.values.at("honor") - 0.0) < 1e-12);
+    CHECK(std::abs(restored.values.at("vengeance") - 1.0) < 1e-12);
+    CHECK(std::abs(restored.values.at("survival") - 0.75) < 1e-12);
     CHECK(reader.eof());
 }
 

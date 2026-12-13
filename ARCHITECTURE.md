@@ -1,7 +1,7 @@
 # Planetes Civilization Engine — Architecture
 
 当前分支：`feature/micro-macro-integration`  
-当前版本：`2.16.0.0`（CR-1 平民代表）
+当前版本：`2.17.0.0`（CR-2 社会心理与创伤）
 模拟器入口：`Civilization/Simulation.cpp`  
 构建系统：`Civilization/Makefile`（C++14，无第三方库）
 
@@ -127,6 +127,7 @@
 - 人物关系：`relations`
 - 王国关系：`kingdom_relations`
 - 行为冷却、最近动作回合
+- 社会心理：`mood`（0~100，默认 50）、永久 `traumas`、`values`（honor / vengeance / survival）
 
 普通人口仍以城市年龄组和统计量存在。  
 因此“微观驱动宏观”是**精英人物 + 城市聚合 + 王国系统**，不是逐人人口模拟。
@@ -150,6 +151,27 @@
 
 这些动作不修改王国/城市之外的状态；暴动成功会写入城市隐性事件和
 `world_history.txt`，流亡/请愿写入人物生平与城市账本。
+
+### CR-2：社会心理与创伤
+
+`Person` 新增三类心理状态：
+
+- `mood`：0~100 的情绪值，默认 50；每回合按需求满足度、压力、战争、
+  饥荒、税负、瘟疫、国库与城市幸福度缓慢变化。
+- `traumas`：永久创伤标签，如“目睹屠城”“家破人亡”“被国王背叛”
+  “商队被盟国劫掠”“丧子之痛”“战败之耻”“围城饥荒”“流亡”。
+- `values`：`honor` / `vengeance` / `survival`。背叛创伤会把高荣誉者
+  推向复仇：`honor` 归零、`vengeance` 拉满。
+
+心理状态通过 `UtilityEvaluator` 进入动作总线：低落情绪压低常规合作动作，
+放大暴动、暗杀、篡位、宣战等极端动作；每一条永久创伤都会削弱理性计算。
+`honor >= 1.0` 时暗杀与背叛盟友的效用为 0；`vengeance` 对仇国宣战提供
++30 效用；`mood < 10` 且 `pressure > 80` 时人物进入疯狂，极端动作获得
+显著加成。只有国王、将领等著名人物发疯或积累至少 3 条创伤时，才写入
+`world_history.txt`；所有 NPC 的 `legends.txt` 都增加心理状态与创伤行。
+
+快照 schema 从 30 升到 31，`PersonSerializer` 追加 `mood`、`traumas`、
+`values`；`traumas` 与 `values` 使用确定性排序，保证重放一致。
 
 ---
 
@@ -360,12 +382,12 @@ files=26 hash=4883e56d641acf59
 ```
 
 FR-1 将空间/人物/贸易/宗教迭代改为确定顺序后，历史分支发生变化，重新捕获基线；
-CR-1 接入平民代表后再次重新捕获：
+CR-1 接入平民代表后重新捕获；CR-2 接入社会心理与创伤后再次重新捕获：
 
 ```text
-checks=5052 failures=0 failed_cases=0
+checks=5085 failures=0 failed_cases=0
 turns=500 sim_seed=12345 map_seed=12345
-files=21 hash=41223321dc417c5a
+files=19 hash=5297157b7e4721a8
 Baseline OK: all output files match golden
 ```
 

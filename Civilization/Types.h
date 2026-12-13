@@ -132,6 +132,13 @@ struct Person {
     double martial = 50.0;   // 武勇：影响带兵作战能力
     double education = 0.5;  // 教育/知识倾向：影响启蒙政策投票
     double pressure = 0.0;   // 微观生存/权力压力 P
+    // CR-2: 社会心理状态。mood 是 0~100 的情绪值，traumas 永久保留，
+    // values 是效用函数读取的核心价值观（honor / vengeance / survival）。
+    int mood = 50;
+    std::vector<std::string> traumas;
+    std::unordered_map<std::string, double> values = {
+        {"honor", 0.5}, {"vengeance", 0.0}, {"survival", 0.5}
+    };
     double inertia = 0.0;    // 微观惯性 I：封地、关系、功勋与子嗣
     double loyalty = 50.0;   // 对当前王国的忠诚；被盟友背叛时会被直接击穿
     double pref_raid = 0.0;  // 掠夺/暴力倾向，由经历与性格形成，不受器物影响

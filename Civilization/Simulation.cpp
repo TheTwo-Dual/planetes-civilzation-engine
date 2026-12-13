@@ -550,6 +550,12 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
             if (k.alive) PersonSystem::update_commoner_pressure(ctx, k, turn);
         }
 
+        // CR-2: 情绪由需求满足度、战争、饥荒、税负与国库状态驱动；
+        // 发疯判定也在这里写入世界史（仅限国王/将领等著名人物）。
+        for (auto& k : kingdoms) {
+            if (k.alive) PersonSystem::update_psychology(ctx, k, turn);
+        }
+
         // Z7: 多维距离 -> 压力共振 -> 网络化集体叛乱。
         NetworkSystem::process_resonance(ctx, kingdoms, world, turn);
         for (Person& person : ctx.persons) {

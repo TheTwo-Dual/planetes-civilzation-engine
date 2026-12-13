@@ -74,6 +74,7 @@ public:
     }
 
     static double clamp_utility(double value);
+    static bool is_insane(const Person& person);
     static int shared_memory_count(const Person& a, const Person& b);
     static int shared_memory_count(const std::vector<int>& a,
                                    const std::vector<int>& b);

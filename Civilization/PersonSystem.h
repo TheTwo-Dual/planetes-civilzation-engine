@@ -104,6 +104,23 @@ void retire_kingdom_persons(GameContext& ctx, Kingdom& k, int turn, const std::s
 // 追加一条个人传记；person_id 无效时静默忽略。
 void append_life_event(GameContext& ctx, int person_id, const std::string& text);
 
+// CR-2: 心理创伤与情绪。创伤永久保留，mood 会被事件瞬间击穿，随后每回合
+// 按需求满足度、战争、饥荒、税负与国库状态缓慢恢复或继续恶化。
+void add_trauma(GameContext& ctx, int person_id, const std::string& tag,
+                int mood_loss, int turn, const std::string& cause = "");
+void add_trauma_to_city(GameContext& ctx, int settlement_id,
+                        const std::string& tag, int mood_loss, int turn,
+                        const std::string& cause = "");
+void add_trauma_to_kingdom(GameContext& ctx, int kingdom_id,
+                           const std::string& tag, int mood_loss, int turn,
+                           const std::string& cause = "");
+void update_mood(GameContext& ctx, Kingdom& k, int turn);
+void update_psychology(GameContext& ctx, Kingdom& k, int turn);
+bool is_insane(const Person& person);
+inline bool is_mad(const Person& person) { return is_insane(person); }
+double person_value(const Person& person, const std::string& key,
+                    double fallback = 0.0);
+
 // Z22: 把史诗事件 ID 记入人物记忆，供叙事引用与网络共振使用。
 void remember_event(GameContext& ctx, int person_id, int event_id);
 void remember_event_for_settlement(GameContext& ctx, int settlement_id, int event_id);

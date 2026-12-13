@@ -55,6 +55,31 @@ inline void read_string_vector(SnapshotReader& in, std::vector<std::string>& val
     for (uint32_t i = 0; i < count; ++i) values.push_back(in.read_string());
 }
 
+inline void write_string_double_map(
+    SnapshotWriter& out, const std::unordered_map<std::string, double>& values) {
+    std::vector<std::pair<std::string, double>> sorted(values.begin(), values.end());
+    std::sort(sorted.begin(), sorted.end(),
+              [](const std::pair<std::string, double>& a,
+                 const std::pair<std::string, double>& b) {
+                  return a.first < b.first;
+              });
+    out.write_u32(static_cast<uint32_t>(sorted.size()));
+    for (const auto& entry : sorted) {
+        out.write_string(entry.first);
+        out.write_double(entry.second);
+    }
+}
+
+inline void read_string_double_map(
+    SnapshotReader& in, std::unordered_map<std::string, double>& values) {
+    values.clear();
+    uint32_t count = in.read_u32();
+    for (uint32_t i = 0; i < count; ++i) {
+        const std::string key = in.read_string();
+        values[key] = in.read_double();
+    }
+}
+
 inline void write_religion_map(
     SnapshotWriter& out, const std::map<ReligionType, double>& values) {
     std::vector<std::pair<int, double>> sorted;
@@ -256,6 +281,10 @@ inline void write_person(SnapshotWriter& out, const Person& p) {
     out.write_u32(p.is_commoner_representative ? 1u : 0u);
     out.write_string(p.occupation);
     out.write_i64(p.family_size);
+    // CR-2: psychology payload appended after the CR-1 metadata.
+    out.write_i64(p.mood);
+    write_string_vector(out, p.traumas);
+    write_string_double_map(out, p.values);
 }
 
 inline Person read_person(SnapshotReader& in) {
@@ -308,6 +337,9 @@ inline Person read_person(SnapshotReader& in) {
     p.is_commoner_representative = in.read_u32() != 0;
     p.occupation = in.read_string();
     p.family_size = static_cast<int>(in.read_i64());
+    p.mood = static_cast<int>(in.read_i64());
+    read_string_vector(in, p.traumas);
+    read_string_double_map(in, p.values);
     return p;
 }
 

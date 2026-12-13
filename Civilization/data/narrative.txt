@@ -871,3 +871,6 @@ ma.siege_and_massacre=【屠城】{kingdom} 的大军不仅攻破了 {city}，�
 ma.siege_and_massacre=【屠城】{city} 在 {kingdom} 的猛攻下陷落，军民 {killed} 人尽没，财富被洗劫一空。
 ma.incite_heresy=【煽动异端】{kingdom} 暗中资助 {city} 的异端教派，城市宗教裂痕骤然扩大。
 ma.incite_heresy=【异端之火】{kingdom} 的金币流入 {city} 的地下教团，地方信仰冲突被点燃。
+
+psychology.madness=【暴君之殇】由于{cause}，{kingdom} 的 {name} 在绝望与疯狂中，下达了向整个世界宣战的诏书。
+psychology.trauma=【痛史】{cause}之后，{kingdom} 的 {name} 再也无法从创伤中恢复，眼神里只剩下灰烬。

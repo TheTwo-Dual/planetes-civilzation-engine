@@ -15,7 +15,46 @@ const Person* ruler_person(const Kingdom& kingdom, const GameContext* ctx) {
     return ctx->find_person(kingdom.ruler.person_id);
 }
 
+double value_of(const Person& person, const std::string& key, double fallback) {
+    const auto found = person.values.find(key);
+    return found == person.values.end() ? fallback : found->second;
+}
+
+bool hates_kingdom(const Person& person, int kingdom_id) {
+    const auto found = person.kingdom_relations.find(kingdom_id);
+    return found != person.kingdom_relations.end() && found->second < -10.0;
+}
+
+bool hates_person(const Person& person, int person_id) {
+    const auto found = person.relations.find(person_id);
+    return found != person.relations.end() && found->second < -10.0;
+}
+
+bool are_allies(const GameContext* ctx, int a, int b) {
+    if (ctx == nullptr || a < 0 || b < 0 ||
+        a >= static_cast<int>(ctx->allianceMatrix.size()) ||
+        b >= static_cast<int>(ctx->allianceMatrix[a].size())) {
+        return false;
+    }
+    return ctx->allianceMatrix[a][b];
+}
+
+// CR-2: 情绪与创伤作为乘数。低落情绪压低常规合作动作，却放大极端动作；
+// 每一条永久创伤都会削弱理性计算。
+double psychology_scale(const Person* person, bool extreme) {
+    if (person == nullptr) return 1.0;
+    const double mood = std::max(0.0, std::min(100.0, static_cast<double>(person->mood)));
+    double scale = extreme ? (1.0 + (50.0 - mood) * 0.006)
+                           : (0.6 + mood * 0.008);
+    scale *= std::max(0.6, 1.0 - static_cast<double>(person->traumas.size()) * 0.04);
+    return std::max(0.4, std::min(1.5, scale));
+}
+
 }  // namespace
+
+bool UtilityEvaluator::is_insane(const Person& person) {
+    return person.is_alive && person.mood < 10 && person.pressure > 80.0;
+}
 
 double UtilityEvaluator::clamp_utility(double value) {
     return std::max(0.0, std::min(100.0, value));
@@ -85,9 +124,17 @@ double UtilityEvaluator::evaluate(const ActionDescriptor& action,
     const Person* target_ruler = ruler_person(target, ctx);
     const int shared_memories = (actor_ruler != nullptr && target_ruler != nullptr)
         ? shared_memory_count(*actor_ruler, *target_ruler) : 0;
+    const bool actor_insane = actor_ruler != nullptr && is_insane(*actor_ruler);
+    const double honor = actor_ruler == nullptr ? 0.5 : value_of(*actor_ruler, "honor", 0.5);
+    const double vengeance = actor_ruler == nullptr ? 0.0
+        : value_of(*actor_ruler, "vengeance", 0.0);
+    const bool allied = are_allies(ctx, actor.id, target.id);
+
+    if (honor >= 0.999 && action.id == "declare_war" && allied) return 0.0;
 
     double utility = action.base_utility;
     if (action.id == "vassalize") {
+        if (actor_insane) utility -= 30.0;
         utility += ratio * 20.0;
         if (collapsed) utility += 30.0;
         if (heathen) utility -= 20.0;
@@ -97,12 +144,17 @@ double UtilityEvaluator::evaluate(const ActionDescriptor& action,
         utility += treasury > 0.0 ? 5.0 : -5.0;
         utility -= shared_memories * 4.0;
     } else if (action.id == "marry") {
+        if (actor_insane) utility -= 30.0;
         utility += heathen ? -15.0 : 15.0;
         utility += (stability - 50.0) * 0.2;
         utility += (target.politics.stability - 50.0) * 0.1;
         utility += aggression * 2.0;
         utility -= shared_memories * 2.0;
     } else if (action.id == "declare_war") {
+        if (actor_ruler != nullptr && hates_kingdom(*actor_ruler, target.id)) {
+            utility += vengeance * 30.0;
+        }
+        if (actor_insane) utility += 40.0;
         utility += ratio * 15.0;
         utility += aggression * 20.0;
         if (collapsed) utility += 10.0;
@@ -128,11 +180,13 @@ double UtilityEvaluator::evaluate(const ActionDescriptor& action,
         const double weighted = (marry_component + vassal_component) * 0.5;
         const double coherence = closeness * 20.0 + 15.0;
         utility = weighted + coherence;
+        if (actor_insane) utility -= 30.0;
     } else {
         // 未注册的自定义动作只使用基础效用与稳定度/国力修正。
         utility += (stability - 50.0) * 0.1;
         utility += ratio * 2.0;
     }
+    utility *= psychology_scale(actor_ruler, action.id == "declare_war");
     return clamp_utility(utility);
 }
 
@@ -201,7 +255,9 @@ double UtilityEvaluator::evaluate(const ActionDescriptor& action,
                                   const Person& actor,
                                   const Kingdom& target,
                                   const GameContext* ctx) const {
+    const bool insane = is_insane(actor);
     if (action.id == "petition") {
+        if (insane) return 0.0;
         if (!actor.is_commoner_representative || actor.kingdom_id != target.id) {
             return 0.0;
         }
@@ -218,6 +274,7 @@ double UtilityEvaluator::evaluate(const ActionDescriptor& action,
         utility += std::max(0.0, 50.0 - target.politics.legitimacy) * 0.2;
         utility -= target.politics.stability * 0.08;
         if (actor.pressure >= 80.0) utility -= 15.0;
+        utility *= psychology_scale(&actor, false);
         return clamp_utility(utility);
     }
     if (action.id == "join_rebellion") {
@@ -233,6 +290,8 @@ double UtilityEvaluator::evaluate(const ActionDescriptor& action,
         utility += std::max(0.0, 100.0 - target.politics.stability) * 0.25;
         utility += heretic_target ? 20.0 : 0.0;
         utility += std::max(0.0, 100.0 - actor.loyalty) * 0.15;
+        if (insane) utility += 30.0;
+        utility *= psychology_scale(&actor, true);
         return clamp_utility(utility);
     }
     if (action.id == "usurp") {
@@ -246,6 +305,8 @@ double UtilityEvaluator::evaluate(const ActionDescriptor& action,
         utility += std::max(0.0, actor.led_troops) * 1.5;
         utility += actor.martial * 0.2;
         utility -= ruler_prestige;
+        if (insane) utility += 40.0;
+        utility *= psychology_scale(&actor, true);
         return clamp_utility(utility);
     }
     if (action.id == "flee") {
@@ -255,6 +316,8 @@ double UtilityEvaluator::evaluate(const ActionDescriptor& action,
         utility += std::max(0.0, 100.0 - actor.loyalty) * 0.4;
         utility += actor.is_scholar ? 20.0 : 0.0;
         utility += target.politics.stability * 0.1;
+        if (insane) utility -= 20.0;
+        utility *= psychology_scale(&actor, false);
         return clamp_utility(utility);
     }
     return action.base_utility;
@@ -274,6 +337,8 @@ double UtilityEvaluator::evaluate(const ActionDescriptor& action,
     double utility = 85.0 + (actor.pressure - 70.0) * 0.6 +
                      (30.0 - target.happiness) * 0.6;
     utility -= std::min(20.0, std::max(0.0, target.garrison) * 0.15);
+    if (is_insane(actor)) utility += 50.0;
+    utility *= psychology_scale(&actor, true);
     return clamp_utility(utility);
 }
 
@@ -290,6 +355,9 @@ double UtilityEvaluator::evaluate(const ActionDescriptor& action,
         utility += std::min(30.0, army / garrison * 10.0);
         utility += std::min(20.0, std::max(0.0, target.local_treasury) * 0.02);
         utility -= target.is_capital ? 5.0 : 0.0;
+        const Person* ruler = ruler_person(actor, ctx);
+        if (ruler != nullptr && is_insane(*ruler)) utility += 40.0;
+        utility *= psychology_scale(ruler, true);
         return clamp_utility(utility);
     }
     if (action.id == "incite_heresy") {
@@ -303,6 +371,7 @@ double UtilityEvaluator::evaluate(const ActionDescriptor& action,
         utility += heresy * 60.0;
         utility += static_cast<double>(target.local_issues.size()) * 5.0;
         utility += std::max(0.0, 100.0 - target.happiness) * 0.1;
+        utility *= psychology_scale(ruler_person(actor, ctx), false);
         return clamp_utility(utility);
     }
     if (action.id != "aid") return action.base_utility;
@@ -315,6 +384,7 @@ double UtilityEvaluator::evaluate(const ActionDescriptor& action,
     utility += std::max(0.0, 100.0 - pressure) * 0.4;
     utility -= culture_gap * 10.0;
     utility -= heresy * 10.0;
+    utility *= psychology_scale(ruler_person(actor, ctx), false);
     return clamp_utility(utility);
 }
 
@@ -336,6 +406,7 @@ double UtilityEvaluator::evaluate(const ActionDescriptor& action,
     utility += heresy * 60.0;
     utility += static_cast<double>(target.local_issues.size()) * 5.0;
     utility += std::max(0.0, 100.0 - target.happiness) * 0.1;
+    utility *= psychology_scale(ruler_person(actor, ctx), false);
     return clamp_utility(utility);
 }
 
@@ -344,8 +415,17 @@ double UtilityEvaluator::evaluate(const ActionDescriptor& action,
                                   const Person& target,
                                   const GameContext* ctx) const {
     const int shared_memories = shared_memory_count(actor, target);
+    const double honor = value_of(actor, "honor", 0.5);
+    const double vengeance = value_of(actor, "vengeance", 0.0);
+    const bool insane = is_insane(actor);
     double utility = action.base_utility;
     if (action.id == "assassinate") {
+        if (honor >= 0.999) return 0.0;
+        if (vengeance > 0.0 &&
+            (hates_kingdom(actor, target.kingdom_id) || hates_person(actor, target.id))) {
+            utility += vengeance * 30.0;
+        }
+        if (insane) utility += 50.0;
         utility += actor.martial * 0.5;
         utility += shared_memories * 5.0;
         utility += target.martial * 0.1;
@@ -359,6 +439,7 @@ double UtilityEvaluator::evaluate(const ActionDescriptor& action,
         utility += (actor.loyalty - 50.0) * 0.1;
         utility += shared_memories * 1.0;
     }
+    utility *= psychology_scale(&actor, action.id == "assassinate");
     (void)ctx;
     return clamp_utility(utility);
 }

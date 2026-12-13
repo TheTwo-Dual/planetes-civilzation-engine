@@ -486,6 +486,8 @@ void apply_surrender(GameContext& ctx, Kingdom& loser, Kingdom& winner, int turn
                 "war.defeat_life",
                 narrative_seed(turn, defeated->id, static_cast<int>(EventType::WAR), 2),
                 {{"kingdom", loser.name}}));
+        PersonSystem::add_trauma(ctx, defeated->id, "战败之耻", 15, turn,
+                                 loser.name + " 战败割地");
     }
     for (Person& p : ctx.persons) {
         if (!p.is_alive || p.kingdom_id != loser.id || p.id == defeated_commander_id) continue;
@@ -1096,6 +1098,9 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                         for (auto& dc : defender.military.commanders) {
                             if (dc.active) dc.memories.push_back(hatred_mem);
                         }
+                        PersonSystem::add_trauma_to_city(
+                            ctx, transferred_city.id, "家园沦陷", 25, turn,
+                            captured_settlement + " 被 " + attacker.name + " 攻陷");
                         // U2: a massacre deepens the blood feud into a generational vendetta
                         if (AIDecision::king_memory_hatred(attacker, defender.id) < Balance::MEMORY_REVENGE_HATRED_THRESHOLD) {
                             MemoryEvent feud_mem(turn, attacker.id,
@@ -1537,6 +1542,9 @@ void process_sieges(GameContext& ctx, std::vector<Kingdom>& kingdoms,
                     kBalanceCounts.at(BalanceCountKey::MIN_SETTLEMENT_POP),
                     city.population - starvation);
                 add_city_issue(city, "围城饥荒：粮食耗尽，居民开始饿死");
+                PersonSystem::add_trauma_to_city(
+                    ctx, city.id, "围城饥荒", 18, turn,
+                    city.name + " 在围城中粮食耗尽");
                 if (city.siege_turns % 3 == 0) {
                     const int before = static_cast<int>(owner.territory.settlements.size());
                     trigger_siege_crisis(ctx, kingdoms, owner, besieger, city, turn);

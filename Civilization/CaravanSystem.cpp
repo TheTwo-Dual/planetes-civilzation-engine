@@ -173,6 +173,8 @@ void record_raid_memory(GameContext& ctx, Kingdom& victim, int attacker_kingdom,
         person.loyalty = std::max(0.0, person.loyalty - 8.0);
         person.satisfaction[NeedType::SECURITY] =
             std::max(0.0, person.satisfaction[NeedType::SECURITY] - 8.0);
+        PersonSystem::add_trauma(ctx, person.id, "商队被盟国劫掠", 12, turn,
+                                 event.description);
     }
     PersonSystem::append_life_event(ctx, victim.ruler.person_id, event.description);
 }

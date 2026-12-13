@@ -1,5 +1,29 @@
 # Changelog
 
+## [2.17.0.0] - 2026-12-06
+
+### Added
+
+- CR-2 社会心理与创伤：`Person` 新增 `mood`（0~100，默认 50）、永久 `traumas`、`values`（`honor` / `vengeance` / `survival`）；快照 schema 从 30 升到 31。
+- `PersonSystem::add_trauma` / `add_trauma_to_city` / `add_trauma_to_kingdom` / `update_mood`：创伤永久保留，情绪按需求满足度、压力、战争、饥荒、税负、瘟疫、国库与城市幸福度演化。
+- 创伤钩子：屠城、暗杀亲属、商队被盟国劫掠、被国王背叛、叛军家属被处决、战败、围城饥荒、流亡等事件会写入人物创伤，并改变 `honor` / `vengeance` / `survival`。
+- `UtilityEvaluator` 接入心理乘数：低落情绪放大暴动、暗杀、篡位、宣战等极端动作；`honor >= 1.0` 禁止暗杀与背叛盟友；`vengeance` 对仇国宣战 +30；`mood < 10` 且 `pressure > 80` 时进入疯狂。
+- `legends.txt` 为所有 NPC 增加“心理状态: 抑郁 (Mood: 12) | 创伤: ...”和价值观行；著名人物发疯或积累 3 条创伤时写入 `world_history.txt`。
+- `data/narrative.txt` 新增 `psychology.madness` / `psychology.trauma` 叙事模板。
+
+### Changed
+
+- `Simulation` 在平民压力更新后调用 `PersonSystem::update_psychology`，保证动作总线读取当前情绪状态。
+- `HistoryExporter` 识别 `【暴君之殇】` / `【痛史】` 事件并写入世界历史。
+- 更新 golden baseline 到 19 文件，指纹 `turns=500 sim_seed=12345 map_seed=12345 files=19 hash=5297157b7e4721a8`。
+
+### Verification
+
+- `make -j4 test`：`checks=5085 failures=0 failed_cases=0`
+- `make -j4 test-asan`：`checks=5085 failures=0 failed_cases=0`
+- `tools/baseline.sh check`：19 文件全部 SAME。
+- 连续两次 500 回合运行输出哈希一致，保持确定性重放。
+
 本文件记录 Planetes Civilization Engine 的版本变更。版本号使用四段式，日期为 UTC。
 
 ## [2.16.0.0] - 2026-12-06
