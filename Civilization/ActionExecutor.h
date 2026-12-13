@@ -64,6 +64,19 @@ public:
                          int turn,
                          std::vector<Kingdom>* kingdoms = nullptr) const;
 
+    // CR-3: 执行单个已解析的王国候选动作，以及 A+B 组合动作。
+    ActionResult execute_kingdom_action(const ActionCandidate& candidate,
+                                        Kingdom& actor,
+                                        GameContext& ctx,
+                                        int turn,
+                                        std::vector<Kingdom>* kingdoms = nullptr) const;
+    ActionResult execute_combo(const ActionCandidate& first,
+                               const ActionCandidate& second,
+                               Kingdom& actor,
+                               GameContext& ctx,
+                               int turn,
+                               std::vector<Kingdom>* kingdoms = nullptr) const;
+
     // 按 scope 从 ctx 中查找人物；王国动作需要调用方直接传入 Kingdom 引用。
     ActionResult execute(const ActionDescriptor& action,
                          GameContext& ctx,
@@ -116,12 +129,12 @@ private:
                                             std::vector<Kingdom>* kingdoms) const;
     ActionResult execute_aid(Kingdom& actor, Settlement& city,
                              GameContext& ctx, int turn) const;
-    ActionResult execute_subjugate_and_marry(Kingdom& actor, Kingdom& target,
-                                             GameContext& ctx, int turn,
-                                             std::vector<Kingdom>* kingdoms) const;
-    ActionResult execute_siege_and_massacre(Kingdom& actor, Settlement& city,
-                                            GameContext& ctx, int turn,
-                                            std::vector<Kingdom>* kingdoms) const;
+    ActionResult execute_massacre(Kingdom& actor, Settlement& city,
+                                  GameContext& ctx, int turn,
+                                  std::vector<Kingdom>* kingdoms) const;
+    ActionResult execute_raid(Kingdom& actor, Settlement& city,
+                              GameContext& ctx, int turn,
+                              std::vector<Kingdom>* kingdoms) const;
     ActionResult execute_incite_heresy(Kingdom& actor, Settlement& city,
                                        GameContext& ctx, int turn,
                                        std::vector<Kingdom>* kingdoms) const;

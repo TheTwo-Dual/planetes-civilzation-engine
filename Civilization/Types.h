@@ -24,6 +24,25 @@ struct ActionDescriptor {
     ActionScope actor_scope = ActionScope::KINGDOM;
     ActionTargetScope target_scope = ActionTargetScope::KINGDOM;
     double base_utility = 0.0;      // 动作基础效用
+    std::string narrative_key;      // 非空时覆盖默认 "ma.<id>" 叙事 key
+};
+
+// CR-3: 动作组合器的候选与选择结果。候选按 Actor 收集，Top 1 与 Top 2
+// 动作可组成一个组合动作；目标 id/scope 随候选一起保留，供执行器解析。
+struct ActionCandidate {
+    ActionDescriptor action;
+    int target_id = -1;
+    int target_group_id = -1;  // 同一组合目标（通常是目标王国 id）
+    ActionTargetScope target_scope = ActionTargetScope::KINGDOM;
+    double utility = 0.0;
+};
+
+struct ActionPlan {
+    ActionCandidate primary;
+    ActionCandidate secondary;
+    bool has_secondary = false;
+
+    bool has_primary() const { return !primary.action.id.empty(); }
 };
 
 struct ActionResult {

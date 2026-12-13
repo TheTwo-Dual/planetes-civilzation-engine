@@ -1,7 +1,7 @@
 # Planetes Civilization Engine — Architecture
 
 当前分支：`feature/micro-macro-integration`  
-当前版本：`2.19.0.0`（CR-2 社会心理与创伤 / 非理性动作 / 动作叙事语料）
+当前版本：`2.20.0.0`（CR-3 原子动作与动作组合器）
 模拟器入口：`Civilization/Simulation.cpp`  
 构建系统：`Civilization/Makefile`（C++14，无第三方库）
 
@@ -207,13 +207,14 @@
 
 ---
 
-## 5. 动作总线：MA1-MA4
+## 5. 动作总线：MA1-MA4 与 CR-3
 
 ### MA1：通用动作
 
 - `ActionRegistry`：注册动作
 - `UtilityEvaluator`：计算效用
 - `ActionExecutor`：执行状态变更
+- `ActionCompositor`：在 Kingdom 层选择 Top 1 / Top 2 组合
 - `ActionSystem`：按 Kingdom / Settlement / Person 三层选择动作
 
 ### MA2：真实效果
@@ -233,11 +234,35 @@
 - `flee`：人物/学者叛逃
 - `aid`：王国赈灾
 
-### MA4：复合动作与脚本效用
+### MA4：原子动作与脚本效用
 
-- `subjugate_and_marry`：联姻 + 附庸
-- `siege_and_massacre`：宣战 + 屠城
+- `massacre`：战时屠城；必须先处于战争状态，并受城市动作冷却约束
+- `raid`：边境劫掠；转移城市财富、削减人口与驻军，不自动宣战
 - `incite_heresy`：资助异端 + 宗教裂痕
+
+旧宏动作 `subjugate_and_marry`、`siege_and_massacre` 已从注册表与执行器移除。
+
+### CR-3：动作组合器
+
+`ActionCompositor` 按同一 Actor + 同一组合目标收集候选：
+
+1. 选出效用最高的 Top 1。
+2. 从同一目标组中移除 Top 1 的动作 id，再选 Top 2。
+3. Top 2 严格高于 `40.0` 时，将 `(Action_A, Action_B)` 交给
+   `ActionExecutor::execute_combo`。
+
+已登记组合：
+
+| Top 1 | Top 2 | 组合 |
+| --- | --- | --- |
+| `declare_war` | `massacre` | `tpl.combo_war_and_massacre` |
+| `declare_war` | `vassalize` | `tpl.combo_war_and_vassalize` |
+| `marry` | `vassalize` | `tpl.combo_marry_and_vassalize` |
+| `raid` | `marry` | `tpl.combo_raid_and_marry` |
+
+战争类组合要求 Top 1 为战争动作；若顺序相反，走兜底执行。未登记组合
+使用通用兜底：不含战争动作时顺序执行两个原子动作，含战争动作时只执行
+Top 1，避免把次要动作升级为额外战争。
 
 脚本 Hook：
 
@@ -414,12 +439,13 @@ files=26 hash=4883e56d641acf59
 ```
 
 FR-1 将空间/人物/贸易/宗教迭代改为确定顺序后，历史分支发生变化，重新捕获基线；
-CR-1 接入平民代表后重新捕获；CR-2 接入社会心理、创伤、非理性动作与动作叙事语料后再次重新捕获：
+CR-1 接入平民代表后重新捕获；CR-2 接入社会心理、创伤、非理性动作与动作叙事语料后再次重新捕获；
+CR-3 将 Kingdom 宏动作替换为原子动作 + Top 1/Top 2 组合后重新捕获：
 
 ```text
-checks=6708 failures=0 failed_cases=0
+checks=6746 failures=0 failed_cases=0
 turns=500 sim_seed=12345 map_seed=12345
-files=19 hash=5297157b7e4721a8
+files=14 hash=a21a7cf6f8c20920
 Baseline OK: all output files match golden
 ```
 

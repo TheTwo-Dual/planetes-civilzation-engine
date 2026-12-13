@@ -85,14 +85,17 @@ TEST_CASE(ma1_action_system_emits_narrative_for_best_action) {
     const bool executed = system.tick(ctx, kingdoms, 7);
     CHECK(executed);
     CHECK(ctx.globalEventLog.size() >= static_cast<size_t>(3));
+    bool combo_event = false;
     for (const EventRecord& event : ctx.globalEventLog) {
         CHECK(!event.description.empty());
-        CHECK(event.description.find("【") != std::string::npos);
+        CHECK(event.description.find('{') == std::string::npos);
         CHECK_EQ(event.turn, 7);
+        if (event.name == "combo_marry_and_vassalize") combo_event = true;
     }
-    // MA4 宏动作会真实落地：联姻 + 附庸；附庸获得短期稳定缓冲。
+    // CR-3: vassalize + marry 由组合器下发，附庸状态仍会真实落地。
     CHECK(kingdoms[1].is_vassal);
     CHECK(kingdoms[1].politics.stability >= 60.0);
+    CHECK(combo_event);
     CHECK(kingdoms[0].military.commanders.size() == static_cast<size_t>(1));
 }
 

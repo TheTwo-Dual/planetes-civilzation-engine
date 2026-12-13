@@ -15,8 +15,8 @@
 
 namespace {
 
-Kingdom make_macro_kingdom(int id, const std::string& name, double army,
-                           double treasury = 1000.0) {
+Kingdom make_atomic_kingdom(int id, const std::string& name, double army,
+                            double treasury = 1000.0) {
     Kingdom kingdom;
     kingdom.id = id;
     kingdom.name = name;
@@ -29,9 +29,9 @@ Kingdom make_macro_kingdom(int id, const std::string& name, double army,
     return kingdom;
 }
 
-Settlement make_macro_city(int id, const std::string& name, int population,
-                           double treasury = 100.0) {
-    Settlement city(2, 2, population, true, name, 0.8, 0.5);
+Settlement make_atomic_city(int id, const std::string& name, int population,
+                            double treasury = 100.0) {
+    Settlement city(2, 2, population, false, name, 0.8, 0.5);
     city.id = id;
     city.local_treasury = treasury;
     city.garrison = 10.0;
@@ -39,8 +39,8 @@ Settlement make_macro_city(int id, const std::string& name, int population,
     return city;
 }
 
-const ActionDescriptor& macro_action(ActionRegistry& registry,
-                                     const std::string& id) {
+const ActionDescriptor& action_of(ActionRegistry& registry,
+                                  const std::string& id) {
     const ActionDescriptor* action = registry.find_action(id);
     static ActionDescriptor fallback;
     return action != nullptr ? *action : fallback;
@@ -55,10 +55,12 @@ bool has_text(const GameContext& ctx, const std::string& text) {
 
 }  // namespace
 
-TEST_CASE(ma4_registry_has_macro_actions) {
+TEST_CASE(ma4_registry_replaces_macros_with_atomic_actions) {
     ActionRegistry registry;
-    CHECK(registry.find_action("subjugate_and_marry") != nullptr);
-    CHECK(registry.find_action("siege_and_massacre") != nullptr);
+    CHECK(registry.find_action("subjugate_and_marry") == nullptr);
+    CHECK(registry.find_action("siege_and_massacre") == nullptr);
+    CHECK(registry.find_action("massacre") != nullptr);
+    CHECK(registry.find_action("raid") != nullptr);
     CHECK(registry.find_action("incite_heresy") != nullptr);
     CHECK_EQ(registry.get_actions(ActionScope::KINGDOM).size(), static_cast<size_t>(7));
 }
@@ -66,7 +68,7 @@ TEST_CASE(ma4_registry_has_macro_actions) {
 TEST_CASE(ma4_script_hook_injects_declare_war_score) {
     GameContext ctx;
     ctx.init_maps(8, 8);
-    Kingdom kingdom = make_macro_kingdom(0, "好战国", 100.0);
+    Kingdom kingdom = make_atomic_kingdom(0, "好战国", 100.0);
     Person aggressive;
     aggressive.name = "好战君主";
     aggressive.preference[NeedType::POWER] = 2.0;
@@ -89,42 +91,51 @@ TEST_CASE(ma4_script_hook_injects_declare_war_score) {
     CHECK(std::abs(unchanged - 10.0) < 1e-9);
 }
 
-TEST_CASE(ma4_subjugate_macro_marries_and_vassalizes) {
+TEST_CASE(ma4_massacre_requires_war_and_razes_enemy_city) {
     NarrativeTranslator::load_narrative_file("data/narrative.txt");
     GameContext ctx;
     ctx.init_maps(8, 8);
     ctx.resize_matrices(2);
     std::vector<Kingdom> kingdoms;
-    Kingdom actor = make_macro_kingdom(0, "甲国", 200.0);
-    Kingdom target = make_macro_kingdom(1, "乙国", 200.0);
+    Kingdom actor = make_atomic_kingdom(0, "攻方", 300.0, 1000.0);
+    Kingdom target = make_atomic_kingdom(1, "守方", 50.0, 100.0);
+    target.territory.settlements.push_back(make_atomic_city(10, "血城", 500, 250.0));
     kingdoms.push_back(actor);
     kingdoms.push_back(target);
 
     ActionRegistry registry;
     ActionExecutor executor;
+    const ActionResult peacetime = executor.execute(
+        action_of(registry, "massacre"), kingdoms[0],
+        kingdoms[1].territory.settlements[0], ctx, 59, &kingdoms);
+    CHECK(!peacetime.executed);
+    CHECK_EQ(kingdoms[1].territory.settlements[0].population, 500);
+
+    const ActionResult war = executor.execute(
+        action_of(registry, "declare_war"), kingdoms[0], kingdoms[1], ctx, 60,
+        &kingdoms);
+    CHECK(war.executed);
+    const double before_gold = kingdoms[0].economy.treasury;
     const ActionResult result = executor.execute(
-        macro_action(registry, "subjugate_and_marry"), kingdoms[0], kingdoms[1],
-        ctx, 50, &kingdoms);
+        action_of(registry, "massacre"), kingdoms[0],
+        kingdoms[1].territory.settlements[0], ctx, 60, &kingdoms);
     CHECK(result.executed);
-    CHECK(kingdoms[1].is_vassal);
-    CHECK_EQ(kingdoms[1].overlord_kingdom_id, 0);
-    CHECK(kingdoms[0].last_marriage_turn == 50);
-    CHECK(kingdoms[1].last_marriage_turn == 50);
-    CHECK(kingdoms[0].economy.treasury < 1000.0);
-    CHECK(kingdoms[1].politics.stability >= 60.0);
-    CHECK(has_text(ctx, "【羁縻联姻】") || has_text(ctx, "【婚盟与臣服】"));
-    CHECK(has_text(ctx, "【附庸】") || has_text(ctx, "【臣服】"));
+    CHECK_EQ(kingdoms[1].territory.settlements[0].population, 0);
+    CHECK(kingdoms[0].economy.treasury > before_gold);
+    CHECK_EQ(ctx.warMatrix[0][1], 1);
+    CHECK(!ctx.globalEventLog.empty());
+    CHECK(ctx.globalEventLog.back().description.find('{') == std::string::npos);
 }
 
-TEST_CASE(ma4_siege_macro_declares_war_and_razes_city) {
+TEST_CASE(ma4_raid_transfers_loot_without_war) {
     NarrativeTranslator::load_narrative_file("data/narrative.txt");
     GameContext ctx;
     ctx.init_maps(8, 8);
     ctx.resize_matrices(2);
     std::vector<Kingdom> kingdoms;
-    Kingdom actor = make_macro_kingdom(0, "攻方", 300.0, 1000.0);
-    Kingdom target = make_macro_kingdom(1, "守方", 50.0, 100.0);
-    target.territory.settlements.push_back(make_macro_city(10, "血城", 500, 250.0));
+    Kingdom actor = make_atomic_kingdom(0, "劫掠国", 300.0, 1000.0);
+    Kingdom target = make_atomic_kingdom(1, "受害国", 50.0, 100.0);
+    target.territory.settlements.push_back(make_atomic_city(20, "商镇", 500, 250.0));
     kingdoms.push_back(actor);
     kingdoms.push_back(target);
 
@@ -132,13 +143,13 @@ TEST_CASE(ma4_siege_macro_declares_war_and_razes_city) {
     ActionExecutor executor;
     const double before_gold = kingdoms[0].economy.treasury;
     const ActionResult result = executor.execute(
-        macro_action(registry, "siege_and_massacre"), kingdoms[0],
-        kingdoms[1].territory.settlements[0], ctx, 60, &kingdoms);
+        action_of(registry, "raid"), kingdoms[0],
+        kingdoms[1].territory.settlements[0], ctx, 61, &kingdoms);
     CHECK(result.executed);
-    CHECK_EQ(kingdoms[1].territory.settlements[0].population, 0);
     CHECK(kingdoms[0].economy.treasury > before_gold);
-    CHECK_EQ(ctx.warMatrix[0][1], 1);
-    CHECK(has_text(ctx, "【屠城】"));
+    CHECK(kingdoms[1].territory.settlements[0].local_treasury < 250.0);
+    CHECK(kingdoms[1].territory.settlements[0].population < 500);
+    CHECK_EQ(ctx.warMatrix[0][1], 0);
 }
 
 TEST_CASE(ma4_incite_heresy_raises_local_religious_pressure) {
@@ -147,9 +158,9 @@ TEST_CASE(ma4_incite_heresy_raises_local_religious_pressure) {
     ctx.init_maps(8, 8);
     ctx.resize_matrices(2);
     std::vector<Kingdom> kingdoms;
-    Kingdom actor = make_macro_kingdom(0, "资助国", 100.0, 1000.0);
-    Kingdom target = make_macro_kingdom(1, "目标国", 100.0, 100.0);
-    target.territory.settlements.push_back(make_macro_city(20, "异端城", 500, 50.0));
+    Kingdom actor = make_atomic_kingdom(0, "资助国", 100.0, 1000.0);
+    Kingdom target = make_atomic_kingdom(1, "目标国", 100.0, 100.0);
+    target.territory.settlements.push_back(make_atomic_city(20, "异端城", 500, 50.0));
     target.territory.settlements[0].local_religions[ReligionType::PAGAN] = 1.0;
     kingdoms.push_back(actor);
     kingdoms.push_back(target);
@@ -157,7 +168,7 @@ TEST_CASE(ma4_incite_heresy_raises_local_religious_pressure) {
     ActionRegistry registry;
     ActionExecutor executor;
     const ActionResult result = executor.execute(
-        macro_action(registry, "incite_heresy"), kingdoms[0],
+        action_of(registry, "incite_heresy"), kingdoms[0],
         kingdoms[1].territory.settlements[0], ctx, 70, &kingdoms);
     CHECK(result.executed);
     CHECK(kingdoms[0].economy.treasury < 1000.0);
@@ -166,22 +177,21 @@ TEST_CASE(ma4_incite_heresy_raises_local_religious_pressure) {
     CHECK(has_text(ctx, "【煽动异端】") || has_text(ctx, "【异端之火】"));
 }
 
-TEST_CASE(ma4_macro_utility_requires_close_armies_and_same_religion) {
+TEST_CASE(ma4_atomic_utility_gates_massacre_and_raid) {
     ActionRegistry registry;
     UtilityEvaluator evaluator;
-    Kingdom actor = make_macro_kingdom(0, "甲国", 200.0);
-    Kingdom close_same = make_macro_kingdom(1, "乙国", 190.0);
-    Kingdom far_same = make_macro_kingdom(2, "丙国", 20.0);
-    Kingdom close_other = make_macro_kingdom(3, "丁国", 190.0);
-    close_other.politics.religion_type = ReligionType::MONOTHEIST;
+    Kingdom actor = make_atomic_kingdom(0, "强军", 300.0);
+    Kingdom target = make_atomic_kingdom(1, "弱国", 50.0);
+    target.territory.settlements.push_back(make_atomic_city(30, "边城", 500, 100.0));
 
-    const double macro = evaluator.evaluate(
-        macro_action(registry, "subjugate_and_marry"), actor, close_same);
-    const double war = evaluator.evaluate(
-        macro_action(registry, "declare_war"), actor, close_same);
-    CHECK(macro > war);
-    CHECK(evaluator.evaluate(macro_action(registry, "subjugate_and_marry"),
-                             actor, far_same) == 0.0);
-    CHECK(evaluator.evaluate(macro_action(registry, "subjugate_and_marry"),
-                             actor, close_other) == 0.0);
+    CHECK(evaluator.evaluate(action_of(registry, "massacre"), actor,
+                             target.territory.settlements[0]) > 40.0);
+    CHECK(evaluator.evaluate(action_of(registry, "raid"), actor,
+                             target.territory.settlements[0]) > 40.0);
+
+    Kingdom weak = make_atomic_kingdom(2, "弱军", 1.0);
+    CHECK(evaluator.evaluate(action_of(registry, "massacre"), weak,
+                             target.territory.settlements[0]) == 0.0);
+    CHECK(evaluator.evaluate(action_of(registry, "raid"), weak,
+                             target.territory.settlements[0]) == 0.0);
 }

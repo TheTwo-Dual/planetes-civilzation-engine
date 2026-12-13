@@ -1,5 +1,30 @@
 # Changelog
 
+## [2.20.0.0] - 2026-12-06
+
+### Added
+
+- 新增 `ActionCompositor`：按 Actor + 组合目标收集候选，选出 Top 1，移除其动作 id 后再选严格高于 `40.0` 的 Top 2，形成组合动作。
+- 新增 `ActionExecutor::execute_combo`：支持 `declare_war + massacre`、`declare_war + vassalize`、`marry + vassalize`、`raid + marry` 四组底层映射，并生成 `tpl.combo_*` 组合叙事事件。
+- 未登记组合走通用兜底：不含战争动作时顺序执行两个原子动作；含战争动作时只执行 Top 1，避免产生额外战争。
+- 新增 `tests/test_action_compositor.cpp`，覆盖 Top 1/Top 2 阈值、同目标分组、四组组合映射，以及 ActionSystem 强制前两名进入组合的回归测试。
+
+### Changed
+
+- 从 `ActionRegistry` 移除宏动作 `subjugate_and_marry`、`siege_and_massacre`。
+- 新增原子动作 `massacre`（战时屠城，必须先处于战争状态）与 `raid`（边境劫掠，不自动宣战）；保留 `declare_war`、`vassalize`、`marry`、`incite_heresy` 等基础动作。
+- `ActionSystem` 的 Kingdom 层改为使用 `ActionCompositor`；组合目标按目标王国分组，避免跨目标拼接。
+- 调整 Kingdom 基础效用：`marry=75`、`declare_war=5`，让外交组合优先于战争，避免移除宏动作后战争频率失控。
+- `ActionExecutor` 为 `massacre` / `raid` 增加城市动作冷却，并补充 `attacker`、`defender`、`person`、`settlement`、`dead` 叙事上下文别名。
+- `HistoryExporter` 支持组合事件分类；移除旧宏动作分类。
+- 版本号更新到 `2.20.0.0`。
+
+### Verification
+
+- `make -j4 test`：`checks=6746 failures=0 failed_cases=0`
+- `make -j4 test-asan`：`checks=6746 failures=0 failed_cases=0`
+- `tools/baseline.sh check`：14 文件全部 SAME，`hash=a21a7cf6f8c20920`。
+
 ## [2.19.0.0] - 2026-12-06
 
 ### Added

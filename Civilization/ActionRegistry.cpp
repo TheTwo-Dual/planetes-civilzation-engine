@@ -18,10 +18,11 @@ ActionRegistry::ActionRegistry() {
 
 void ActionRegistry::register_default_actions() {
     register_action("vassalize", ActionScope::KINGDOM, ActionTargetScope::KINGDOM, 30.0);
-    register_action("marry", ActionScope::KINGDOM, ActionTargetScope::KINGDOM, 40.0);
-    register_action("declare_war", ActionScope::KINGDOM, ActionTargetScope::KINGDOM, 25.0);
-    register_action("subjugate_and_marry", ActionScope::KINGDOM, ActionTargetScope::KINGDOM, 0.0);
-    register_action("siege_and_massacre", ActionScope::KINGDOM, ActionTargetScope::SETTLEMENT, 0.0);
+    register_action("marry", ActionScope::KINGDOM, ActionTargetScope::KINGDOM, 75.0);
+    register_action("declare_war", ActionScope::KINGDOM, ActionTargetScope::KINGDOM, 5.0);
+    // CR-3: 宏动作拆解为原子动作，组合由 ActionCompositor 生成。
+    register_action("massacre", ActionScope::KINGDOM, ActionTargetScope::SETTLEMENT, 20.0);
+    register_action("raid", ActionScope::KINGDOM, ActionTargetScope::SETTLEMENT, 35.0);
     register_action("incite_heresy", ActionScope::KINGDOM, ActionTargetScope::SETTLEMENT, 0.0);
     register_action("aid", ActionScope::KINGDOM, ActionTargetScope::SETTLEMENT, 30.0);
     register_action("secede", ActionScope::SETTLEMENT, ActionTargetScope::KINGDOM, 0.0);

@@ -117,6 +117,7 @@ std::string person_label(const GameContext& ctx, int person_id) {
 
 std::string classify_event(const EventRecord& ev) {
     const std::string& desc = ev.description;
+    if (ev.name.rfind("combo_", 0) == 0) return "action_combo";
     if (desc.find("[撕毁条约]") != std::string::npos) return "betrayal";
     if (desc.find("【背刺】") != std::string::npos) return "betrayal";
     if (desc.find("【缔约】") != std::string::npos) return "treaty";
@@ -143,10 +144,6 @@ std::string classify_event(const EventRecord& ev) {
     if (desc.find("【屠城】") != std::string::npos) return "massacre";
     if (desc.find("【暴君之殇】") != std::string::npos) return "madness";
     if (desc.find("【痛史】") != std::string::npos) return "trauma";
-    if (desc.find("【羁縻联姻】") != std::string::npos ||
-        desc.find("【婚盟与臣服】") != std::string::npos) {
-        return "subjugate_and_marry";
-    }
     if (desc.find("【煽动异端】") != std::string::npos ||
         desc.find("【异端之火】") != std::string::npos) {
         return "incite_heresy";
@@ -468,9 +465,9 @@ void write_anchor(std::ostream& out, const GameContext& ctx,
     else if (kind == "flee") title = name + "的人物叛逃";
     else if (kind == "aid") title = name + "的赈灾";
     else if (kind == "massacre") title = name + "的屠城";
+    else if (kind == "action_combo") title = name + "的组合行动";
     else if (kind == "madness") title = name + "统治者的疯狂";
     else if (kind == "trauma") title = name + "的集体创伤";
-    else if (kind == "subjugate_and_marry") title = name + "的羁縻联姻";
     else if (kind == "incite_heresy") title = name + "的异端煽动";
     else if (kind == "scholar_exile") title = name + "的学者流亡";
     else if (kind == "succession") title = name + "的王位继承危机";

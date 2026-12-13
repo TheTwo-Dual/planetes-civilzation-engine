@@ -58,7 +58,11 @@ EventType event_type_for(const std::string& action_id) {
         return EventType::WAR;
     }
     if (action_id == "aid") return EventType::ECONOMIC;
-    if (action_id == "siege_and_massacre") return EventType::WAR;
+    if (action_id == "massacre" || action_id == "raid" ||
+        action_id.rfind("combo_war", 0) == 0 ||
+        action_id.rfind("combo_raid", 0) == 0) {
+        return EventType::WAR;
+    }
     if (action_id == "flee" || action_id == "secede" || action_id == "riot" ||
         action_id == "usurp" || action_id == "assassinate" ||
         action_id == "incite_heresy" || action_id == "petition" ||
@@ -70,6 +74,9 @@ EventType event_type_for(const std::string& action_id) {
 }
 
 std::string narrative_key_for(const ActionDescriptor& action) {
+    if (!action.narrative_key.empty()) return action.narrative_key;
+    if (action.id == "massacre") return "action.verb_massacre";
+    if (action.id == "raid") return "action.verb_raid";
     if (action.id == "riot" && action.actor_scope == ActionScope::PERSON) {
         return "ma.commoner_riot";
     }
@@ -89,6 +96,10 @@ void fill_common_context(ActionResult& result, const ActionDescriptor& action,
     result.context["action"] = action.id;
     result.context["actor"] = actor_name;
     result.context["target"] = target_name;
+    result.context["attacker"] = actor_name;
+    result.context["defender"] = target_name;
+    result.context["person"] = actor_name;
+    result.context["settlement"] = target_name;
     result.context["turn"] = std::to_string(turn);
 }
 
@@ -116,6 +127,7 @@ ActionResult push_event(GameContext& ctx, const ActionDescriptor& action,
     if (target_kingdom_id >= 0 && target_kingdom_id != actor_kingdom_id) {
         event.involved_kingdom_ids.push_back(target_kingdom_id);
     }
+    if (!action.narrative_key.empty()) event.name = action.id;
     event.x = -1;
     event.y = -1;
     const int event_id = ctx.push_global_event(event);
@@ -211,6 +223,71 @@ Person* random_living_person(GameContext& ctx, int kingdom_id) {
     if (candidates.empty()) return nullptr;
     std::uniform_int_distribution<size_t> pick(0, candidates.size() - 1);
     return candidates[pick(ctx.global_rng)];
+}
+
+struct ComboSpec {
+    const char* first;
+    const char* second;
+    const char* id;
+    const char* narrative_key;
+};
+
+const ComboSpec kComboSpecs[] = {
+    {"declare_war", "massacre", "combo_declare_war_and_massacre",
+     "tpl.combo_war_and_massacre"},
+    {"declare_war", "vassalize", "combo_declare_war_and_vassalize",
+     "tpl.combo_war_and_vassalize"},
+    {"marry", "vassalize", "combo_marry_and_vassalize",
+     "tpl.combo_marry_and_vassalize"},
+    {"raid", "marry", "combo_raid_and_marry", "tpl.combo_raid_and_marry"}
+};
+
+const ComboSpec* find_combo_spec(const std::string& first,
+                                 const std::string& second,
+                                 bool* swapped) {
+    for (const ComboSpec& spec : kComboSpecs) {
+        if (first == spec.first && second == spec.second) {
+            if (swapped != nullptr) *swapped = false;
+            return &spec;
+        }
+        if (first == spec.second && second == spec.first) {
+            if (swapped != nullptr) *swapped = true;
+            return &spec;
+        }
+    }
+    return nullptr;
+}
+
+std::string ruler_name_of(GameContext& ctx, const Kingdom& kingdom) {
+    const Person* ruler = ctx.find_person(kingdom.ruler.person_id);
+    return ruler != nullptr && ruler->is_alive ? ruler->name : kingdom.name;
+}
+
+Settlement* find_city_any(std::vector<Kingdom>* kingdoms, int city_id) {
+    if (kingdoms == nullptr) return nullptr;
+    for (Kingdom& kingdom : *kingdoms) {
+        if (!kingdom.alive) continue;
+        Settlement* city = find_city(kingdom, city_id);
+        if (city != nullptr) return city;
+    }
+    return nullptr;
+}
+
+Kingdom* kingdom_for_candidate(const ActionCandidate& candidate,
+                               std::vector<Kingdom>* kingdoms) {
+    if (candidate.target_scope == ActionTargetScope::KINGDOM) {
+        return find_kingdom_in(kingdoms, candidate.target_id);
+    }
+    if (candidate.target_scope == ActionTargetScope::SETTLEMENT) {
+        return find_kingdom_for_city(kingdoms, candidate.target_id);
+    }
+    return nullptr;
+}
+
+Settlement* city_for_candidate(const ActionCandidate& candidate,
+                               std::vector<Kingdom>* kingdoms) {
+    if (candidate.target_scope != ActionTargetScope::SETTLEMENT) return nullptr;
+    return find_city_any(kingdoms, candidate.target_id);
 }
 
 }  // namespace
@@ -1111,83 +1188,35 @@ ActionResult ActionExecutor::execute_aid(Kingdom& actor, Settlement& city,
     return result;
 }
 
-ActionResult ActionExecutor::execute_subjugate_and_marry(
-    Kingdom& actor, Kingdom& target, GameContext& ctx, int turn,
-    std::vector<Kingdom>* kingdoms) const {
-    if (!actor.alive || !target.alive || actor.id == target.id ||
-        actor.is_vassal || target.is_vassal || target.overlord_kingdom_id >= 0 ||
-        actor.overlord_kingdom_id == target.id ||
-        target.overlord_kingdom_id == actor.id ||
-        actor.politics.religion_type != target.politics.religion_type) {
-        return ActionResult{};
-    }
-    if (turn - actor.last_marriage_turn < 20 ||
-        turn - target.last_marriage_turn < 20) {
-        return ActionResult{};
-    }
-    if (kingdoms != nullptr) {
-        for (const Kingdom& kingdom : *kingdoms) {
-            if (kingdom.is_vassal &&
-                (kingdom.overlord_kingdom_id == actor.id ||
-                 kingdom.overlord_kingdom_id == target.id)) {
-                return ActionResult{};
-            }
-        }
-    }
-
-    ActionDescriptor action;
-    action.id = "subjugate_and_marry";
-    std::map<std::string, std::string> extra;
-    extra["kingdom"] = actor.name;
-    extra["target"] = target.name;
-    const int old_parent = ctx.current_causal_parent_event_id;
-    if (old_parent < 0) {
-        ctx.current_causal_parent_event_id = push_structural_cause(
-            ctx, actor.id, turn,
-            "【结构性压力】" + actor.name + " 与 " + target.name +
-            " 兵势相近、宗教同源，联姻附庸成为比战争更便宜的选项。");
-    }
-    ActionResult result = push_event(ctx, action, actor.name, target.name,
-                                     actor.id, target.id, turn, extra, true);
-    ctx.current_causal_parent_event_id = old_parent;
-    if (!result.executed) return result;
-
-    const int macro_event_id = result_event_id(result);
-    const int previous_parent = ctx.current_causal_parent_event_id;
-    ctx.current_causal_parent_event_id = macro_event_id;
-    ActionResult marriage = execute_marry(actor, target, ctx, turn);
-    ActionResult vassal = execute_vassalize(actor, target, ctx, turn, kingdoms);
-    ctx.current_causal_parent_event_id = previous_parent;
-
-    // 宏动作打包价：比单独操作更便宜；附庸获得短暂政治缓冲，不会立刻造反。
-    actor.economy.treasury = std::max(0.0, actor.economy.treasury - 20.0);
-    target.politics.stability = std::max(target.politics.stability, 60.0);
-    target.politics.cohesion = std::max(target.politics.cohesion, 60.0);
-    target.last_person_action_turn = turn;
-
-    result.context["subjugated"] = vassal.executed ? "1" : "0";
-    result.context["married"] = marriage.executed ? "1" : "0";
-    result.context["target_is_vassal"] = target.is_vassal ? "1" : "0";
-    return result;
-}
-
-ActionResult ActionExecutor::execute_siege_and_massacre(
+ActionResult ActionExecutor::execute_massacre(
     Kingdom& actor, Settlement& city, GameContext& ctx, int turn,
     std::vector<Kingdom>* kingdoms) const {
     if (!actor.alive || city.population <= 0) return ActionResult{};
     Kingdom* enemy = find_kingdom_for_city(kingdoms, city.id, actor.id);
     if (enemy == nullptr || !enemy->alive) return ActionResult{};
+    if (actor.id >= static_cast<int>(ctx.warMatrix.size()) ||
+        enemy->id >= static_cast<int>(ctx.warMatrix.size()) ||
+        ctx.warMatrix[actor.id][enemy->id] == 0) {
+        return ActionResult{};
+    }
 
     const int killed = city.population;
     const double loot = std::max(0.0, city.local_treasury);
     ActionDescriptor action;
-    action.id = "siege_and_massacre";
+    action.id = "massacre";
+    action.actor_scope = ActionScope::KINGDOM;
+    action.target_scope = ActionTargetScope::SETTLEMENT;
     std::map<std::string, std::string> extra;
     extra["kingdom"] = actor.name;
     extra["target_kingdom"] = enemy->name;
     extra["city"] = city.name;
     extra["killed"] = std::to_string(killed);
+    extra["dead"] = std::to_string(killed);
     extra["loot"] = std::to_string(static_cast<int>(loot + 0.5));
+    extra["attacker"] = actor.name;
+    extra["defender"] = enemy->name;
+    extra["settlement"] = city.name;
+    extra["person"] = ruler_name_of(ctx, actor);
     const int old_parent = ctx.current_causal_parent_event_id;
     if (old_parent < 0) {
         ctx.current_causal_parent_event_id = push_structural_cause(
@@ -1200,17 +1229,6 @@ ActionResult ActionExecutor::execute_siege_and_massacre(
     ctx.current_causal_parent_event_id = old_parent;
     if (!result.executed) return result;
 
-    const int macro_event_id = result_event_id(result);
-    const int previous_parent = ctx.current_causal_parent_event_id;
-    ctx.current_causal_parent_event_id = macro_event_id;
-    bool already_at_war = false;
-    if (actor.id < static_cast<int>(ctx.warMatrix.size()) &&
-        enemy->id < static_cast<int>(ctx.warMatrix.size())) {
-        already_at_war = ctx.warMatrix[actor.id][enemy->id] != 0;
-    }
-    if (!already_at_war) execute_declare_war(actor, *enemy, ctx, turn);
-    ctx.current_causal_parent_event_id = previous_parent;
-
     actor.economy.treasury = std::min(MAX_GOLD, actor.economy.treasury + loot);
     PersonSystem::add_trauma_to_city(ctx, city.id, "目睹屠城", 40, turn,
                                      "亲眼目睹 " + city.name + " 被攻破与屠戮");
@@ -1220,20 +1238,210 @@ ActionResult ActionExecutor::execute_siege_and_massacre(
                                  city.is_capital ? "王都陷落" : "目睹屠城",
                                  35, turn, city.name + " 在战争中陷落");
     }
+    city.last_action_turn = turn;
     city.local_treasury = 0.0;
     city.population = 0;
     city.sync_age_groups_to_population(ctx);
     city.garrison = 0.0;
     city.happiness = 0.0;
     city.is_besieged = false;
-    city.local_issues.push_back("屠城：城市被攻破后遭到洗劫与焚毁。");
+    if (city.local_issues.size() < 12) {
+        city.local_issues.push_back("屠城：城市被攻破后遭到洗劫与焚毁。");
+    }
     enemy->politics.stability = std::max(0.0, enemy->politics.stability - 8.0);
     enemy->politics.legitimacy = std::max(0.0, enemy->politics.legitimacy - 5.0);
 
     result.context["massacred"] = "1";
     result.context["killed"] = std::to_string(killed);
+    result.context["dead"] = std::to_string(killed);
     result.context["loot"] = std::to_string(static_cast<int>(loot + 0.5));
     result.context["target_kingdom_id"] = std::to_string(enemy->id);
+    return result;
+}
+
+ActionResult ActionExecutor::execute_raid(
+    Kingdom& actor, Settlement& city, GameContext& ctx, int turn,
+    std::vector<Kingdom>* kingdoms) const {
+    if (!actor.alive || city.population <= 0) return ActionResult{};
+    Kingdom* enemy = find_kingdom_for_city(kingdoms, city.id, actor.id);
+    if (enemy == nullptr || !enemy->alive) return ActionResult{};
+
+    const double loot = std::max(0.0, city.local_treasury * 0.5);
+    const int killed = std::max(1, city.population * 8 / 100);
+    ActionDescriptor action;
+    action.id = "raid";
+    action.actor_scope = ActionScope::KINGDOM;
+    action.target_scope = ActionTargetScope::SETTLEMENT;
+    std::map<std::string, std::string> extra;
+    extra["kingdom"] = actor.name;
+    extra["target_kingdom"] = enemy->name;
+    extra["city"] = city.name;
+    extra["killed"] = std::to_string(killed);
+    extra["dead"] = std::to_string(killed);
+    extra["loot"] = std::to_string(static_cast<int>(loot + 0.5));
+    extra["attacker"] = actor.name;
+    extra["defender"] = enemy->name;
+    extra["settlement"] = city.name;
+    extra["person"] = ruler_name_of(ctx, actor);
+    ActionResult result = push_event(ctx, action, actor.name, city.name,
+                                     actor.id, enemy->id, turn, extra, true);
+    if (!result.executed) return result;
+
+    actor.economy.treasury = std::min(MAX_GOLD, actor.economy.treasury + loot);
+    city.last_action_turn = turn;
+    city.local_treasury = std::max(0.0, city.local_treasury - loot);
+    city.population = std::max(0, city.population - killed);
+    city.sync_age_groups_to_population(ctx);
+    city.garrison = std::max(0.0, city.garrison * 0.85);
+    city.happiness = std::max(0.0, city.happiness - 15.0);
+    if (city.local_issues.size() < 12) {
+        city.local_issues.push_back(
+            "劫掠：" + actor.name + " 的骑兵掠走了 " +
+            std::to_string(static_cast<int>(loot + 0.5)) + " 金。");
+    }
+    enemy->politics.stability = std::max(0.0, enemy->politics.stability - 2.0);
+    result.context["raided"] = "1";
+    result.context["killed"] = std::to_string(killed);
+    result.context["dead"] = std::to_string(killed);
+    result.context["loot"] = std::to_string(static_cast<int>(loot + 0.5));
+    return result;
+}
+
+ActionResult ActionExecutor::execute_kingdom_action(
+    const ActionCandidate& candidate, Kingdom& actor, GameContext& ctx, int turn,
+    std::vector<Kingdom>* kingdoms) const {
+    if (!actor.alive || kingdoms == nullptr) return ActionResult{};
+    if (candidate.target_scope == ActionTargetScope::KINGDOM) {
+        Kingdom* target = find_kingdom_in(kingdoms, candidate.target_id);
+        if (target == nullptr || target == &actor) return ActionResult{};
+        return execute(candidate.action, actor, *target, ctx, turn, kingdoms);
+    }
+    if (candidate.target_scope == ActionTargetScope::SETTLEMENT) {
+        Settlement* city = find_city_any(kingdoms, candidate.target_id);
+        if (city == nullptr) return ActionResult{};
+        return execute(candidate.action, actor, *city, ctx, turn, kingdoms);
+    }
+    return ActionResult{};
+}
+
+ActionResult ActionExecutor::execute_combo(
+    const ActionCandidate& first, const ActionCandidate& second, Kingdom& actor,
+    GameContext& ctx, int turn, std::vector<Kingdom>* kingdoms) const {
+    auto is_war_action = [](const std::string& id) {
+        return id == "declare_war" || id == "massacre" || id == "raid";
+    };
+    auto fallback = [&]() -> ActionResult {
+        ActionResult first_result =
+            execute_kingdom_action(first, actor, ctx, turn, kingdoms);
+        // 未登记组合中的战争动作只执行 Top 1，避免把次要动作升级成额外战争。
+        if (is_war_action(first.action.id) || is_war_action(second.action.id)) {
+            first_result.context["combo_fallback"] = "1";
+            first_result.context["second_executed"] = "0";
+            return first_result;
+        }
+        ActionResult second_result =
+            execute_kingdom_action(second, actor, ctx, turn, kingdoms);
+        if (!first_result.executed) return second_result;
+        first_result.context["combo_fallback"] = "1";
+        first_result.context["second_executed"] =
+            second_result.executed ? "1" : "0";
+        return first_result;
+    };
+    if (!actor.alive || kingdoms == nullptr) return ActionResult{};
+
+    bool swapped = false;
+    const ComboSpec* spec =
+        find_combo_spec(first.action.id, second.action.id, &swapped);
+    if (spec == nullptr) return fallback();
+    const std::string spec_id = spec->id;
+    const bool war_combo =
+        spec_id.rfind("combo_declare_war", 0) == 0 ||
+        spec_id.rfind("combo_raid", 0) == 0;
+    if (swapped && war_combo) return fallback();
+
+    const ActionCandidate& a = swapped ? second : first;
+    const ActionCandidate& b = swapped ? first : second;
+    if (a.target_scope == ActionTargetScope::KINGDOM &&
+        b.target_scope == ActionTargetScope::KINGDOM &&
+        a.target_id != b.target_id) {
+        return fallback();
+    }
+
+    Kingdom* target_kingdom = kingdom_for_candidate(a, kingdoms);
+    if (target_kingdom == nullptr) target_kingdom = kingdom_for_candidate(b, kingdoms);
+    Settlement* target_city = city_for_candidate(a, kingdoms);
+    if (target_city == nullptr) target_city = city_for_candidate(b, kingdoms);
+    if (target_city != nullptr) {
+        Kingdom* city_owner = find_kingdom_for_city(kingdoms, target_city->id);
+        if (city_owner == nullptr) return fallback();
+        if (target_kingdom != nullptr && city_owner != target_kingdom) return fallback();
+        target_kingdom = city_owner;
+    }
+    if (target_kingdom == nullptr || target_kingdom == &actor) return fallback();
+    if ((spec_id == "combo_declare_war_and_massacre" ||
+         spec_id == "combo_raid_and_marry") &&
+        target_city == nullptr) {
+        return fallback();
+    }
+
+    int killed = 0;
+    double loot = 0.0;
+    if (spec_id == "combo_declare_war_and_massacre") {
+        killed = target_city->population;
+        loot = std::max(0.0, target_city->local_treasury);
+    } else if (spec_id == "combo_raid_and_marry") {
+        killed = std::max(1, target_city->population * 8 / 100);
+        loot = std::max(0.0, target_city->local_treasury * 0.5);
+    }
+
+    const std::string settlement_name = target_city != nullptr
+        ? target_city->name
+        : (CultureWeightSystem::capital_settlement(*target_kingdom) != nullptr
+               ? CultureWeightSystem::capital_settlement(*target_kingdom)->name
+               : target_kingdom->name);
+    ActionDescriptor combo;
+    combo.id = spec_id;
+    combo.actor_scope = ActionScope::KINGDOM;
+    combo.target_scope = target_city != nullptr
+        ? ActionTargetScope::SETTLEMENT : ActionTargetScope::KINGDOM;
+    combo.narrative_key = spec->narrative_key;
+    std::map<std::string, std::string> extra;
+    extra["combo"] = spec_id;
+    extra["attacker"] = actor.name;
+    extra["defender"] = target_kingdom->name;
+    extra["settlement"] = settlement_name;
+    extra["person"] = ruler_name_of(ctx, actor);
+    extra["dead"] = std::to_string(killed);
+    extra["killed"] = std::to_string(killed);
+    extra["loot"] = std::to_string(static_cast<int>(loot + 0.5));
+    const std::string target_name = target_city != nullptr
+        ? target_city->name : target_kingdom->name;
+    ActionResult result = push_event(ctx, combo, actor.name, target_name,
+                                     actor.id, target_kingdom->id, turn,
+                                     extra, true);
+    if (!result.executed) return result;
+
+    const int combo_event_id = result_event_id(result);
+    const int old_parent = ctx.current_causal_parent_event_id;
+    ctx.current_causal_parent_event_id = combo_event_id;
+    ActionResult first_result =
+        execute_kingdom_action(a, actor, ctx, turn, kingdoms);
+    ActionResult second_result =
+        execute_kingdom_action(b, actor, ctx, turn, kingdoms);
+    ctx.current_causal_parent_event_id = old_parent;
+
+    if (spec_id == "combo_marry_and_vassalize") {
+        actor.economy.treasury = std::max(0.0, actor.economy.treasury - 20.0);
+        target_kingdom->politics.stability =
+            std::max(target_kingdom->politics.stability, 60.0);
+        target_kingdom->politics.cohesion =
+            std::max(target_kingdom->politics.cohesion, 60.0);
+        target_kingdom->last_person_action_turn = turn;
+    }
+
+    result.context["combo"] = spec_id;
+    result.context["first_executed"] = first_result.executed ? "1" : "0";
+    result.context["second_executed"] = second_result.executed ? "1" : "0";
     return result;
 }
 
@@ -1320,9 +1528,6 @@ ActionResult ActionExecutor::execute(const ActionDescriptor& action,
     if (action.id == "vassalize") result = execute_vassalize(actor, target, ctx, turn, kingdoms);
     else if (action.id == "marry") result = execute_marry(actor, target, ctx, turn);
     else if (action.id == "declare_war") result = execute_declare_war(actor, target, ctx, turn);
-    else if (action.id == "subjugate_and_marry") {
-        result = execute_subjugate_and_marry(actor, target, ctx, turn, kingdoms);
-    }
     else {
         std::map<std::string, std::string> extra;
         extra["actor_id"] = std::to_string(actor.id);
@@ -1470,8 +1675,10 @@ ActionResult ActionExecutor::execute(const ActionDescriptor& action,
     ActionResult result;
     if (action.id == "aid") {
         result = execute_aid(actor, target, ctx, turn);
-    } else if (action.id == "siege_and_massacre") {
-        result = execute_siege_and_massacre(actor, target, ctx, turn, kingdoms);
+    } else if (action.id == "massacre") {
+        result = execute_massacre(actor, target, ctx, turn, kingdoms);
+    } else if (action.id == "raid") {
+        result = execute_raid(actor, target, ctx, turn, kingdoms);
     } else if (action.id == "incite_heresy") {
         result = execute_incite_heresy(actor, target, ctx, turn, kingdoms);
     } else {
