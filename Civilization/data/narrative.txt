@@ -1054,3 +1054,6 @@ tpl.trauma_effect=走过 {settlement} 的旧战场时，{person} 停住了脚，
 tpl.trauma_effect={trauma} 之后，{person} 不再相信 {kingdom} 的任何许诺，P={P} 的他只信手里的刀。
 tpl.trauma_effect=他试图忘记 {trauma}，可 {settlement} 的每一块石头都在提醒他，P 已升至 {P}。
 tpl.trauma_effect=当 {person} 再次听见 {kingdom} 的钟声，{trauma} 的记忆涌上来，I={I} 的他终于崩溃。
+ma.desert_and_plunder=【变节】长期欠饷的 {person} 率 {troops} 名驻军离开 {kingdom}，洗劫了 {settlement}。
+ma.desert_and_plunder=【驻军成匪】{settlement} 的驻军在 {person} 带领下哗变，城中财富被掠夺一空。
+ma.desert_and_plunder=【反噬】{person} 不再为 {kingdom} 守城，他的士兵把刀口转向了 {settlement}。

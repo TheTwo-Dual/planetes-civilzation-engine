@@ -50,6 +50,39 @@ double psychology_scale(const Person* person, bool extreme) {
     return std::max(0.4, std::min(1.5, scale));
 }
 
+double clamp_person_utility(const Person& actor, const std::string& action_id,
+                            double utility) {
+    // 崩溃状态下，只有鱼死网破可以拿满分；其他动作统一让位。
+    if (UtilityEvaluator::is_insane(actor) && action_id != "madness_rampage") {
+        utility = std::min(utility, 99.0);
+    }
+    return UtilityEvaluator::clamp_utility(utility);
+}
+
+bool madness_ready(const Person& person) {
+    return person.is_alive && person.mood < 15 && person.pressure > 85.0;
+}
+
+bool martyrdom_ready(const Person& person, const Kingdom& kingdom) {
+    if (!person.is_alive || person.kingdom_id != kingdom.id) return false;
+    const double faith = value_of(person, "faith", 0.5);
+    const double honor = value_of(person, "honor", 0.5);
+    const bool deep_trauma = !person.traumas.empty() || person.mood < 25;
+    const bool different_faith =
+        person.religion_type != kingdom.politics.religion_type;
+    const bool commoner_sacrifice =
+        person.is_commoner_representative && person.pressure > 80.0;
+    return deep_trauma && (different_faith || commoner_sacrifice) &&
+           (faith >= 0.8 || honor >= 0.9 || commoner_sacrifice);
+}
+
+bool desert_ready(const Person& person, const Kingdom& kingdom) {
+    return person.is_alive && person.kingdom_id == kingdom.id &&
+           person.id != kingdom.ruler.person_id &&
+           person.led_troops > 0.0 && person.loyalty < 10.0 &&
+           kingdom.military.unpaid_turns >= 3;
+}
+
 }  // namespace
 
 bool UtilityEvaluator::is_insane(const Person& person) {
@@ -256,6 +289,23 @@ double UtilityEvaluator::evaluate(const ActionDescriptor& action,
                                   const Kingdom& target,
                                   const GameContext* ctx) const {
     const bool insane = is_insane(actor);
+    if (action.id == "madness_rampage") return 0.0;
+    if (action.id == "martyrdom") {
+        if (!martyrdom_ready(actor, target)) return 0.0;
+        const double faith = value_of(actor, "faith", 0.5);
+        const double honor = value_of(actor, "honor", 0.5);
+        double utility = 92.0 + faith * 8.0 + honor * 5.0 +
+                         static_cast<double>(actor.traumas.size()) * 2.0;
+        if (actor.is_commoner_representative) utility += 5.0;
+        return clamp_person_utility(actor, action.id, utility);
+    }
+    if (action.id == "desert_and_plunder") {
+        if (!desert_ready(actor, target)) return 0.0;
+        double utility = 85.0 + (10.0 - actor.loyalty) * 2.0 +
+                         target.military.unpaid_turns * 3.0 +
+                         std::min(10.0, std::max(0.0, actor.led_troops) * 0.1);
+        return clamp_person_utility(actor, action.id, utility);
+    }
     if (action.id == "petition") {
         if (insane) return 0.0;
         if (!actor.is_commoner_representative || actor.kingdom_id != target.id) {
@@ -275,7 +325,7 @@ double UtilityEvaluator::evaluate(const ActionDescriptor& action,
         utility -= target.politics.stability * 0.08;
         if (actor.pressure >= 80.0) utility -= 15.0;
         utility *= psychology_scale(&actor, false);
-        return clamp_utility(utility);
+        return clamp_person_utility(actor, action.id, utility);
     }
     if (action.id == "join_rebellion") {
         if (!actor.is_commoner_representative ||
@@ -292,7 +342,7 @@ double UtilityEvaluator::evaluate(const ActionDescriptor& action,
         utility += std::max(0.0, 100.0 - actor.loyalty) * 0.15;
         if (insane) utility += 30.0;
         utility *= psychology_scale(&actor, true);
-        return clamp_utility(utility);
+        return clamp_person_utility(actor, action.id, utility);
     }
     if (action.id == "usurp") {
         if (actor.id == target.ruler.person_id || actor.kingdom_id != target.id) return 0.0;
@@ -307,7 +357,7 @@ double UtilityEvaluator::evaluate(const ActionDescriptor& action,
         utility -= ruler_prestige;
         if (insane) utility += 40.0;
         utility *= psychology_scale(&actor, true);
-        return clamp_utility(utility);
+        return clamp_person_utility(actor, action.id, utility);
     }
     if (action.id == "flee") {
         if (actor.kingdom_id == target.id) return 0.0;
@@ -318,7 +368,7 @@ double UtilityEvaluator::evaluate(const ActionDescriptor& action,
         utility += target.politics.stability * 0.1;
         if (insane) utility -= 20.0;
         utility *= psychology_scale(&actor, false);
-        return clamp_utility(utility);
+        return clamp_person_utility(actor, action.id, utility);
     }
     return action.base_utility;
 }
@@ -328,6 +378,9 @@ double UtilityEvaluator::evaluate(const ActionDescriptor& action,
                                   const Settlement& target,
                                   const GameContext* ctx) const {
     (void)ctx;
+    if (action.id == "madness_rampage") {
+        return madness_ready(actor) && target.population > 0 ? 100.0 : 0.0;
+    }
     if (action.id != "riot") return action.base_utility;
     if (!actor.is_commoner_representative ||
         actor.settlement_id != target.id ||
@@ -339,7 +392,7 @@ double UtilityEvaluator::evaluate(const ActionDescriptor& action,
     utility -= std::min(20.0, std::max(0.0, target.garrison) * 0.15);
     if (is_insane(actor)) utility += 50.0;
     utility *= psychology_scale(&actor, true);
-    return clamp_utility(utility);
+    return clamp_person_utility(actor, action.id, utility);
 }
 
 double UtilityEvaluator::evaluate(const ActionDescriptor& action,
@@ -418,6 +471,12 @@ double UtilityEvaluator::evaluate(const ActionDescriptor& action,
     const double honor = value_of(actor, "honor", 0.5);
     const double vengeance = value_of(actor, "vengeance", 0.0);
     const bool insane = is_insane(actor);
+    if (action.id == "madness_rampage") {
+        if (!madness_ready(actor) || !target.is_alive || target.id == actor.id) {
+            return 0.0;
+        }
+        return 100.0;
+    }
     double utility = action.base_utility;
     if (action.id == "assassinate") {
         if (honor >= 0.999) return 0.0;
@@ -441,5 +500,5 @@ double UtilityEvaluator::evaluate(const ActionDescriptor& action,
     }
     utility *= psychology_scale(&actor, action.id == "assassinate");
     (void)ctx;
-    return clamp_utility(utility);
+    return clamp_person_utility(actor, action.id, utility);
 }

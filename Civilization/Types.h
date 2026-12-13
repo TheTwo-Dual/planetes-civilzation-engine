@@ -16,7 +16,8 @@
 // MA1: 通用动作总线。实体不直接调用某个系统的决策函数，而是先枚举动作与目标，
 // 再由 UtilityEvaluator 统一打分，ActionSystem 选择最高效用动作。
 enum class ActionScope { KINGDOM, SETTLEMENT, PERSON };
-enum class ActionTargetScope { KINGDOM, SETTLEMENT, PERSON };
+// PERSON_OR_SETTLEMENT：同一动作描述可执行到人物或城市目标（CR-2 疯狂暴走）。
+enum class ActionTargetScope { KINGDOM, SETTLEMENT, PERSON, PERSON_OR_SETTLEMENT };
 
 struct ActionDescriptor {
     std::string id;                 // 如 "vassalize", "marry", "assassinate"

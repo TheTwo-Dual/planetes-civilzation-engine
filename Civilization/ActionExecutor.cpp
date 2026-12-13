@@ -30,14 +30,40 @@ std::uint64_t stable_hash(const std::string& value) {
     return hash;
 }
 
+bool madness_ready(const Person& person) {
+    return person.is_alive && person.mood < 15 && person.pressure > 85.0;
+}
+
+bool martyrdom_ready(const Person& person, const Kingdom& kingdom) {
+    if (!person.is_alive) return false;
+    const double faith = PersonSystem::person_value(person, "faith", 0.5);
+    const double honor = PersonSystem::person_value(person, "honor", 0.5);
+    const bool deep_trauma = !person.traumas.empty() || person.mood < 25;
+    const bool different_faith =
+        person.religion_type != kingdom.politics.religion_type;
+    const bool commoner_sacrifice =
+        person.is_commoner_representative && person.pressure > 80.0;
+    return deep_trauma && (different_faith || commoner_sacrifice) &&
+           (faith >= 0.8 || honor >= 0.9 || commoner_sacrifice);
+}
+
+bool desert_ready(const Person& person, const Kingdom& kingdom) {
+    return person.is_alive && person.id != kingdom.ruler.person_id &&
+           person.led_troops > 0.0 && person.loyalty < 10.0 &&
+           kingdom.military.unpaid_turns >= 3;
+}
+
 EventType event_type_for(const std::string& action_id) {
-    if (action_id == "declare_war") return EventType::WAR;
+    if (action_id == "declare_war" || action_id == "madness_rampage") {
+        return EventType::WAR;
+    }
     if (action_id == "aid") return EventType::ECONOMIC;
     if (action_id == "siege_and_massacre") return EventType::WAR;
     if (action_id == "flee" || action_id == "secede" || action_id == "riot" ||
         action_id == "usurp" || action_id == "assassinate" ||
         action_id == "incite_heresy" || action_id == "petition" ||
-        action_id == "join_rebellion") {
+        action_id == "join_rebellion" || action_id == "martyrdom" ||
+        action_id == "desert_and_plunder") {
         return EventType::POLITICAL;
     }
     return EventType::INTERNATIONAL;
@@ -47,6 +73,12 @@ std::string narrative_key_for(const ActionDescriptor& action) {
     if (action.id == "riot" && action.actor_scope == ActionScope::PERSON) {
         return "ma.commoner_riot";
     }
+    if (action.id == "madness_rampage") {
+        return action.target_scope == ActionTargetScope::PERSON
+            ? "madness.kill" : "madness.war";
+    }
+    if (action.id == "martyrdom") return "value.shift_dark";
+    if (action.id == "desert_and_plunder") return "ma.desert_and_plunder";
     return "ma." + action.id;
 }
 
@@ -139,6 +171,34 @@ Kingdom* find_kingdom_for_city(std::vector<Kingdom>* kingdoms, int city_id,
         if (find_city(kingdom, city_id) != nullptr) return &kingdom;
     }
     return nullptr;
+}
+
+std::string person_settlement_name(const std::vector<Kingdom>* kingdoms,
+                                   const Person& person) {
+    if (kingdoms != nullptr) {
+        for (const Kingdom& kingdom : *kingdoms) {
+            if (kingdom.id != person.kingdom_id) continue;
+            const Settlement* city = find_city(kingdom, person.settlement_id);
+            if (city != nullptr) return city->name;
+        }
+    }
+    return "故乡";
+}
+
+void handle_ruler_death_for_action(GameContext& ctx,
+                                   std::vector<Kingdom>* kingdoms,
+                                   int person_id, int event_id, int turn) {
+    if (kingdoms == nullptr) return;
+    for (size_t i = 0; i < kingdoms->size(); ++i) {
+        Kingdom& kingdom = (*kingdoms)[i];
+        if (!kingdom.alive || kingdom.ruler.person_id != person_id) continue;
+        const int old_parent = ctx.current_causal_parent_event_id;
+        ctx.current_causal_parent_event_id = event_id;
+        WorldData world(WORLD_WIDTH, WORLD_HEIGHT);
+        apply_king_death(ctx, kingdom, *kingdoms, world, turn);
+        ctx.current_causal_parent_event_id = old_parent;
+        break;
+    }
 }
 
 Person* random_living_person(GameContext& ctx, int kingdom_id) {
@@ -768,6 +828,247 @@ ActionResult ActionExecutor::execute_join_rebellion(Person& actor, Kingdom& targ
     return result;
 }
 
+ActionResult ActionExecutor::execute_madness_rampage(
+    Person& actor, Person& target, GameContext& ctx, int turn,
+    std::vector<Kingdom>* kingdoms) const {
+    if (!madness_ready(actor) || !target.is_alive || actor.id == target.id) {
+        return ActionResult{};
+    }
+    const int actor_id = actor.id;
+    const int target_id = target.id;
+    const int actor_kingdom_id = actor.kingdom_id;
+    const int target_kingdom_id = target.kingdom_id;
+    const std::string actor_name = actor.name;
+    const std::string target_name = target.name;
+    const std::string settlement_name = person_settlement_name(kingdoms, actor);
+    const std::string trauma = actor.traumas.empty() ? "漫长的苦难" : actor.traumas.back();
+    const Kingdom* actor_kingdom = find_kingdom_in(kingdoms, actor_kingdom_id);
+
+    ActionDescriptor action;
+    action.id = "madness_rampage";
+    action.actor_scope = ActionScope::PERSON;
+    action.target_scope = ActionTargetScope::PERSON;
+    std::map<std::string, std::string> extra;
+    extra["person"] = actor_name;
+    extra["target_person"] = target_name;
+    extra["kingdom"] = actor_kingdom != nullptr ? actor_kingdom->name : actor_name;
+    extra["settlement"] = settlement_name;
+    extra["trauma"] = trauma;
+    extra["P"] = std::to_string(static_cast<int>(actor.pressure));
+    extra["I"] = std::to_string(static_cast<int>(actor.loyalty));
+    ActionResult result = push_event(ctx, action, actor_name, target_name,
+                                     actor_kingdom_id, target_kingdom_id, turn,
+                                     extra, false);
+    if (!result.executed) return result;
+
+    const int event_id = result_event_id(result);
+    const int target_settlement_id = target.settlement_id;
+    PersonSystem::add_trauma_to_city(ctx, target_settlement_id, "目睹疯狂暴走",
+                                     30, turn, actor_name + " 在疯狂中行凶");
+    PersonSystem::mark_person_dead(ctx, target_id, turn,
+                                   "在疯狂暴走中被杀死。");
+    PersonSystem::mark_person_dead(ctx, actor_id, turn,
+                                   "在疯狂暴走中力竭而死。");
+    result.context["target_dead"] = "1";
+    result.context["actor_dead"] = "1";
+    result.context["target_person_id"] = std::to_string(target_id);
+    handle_ruler_death_for_action(ctx, kingdoms, target_id, event_id, turn);
+    handle_ruler_death_for_action(ctx, kingdoms, actor_id, event_id, turn);
+    return result;
+}
+
+ActionResult ActionExecutor::execute_madness_rampage(
+    Person& actor, Settlement& target, GameContext& ctx, int turn,
+    std::vector<Kingdom>* kingdoms) const {
+    if (!madness_ready(actor) || target.population <= 0) return ActionResult{};
+    const int actor_id = actor.id;
+    const int actor_kingdom_id = actor.kingdom_id;
+    const int city_id = target.id;
+    const std::string actor_name = actor.name;
+    const std::string city_name = target.name;
+    const std::string trauma = actor.traumas.empty() ? "漫长的苦难" : actor.traumas.back();
+    Kingdom* owner = find_kingdom_for_city(kingdoms, city_id);
+
+    ActionDescriptor action;
+    action.id = "madness_rampage";
+    action.actor_scope = ActionScope::PERSON;
+    action.target_scope = ActionTargetScope::SETTLEMENT;
+    std::map<std::string, std::string> extra;
+    extra["person"] = actor_name;
+    extra["kingdom"] = owner != nullptr ? owner->name : actor_name;
+    extra["settlement"] = city_name;
+    extra["trauma"] = trauma;
+    extra["P"] = std::to_string(static_cast<int>(actor.pressure));
+    extra["I"] = std::to_string(static_cast<int>(actor.loyalty));
+    extra["ally_count"] = std::to_string(static_cast<int>(actor.led_troops));
+    ActionResult result = push_event(ctx, action, actor_name, city_name,
+                                     actor_kingdom_id,
+                                     owner != nullptr ? owner->id : actor_kingdom_id,
+                                     turn, extra, false);
+    if (!result.executed) return result;
+
+    const int event_id = result_event_id(result);
+    const int killed = std::max(1, target.population * 35 / 100);
+    target.population = std::max(0, target.population - killed);
+    target.sync_age_groups_to_population(ctx);
+    target.local_treasury = 0.0;
+    target.garrison = std::max(0.0, target.garrison * 0.5);
+    target.happiness = 0.0;
+    if (target.local_issues.size() < 12) {
+        target.local_issues.push_back(
+            "疯狂暴走：" + actor_name + " 在城中大开杀戒，死者约 " +
+            std::to_string(killed) + " 人。");
+    }
+    if (owner != nullptr) {
+        owner->politics.stability = std::max(0.0, owner->politics.stability - 15.0);
+        owner->politics.legitimacy = std::max(0.0, owner->politics.legitimacy - 5.0);
+    }
+    PersonSystem::add_trauma_to_city(ctx, city_id, "目睹疯狂屠戮", 35, turn,
+                                     city_name + " 被疯狂者血洗");
+    PersonSystem::mark_person_dead(ctx, actor_id, turn,
+                                   "在疯狂暴走中与城市同归于尽。");
+    result.context["killed"] = std::to_string(killed);
+    result.context["actor_dead"] = "1";
+    handle_ruler_death_for_action(ctx, kingdoms, actor_id, event_id, turn);
+    return result;
+}
+
+ActionResult ActionExecutor::execute_martyrdom(Person& actor, Kingdom& target,
+                                               GameContext& ctx, int turn,
+                                               std::vector<Kingdom>* kingdoms) const {
+    if (!martyrdom_ready(actor, target) || actor.kingdom_id != target.id) {
+        return ActionResult{};
+    }
+    const int actor_id = actor.id;
+    const int target_id = target.id;
+    const std::string actor_name = actor.name;
+    const std::string target_name = target.name;
+    const std::string settlement_name = person_settlement_name(kingdoms, actor);
+    const std::string trauma = actor.traumas.empty() ? "漫长的苦难" : actor.traumas.back();
+    const ReligionType faith = actor.religion_type;
+
+    ActionDescriptor action;
+    action.id = "martyrdom";
+    action.actor_scope = ActionScope::PERSON;
+    action.target_scope = ActionTargetScope::KINGDOM;
+    std::map<std::string, std::string> extra;
+    extra["person"] = actor_name;
+    extra["kingdom"] = target_name;
+    extra["settlement"] = settlement_name;
+    extra["trauma"] = trauma;
+    extra["P"] = std::to_string(static_cast<int>(actor.pressure));
+    extra["I"] = std::to_string(static_cast<int>(actor.loyalty));
+    extra["religion"] = std::to_string(static_cast<int>(faith));
+    ActionResult result = push_event(ctx, action, actor_name, target_name,
+                                     target_id, target_id, turn, extra, false);
+    if (!result.executed) return result;
+
+    const int event_id = result_event_id(result);
+    target.politics.has_heresy = true;
+    target.politics.clergy_power =
+        std::min(100.0, target.politics.clergy_power + 30.0);
+    target.politics.stability = std::max(0.0, target.politics.stability - 25.0);
+    target.politics.legitimacy = std::max(0.0, target.politics.legitimacy - 15.0);
+    for (Settlement& city : target.territory.settlements) {
+        city.local_religions[faith] += 0.30;
+        CultureWeightSystem::normalize_religion_map(city.local_religions);
+        city.happiness = std::max(0.0, city.happiness - 20.0);
+        if (city.local_issues.size() < 12) {
+            city.local_issues.push_back(
+                "殉道：" + actor_name + " 为信仰自尽，城市宗教狂热骤然升高。");
+        }
+    }
+
+    PersonSystem::mark_person_dead(ctx, actor_id, turn,
+                                   "以殉道方式结束了自己的生命。");
+    result.context["martyrdom"] = "1";
+    result.context["religion"] = std::to_string(static_cast<int>(faith));
+    result.context["rebellion_queued"] = "1";
+
+    GameContext::InternalEvent rebellion;
+    rebellion.type = InternalEventType::REBELLION;
+    rebellion.kingdom_id = target_id;
+    rebellion.target_id = -1;
+    rebellion.value = 0.0;
+    rebellion.turn = turn;
+    rebellion.sub_type = 0;
+    rebellion.parent_event_id = event_id;
+    ctx.eventQueue.push(rebellion);
+    handle_ruler_death_for_action(ctx, kingdoms, actor_id, event_id, turn);
+    return result;
+}
+
+ActionResult ActionExecutor::execute_desert_and_plunder(
+    Person& actor, Kingdom& target, GameContext& ctx, int turn,
+    std::vector<Kingdom>* kingdoms) const {
+    if (!desert_ready(actor, target) || actor.kingdom_id != target.id) {
+        return ActionResult{};
+    }
+    Settlement* city = find_city(target, actor.settlement_id);
+    if (city == nullptr || city->population <= 0) {
+        city = nullptr;
+        for (Settlement& candidate : target.territory.settlements) {
+            if (candidate.population > 0) { city = &candidate; break; }
+        }
+    }
+    if (city == nullptr) return ActionResult{};
+
+    const int actor_id = actor.id;
+    const int city_id = city->id;
+    const int target_id = target.id;
+    const std::string actor_name = actor.name;
+    const std::string target_name = target.name;
+    const std::string city_name = city->name;
+    const double troops = std::max(0.0, actor.led_troops);
+    const int loot = static_cast<int>(std::max(0.0, city->local_treasury) + 0.5);
+
+    ActionDescriptor action;
+    action.id = "desert_and_plunder";
+    action.actor_scope = ActionScope::PERSON;
+    action.target_scope = ActionTargetScope::KINGDOM;
+    std::map<std::string, std::string> extra;
+    extra["person"] = actor_name;
+    extra["kingdom"] = target_name;
+    extra["settlement"] = city_name;
+    extra["troops"] = std::to_string(static_cast<int>(troops + 0.5));
+    extra["loot"] = std::to_string(loot);
+    extra["P"] = std::to_string(static_cast<int>(actor.pressure));
+    extra["I"] = std::to_string(static_cast<int>(actor.loyalty));
+    ActionResult result = push_event(ctx, action, actor_name, city_name,
+                                     target_id, target_id, turn, extra, false);
+    if (!result.executed) return result;
+
+    city->garrison = std::max(0.0, city->garrison - troops);
+    city->local_treasury = 0.0;
+    const int killed = std::max(1, city->population * 10 / 100);
+    city->population = std::max(0, city->population - killed);
+    city->sync_age_groups_to_population(ctx);
+    city->happiness = std::max(0.0, city->happiness - 25.0);
+    if (city->local_issues.size() < 12) {
+        city->local_issues.push_back(
+            "变节：" + actor_name + " 率 " + std::to_string(static_cast<int>(troops + 0.5)) +
+            " 名驻军叛逃并劫掠本城，损失约 " + std::to_string(loot) + " 金。");
+    }
+    target.economy.treasury = std::max(0.0, target.economy.treasury - loot);
+    target.politics.stability = std::max(0.0, target.politics.stability - 10.0);
+    target.military.infantry = std::max(0.0, target.military.infantry - troops);
+
+    actor.kingdom_id = -1;
+    actor.settlement_id = -1;
+    actor.led_troops = 0.0;
+    actor.loyalty = 0.0;
+    actor.pressure = std::min(100.0, actor.pressure + 10.0);
+    actor.life_events.push_back(
+        "第 " + std::to_string(turn) + " 年，" + actor_name +
+        " 因长期欠饷率部叛逃，劫掠了 " + city_name + "。");
+    result.context["deserted"] = "1";
+    result.context["plundered_city_id"] = std::to_string(city_id);
+    result.context["troops"] = std::to_string(static_cast<int>(troops + 0.5));
+    result.context["loot"] = std::to_string(loot);
+    (void)kingdoms;
+    return result;
+}
+
 ActionResult ActionExecutor::execute_aid(Kingdom& actor, Settlement& city,
                                          GameContext& ctx, int turn) const {
     if (!actor.alive || actor.economy.treasury < 1.0) return ActionResult{};
@@ -1044,6 +1345,8 @@ ActionResult ActionExecutor::execute(const ActionDescriptor& action,
     ActionResult result;
     if (action.id == "assassinate") {
         result = execute_assassinate(actor, target, ctx, turn, kingdoms);
+    } else if (action.id == "madness_rampage") {
+        result = execute_madness_rampage(actor, target, ctx, turn, kingdoms);
     } else {
         std::map<std::string, std::string> extra;
         extra["actor_id"] = std::to_string(actor.id);
@@ -1116,6 +1419,10 @@ ActionResult ActionExecutor::execute(const ActionDescriptor& action,
         result = execute_petition(actor, target, ctx, turn);
     } else if (action.id == "join_rebellion") {
         result = execute_join_rebellion(actor, target, ctx, turn, kingdoms);
+    } else if (action.id == "martyrdom") {
+        result = execute_martyrdom(actor, target, ctx, turn, kingdoms);
+    } else if (action.id == "desert_and_plunder") {
+        result = execute_desert_and_plunder(actor, target, ctx, turn, kingdoms);
     } else {
         std::map<std::string, std::string> extra;
         extra["actor_id"] = std::to_string(actor.id);
@@ -1138,6 +1445,8 @@ ActionResult ActionExecutor::execute(const ActionDescriptor& action,
     ActionResult result;
     if (action.id == "riot") {
         result = execute_commoner_riot(actor, target, ctx, turn, kingdoms);
+    } else if (action.id == "madness_rampage") {
+        result = execute_madness_rampage(actor, target, ctx, turn, kingdoms);
     } else {
         std::map<std::string, std::string> extra;
         extra["actor_id"] = std::to_string(actor.id);

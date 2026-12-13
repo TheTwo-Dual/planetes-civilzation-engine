@@ -33,13 +33,19 @@ void ActionRegistry::register_default_actions() {
     register_action("riot", ActionScope::PERSON, ActionTargetScope::SETTLEMENT, 0.0);
     register_action("petition", ActionScope::PERSON, ActionTargetScope::KINGDOM, 0.0);
     register_action("join_rebellion", ActionScope::PERSON, ActionTargetScope::KINGDOM, 0.0);
+    // CR-2: 非理性动作。madness_rampage 同时面向人物与城市。
+    register_action("madness_rampage", ActionScope::PERSON,
+                    ActionTargetScope::PERSON_OR_SETTLEMENT, 0.0);
+    register_action("martyrdom", ActionScope::PERSON, ActionTargetScope::KINGDOM, 0.0);
+    register_action("desert_and_plunder", ActionScope::PERSON, ActionTargetScope::KINGDOM, 0.0);
 }
 
 bool ActionRegistry::register_action(const ActionDescriptor& descriptor) {
     if (descriptor.id.empty()) return false;
     for (ActionDescriptor& existing : actions_) {
         if (existing.id == descriptor.id &&
-            existing.actor_scope == descriptor.actor_scope) {
+            existing.actor_scope == descriptor.actor_scope &&
+            existing.target_scope == descriptor.target_scope) {
             existing = descriptor;
             return true;
         }
@@ -68,6 +74,21 @@ const ActionDescriptor* ActionRegistry::find_action(
     const std::string& id, ActionScope actor_scope) const {
     for (const ActionDescriptor& action : actions_) {
         if (action.id == id && action.actor_scope == actor_scope) return &action;
+    }
+    return nullptr;
+}
+
+const ActionDescriptor* ActionRegistry::find_action(
+    const std::string& id, ActionScope actor_scope,
+    ActionTargetScope target_scope) const {
+    for (const ActionDescriptor& action : actions_) {
+        if (action.id != id || action.actor_scope != actor_scope) continue;
+        if (action.target_scope == target_scope) return &action;
+        if (action.target_scope == ActionTargetScope::PERSON_OR_SETTLEMENT &&
+            (target_scope == ActionTargetScope::PERSON ||
+             target_scope == ActionTargetScope::SETTLEMENT)) {
+            return &action;
+        }
     }
     return nullptr;
 }

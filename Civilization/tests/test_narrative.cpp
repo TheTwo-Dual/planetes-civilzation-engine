@@ -149,14 +149,15 @@ TEST_CASE(narrative_cr2_psychology_and_commoner_corpus_is_resolved) {
     const std::map<std::string, std::string> args = {
         {"person", "A"}, {"kingdom", "B"}, {"settlement", "C"},
         {"trauma", "D"}, {"cause", "E"}, {"P", "7.0"}, {"I", "2.0"},
-        {"ally_count", "3"}};
+        {"ally_count", "3"}, {"troops", "4"}, {"loot", "5"}};
 
     for (int seed = 0; seed < 32; ++seed) {
         for (const char* key : {"trauma.memory", "mood.collapse",
                                 "value.shift_dark", "commoner.petition",
                                 "commoner.riot_start", "commoner.riot_crush",
                                 "madness.kill", "madness.war",
-                                "tpl.commoner_riot", "tpl.trauma_effect"}) {
+                                "tpl.commoner_riot", "tpl.trauma_effect",
+                                "ma.desert_and_plunder"}) {
             const std::string text =
                 NarrativeTranslator::get_narrative_random(key, seed, args);
             CHECK(!text.empty());

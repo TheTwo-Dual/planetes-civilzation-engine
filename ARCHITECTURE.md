@@ -1,7 +1,7 @@
 # Planetes Civilization Engine — Architecture
 
 当前分支：`feature/micro-macro-integration`  
-当前版本：`2.17.0.0`（CR-2 社会心理与创伤）
+当前版本：`2.18.0.0`（CR-2 社会心理与创伤 / 非理性动作）
 模拟器入口：`Civilization/Simulation.cpp`  
 构建系统：`Civilization/Makefile`（C++14，无第三方库）
 
@@ -172,6 +172,28 @@
 
 快照 schema 从 30 升到 31，`PersonSerializer` 追加 `mood`、`traumas`、
 `values`；`traumas` 与 `values` 使用确定性排序，保证重放一致。
+
+#### CR-2 非理性动作
+
+动作总线新增三个原子动作，统一由 `UtilityEvaluator` 评分、`ActionExecutor`
+执行，并把事件接入现有 `parent_event_id` 因果链：
+
+- `madness_rampage`：Person 对 Person 或 Settlement。触发条件为
+  `mood < 15` 且 `pressure > 85`；崩溃状态下效用为 100，其他人物动作
+  被压到 99 以下，确保鱼死网破优先。对人物目标时双方大概率死亡；对城市
+  目标时人口锐减、国库与驻军受损、稳定度下降，行为者死亡。叙事绑定
+  `madness.kill`（人物目标）或 `madness.war`（城市目标）。
+- `martyrdom`：Person 对 Kingdom。要求极深创伤，并且信仰/荣誉极高且国家
+  不支持其信仰，或平民代表在高压力下自焚。执行后人物死亡，国家异端状态、
+  教士权力、宗教人口占比上升，稳定度下降，并向事件队列压入一场
+  `REBELLION`；该延迟事件的 `parent_event_id` 指向殉道事件。
+- `desert_and_plunder`：Person 对 Kingdom。要求 `loyalty < 10`、
+  `led_troops > 0` 且国家连续欠饷至少 3 回合。执行后将领带兵叛逃，城市
+  驻军与国库被清空、人口与幸福度下降，行为者脱离王国成为流寇。
+
+`ActionRegistry` 现在允许同一 `id + actor_scope` 在不同 `target_scope`
+下共存，并新增三参数 `find_action` 查询；`madness_rampage` 使用
+`PERSON_OR_SETTLEMENT` 目标层，单个动作描述同时覆盖人物与城市。
 
 ---
 
@@ -382,10 +404,10 @@ files=26 hash=4883e56d641acf59
 ```
 
 FR-1 将空间/人物/贸易/宗教迭代改为确定顺序后，历史分支发生变化，重新捕获基线；
-CR-1 接入平民代表后重新捕获；CR-2 接入社会心理与创伤后再次重新捕获：
+CR-1 接入平民代表后重新捕获；CR-2 接入社会心理、创伤与非理性动作后再次重新捕获：
 
 ```text
-checks=5725 failures=0 failed_cases=0
+checks=5842 failures=0 failed_cases=0
 turns=500 sim_seed=12345 map_seed=12345
 files=19 hash=5297157b7e4721a8
 Baseline OK: all output files match golden

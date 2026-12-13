@@ -23,6 +23,7 @@ namespace {
 struct BestAction {
     const ActionDescriptor* action = nullptr;
     int target_id = -1;
+    ActionTargetScope target_scope = ActionTargetScope::KINGDOM;
     double utility = 0.0;
 };
 
@@ -523,8 +524,32 @@ bool ActionSystem::tick(GameContext& ctx, std::vector<Kingdom>& kingdoms, int tu
                         BestAction candidate;
                         candidate.action = &action;
                         candidate.target_id = city->id;
+                        candidate.target_scope = ActionTargetScope::SETTLEMENT;
                         candidate.utility = apply_script_interventions(
                             ctx, action, raw, actor, actor_kingdom, city);
+                        if (better(candidate, best)) best = candidate;
+                    } else if (action.id == "madness_rampage" &&
+                               (action.target_scope == ActionTargetScope::SETTLEMENT ||
+                                action.target_scope == ActionTargetScope::PERSON_OR_SETTLEMENT)) {
+                        Settlement* city = find_city(*actor_kingdom, actor->settlement_id);
+                        if (city == nullptr) continue;
+                        const double raw = evaluator_->evaluate(action, *actor, *city, &ctx);
+                        BestAction candidate;
+                        candidate.action = &action;
+                        candidate.target_id = city->id;
+                        candidate.target_scope = ActionTargetScope::SETTLEMENT;
+                        candidate.utility = apply_script_interventions(
+                            ctx, action, raw, actor, actor_kingdom, city);
+                        if (better(candidate, best)) best = candidate;
+                    } else if (action.id == "martyrdom" &&
+                               action.target_scope == ActionTargetScope::KINGDOM) {
+                        const double raw = evaluator_->evaluate(
+                            action, *actor, *actor_kingdom, &ctx);
+                        BestAction candidate;
+                        candidate.action = &action;
+                        candidate.target_id = actor_kingdom->id;
+                        candidate.utility = apply_script_interventions(
+                            ctx, action, raw, actor, actor_kingdom, nullptr);
                         if (better(candidate, best)) best = candidate;
                     } else if (action.id == "petition" &&
                                action.target_scope == ActionTargetScope::KINGDOM) {
@@ -561,8 +586,12 @@ bool ActionSystem::tick(GameContext& ctx, std::vector<Kingdom>& kingdoms, int tu
                      action.actor_scope == ActionScope::PERSON)) {
                     continue;
                 }
-                if (action.target_scope == ActionTargetScope::PERSON) {
-                    if (action.id != "assassinate") continue;
+                if (action.target_scope == ActionTargetScope::PERSON ||
+                    action.target_scope == ActionTargetScope::PERSON_OR_SETTLEMENT) {
+                    if (action.id != "assassinate" &&
+                        action.id != "madness_rampage") {
+                        continue;
+                    }
                     std::vector<Person*> targets;
                     for (const auto& other : top_people) {
                         if (other.first == actor->kingdom_id) continue;
@@ -594,10 +623,37 @@ bool ActionSystem::tick(GameContext& ctx, std::vector<Kingdom>& kingdoms, int tu
                         BestAction candidate;
                         candidate.action = &action;
                         candidate.target_id = target->id;
+                        candidate.target_scope = ActionTargetScope::PERSON;
                         candidate.utility = apply_script_interventions(
                             ctx, action, raw, actor, actor_kingdom, nullptr);
                         if (better(candidate, best)) best = candidate;
                     }
+                    if (action.target_scope == ActionTargetScope::PERSON_OR_SETTLEMENT) {
+                        Settlement* city = find_city(*actor_kingdom, actor->settlement_id);
+                        if (city != nullptr) {
+                            const double raw = evaluator_->evaluate(
+                                action, *actor, *city, &ctx);
+                            BestAction candidate;
+                            candidate.action = &action;
+                            candidate.target_id = city->id;
+                            candidate.target_scope = ActionTargetScope::SETTLEMENT;
+                            candidate.utility = apply_script_interventions(
+                                ctx, action, raw, actor, actor_kingdom, city);
+                            if (better(candidate, best)) best = candidate;
+                        }
+                    }
+                } else if (action.target_scope == ActionTargetScope::SETTLEMENT) {
+                    if (action.id != "madness_rampage") continue;
+                    Settlement* city = find_city(*actor_kingdom, actor->settlement_id);
+                    if (city == nullptr) continue;
+                    const double raw = evaluator_->evaluate(action, *actor, *city, &ctx);
+                    BestAction candidate;
+                    candidate.action = &action;
+                    candidate.target_id = city->id;
+                    candidate.target_scope = ActionTargetScope::SETTLEMENT;
+                    candidate.utility = apply_script_interventions(
+                        ctx, action, raw, actor, actor_kingdom, city);
+                    if (better(candidate, best)) best = candidate;
                 } else if (action.target_scope == ActionTargetScope::KINGDOM) {
                     if (action.id == "usurp") {
                         if (actor->id == actor_kingdom->ruler.person_id) continue;
@@ -625,6 +681,17 @@ bool ActionSystem::tick(GameContext& ctx, std::vector<Kingdom>& kingdoms, int tu
                                 ctx, action, raw, actor, &target, nullptr);
                             if (better(candidate, best)) best = candidate;
                         }
+                    } else if (action.id == "martyrdom" ||
+                               action.id == "desert_and_plunder") {
+                        if (actor->kingdom_id != actor_kingdom->id) continue;
+                        const double raw = evaluator_->evaluate(
+                            action, *actor, *actor_kingdom, &ctx);
+                        BestAction candidate;
+                        candidate.action = &action;
+                        candidate.target_id = actor_kingdom->id;
+                        candidate.utility = apply_script_interventions(
+                            ctx, action, raw, actor, actor_kingdom, nullptr);
+                        if (better(candidate, best)) best = candidate;
                     }
                 }
             }
@@ -632,14 +699,14 @@ bool ActionSystem::tick(GameContext& ctx, std::vector<Kingdom>& kingdoms, int tu
 
             actor->last_action_turn = turn;
             actor_kingdom->last_person_action_turn = turn;
-            if (best.action->target_scope == ActionTargetScope::PERSON) {
+            if (best.target_scope == ActionTargetScope::PERSON) {
                 Person* target = ctx.find_person(best.target_id);
                 if (target == nullptr || !target->is_alive) continue;
                 if (executor_->execute(*best.action, *actor, *target, ctx, turn, &kingdoms).executed) {
                     executed_any = true;
                     person_executed = true;
                 }
-            } else if (best.action->target_scope == ActionTargetScope::SETTLEMENT) {
+            } else if (best.target_scope == ActionTargetScope::SETTLEMENT) {
                 Settlement* target = find_city(*actor_kingdom, best.target_id);
                 if (target == nullptr) continue;
                 if (executor_->execute(*best.action, *actor, *target, ctx, turn, &kingdoms).executed) {

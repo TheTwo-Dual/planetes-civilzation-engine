@@ -12,7 +12,8 @@ class ActionRegistry {
 public:
     ActionRegistry();
 
-    // 注册或更新一个动作。空 id 返回 false；同 id 重复注册会覆盖描述。
+    // 注册或更新一个动作。空 id 返回 false；同 id + actor_scope + target_scope
+    // 重复注册会覆盖描述，不同 target_scope 可共存。
     bool register_action(const ActionDescriptor& descriptor);
     bool register_action(const std::string& id,
                          ActionScope actor_scope,
@@ -25,6 +26,9 @@ public:
     const ActionDescriptor* find_action(const std::string& id) const;
     const ActionDescriptor* find_action(const std::string& id,
                                         ActionScope actor_scope) const;
+    const ActionDescriptor* find_action(const std::string& id,
+                                        ActionScope actor_scope,
+                                        ActionTargetScope target_scope) const;
     std::vector<ActionDescriptor> get_actions(ActionScope actor_scope) const;
     std::vector<ActionDescriptor> all_actions() const;
 

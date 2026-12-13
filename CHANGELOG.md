@@ -1,5 +1,29 @@
 # Changelog
 
+## [2.18.0.0] - 2026-12-06
+
+### Added
+
+- CR-2 非理性动作总线：新增 `madness_rampage`（Person → Person / Settlement）、`martyrdom`（Person → Kingdom）和 `desert_and_plunder`（Person → Kingdom）。
+- `madness_rampage`：`mood < 15` 且 `pressure > 85` 时触发；崩溃状态下效用为 100，其他人物动作压到 99 以下。人物目标双方死亡，城市目标造成人口锐减、国库与驻军损失、稳定度下降，行为者死亡。
+- `martyrdom`：极深创伤 + 高信仰/荣誉 + 国家信仰不容，或平民代表高压自焚；人物死亡，宗教狂热、异端状态与教士权力上升，并向事件队列压入一场 `REBELLION`。
+- `desert_and_plunder`：`loyalty < 10`、`led_troops > 0` 且连续欠饷至少 3 回合；将领带兵叛逃，城市驻军/国库清空，人口与幸福度下降。
+- `ActionRegistry` 支持同一动作 id 在不同 target scope 下注册，并新增 `find_action(id, actor_scope, target_scope)` 查询；`madness_rampage` 使用 `PERSON_OR_SETTLEMENT` 单条描述覆盖人物与城市。
+- 新增 `tests/test_action_madness_cr2.cpp`，覆盖注册、崩溃平民效用排序、三个动作的执行效果与 `parent_event_id` 继承。
+- `data/narrative.txt` 新增 `ma.desert_and_plunder` 叙事模板。
+
+### Changed
+
+- `ActionSystem` 的 Person 层接入三个非理性动作，普通人物可对城市发动 `madness_rampage`，平民代表可自焚殉道，欠饷将领可叛逃劫掠。
+- 非理性动作的事件使用现有因果链：动作事件继承当前 `current_causal_parent_event_id`，殉道引发的叛乱事件再继承殉道事件 ID。
+- 版本号更新到 `2.18.0.0`；golden baseline 保持不变（19 文件，`hash=5297157b7e4721a8`）。
+
+### Verification
+
+- `make -j4 test`：`checks=5842 failures=0 failed_cases=0`
+- `make -j4 test-asan`：`checks=5842 failures=0 failed_cases=0`
+- `tools/baseline.sh check`：19 文件全部 SAME。
+
 ## [2.17.0.0] - 2026-12-06
 
 ### Added
