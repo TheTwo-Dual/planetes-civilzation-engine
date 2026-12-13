@@ -205,6 +205,8 @@ void build_new_settlement(GameContext& ctx, Kingdom& k, const WorldData& world, 
                             generate_npc_settlement_name(ctx, k, world,
                                                          best_pos.x, best_pos.y, false),
                             0.3, 0.4);
+        new_sett.terrain_type = static_cast<int>(
+            world.get(LAYER_TERRAIN, best_pos.x, best_pos.y));
         CultureWeightSystem::initialize_new_settlement_culture(new_sett, k);
         new_sett.init_workers(ctx);
         new_sett.init_age_groups(new_sett.population, ctx);
@@ -344,6 +346,8 @@ void build_new_settlement(GameContext& ctx, Kingdom& k, const WorldData& world, 
                         generate_npc_settlement_name(ctx, k, world,
                                                      best.pos.x, best.pos.y, false),
                         0.3, 0.4);
+    new_sett.terrain_type = static_cast<int>(
+        world.get(LAYER_TERRAIN, best.pos.x, best.pos.y));
     CultureWeightSystem::initialize_new_settlement_culture(new_sett, k);
     new_sett.init_workers(ctx);
     new_sett.init_age_groups(new_sett.population, ctx);

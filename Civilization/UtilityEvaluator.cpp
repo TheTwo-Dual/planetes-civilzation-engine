@@ -350,11 +350,11 @@ double UtilityEvaluator::evaluate(const ActionDescriptor& action,
         const Person* ruler = ruler_person(target, ctx);
         const double ruler_prestige = ruler == nullptr ? 0.0
             : ruler->martial * 0.3 + target.politics.legitimacy * 0.3 +
-              target.politics.stability * 0.2;
+              target.politics.stability * 0.2 + ruler->prestige * 0.5;
         double utility = 5.0;
         utility += std::max(0.0, actor.pressure) * 0.6;
         utility += std::max(0.0, actor.led_troops) * 1.5;
-        utility += actor.martial * 0.2;
+        utility += actor.martial * 0.2 + actor.prestige * 0.4;
         utility -= ruler_prestige;
         if (insane) utility += 40.0;
         utility *= psychology_scale(&actor, true);

@@ -74,6 +74,9 @@ PropertyResolver::PropertyResolver() {
     register_property("person.private_wealth", [](const Person* p, const Kingdom*) {
         return p != nullptr ? p->private_wealth : 0.0;
     });
+    register_property("person.prestige", [](const Person* p, const Kingdom*) {
+        return p != nullptr ? p->prestige : 0.0;
+    });
 
     register_property("settlement.local_treasury", [](const Person* p, const Kingdom* k) {
         const Settlement* settlement = settlement_for(p, k);
@@ -128,6 +131,11 @@ PropertyResolver::PropertyResolver() {
         const Settlement* settlement = settlement_for(p, k);
         return settlement != nullptr ? settlement->garrison : 0.0;
     });
+    register_property("settlement.terrain_type", [](const Person* p, const Kingdom* k) {
+        const Settlement* settlement = settlement_for(p, k);
+        return settlement != nullptr
+            ? static_cast<double>(settlement->terrain_type) : 0.0;
+    });
     register_property("settlement.is_besieged", [](const Person* p, const Kingdom* k) {
         const Settlement* settlement = settlement_for(p, k);
         return settlement != nullptr && settlement->is_besieged ? 1.0 : 0.0;
@@ -181,6 +189,9 @@ PropertyResolver::PropertyResolver() {
     });
     register_property("kingdom.population", [](const Person*, const Kingdom* k) {
         return k != nullptr ? static_cast<double>(k->total_population()) : 0.0;
+    });
+    register_property("military.morale", [](const Person*, const Kingdom* k) {
+        return k != nullptr ? k->military.morale : 0.0;
     });
 }
 
@@ -263,6 +274,10 @@ void PropertyResolver::set_property(const std::string& prop_name, Person* person
         person->private_wealth = clamp(value, 0.0, 1000000000.0);
         return;
     }
+    if (name == "person.prestige" && person != nullptr) {
+        person->prestige = clamp(value, 0.0, 100.0);
+        return;
+    }
 
     if (name == "settlement.culture_clash_pressure" && person != nullptr &&
         kingdom != nullptr && context_ != nullptr) {
@@ -307,6 +322,10 @@ void PropertyResolver::set_property(const std::string& prop_name, Person* person
         kingdom->politics.legitimacy = clamp(value, -100.0, 100.0);
         return;
     }
+    if (name == "military.morale" && kingdom != nullptr) {
+        kingdom->military.morale = clamp(value, 0.0, 100.0);
+        return;
+    }
 }
 
 bool PropertyResolver::has_property(const std::string& prop_name) const {
@@ -332,9 +351,11 @@ bool PropertyResolver::is_writable(const std::string& prop_name) const {
            name == "person.research_skill" || name == "person.is_scholar" ||
            name == "person.age" || name == "person.is_commoner" ||
            name == "person.dangerous_rebel" || name == "person.private_wealth" ||
-           name == "kingdom.gold" || name == "kingdom.treasury" ||
+           name == "person.prestige" || name == "kingdom.gold" ||
+           name == "kingdom.treasury" ||
            name == "kingdom.crown_tax" || name == "kingdom.stability" ||
            name == "kingdom.tax_rate" || name == "kingdom.legitimacy" ||
+           name == "military.morale" ||
            name == "settlement.culture_clash_pressure";
 }
 

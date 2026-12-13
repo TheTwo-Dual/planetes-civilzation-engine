@@ -265,6 +265,27 @@ namespace Balance {
     constexpr double TROOP_COUNTER_INF_VS_ARC = 0.5;
     constexpr double TROOP_COUNTER_CAV_VS_INF = 0.5;
     constexpr double TROOP_COUNTER_ARC_VS_CAV = 0.5;
+    // CR-5: 地形、士气与溃逃。
+    constexpr double CAVALRY_MOUNTAIN_ATTACK_MULT = 0.5;
+    constexpr double CAVALRY_PLAIN_ATTACK_BONUS = 0.25;
+    constexpr double WETLAND_ATTACK_MULT = 0.70;
+    constexpr double WETLAND_CASUALTY_MULT = 1.25;
+    constexpr double MORALE_SIEGE_LOSS = 10.0;
+    constexpr double MORALE_DEFEAT_BASE_LOSS = 10.0;
+    constexpr double MORALE_DEFEAT_LOSS_SCALE = 45.0;
+    constexpr double MORALE_VICTORY_GAIN = 4.0;
+    constexpr double MORALE_RECOVERY_BASE = 0.5;
+    constexpr double MORALE_RECOVERY_MARTIAL = 0.02;
+    constexpr double MORALE_RECOVERY_CALM = 0.005;
+    constexpr double ROUT_CASUALTY_RATIO = 0.30;
+    constexpr double ROUT_MORALE_THRESHOLD = 20.0;
+    constexpr double ROUT_DESERTER_RATIO = 0.15;
+    constexpr double LAST_STAND_MORALE = 80.0;
+    constexpr double LAST_STAND_MAX_RATIO = 2.0;
+    constexpr double LAST_STAND_CASUALTY_MULT = 1.5;
+    constexpr int    BLOODY_BATTLE_DEATHS = 1000;
+    constexpr double BLOODY_BATTLE_PRESTIGE = 20.0;
+    constexpr double BLOODY_BATTLE_TRAUMA_MOOD = 15;
     constexpr double WAR_ARMY_COST_MULTIPLIER = 2.0;
     constexpr double RECRUIT_STABILITY_PENALTY = 5.0;
     constexpr double WAR_STABILITY_DECAY = 0.5;

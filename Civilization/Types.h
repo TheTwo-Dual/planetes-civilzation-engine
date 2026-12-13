@@ -161,6 +161,8 @@ struct Person {
     };
     // CR-4: 被附庸国的具名人物会秘密积累复国主义压力，直接进入 P 值。
     double revanchism = 0.0;
+    // CR-5: 百战余生的个人威望；影响篡位与驻军哗变。
+    double prestige = 0.0;
     double inertia = 0.0;    // 微观惯性 I：封地、关系、功勋与子嗣
     double loyalty = 50.0;   // 对当前王国的忠诚；被盟友背叛时会被直接击穿
     double pref_raid = 0.0;  // 掠夺/暴力倾向，由经历与性格形成，不受器物影响
@@ -283,6 +285,8 @@ struct Settlement {
     // CR-4: 屠城后的废墟状态；重新占领者必须支付 rebuild_cost 才能恢复。
     bool ruined = false;
     double rebuild_cost = 0.0;
+    // CR-5: 城市所在地形，供 Z25 属性与战斗叙事读取。
+    int terrain_type = 0;
     // Z21: 灾害与卫生状态按聚落独立记录，避免全国一刀切。
     double sanitation = 100.0;
     int plague_timer = 0;

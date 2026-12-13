@@ -287,6 +287,7 @@ inline void write_person(SnapshotWriter& out, const Person& p) {
     write_string_double_map(out, p.values);
     // CR-4: hidden revanchist pressure survives snapshots.
     out.write_double(p.revanchism);
+    out.write_double(p.prestige);
 }
 
 inline Person read_person(SnapshotReader& in) {
@@ -343,6 +344,7 @@ inline Person read_person(SnapshotReader& in) {
     read_string_vector(in, p.traumas);
     read_string_double_map(in, p.values);
     p.revanchism = in.read_double();
+    p.prestige = in.read_double();
     return p;
 }
 
@@ -431,6 +433,7 @@ inline void write_settlement(SnapshotWriter& out, const Settlement& s) {
     out.write_i64(s.mutiny_cooldown_until);
     out.write_u32(s.ruined ? 1u : 0u);
     out.write_double(s.rebuild_cost);
+    out.write_i64(s.terrain_type);
 }
 
 inline Settlement read_settlement(SnapshotReader& in) {
@@ -484,6 +487,7 @@ inline Settlement read_settlement(SnapshotReader& in) {
     s.mutiny_cooldown_until = static_cast<int>(in.read_i64());
     s.ruined = in.read_u32() != 0;
     s.rebuild_cost = in.read_double();
+    s.terrain_type = static_cast<int>(in.read_i64());
     return s;
 }
 
@@ -720,6 +724,7 @@ public:
             snapshot_detail::write_commander(out, c);
         out.write_double(state_.corruption_penalty);
         out.write_i64(state_.unpaid_turns);
+        out.write_double(state_.morale);
     }
 
     void deserialize_from(SnapshotReader& in) override {
@@ -732,6 +737,7 @@ public:
             state_.commanders.push_back(snapshot_detail::read_commander(in));
         state_.corruption_penalty = in.read_double();
         state_.unpaid_turns = static_cast<int>(in.read_i64());
+        state_.morale = in.read_double();
     }
 
 private:

@@ -288,6 +288,8 @@ int create_kingdom(GameContext& ctx, std::vector<Kingdom>& kingdoms, const World
 
     Settlement capital(capital_x, capital_y, NEW_SETTLEMENT_INITIAL_POP,
                        true, capital_name, 0.8, 0.5);
+    capital.terrain_type = static_cast<int>(
+        world.get(LAYER_TERRAIN, capital_x, capital_y));
     CultureWeightSystem::initialize_settlement_culture(capital, new_kingdom);
     capital.init_age_groups(capital.population, ctx);
     capital.init_workers(ctx);

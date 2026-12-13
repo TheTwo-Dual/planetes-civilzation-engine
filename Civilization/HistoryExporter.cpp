@@ -131,6 +131,12 @@ std::string classify_event(const EventRecord& ev) {
     if (desc.find("【异端起义】") != std::string::npos) return "heresy_rebellion";
     if (desc.find("【文化冲突】") != std::string::npos) return "culture_clash";
     if (desc.find("【围城】") != std::string::npos) return "siege";
+    if (desc.find("【溃逃】") != std::string::npos) return "rout";
+    if (desc.find("【溃逃失城】") != std::string::npos) return "rout";
+    if (desc.find("【死战不退】") != std::string::npos) return "last_stand";
+    if (desc.find("【山地受阻】") != std::string::npos) return "cavalry_blocked";
+    if (desc.find("【强渡湿地】") != std::string::npos) return "wetland_crossing";
+    if (desc.find("【百战余生】") != std::string::npos) return "bloody_battle";
     if (desc.find("【哗变】") != std::string::npos) return "mutiny";
     if (desc.find("【开城】") != std::string::npos) return "siege_surrender";
     if (desc.find("【献祭】") != std::string::npos) return "siege_sacrifice";

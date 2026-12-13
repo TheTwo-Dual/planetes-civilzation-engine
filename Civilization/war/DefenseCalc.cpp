@@ -62,6 +62,8 @@ double compute_defense_power(const CombatInputs& in) {
 
     // 城防与将领防御加成
     def_power *= (1.0 + in.defender_defense_bonus);
+    const double morale = std::max(0.0, std::min(100.0, in.defender_morale));
+    def_power *= 0.5 + morale / 200.0;
 
     def_power = std::max(1.0, def_power);
     return def_power;

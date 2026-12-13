@@ -33,6 +33,7 @@ struct CombatInputs {
     double attacker_aggression = 0.5;
     double attacker_military_mod = 1.0;
     double attacker_attack_bonus = 0.0;
+    double attacker_morale = 100.0;
     int attacker_capital_x = -1;
     int attacker_capital_y = -1;
 
@@ -45,6 +46,7 @@ struct CombatInputs {
     double defender_caution = 0.5;
     double defender_military_mod = 1.0;
     double defender_defense_bonus = 0.0;
+    double defender_morale = 100.0;
     int defender_capital_x = -1;
     int defender_capital_y = -1;
 
@@ -52,6 +54,7 @@ struct CombatInputs {
     int tile_y = 0;
     int terrain = 0;
     int coast = 0;
+    double moisture = 0.0;  // CR-5: 0~1，强渡河流/湿地时攻击与伤亡恶化
     bool road = false;
 };
 
@@ -70,6 +73,12 @@ struct CasualtyInputs {
     double defense_power = 0.0;
     double attacker_army = 0.0;
     double defender_army = 0.0;
+    // CR-5: 地形/死战造成的额外伤亡倍率；默认 1.0 不改变旧公式。
+    double attacker_loss_multiplier = 1.0;
+    double defender_loss_multiplier = 1.0;
+    // CR-5: 士气越低，溃散时自方伤亡越高；默认 100 不改变旧公式。
+    double attacker_morale = 100.0;
+    double defender_morale = 100.0;
 };
 
 // Casualty magnitudes. Percent losses are absolute values already scaled by

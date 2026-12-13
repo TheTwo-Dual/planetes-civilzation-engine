@@ -681,7 +681,8 @@ void process_garrison_mutiny(GameContext& ctx, Kingdom& k, int turn) {
         for (Person& person : ctx.persons) {
             if (!person.is_alive || person.kingdom_id != k.id ||
                 person.settlement_id != settlement.id) continue;
-            double score = person.martial + person.pressure * 0.2;
+            double score = person.martial + person.pressure * 0.2 +
+                           person.prestige * 0.5;
             bool is_commander = false;
             for (const Commander& commander : k.military.commanders) {
                 if (commander.active && commander.person_id == person.id) {

@@ -1,7 +1,7 @@
 # Planetes Civilization Engine — Architecture
 
 当前分支：`feature/micro-macro-integration`  
-当前版本：`2.21.0.0`（CR-4 高烈度动作的真实代价）
+当前版本：`2.22.0.0`（CR-5 地形、兵种克制与士气）
 模拟器入口：`Civilization/Simulation.cpp`  
 构建系统：`Civilization/Makefile`（C++14，无第三方库）
 
@@ -283,6 +283,33 @@ Top 1，避免把次要动作升级为额外战争。
 `UtilityEvaluator` 不再为高烈度动作增加人工扣分：它读取真实国库、目标
 重建成本和双方常备军，支付不起或守不住时自然返回 0。
 
+### CR-5：地形、兵种克制与士气
+
+`MilitaryState` 新增 `morale`（0~100，默认 100）。每回合 `update_army_morale`
+结算：
+
+- 任一城市被围城，或国库破产/欠饷：全国军队士气 -10。
+- 否则由最高统帅的 `martial` 与 `P` 值驱动缓慢恢复。
+- 战败按伤亡比例大幅扣士气；胜利小幅恢复。
+
+`war/AttackCalc` / `war/DefenseCalc` 读取双方士气，士气越低有效攻防越低；
+`war/CasualtyCalc` 同时按士气放大溃散方伤亡。
+`war/CombatContext` 的兵种克制乘数继续生效，并叠加：
+
+- 骑兵在平原获得冲锋加成；在山地/丘陵战斗力减半。
+- `LAYER_MOISTURE >= 0.70` 的河流/湿地使攻击骤降，进攻方伤亡倍率上升。
+- `Settlement.terrain_type` 记录城市地形，Z25 可读 `settlement.terrain_type`。
+
+溃逃与死战：
+
+- 单场伤亡超过 30%，或士气低于 20：触发溃逃。
+- 溃逃军队额外流失人口，统帅可能被俘；防守方溃逃时城市直接易手。
+- 守军士气 >=80 且兵力不超过进攻方 2 倍时触发死战不退：双方伤亡 ×1.5。
+- 死战且进攻方侵略性 >0.65 时，城市大概率遭到屠城。
+
+惨烈战役（死伤 >=1000）会给幸存统帅增加 `尸山血海` 创伤，并提升
+`Person.prestige`；威望会参与后续篡位效用与驻军哗变评分。
+
 脚本 Hook：
 
 ```text
@@ -291,9 +318,10 @@ Civilization/data/scripts/hooks/hook_action_score.txt
 
 脚本可读取：
 
-- `person.*`
+- `person.*`（含 `person.prestige`）
 - `kingdom.*`
-- `settlement.*`
+- `military.morale`
+- `settlement.*`（含 `settlement.terrain_type`）
 - `action.*`
 
 并可通过：

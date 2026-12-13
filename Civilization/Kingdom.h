@@ -108,6 +108,8 @@ struct MilitaryState {
     double corruption_penalty = 0.0;
     // OS3: 连续欠饷回合数，驱动城市驻军哗变。
     int unpaid_turns = 0;
+    // CR-5: 军队士气 0~100；围城、欠饷、惨败会击穿士气并触发溃逃。
+    double morale = 100.0;
 
     double army() const { return infantry + cavalry + archers; }
 };

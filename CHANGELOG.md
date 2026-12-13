@@ -1,5 +1,33 @@
 # Changelog
 
+## [2.22.0.0] - 2026-12-06
+
+### Added
+
+- CR-5 地形、兵种克制与士气：`MilitaryState` 新增 `morale`（默认 100），并写入快照。
+- `update_army_morale` 每回合结算士气：围城或国库破产/欠饷时 -10；否则由统帅 `martial` 与 `P` 值驱动缓慢恢复。
+- 战斗读取双方士气，低士气直接削弱有效攻防并放大自方伤亡；战败按伤亡比例大幅扣士气，胜利小幅恢复。
+- 骑兵在平原获得冲锋加成，在山地/丘陵战斗力减半；`LAYER_MOISTURE >= 0.70` 的河流/湿地使攻击骤降并提高进攻方伤亡。
+- 单场伤亡超过 30% 或士气低于 20 触发溃逃：额外人口流失、统帅可能被俘；防守方溃逃时城市直接易手。
+- 守军士气 >=80 且兵力不超过进攻方 2 倍时触发死战不退：双方伤亡 ×1.5；进攻方侵略性 >0.65 时大概率屠城。
+- 死伤 >=1000 的惨烈战役给幸存统帅增加 `尸山血海` 创伤并提升 `Person.prestige`；威望参与篡位效用与驻军哗变评分。
+- `Settlement` 新增 `terrain_type`；Z25 新增 `military.morale`、`settlement.terrain_type`、`person.prestige`。
+- 新增 `tests/test_combat_cr5.cpp`，覆盖士气、地形、兵种克制、溃逃阈值、死战阈值、属性反射与快照往返。
+
+### Changed
+
+- `war/AttackCalc`、`war/DefenseCalc`、`war/CasualtyCalc` 增加士气/地形/伤亡倍率；默认参数保持旧公式兼容。
+- `HistoryExporter` 新增 `rout`、`last_stand`、`cavalry_blocked`、`wetland_crossing`、`bloody_battle` 分类。
+- 王国与城市输出快照新增士气与地形字段。
+- 快照 schema 版本更新到 32。
+- 版本号更新到 `2.22.0.0`。
+
+### Verification
+
+- `make -j4 test`：`checks=6816 failures=0 failed_cases=0`
+- `make -j4 test-asan`：`checks=6816 failures=0 failed_cases=0`
+- `tools/baseline.sh check`：16 文件全部 SAME，`hash=b9b4822c77c2430b`。
+
 ## [2.21.0.0] - 2026-12-06
 
 ### Added

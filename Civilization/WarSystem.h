@@ -16,6 +16,11 @@ bool declare_war(GameContext& ctx, Kingdom& aggressor, Kingdom& target, int turn
                  int parent_event_id = -1);
 void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldData& world, int turn);
 void process_sieges(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldData& world, int turn);
+// CR-5: 每回合士气结算与溃逃判定；公开给测试。
+void update_army_morale(GameContext& ctx, Kingdom& kingdom, int turn);
+bool should_rout(double army_before, double losses, double morale);
+bool should_last_stand(double defender_morale, double attacker_army,
+                       double defender_army);
 void process_support_arrivals(GameContext& ctx, Kingdom& k, int turn);
 void check_surrender(GameContext& ctx, Kingdom& a, Kingdom& b, int turn);
 void apply_surrender(GameContext& ctx, Kingdom& loser, Kingdom& winner, int turn);

@@ -198,6 +198,136 @@ static void lift_siege(Settlement& settlement) {
     settlement.siege_last_tick_turn = -1;
 }
 
+// CR-5: 士气与溃逃判定。所有函数都不消耗 RNG，保持既有抽取顺序。
+bool should_rout(double army_before, double losses, double morale) {
+    if (army_before <= 1e-9) return false;
+    return losses / army_before >= Balance::ROUT_CASUALTY_RATIO ||
+           morale < Balance::ROUT_MORALE_THRESHOLD;
+}
+
+bool should_last_stand(double defender_morale, double attacker_army,
+                       double defender_army) {
+    if (defender_army <= 1e-9) return false;
+    return defender_morale >= Balance::LAST_STAND_MORALE &&
+           defender_army <= attacker_army * Balance::LAST_STAND_MAX_RATIO;
+}
+
+void update_army_morale(GameContext& ctx, Kingdom& kingdom, int turn) {
+    (void)turn;
+    bool besieged = false;
+    for (const Settlement& city : kingdom.territory.settlements) {
+        if (city.is_besieged) {
+            besieged = true;
+            break;
+        }
+    }
+    const bool bankrupt = kingdom.economy.treasury < 0.0 ||
+                          kingdom.military.unpaid_turns > 0;
+    if (besieged || bankrupt) {
+        kingdom.military.morale = std::max(
+            0.0, kingdom.military.morale - Balance::MORALE_SIEGE_LOSS);
+        return;
+    }
+
+    const Person* commander = nullptr;
+    if (kingdom.active_cmd_index >= 0 &&
+        kingdom.active_cmd_index <
+            static_cast<int>(kingdom.military.commanders.size())) {
+        const Commander& cmd =
+            kingdom.military.commanders[kingdom.active_cmd_index];
+        if (cmd.active) commander = ctx.find_person(cmd.person_id);
+    }
+    if (commander == nullptr) {
+        for (const Commander& cmd : kingdom.military.commanders) {
+            if (!cmd.active) continue;
+            commander = ctx.find_person(cmd.person_id);
+            if (commander != nullptr && commander->is_alive) break;
+            commander = nullptr;
+        }
+    }
+    double recovery = 0.2;
+    if (commander != nullptr && commander->is_alive) {
+        recovery = Balance::MORALE_RECOVERY_BASE +
+                   commander->martial * Balance::MORALE_RECOVERY_MARTIAL +
+                   std::max(0.0, 100.0 - commander->pressure) *
+                       Balance::MORALE_RECOVERY_CALM;
+    }
+    kingdom.military.morale = std::min(
+        100.0, kingdom.military.morale + recovery);
+}
+
+static void capture_city_by_rout(GameContext& ctx, Kingdom& owner,
+                                 Kingdom& winner, Settlement& city, int turn) {
+    const int city_id = city.id;
+    const Position pos = city.pos;
+    const int parent_event_id = city.siege_parent_event_id;
+    auto it = std::find_if(owner.territory.settlements.begin(),
+                           owner.territory.settlements.end(),
+                           [city_id](const Settlement& s) {
+                               return s.id == city_id;
+                           });
+    if (it == owner.territory.settlements.end()) return;
+
+    Settlement moved = *it;
+    lift_siege(moved);
+    moved.is_capital = false;
+    moved.garrison = std::max(0.0, moved.garrison * 0.25);
+    owner.territory.settlements.erase(it);
+    winner.territory.settlements.push_back(moved);
+
+    const int tile = linear_index(pos.x, pos.y, WORLD_WIDTH);
+    if (owner.territory.tiles.erase(tile) > 0) {
+        winner.territory.tiles.insert(tile);
+        ctx.ownerMap[pos.y][pos.x] = winner.id;
+        ctx.controlMap[pos.y][pos.x] = 0.5;
+        ctx.cultureMap[pos.y][pos.x] = winner.culture.values;
+    }
+    owner.update_cached_effects(ctx);
+    winner.update_cached_effects(ctx);
+    CultureWeightSystem::recompute_official(owner);
+    CultureWeightSystem::recompute_official(winner);
+    sync_military_from_garrisons(ctx, owner);
+    sync_military_from_garrisons(ctx, winner);
+    PersonSystem::add_trauma_to_city(ctx, city_id, "城破", 20, turn,
+                                     moved.name + " 的守军在溃逃中失城");
+
+    EventRecord event(turn, format_time(turn), EventType::WAR, winner.id,
+                      "【溃逃失城】" + moved.name + " 的守军士气崩溃，" +
+                          winner.name + " 接管了城市。",
+                      true, pos.x, pos.y);
+    event.involved_kingdom_ids = {owner.id, winner.id};
+    event.parent_event_id = parent_event_id;
+    ctx.push_global_event(event);
+    std::cout << "[" << turn << "] " << event.description << std::endl;
+}
+
+static bool capture_commander_by_rout(GameContext& ctx, Kingdom& routed,
+                                      Kingdom& victor, int person_id,
+                                      int turn) {
+    if (person_id < 0 || person_id == routed.ruler.person_id) return false;
+    Person* person = ctx.find_person(person_id);
+    if (person == nullptr || !person->is_alive) return false;
+    for (Commander& commander : routed.military.commanders) {
+        if (commander.person_id != person_id) continue;
+        commander.active = false;
+        commander.death_turn = turn;
+    }
+    person->led_troops = 0.0;
+    person->army_source_settlement_id = -1;
+    person->kingdom_id = -1;
+    person->settlement_id = -1;
+    PersonSystem::append_life_event(
+        ctx, person->id,
+        "第 " + std::to_string(turn) + " 年，兵败被 " + victor.name + " 俘虏。");
+    if (routed.id >= 0 && victor.id >= 0 &&
+        static_cast<size_t>(routed.id) < ctx.warStateMatrix.size() &&
+        static_cast<size_t>(victor.id) < ctx.warStateMatrix[routed.id].size()) {
+        ctx.warStateMatrix[routed.id][victor.id].commander_person_id = -1;
+    }
+    PersonSystem::refresh_notable_people(ctx, routed);
+    return true;
+}
+
 static bool city_touches_kingdom(const GameContext& ctx, const Settlement& city, int kingdom_id) {
     const int dx[4] = {1, -1, 0, 0};
     const int dy[4] = {0, 0, 1, -1};
@@ -316,6 +446,77 @@ static std::string battlefield_name(const Kingdom& attacker, const Kingdom& defe
     std::ostringstream oss;
     oss << "(" << x << ", " << y << ") 边境";
     return oss.str();
+}
+
+static void report_rout(GameContext& ctx, Kingdom& routed, Kingdom& victor,
+                        int commander_id, int source_city_id,
+                        double routed_army, int turn, int x, int y,
+                        bool commander_captured) {
+    const std::string place = battlefield_name(routed, victor, x, y);
+    std::string commander_name;
+    const Person* commander = ctx.find_person(commander_id);
+    if (commander != nullptr && !commander->name.empty()) {
+        commander_name = commander->name;
+    }
+    if (commander_name.empty()) {
+        for (const Commander& c : routed.military.commanders) {
+            if (c.person_id == commander_id && !c.name.empty()) {
+                commander_name = c.name;
+                break;
+            }
+        }
+    }
+    if (commander_name.empty()) commander_name = "无名将领";
+
+    const int deserters = std::max(
+        1, static_cast<int>(routed_army * Balance::ROUT_DESERTER_RATIO));
+    apply_city_pop_loss(routed, source_city_id, deserters);
+    routed.military.morale = std::max(0.0, routed.military.morale - 5.0);
+
+    std::string text = "【溃逃】" + commander_name + " 的军队在 " + place +
+                       " 遭遇惨败，士气崩溃，士兵四散奔逃。";
+    if (commander_captured) text += " " + commander_name + " 本人被俘。";
+    EventRecord event(turn, format_time(turn), EventType::WAR, routed.id,
+                      text, true, x, y);
+    event.involved_kingdom_ids = {routed.id, victor.id};
+    ctx.push_global_event(event);
+    std::cout << "[" << turn << "] " << text << std::endl;
+    if (commander != nullptr) {
+        PersonSystem::append_life_event(ctx, commander->id, text);
+        PersonSystem::add_trauma(ctx, commander->id, "溃败", 18, turn,
+                                 "军队在 " + place + " 士气崩溃");
+    }
+}
+
+static void apply_bloody_battle_feedback(GameContext& ctx, Kingdom& attacker,
+                                         Kingdom& defender, int atk_id,
+                                         int def_id, int total_deaths,
+                                         int turn, int x, int y) {
+    if (total_deaths < Balance::BLOODY_BATTLE_DEATHS) return;
+    auto boost = [&](int person_id) {
+        Person* person = ctx.find_person(person_id);
+        if (person == nullptr || !person->is_alive) return;
+        person->prestige = std::min(
+            100.0, person->prestige + Balance::BLOODY_BATTLE_PRESTIGE);
+        person->satisfaction[NeedType::POWER] = std::min(
+            100.0, person->satisfaction[NeedType::POWER] + 10.0);
+        PersonSystem::add_trauma(ctx, person->id, "尸山血海",
+                                 Balance::BLOODY_BATTLE_TRAUMA_MOOD, turn,
+                                 "亲历死伤超过千人的惨烈战役");
+        PersonSystem::append_life_event(
+            ctx, person->id,
+            "第 " + std::to_string(turn) + " 年，百战余生，威望大涨。");
+    };
+    boost(atk_id);
+    boost(def_id);
+
+    const std::string place = battlefield_name(attacker, defender, x, y);
+    EventRecord event(turn, format_time(turn), EventType::WAR, attacker.id,
+                      "【百战余生】" + place + " 一战死伤超过千人，幸存将领威望暴涨。",
+                      true, x, y);
+    event.involved_kingdom_ids = {attacker.id, defender.id};
+    ctx.push_global_event(event);
+    std::cout << "[" << turn << "] " << event.description << std::endl;
 }
 
 static void report_battle_deaths(GameContext& ctx, const Kingdom& attacker,
@@ -701,6 +902,10 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
     }
 	
 	
+    for (Kingdom& kingdom : kingdoms) {
+        if (kingdom.alive) update_army_morale(ctx, kingdom, turn);
+    }
+
     for (auto& wp : war_pairs) {
         Kingdom* attacker_ptr = &kingdoms[wp.first];
         Kingdom* defender_ptr = &kingdoms[wp.second];
@@ -764,6 +969,7 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
             in.tile_y = ty;
             in.terrain = static_cast<int>(world.get(LAYER_TERRAIN, tx, ty));
             in.coast = static_cast<int>(world.get(LAYER_COASTTYPE, tx, ty));
+            in.moisture = world.get(LAYER_MOISTURE, tx, ty);
             in.road = (world_q.road_at(tx, ty) != 0);
             const double atk_scale = field_army /
                 std::max(1.0, attacker.military.army());
@@ -774,6 +980,7 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
             if (in.attacker_infantry + in.attacker_cavalry + in.attacker_archers <= 1e-9) {
                 in.attacker_infantry = field_army;
             }
+            in.attacker_morale = attacker.military.morale;
             in.attacker_aggression = 0.5;
             const Person* atk_person = ctx.find_person(atk_ws.commander_person_id);
             if (atk_person != nullptr) {
@@ -781,6 +988,35 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
             } else if (!attacker.military.commanders.empty() && attacker.active_cmd_index >= 0 &&
                        attacker.active_cmd_index < static_cast<int>(attacker.military.commanders.size())) {
                 in.attacker_aggression = attacker.military.commanders[attacker.active_cmd_index].aggression;
+            }
+            if (k == 0 && in.attacker_cavalry > 1e-9 &&
+                (in.terrain == static_cast<int>(TerrainClass::MOUNTAIN) ||
+                 in.terrain == static_cast<int>(TerrainClass::HIGH_MOUNTAIN) ||
+                 in.terrain == static_cast<int>(TerrainClass::HILL))) {
+                const std::string commander_name =
+                    atk_person != nullptr ? atk_person->name : "无名将领";
+                EventRecord terrain_event(
+                    turn, format_time(turn), EventType::WAR, attacker.id,
+                    "【山地受阻】" + commander_name +
+                        " 的骑兵在山区受阻，无法冲锋（" +
+                        battlefield_name(attacker, defender, tx, ty) + "）。",
+                    true, tx, ty);
+                terrain_event.involved_kingdom_ids = {attacker.id, defender.id};
+                ctx.push_global_event(terrain_event);
+                std::cout << "[" << turn << "] " << terrain_event.description
+                          << std::endl;
+            }
+            if (k == 0 && in.moisture >= 0.70) {
+                EventRecord wet_event(
+                    turn, format_time(turn), EventType::WAR, attacker.id,
+                    "【强渡湿地】" + attacker.name + " 的军队在 " +
+                        battlefield_name(attacker, defender, tx, ty) +
+                        " 强渡河流/湿地，阵型散乱，攻击骤降。",
+                    true, tx, ty);
+                wet_event.involved_kingdom_ids = {attacker.id, defender.id};
+                ctx.push_global_event(wet_event);
+                std::cout << "[" << turn << "] " << wet_event.description
+                          << std::endl;
             }
             in.attacker_military_mod = attacker.mods.military_mod *
                 std::max(0.0, 1.0 - attacker.military.corruption_penalty);
@@ -850,6 +1086,7 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
             if (in.defender_infantry + in.defender_cavalry + in.defender_archers <= 1e-9) {
                 in.defender_infantry = defender_force;
             }
+            in.defender_morale = defender.military.morale;
             in.on_settlement = (settlement_idx != -1);
             in.defender_garrison = defender_force;
             in.defender_caution = 0.5;
@@ -877,18 +1114,26 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
             war::CombatResult combat = war::resolve_combat(atk_power, def_power, in.road, ctx.global_rng);
             double effective_atk = combat.effective_attack;
             double effective_def = combat.effective_defense;
+            war::CasualtyResult battle_cas;
+            bool casualties_computed = false;
+            bool attacker_routed = false;
+            bool defender_routed = false;
+            bool attacker_commander_captured = false;
+            bool defender_commander_captured = false;
 
             if (combat.attacker_wins) {
                 attacker.won_battle_this_turn = true;
                 defender.lost_battle_this_turn = true;
                 attacker.last_battle_commander_person_id = atk_ws.commander_person_id;
                 defender.last_battle_commander_person_id = def_ws.commander_person_id;
-                war::CasualtyResult cas;
-                bool casualties_computed = false;
+                war::CasualtyResult& cas = battle_cas;
                 double control_change = combat.control_change;
                 double new_control = world_q.control_at(tx, ty) - control_change;
 
                 if (new_control <= 0.0) {
+                    const bool last_stand = settlement_idx != -1 &&
+                        should_last_stand(defender.military.morale, field_army,
+                                          defender_force);
                     new_control = 0.0;
                     defender.territory.tiles.erase(target_idx);
                     ctx.ownerMap[ty][tx] = attacker.id;
@@ -945,8 +1190,24 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                             ctx.globalEventLog.push_back(wev);
                         }
                         int fallen_pop = defender.territory.settlements[settlement_idx].population;
+                        const bool last_stand_brutal = last_stand &&
+                            (in.attacker_aggression > 0.65 ||
+                             attacker.personality.aggression > 0.65);
+                        if (last_stand) {
+                            EventRecord stand_event(
+                                turn, format_time(turn), EventType::WAR,
+                                attacker.id,
+                                "【死战不退】" + captured_settlement +
+                                    " 的守军士气高昂，拒绝投降，双方在街巷中血战。",
+                                true, tx, ty);
+                            stand_event.involved_kingdom_ids = {attacker.id, defender.id};
+                            ctx.push_global_event(stand_event);
+                            std::cout << "[" << turn << "] "
+                                      << stand_event.description << std::endl;
+                        }
                         // U2: if the attacker's king harbors deep hatred, order a massacre of the city
-                        if (AIDecision::king_memory_hatred(attacker, defender.id) < Balance::MEMORY_REVENGE_HATRED_THRESHOLD) {
+                        if (last_stand_brutal ||
+                            AIDecision::king_memory_hatred(attacker, defender.id) < Balance::MEMORY_REVENGE_HATRED_THRESHOLD) {
                             int killed = fallen_pop * 30 / 100;
                             if (killed > 0) {
                                 defender.territory.settlements[settlement_idx].population = std::max(1, fallen_pop - killed);
@@ -1212,6 +1473,18 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                     cin.defense_power = effective_def;
                     cin.attacker_army = field_army;
                     cin.defender_army = defender_force;
+                    cin.attacker_morale = in.attacker_morale;
+                    cin.defender_morale = in.defender_morale;
+                    if (last_stand) {
+                        cin.attacker_loss_multiplier =
+                            Balance::LAST_STAND_CASUALTY_MULT;
+                        cin.defender_loss_multiplier =
+                            Balance::LAST_STAND_CASUALTY_MULT;
+                    }
+                    if (in.moisture >= 0.70) {
+                        cin.attacker_loss_multiplier *=
+                            Balance::WETLAND_CASUALTY_MULT;
+                    }
                     cas = war::compute_casualties(cin, ctx.global_rng);
                     casualties_computed = true;
                     ArtifactSystem::on_battle_blood(
@@ -1258,10 +1531,32 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                     defender.economy.treasury = std::max(0.0, defender.economy.treasury - 10.0);
                     attacker.economy.treasury = std::max(0.0, attacker.economy.treasury - 10.0);
                 }
+                const double atk_loss =
+                    cas.attacker_loss + cas.attacker_percent_loss;
+                const double def_loss =
+                    cas.defender_loss + cas.defender_percent_loss;
+                const double atk_ratio = atk_loss / std::max(1.0, field_army);
+                const double def_ratio = def_loss / std::max(1.0, defender_force);
+                attacker.military.morale = std::max(0.0, std::min(
+                    100.0, attacker.military.morale +
+                        Balance::MORALE_VICTORY_GAIN - atk_ratio * 10.0));
+                defender.military.morale = std::max(0.0,
+                    defender.military.morale -
+                        (Balance::MORALE_DEFEAT_BASE_LOSS +
+                         def_ratio * Balance::MORALE_DEFEAT_LOSS_SCALE));
+                attacker_routed = should_rout(field_army, atk_loss,
+                                              attacker.military.morale);
+                defender_routed = should_rout(defender_force, def_loss,
+                                              defender.military.morale);
                 const bool enemy_commander_killed =
                     maybe_kill_enemy_commander(ctx, attacker, defender,
                                                atk_ws.commander_person_id,
                                                def_ws.commander_person_id, turn);
+                if (defender_routed && !enemy_commander_killed) {
+                    defender_commander_captured = capture_commander_by_rout(
+                        ctx, defender, attacker,
+                        def_ws.commander_person_id, turn);
+                }
                 if (casualties_computed) {
                     report_battle_deaths(ctx, attacker, defender, cas, true,
                                          enemy_commander_killed,
@@ -1276,7 +1571,15 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                 cin.attacker_wins = false;
                 cin.attacker_army = field_army;
                 cin.defender_army = defender_force;
-                war::CasualtyResult cas = war::compute_casualties(cin, ctx.global_rng);
+                cin.attacker_morale = in.attacker_morale;
+                cin.defender_morale = in.defender_morale;
+                if (in.moisture >= 0.70) {
+                    cin.attacker_loss_multiplier =
+                        Balance::WETLAND_CASUALTY_MULT;
+                }
+                war::CasualtyResult& cas = battle_cas;
+                cas = war::compute_casualties(cin, ctx.global_rng);
+                casualties_computed = true;
 
                 const double atk_loss = cas.attacker_loss + cas.attacker_percent_loss;
                 const double def_loss = cas.defender_loss + cas.defender_percent_loss;
@@ -1298,13 +1601,64 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
 
                 attacker.economy.treasury = std::max(0.0, attacker.economy.treasury + cas.attacker_gold_delta);
                 defender.economy.treasury = std::max(0.0, defender.economy.treasury + cas.defender_gold_delta);
+                const double atk_ratio = atk_loss / std::max(1.0, field_army);
+                const double def_ratio = def_loss / std::max(1.0, defender_force);
+                defender.military.morale = std::max(0.0, std::min(
+                    100.0, defender.military.morale +
+                        Balance::MORALE_VICTORY_GAIN - def_ratio * 10.0));
+                attacker.military.morale = std::max(0.0,
+                    attacker.military.morale -
+                        (Balance::MORALE_DEFEAT_BASE_LOSS +
+                         atk_ratio * Balance::MORALE_DEFEAT_LOSS_SCALE));
+                attacker_routed = should_rout(field_army, atk_loss,
+                                              attacker.military.morale);
+                defender_routed = should_rout(defender_force, def_loss,
+                                              defender.military.morale);
                 const bool attacker_commander_killed =
                     maybe_kill_enemy_commander(ctx, defender, attacker,
                                                def_ws.commander_person_id,
                                                atk_ws.commander_person_id, turn);
+                if (attacker_routed && !attacker_commander_killed) {
+                    attacker_commander_captured = capture_commander_by_rout(
+                        ctx, attacker, defender,
+                        atk_ws.commander_person_id, turn);
+                }
                 report_battle_deaths(ctx, attacker, defender, cas, false,
                                      attacker_commander_killed,
                                      atk_ws.commander_person_id, turn, tx, ty);
+            }
+
+            const int atk_source_id = atk_leader_person != nullptr
+                ? atk_leader_person->army_source_settlement_id : -1;
+            if (defender_routed) {
+                const int routed_source_id = target_captured
+                    ? -1 : target_settlement_id;
+                report_rout(ctx, defender, attacker, def_ws.commander_person_id,
+                            routed_source_id, defender_force, turn, tx, ty,
+                            defender_commander_captured);
+                if (combat.attacker_wins && !target_captured &&
+                    target_settlement_id >= 0) {
+                    Settlement* routed_city =
+                        find_city(defender, target_settlement_id);
+                    if (routed_city != nullptr) {
+                        capture_city_by_rout(ctx, defender, attacker,
+                                             *routed_city, turn);
+                        target_captured = true;
+                    }
+                }
+            }
+            if (attacker_routed) {
+                report_rout(ctx, attacker, defender, atk_ws.commander_person_id,
+                            atk_source_id, field_army, turn, tx, ty,
+                            attacker_commander_captured);
+            }
+            if (casualties_computed) {
+                const int total_deaths = static_cast<int>(std::llround(
+                    battle_cas.attacker_loss + battle_cas.attacker_percent_loss +
+                    battle_cas.defender_loss + battle_cas.defender_percent_loss));
+                apply_bloody_battle_feedback(
+                    ctx, attacker, defender, atk_ws.commander_person_id,
+                    def_ws.commander_person_id, total_deaths, turn, tx, ty);
             }
 
             if (settlement_idx != -1 && !target_captured) {

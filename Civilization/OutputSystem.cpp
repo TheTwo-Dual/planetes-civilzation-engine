@@ -249,6 +249,7 @@ void write_kingdom_file(GameContext& ctx, const Kingdom& k, const std::string& d
     out << "文明等级: " << k.civilization.level << "\n";
     out << "资源: 国库=" << k.economy.treasury << ", 食物=" << k.population.food << ", 军队=" << k.military.army() << " (步:" << (int)k.military.infantry << ", 骑:" << (int)k.military.cavalry << ", 弓:" << (int)k.military.archers << ")"
         << ", 稳定度=" << k.politics.stability << ", 税率=" << k.politics.tax_rate
+        << ", 士气=" << k.military.morale
         << ", 科技等级=" << k.tech.level << "\n";
     if (k.economy.treasury < 0) {
         out << "财政状况: 国库赤字 " << static_cast<int>(-k.economy.treasury + 0.5) << "（财政赤字！）\n";
@@ -350,7 +351,8 @@ void write_kingdom_file(GameContext& ctx, const Kingdom& k, const std::string& d
         out << "\n    人口: " << s.population << ", 等级: " << s.tier
             << ", 幸福度: " << s.happiness << ", 政治权重: " << s.political_weight
             << ", 军事权重: " << s.military_weight
-            << ", 驻军: " << s.garrison << "\n";
+            << ", 驻军: " << s.garrison
+            << ", 地形: " << s.terrain_type << "\n";
         if (s.is_besieged) {
             out << "    围城状态: 被王国 " << s.besieged_by_kingdom_id
                 << " 包围，剩余粮储 " << s.siege_remaining_food
