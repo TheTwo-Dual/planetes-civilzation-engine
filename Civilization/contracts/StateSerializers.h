@@ -285,6 +285,8 @@ inline void write_person(SnapshotWriter& out, const Person& p) {
     out.write_i64(p.mood);
     write_string_vector(out, p.traumas);
     write_string_double_map(out, p.values);
+    // CR-4: hidden revanchist pressure survives snapshots.
+    out.write_double(p.revanchism);
 }
 
 inline Person read_person(SnapshotReader& in) {
@@ -340,6 +342,7 @@ inline Person read_person(SnapshotReader& in) {
     p.mood = static_cast<int>(in.read_i64());
     read_string_vector(in, p.traumas);
     read_string_double_map(in, p.values);
+    p.revanchism = in.read_double();
     return p;
 }
 
@@ -426,6 +429,8 @@ inline void write_settlement(SnapshotWriter& out, const Settlement& s) {
     out.write_u32(s.warlord_controlled ? 1u : 0u);
     out.write_i64(s.warlord_person_id);
     out.write_i64(s.mutiny_cooldown_until);
+    out.write_u32(s.ruined ? 1u : 0u);
+    out.write_double(s.rebuild_cost);
 }
 
 inline Settlement read_settlement(SnapshotReader& in) {
@@ -477,6 +482,8 @@ inline Settlement read_settlement(SnapshotReader& in) {
     s.warlord_controlled = in.read_u32() != 0;
     s.warlord_person_id = static_cast<int>(in.read_i64());
     s.mutiny_cooldown_until = static_cast<int>(in.read_i64());
+    s.ruined = in.read_u32() != 0;
+    s.rebuild_cost = in.read_double();
     return s;
 }
 

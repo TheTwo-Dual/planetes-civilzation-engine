@@ -194,7 +194,7 @@ TEST_CASE(ma2_vassal_tribute_transfers_local_treasury) {
 
     std::vector<Kingdom> kingdoms;
     Kingdom overlord = make_effect_kingdom(0, "宗主国");
-    overlord.economy.treasury = 0.0;
+    overlord.economy.treasury = 100.0;
     Kingdom vassal = make_effect_kingdom(1, "附庸国");
     vassal.is_vassal = true;
     vassal.overlord_kingdom_id = overlord.id;
@@ -210,7 +210,7 @@ TEST_CASE(ma2_vassal_tribute_transfers_local_treasury) {
 
     ActionSystem::process_vassal_tribute(ctx, kingdoms, 50);
     CHECK(std::abs(kingdoms[1].economy.treasury - 90.0) < 1e-9);
-    CHECK(std::abs(kingdoms[0].economy.treasury - 10.0) < 1e-9);
+    CHECK(std::abs(kingdoms[0].economy.treasury - 110.0) < 1e-9);
     CHECK(std::abs(kingdoms[1].territory.settlements[0].local_treasury - 40.0) < 1e-9);
     CHECK_EQ(ctx.globalEventLog.size(), static_cast<size_t>(1));
     if (!ctx.globalEventLog.empty()) {

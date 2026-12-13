@@ -50,6 +50,14 @@ public:
     static void process_vassal_tribute(GameContext& ctx,
                                        std::vector<Kingdom>& kingdoms,
                                        int turn);
+    // CR-4: 附庸维持费与复国主义检查；无法支付或驻军不足时立刻独立。
+    static void process_vassal_obedience(GameContext& ctx,
+                                         std::vector<Kingdom>& kingdoms,
+                                         int turn);
+    // CR-4: 废墟城市只有在拥有者付清 rebuild_cost 后才会恢复。
+    static void process_ruined_settlements(GameContext& ctx,
+                                           std::vector<Kingdom>& kingdoms,
+                                           int turn);
 
     ActionRegistry& registry() { return *registry_; }
     const ActionRegistry& registry() const { return *registry_; }

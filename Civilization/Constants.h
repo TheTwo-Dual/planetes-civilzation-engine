@@ -89,6 +89,20 @@ namespace Balance {
 
 	constexpr double BASE_BUILDING_COST    = 30.0;
 	constexpr double DEFAULT_BUILDING_MAINT= 0.5;
+	// CR-4: 高烈度动作的真实代价。数值直接进入国库、外交与人物压力计算。
+	constexpr double VASSAL_UPKEEP_RATIO = 0.20;
+	constexpr double VASSAL_MIN_OVERLORD_TREASURY = 25.0;
+	constexpr double VASSAL_GARRISON_RATIO = 0.50;
+	constexpr double VASSAL_GARRISON_FLAT = 10.0;
+	constexpr double VASSAL_REVANCHISM_GAIN = 25.0;
+	constexpr double VASSAL_REVANCHISM_PER_TURN = 1.0;
+	constexpr int    MASSACRE_NOTORIETY_TURNS = 20;
+	constexpr double MASSACRE_DIPLOMACY_HIT = 50.0;
+	constexpr double MASSACRE_NOTORIETY_DECAY = 1.5;
+	constexpr double MASSACRE_REBUILD_PER_POP = 2.0;
+	constexpr double MASSACRE_REBUILD_PER_BUILDING = 50.0;
+	constexpr double MASSACRE_REBUILD_MIN = 200.0;
+	constexpr double MASSACRE_RESERVE_RATIO = 0.50;
 
 	constexpr double WAR_DECLARATION_BASE  = 0.03;
 	constexpr double PEACE_BASE_PROB       = 0.05;

@@ -1,7 +1,7 @@
 # Planetes Civilization Engine — Architecture
 
 当前分支：`feature/micro-macro-integration`  
-当前版本：`2.20.0.0`（CR-3 原子动作与动作组合器）
+当前版本：`2.21.0.0`（CR-4 高烈度动作的真实代价）
 模拟器入口：`Civilization/Simulation.cpp`  
 构建系统：`Civilization/Makefile`（C++14，无第三方库）
 
@@ -207,7 +207,7 @@
 
 ---
 
-## 5. 动作总线：MA1-MA4 与 CR-3
+## 5. 动作总线：MA1-MA4、CR-3 与 CR-4
 
 ### MA1：通用动作
 
@@ -236,7 +236,7 @@
 
 ### MA4：原子动作与脚本效用
 
-- `massacre`：战时屠城；必须先处于战争状态，并受城市动作冷却约束
+- `massacre`：战时屠城；必须先处于战争状态；冷却已由废墟、重建费与外交反噬取代
 - `raid`：边境劫掠；转移城市财富、削减人口与驻军，不自动宣战
 - `incite_heresy`：资助异端 + 宗教裂痕
 
@@ -263,6 +263,25 @@
 战争类组合要求 Top 1 为战争动作；若顺序相反，走兜底执行。未登记组合
 使用通用兜底：不含战争动作时顺序执行两个原子动作，含战争动作时只执行
 Top 1，避免把次要动作升级为额外战争。
+
+### CR-4：高烈度动作的代价
+
+`massacre`：
+
+- 城市人口清零，建筑、工人、建造队列全部摧毁，`ruined=true`。
+- 按死亡人口与建筑数计算 `rebuild_cost`；废墟不产生产出、不参与贸易匹配。
+- 屠城者进入 20 回合 `massacre_notoriety_until`：全局外交 -50，状态期内每回合继续下降。
+- 相邻国家对屠城者的 `declare_war` 效用 +50。
+- 执行屠城的统帅获得 `极度血腥` 创伤，`pref_raid` 上升。
+
+`vassalize`：
+
+- 宗主立即支付国库的 20% 作为驻军维持费。
+- 附庸国贵族/将领获得隐藏 `revanchism`，每回合累积并计入 P 值。
+- 宗主国库低于 25 或常备军不足以维持驻军时，附庸立即独立并宣战。
+
+`UtilityEvaluator` 不再为高烈度动作增加人工扣分：它读取真实国库、目标
+重建成本和双方常备军，支付不起或守不住时自然返回 0。
 
 脚本 Hook：
 
@@ -440,14 +459,17 @@ files=26 hash=4883e56d641acf59
 
 FR-1 将空间/人物/贸易/宗教迭代改为确定顺序后，历史分支发生变化，重新捕获基线；
 CR-1 接入平民代表后重新捕获；CR-2 接入社会心理、创伤、非理性动作与动作叙事语料后再次重新捕获；
-CR-3 将 Kingdom 宏动作替换为原子动作 + Top 1/Top 2 组合后重新捕获：
+CR-3 将 Kingdom 宏动作替换为原子动作 + Top 1/Top 2 组合后重新捕获；
+CR-4 接入废墟、天下共讨与附庸统治成本后再次重新捕获：
 
 ```text
-checks=6746 failures=0 failed_cases=0
+checks=6785 failures=0 failed_cases=0
 turns=500 sim_seed=12345 map_seed=12345
-files=14 hash=a21a7cf6f8c20920
+files=39 hash=4c9388bf2fc29faf
 Baseline OK: all output files match golden
 ```
+
+CR-4 的 500 回合期末存活政权为 28 个，高于 CR-3 的 3 个。
 
 `2.13` 的 `26/4883...` 是旧无序迭代下的历史基线，不再作为当前基线。  
 当前唯一权威基线是 `Civilization/tools/baseline/golden/` 与 `baseline.sh check` 的结果。

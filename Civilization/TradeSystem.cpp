@@ -68,6 +68,7 @@ void register_settlement(GameContext& ctx, const Settlement& s, int kingdom_id, 
     rec.last_seen_turn = turn;
     rec.fallen_turn = -1;
     rec.is_hub = false;
+    rec.ruined = false;
     rec.production = Goods();
     rec.last_calc_turn = -1;
     ctx.trade.records[s.id] = rec;
@@ -130,6 +131,11 @@ void reconcile_settlements(GameContext& ctx, const std::vector<Kingdom>& kingdom
             rec.name = s->name;
             rec.pos = s->pos;
             rec.fallen_turn = -1;
+            rec.ruined = s->ruined;
+            if (rec.ruined) {
+                rec.production = Goods();
+                rec.last_calc_turn = turn;
+            }
         } else if (rec.fallen_turn < 0) {
             rec.fallen_turn = turn;
         }
@@ -206,6 +212,7 @@ Goods compute_settlement_production(const SettlementRecord& rec,
                                     const WorldData& world,
                                     const GameContext& ctx) {
     Goods out;
+    if (rec.ruined) return out;
     const int R = TradeBalance::kProdRadius;
     for (int dy = -R; dy <= R; ++dy) {
         for (int dx = -R; dx <= R; ++dx) {
@@ -243,7 +250,7 @@ static bool maybe_recalc_production(GameContext& ctx, const WorldData& world, in
     bool updated = false;
     for (auto& kv : ctx.trade.records) {
         SettlementRecord& rec = kv.second;
-        if (rec.fallen_turn >= 0) continue;
+        if (rec.fallen_turn >= 0 || rec.ruined) continue;
         const bool due = (rec.last_calc_turn < 0) ||
                          ((turn - rec.last_calc_turn) >= TradeBalance::kProdInterval);
         if (!due) continue;
@@ -262,7 +269,8 @@ static InterruptReason route_block_reason(const GameContext& ctx, const TradeLan
     }
     const SettlementRecord& from = it_from->second;
     const SettlementRecord& to = it_to->second;
-    if (from.fallen_turn >= 0 || to.fallen_turn >= 0) {
+    if (from.fallen_turn >= 0 || to.fallen_turn >= 0 ||
+        from.ruined || to.ruined) {
         return InterruptReason::SettlementFallen;
     }
 
@@ -571,7 +579,7 @@ static void maybe_match_routes(GameContext& ctx, int turn, bool production_updat
     std::vector<int> ids;
     ids.reserve(ctx.trade.records.size());
     for (const auto& kv : ctx.trade.records) {
-        if (kv.second.fallen_turn >= 0) continue;
+        if (kv.second.fallen_turn >= 0 || kv.second.ruined) continue;
         ids.push_back(kv.first);
     }
     std::sort(ids.begin(), ids.end());

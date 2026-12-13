@@ -323,14 +323,31 @@ ActionResult ActionExecutor::execute_vassalize(Kingdom& actor, Kingdom& target,
     extra["target_id"] = std::to_string(target.id);
     extra["target_treasury"] = std::to_string(target.economy.treasury);
     extra["target_military"] = std::to_string(target.military.army());
+    const double upkeep = std::max(0.0, actor.economy.treasury) *
+                          Balance::VASSAL_UPKEEP_RATIO;
+    extra["upkeep"] = std::to_string(static_cast<int>(upkeep + 0.5));
     ActionResult result = push_event(ctx, action, actor.name, target.name,
                                      actor.id, target.id, turn, extra, true);
     if (!result.executed) return result;
 
+    actor.economy.treasury = std::max(0.0, actor.economy.treasury - upkeep);
     target.is_vassal = true;
     target.overlord_kingdom_id = actor.id;
     target.vassalized_by_event_id = result_event_id(result);
+    // CR-4: 被附庸国的贵族与将领秘密积累复国主义，持续推高 P 值。
+    for (Person& person : ctx.persons) {
+        if (!person.is_alive || person.kingdom_id != target.id ||
+            person.is_commoner) {
+            continue;
+        }
+        person.revanchism += Balance::VASSAL_REVANCHISM_GAIN;
+        person.pressure = std::min(100.0, person.pressure + 10.0);
+        person.kingdom_relations[actor.id] -= 30.0;
+        person.life_events.push_back(
+            "【复国主义】他拒绝承认" + actor.name + "的宗主权。");
+    }
     result.context["vassalized"] = "1";
+    result.context["upkeep"] = std::to_string(static_cast<int>(upkeep + 0.5));
     return result;
 }
 
@@ -1188,6 +1205,25 @@ ActionResult ActionExecutor::execute_aid(Kingdom& actor, Settlement& city,
     return result;
 }
 
+Person* massacre_commander(GameContext& ctx, Kingdom& actor) {
+    if (!actor.military.commanders.empty()) {
+        const int preferred = actor.active_cmd_index;
+        if (preferred >= 0 &&
+            preferred < static_cast<int>(actor.military.commanders.size())) {
+            Commander& commander = actor.military.commanders[preferred];
+            Person* person = ctx.find_person(commander.person_id);
+            if (commander.active && person != nullptr && person->is_alive) return person;
+        }
+        for (Commander& commander : actor.military.commanders) {
+            if (!commander.active) continue;
+            Person* person = ctx.find_person(commander.person_id);
+            if (person != nullptr && person->is_alive) return person;
+        }
+    }
+    Person* ruler = ctx.find_person(actor.ruler.person_id);
+    return ruler != nullptr && ruler->is_alive ? ruler : nullptr;
+}
+
 ActionResult ActionExecutor::execute_massacre(
     Kingdom& actor, Settlement& city, GameContext& ctx, int turn,
     std::vector<Kingdom>* kingdoms) const {
@@ -1201,6 +1237,11 @@ ActionResult ActionExecutor::execute_massacre(
     }
 
     const int killed = city.population;
+    const int razed_buildings = static_cast<int>(city.buildings.size());
+    const double rebuild_cost = std::max(
+        Balance::MASSACRE_REBUILD_MIN,
+        static_cast<double>(killed) * Balance::MASSACRE_REBUILD_PER_POP +
+            static_cast<double>(razed_buildings) * Balance::MASSACRE_REBUILD_PER_BUILDING);
     const double loot = std::max(0.0, city.local_treasury);
     ActionDescriptor action;
     action.id = "massacre";
@@ -1217,6 +1258,7 @@ ActionResult ActionExecutor::execute_massacre(
     extra["defender"] = enemy->name;
     extra["settlement"] = city.name;
     extra["person"] = ruler_name_of(ctx, actor);
+    extra["rebuild_cost"] = std::to_string(static_cast<int>(rebuild_cost + 0.5));
     const int old_parent = ctx.current_causal_parent_event_id;
     if (old_parent < 0) {
         ctx.current_causal_parent_event_id = push_structural_cause(
@@ -1238,20 +1280,73 @@ ActionResult ActionExecutor::execute_massacre(
                                  city.is_capital ? "王都陷落" : "目睹屠城",
                                  35, turn, city.name + " 在战争中陷落");
     }
-    city.last_action_turn = turn;
     city.local_treasury = 0.0;
     city.population = 0;
     city.sync_age_groups_to_population(ctx);
     city.garrison = 0.0;
     city.happiness = 0.0;
     city.is_besieged = false;
+    city.buildings.clear();
+    city.assigned_workers.clear();
+    city.total_workers = 0;
+    city.construction_queue.clear();
+    city.construction_progress.clear();
+    city.tier = 1;
+    city.is_capital = false;
+    city.ruined = true;
+    city.rebuild_cost = rebuild_cost;
+    city.support_arrival_turn = -1;
+    city.support_source_settlement_id = -1;
+    city.siege_initial_population = 0;
+    city.siege_remaining_food = 0.0;
+    city.siege_turns = 0;
+    city.siege_start_turn = -1;
+    city.siege_last_tick_turn = -1;
+    city.siege_parent_event_id = -1;
+    city.besieged_by_kingdom_id = -1;
     if (city.local_issues.size() < 12) {
-        city.local_issues.push_back("屠城：城市被攻破后遭到洗劫与焚毁。");
+        city.local_issues.push_back(
+            "屠城：城市被攻破后遭到洗劫与焚毁，重建至少需要 " +
+            std::to_string(static_cast<int>(rebuild_cost + 0.5)) + " 金。");
+    }
+    auto trade_record = ctx.trade.records.find(city.id);
+    if (trade_record != ctx.trade.records.end()) {
+        trade_record->second.ruined = true;
+        trade_record->second.production = Goods();
+        trade_record->second.last_calc_turn = turn;
     }
     enemy->politics.stability = std::max(0.0, enemy->politics.stability - 8.0);
     enemy->politics.legitimacy = std::max(0.0, enemy->politics.legitimacy - 5.0);
 
+    // CR-4: 屠城将领背负“极度血腥”，后续更容易陷入疯狂。
+    Person* commander = massacre_commander(ctx, actor);
+    if (commander != nullptr) {
+        PersonSystem::add_trauma(ctx, commander->id, "极度血腥", 45, turn,
+                                 "下令屠戮 " + city.name + " 的全部居民");
+        commander->pref_raid = std::min(100.0, commander->pref_raid + 15.0);
+    }
+
+    // CR-4: 天下共讨。屠城者立刻被所有存活国家敌视，20 回合内持续恶化。
+    actor.last_massacre_turn = turn;
+    actor.massacre_notoriety_until = std::max(
+        actor.massacre_notoriety_until, turn + Balance::MASSACRE_NOTORIETY_TURNS);
+    if (kingdoms != nullptr) {
+        for (Kingdom& other : *kingdoms) {
+            if (!other.alive || other.id == actor.id) continue;
+            if (actor.id >= static_cast<int>(ctx.diplomacyMatrix.size()) ||
+                other.id >= static_cast<int>(ctx.diplomacyMatrix.size())) {
+                continue;
+            }
+            double& forward = ctx.diplomacyMatrix[actor.id][other.id];
+            double& reverse = ctx.diplomacyMatrix[other.id][actor.id];
+            forward = std::max(-100.0, forward - Balance::MASSACRE_DIPLOMACY_HIT);
+            reverse = std::max(-100.0, reverse - Balance::MASSACRE_DIPLOMACY_HIT);
+        }
+    }
+
     result.context["massacred"] = "1";
+    result.context["ruined"] = "1";
+    result.context["rebuild_cost"] = std::to_string(static_cast<int>(rebuild_cost + 0.5));
     result.context["killed"] = std::to_string(killed);
     result.context["dead"] = std::to_string(killed);
     result.context["loot"] = std::to_string(static_cast<int>(loot + 0.5));
@@ -1288,7 +1383,6 @@ ActionResult ActionExecutor::execute_raid(
     if (!result.executed) return result;
 
     actor.economy.treasury = std::min(MAX_GOLD, actor.economy.treasury + loot);
-    city.last_action_turn = turn;
     city.local_treasury = std::max(0.0, city.local_treasury - loot);
     city.population = std::max(0, city.population - killed);
     city.sync_age_groups_to_population(ctx);

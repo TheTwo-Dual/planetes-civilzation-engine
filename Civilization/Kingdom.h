@@ -179,6 +179,9 @@ struct Kingdom {
     int last_aid_turn = -999;
     int last_auto_settlement_turn = -999;
     int last_failed_coup_turn = -999;
+    // CR-4: 屠城后的“文明之敌”状态；到期前持续拉低外交并被邻国优先宣战。
+    int last_massacre_turn = -999;
+    int massacre_notoriety_until = -999;
 
     WarDomainState war;
     int active_cmd_index = 0;

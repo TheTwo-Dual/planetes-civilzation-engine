@@ -56,6 +56,7 @@ struct SettlementRecord {
     int last_seen_turn = 0;
     int fallen_turn = -1;
     bool is_hub = false;
+    bool ruined = false;
     Goods production;
     int last_calc_turn = -1;
 };

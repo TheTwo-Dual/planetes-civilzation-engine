@@ -19,6 +19,7 @@
 #include "CultureWeight.h"
 #include "ScriptEngine.h"
 #include "ScriptParser.h"
+#include "WarSystem.h"
 
 namespace {
 
@@ -348,10 +349,6 @@ bool ActionSystem::tick(GameContext& ctx, std::vector<Kingdom>& kingdoms, int tu
                             if (city.population <= 0) continue;
                             if (action.id == "incite_heresy" &&
                                 turn < city.culture_clash_cooldown_until) {
-                                continue;
-                            }
-                            if ((action.id == "massacre" || action.id == "raid") &&
-                                turn - city.last_action_turn < 10) {
                                 continue;
                             }
                             target_cities.push_back(CityTarget{&city, &target_kingdom});
@@ -772,9 +769,92 @@ bool ActionSystem::run_action_tick(GameContext& ctx,
     return system.tick(ctx, kingdoms, turn, threshold);
 }
 
+namespace {
+
+void break_vassal(GameContext& ctx, Kingdom& vassal, Kingdom& overlord,
+                  int turn, const std::string& reason) {
+    const int parent_event_id = vassal.vassalized_by_event_id;
+    vassal.is_vassal = false;
+    vassal.overlord_kingdom_id = -1;
+    vassal.vassalized_by_event_id = -1;
+    vassal.politics.stability = std::max(0.0, vassal.politics.stability - 10.0);
+
+    EventRecord event(turn, format_time(turn), EventType::POLITICAL,
+                      vassal.id,
+                      "【附庸独立】" + vassal.name + " 撕毁与 " +
+                          overlord.name + " 的附庸条约：" + reason,
+                      true);
+    event.involved_kingdom_ids = {overlord.id, vassal.id};
+    event.parent_event_id = parent_event_id;
+    const int event_id = ctx.push_global_event(event);
+    declare_war(ctx, vassal, overlord, turn, event_id);
+}
+
+}  // namespace
+
+void ActionSystem::process_vassal_obedience(GameContext& ctx,
+                                            std::vector<Kingdom>& kingdoms,
+                                            int turn) {
+    for (Kingdom& vassal : kingdoms) {
+        if (!vassal.alive || !vassal.is_vassal) continue;
+        Kingdom* overlord = find_kingdom(kingdoms, vassal.overlord_kingdom_id);
+        if (overlord == nullptr || overlord == &vassal) {
+            vassal.is_vassal = false;
+            vassal.overlord_kingdom_id = -1;
+            vassal.vassalized_by_event_id = -1;
+            continue;
+        }
+
+        for (Person& person : ctx.persons) {
+            if (!person.is_alive || person.kingdom_id != vassal.id ||
+                person.is_commoner) {
+                continue;
+            }
+            person.revanchism += Balance::VASSAL_REVANCHISM_PER_TURN;
+        }
+
+        const double required_army =
+            vassal.military.army() * Balance::VASSAL_GARRISON_RATIO +
+            static_cast<double>(vassal.territory.settlements.size()) *
+                Balance::VASSAL_GARRISON_FLAT;
+        if (overlord->economy.treasury < Balance::VASSAL_MIN_OVERLORD_TREASURY) {
+            break_vassal(ctx, vassal, *overlord, turn, "宗主国库枯竭，驻军欠饷");
+            continue;
+        }
+        if (overlord->military.army() < required_army) {
+            break_vassal(ctx, vassal, *overlord, turn, "宗主常备军不足以维持驻军");
+        }
+    }
+}
+
+void ActionSystem::process_ruined_settlements(GameContext& ctx,
+                                              std::vector<Kingdom>& kingdoms,
+                                              int turn) {
+    for (Kingdom& kingdom : kingdoms) {
+        if (!kingdom.alive) continue;
+        for (Settlement& city : kingdom.territory.settlements) {
+            if (!city.ruined || city.rebuild_cost <= 0.0) continue;
+            if (kingdom.economy.treasury < city.rebuild_cost) continue;
+            kingdom.economy.treasury -= city.rebuild_cost;
+            city.ruined = false;
+            city.rebuild_cost = 0.0;
+            city.population = std::max(20, city.population);
+            city.sync_age_groups_to_population(ctx);
+            city.happiness = std::max(city.happiness, 50.0);
+            city.local_issues.push_back("重建：废墟被清理，幸存者开始返回。");
+            auto record = ctx.trade.records.find(city.id);
+            if (record != ctx.trade.records.end()) {
+                record->second.ruined = false;
+                record->second.last_calc_turn = -1;
+            }
+        }
+    }
+}
+
 void ActionSystem::process_vassal_tribute(GameContext& ctx,
                                           std::vector<Kingdom>& kingdoms,
                                           int turn) {
+    process_vassal_obedience(ctx, kingdoms, turn);
     for (Kingdom& vassal : kingdoms) {
         if (!vassal.alive || !vassal.is_vassal) continue;
         Kingdom* overlord = find_kingdom(kingdoms, vassal.overlord_kingdom_id);

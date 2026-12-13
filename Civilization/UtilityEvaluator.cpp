@@ -7,6 +7,7 @@
 #include "CultureWeight.h"
 #include "GameContext.h"
 #include "Kingdom.h"
+#include "SystemCalc.h"
 
 namespace {
 
@@ -167,6 +168,18 @@ double UtilityEvaluator::evaluate(const ActionDescriptor& action,
 
     double utility = action.base_utility;
     if (action.id == "vassalize") {
+        const double upkeep = std::max(0.0, treasury) *
+                              Balance::VASSAL_UPKEEP_RATIO;
+        const double reserve = std::max(0.0, treasury) - upkeep;
+        const double required_army =
+            target.military.army() * Balance::VASSAL_GARRISON_RATIO +
+            static_cast<double>(target.territory.settlements.size()) *
+                Balance::VASSAL_GARRISON_FLAT;
+        // 付不起驻军费或没有足够常备军时，附庸只会立刻反叛。
+        if (reserve < Balance::VASSAL_MIN_OVERLORD_TREASURY ||
+            actor.military.army() < required_army) {
+            return 0.0;
+        }
         if (actor_insane) utility -= 30.0;
         utility += ratio * 20.0;
         if (collapsed) utility += 30.0;
@@ -174,7 +187,8 @@ double UtilityEvaluator::evaluate(const ActionDescriptor& action,
         if (heretic_city) utility -= 10.0;
         utility += aggression * 8.0;
         utility += (stability - 50.0) * 0.2;
-        utility += treasury > 0.0 ? 5.0 : -5.0;
+        utility += std::min(15.0, reserve * 0.02);
+        utility += std::min(10.0, (actor.military.army() - required_army) * 0.05);
         utility -= shared_memories * 4.0;
     } else if (action.id == "marry") {
         if (actor_insane) utility -= 30.0;
@@ -193,6 +207,11 @@ double UtilityEvaluator::evaluate(const ActionDescriptor& action,
         if (collapsed) utility += 10.0;
         if (heathen) utility += 5.0;
         if (heretic_city) utility += 5.0;
+        if (ctx != nullptr && target.massacre_notoriety_until > ctx->current_turn &&
+            SystemCalc::kingdoms_share_border(*ctx, actor, target)) {
+            // CR-4: 屠城者的邻国被“文明之敌”状态激怒，宣战意愿直接抬升。
+            utility += 50.0;
+        }
         utility += (stability - 50.0) * 0.2;
         utility += treasury > 0.0 ? 3.0 : -8.0;
         utility += shared_memories * 3.0;
@@ -386,10 +405,19 @@ double UtilityEvaluator::evaluate(const ActionDescriptor& action,
         const double army = std::max(0.0, actor.military.army());
         const double garrison = std::max(1.0, target.garrison);
         if (army < garrison * 0.9) return 0.0;
+        const double rebuild_cost = std::max(
+            Balance::MASSACRE_REBUILD_MIN,
+            static_cast<double>(target.population) *
+                    Balance::MASSACRE_REBUILD_PER_POP +
+                static_cast<double>(target.buildings.size()) *
+                    Balance::MASSACRE_REBUILD_PER_BUILDING);
+        const double treasury = std::max(0.0, actor.economy.treasury);
+        // 屠城后的废墟、重建与天下共讨都必须由国库承担。
+        if (treasury < rebuild_cost * Balance::MASSACRE_RESERVE_RATIO) return 0.0;
         double utility = action.base_utility;
         utility += std::min(30.0, army / garrison * 10.0);
         utility += std::min(20.0, std::max(0.0, target.local_treasury) * 0.02);
-        utility -= target.is_capital ? 5.0 : 0.0;
+        utility += std::min(15.0, treasury / std::max(1.0, rebuild_cost) * 5.0);
         const Person* ruler = ruler_person(actor, ctx);
         if (ruler != nullptr && is_insane(*ruler)) utility += 40.0;
         utility *= psychology_scale(ruler, true);

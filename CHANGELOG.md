@@ -1,5 +1,33 @@
 # Changelog
 
+## [2.21.0.0] - 2026-12-06
+
+### Added
+
+- CR-4 高烈度动作的真实代价：`massacre` 不再依赖硬编码冷却，改为由废墟、重建费、天下共讨与统帅创伤自然抑制。
+- 屠城后城市人口清零、建筑/工人/建造队列全部摧毁，`ruined=true` 并记录 `rebuild_cost`；废墟产出归零且停止贸易匹配。
+- 屠城者获得 20 回合 `massacre_notoriety_until`：所有存活国家外交关系立即 -50，并在状态期内每回合继续下降；相邻国家对其 `declare_war` 效用 +50。
+- 屠城统帅强制获得 `极度血腥` 创伤，并提高 `pref_raid`。
+- 附庸时宗主从国库支付 20% 作为驻军维持费；附庸国贵族/将领获得隐藏 `revanchism`，每回合持续积累并直接推高 P 值。
+- 宗主国库低于 `25` 或常备军不足以维持驻军时，附庸立刻撕毁条约并发动独立战争。
+- 新增 `ActionSystem::process_vassal_obedience` 与 `process_ruined_settlements`；废墟只有在拥有者付清重建费后恢复。
+- 新增 `tests/test_consequences_cr4.cpp`，覆盖废墟、外交敌意、邻国宣战效用、附庸维持费、复国主义、独立战争与重建门槛。
+
+### Changed
+
+- `UtilityEvaluator` 的 `massacre` 读取国库与目标重建成本；`vassalize` 读取国库、20% 维持费与双方常备军，支付不起或守不住时返回 0，而不是叠加人工扣分。
+- 移除 `massacre` / `raid` 的城市动作冷却与 `last_action_turn` 写入；高烈度动作由真实后果而非冷却限制。
+- `Person` 新增 `revanchism` 并写入快照；`Settlement` 新增 `ruined` / `rebuild_cost` 并写入快照；`SettlementRecord` 新增 `ruined`。
+- `HistoryExporter` 新增 `vassal_independence` 分类。
+- 版本号更新到 `2.21.0.0`。
+
+### Verification
+
+- `make -j4 test`：`checks=6785 failures=0 failed_cases=0`
+- `make -j4 test-asan`：`checks=6785 failures=0 failed_cases=0`
+- `tools/baseline.sh check`：39 文件全部 SAME，`hash=4c9388bf2fc29faf`。
+- 500 回合期末存活政权由 CR-3 的 3 个回升到 28 个；屠城仍会发生，但只由付得起重建储备的国家选择。
+
 ## [2.20.0.0] - 2026-12-06
 
 ### Added
@@ -15,7 +43,7 @@
 - 新增原子动作 `massacre`（战时屠城，必须先处于战争状态）与 `raid`（边境劫掠，不自动宣战）；保留 `declare_war`、`vassalize`、`marry`、`incite_heresy` 等基础动作。
 - `ActionSystem` 的 Kingdom 层改为使用 `ActionCompositor`；组合目标按目标王国分组，避免跨目标拼接。
 - 调整 Kingdom 基础效用：`marry=75`、`declare_war=5`，让外交组合优先于战争，避免移除宏动作后战争频率失控。
-- `ActionExecutor` 为 `massacre` / `raid` 增加城市动作冷却，并补充 `attacker`、`defender`、`person`、`settlement`、`dead` 叙事上下文别名。
+- `ActionExecutor` 为 `massacre` / `raid` 增加城市动作冷却（CR-4 已移除），并补充 `attacker`、`defender`、`person`、`settlement`、`dead` 叙事上下文别名。
 - `HistoryExporter` 支持组合事件分类；移除旧宏动作分类。
 - 版本号更新到 `2.20.0.0`。
 

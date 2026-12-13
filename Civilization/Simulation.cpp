@@ -570,6 +570,8 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
         // MA1: 独立动作总线。默认关闭，打开后只产生叙事，不改底层状态。
         if (FeatureToggle::ENABLE_ACTION_SYSTEM) {
             ActionSystem::run_action_tick(ctx, kingdoms, turn);
+            ActionSystem::process_vassal_obedience(ctx, kingdoms, turn);
+            ActionSystem::process_ruined_settlements(ctx, kingdoms, turn);
         }
         check_world_war(ctx, kingdoms, turn);
         check_for_new_kingdoms(ctx, turn, world, kingdoms);

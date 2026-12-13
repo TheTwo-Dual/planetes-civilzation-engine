@@ -149,6 +149,7 @@ std::string classify_event(const EventRecord& ev) {
         return "incite_heresy";
     }
     if (desc.find("【附庸纳贡】") != std::string::npos) return "vassal_tribute";
+    if (desc.find("【附庸独立】") != std::string::npos) return "vassal_independence";
     if (desc.find("【附庸】") != std::string::npos ||
         desc.find("【臣服】") != std::string::npos) return "vassalize";
     if (desc.find("【联姻】") != std::string::npos ||
@@ -456,6 +457,7 @@ void write_anchor(std::ostream& out, const GameContext& ctx,
     else if (kind == "betrayal") title = name + "的背信弃义";
     else if (kind == "caravan_raid") title = name + "的商路劫案";
     else if (kind == "vassalize") title = name + "的附庸化";
+    else if (kind == "vassal_independence") title = name + "的附庸独立";
     else if (kind == "marriage") title = name + "的政治联姻";
     else if (kind == "assassination") title = name + "的暗杀事件";
     else if (kind == "vassal_tribute") title = name + "的附庸纳贡";

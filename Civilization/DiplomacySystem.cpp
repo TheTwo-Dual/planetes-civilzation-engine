@@ -1217,6 +1217,24 @@ void process_strong_aid(GameContext& ctx, std::vector<Kingdom>& kingdoms, const 
 
 void update_diplomacy_values(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn) {
     size_t n = kingdoms.size();
+    // CR-4: 屠城者的“文明之敌”状态对所有存活国家生效，不限邻国。
+    for (size_t i = 0; i < n; ++i) {
+        if (!kingdoms[i].alive) continue;
+        for (size_t j = i + 1; j < n; ++j) {
+            if (!kingdoms[j].alive) continue;
+            if (kingdoms[i].massacre_notoriety_until <= turn &&
+                kingdoms[j].massacre_notoriety_until <= turn) {
+                continue;
+            }
+            double& forward = ctx.diplomacyMatrix[i][j];
+            double& reverse = ctx.diplomacyMatrix[j][i];
+            const double value = std::max(
+                Balance::DIPLOMACY_MIN,
+                forward - Balance::MASSACRE_NOTORIETY_DECAY);
+            forward = value;
+            reverse = value;
+        }
+    }
     for (size_t i = 0; i < n; ++i) {
         if (!kingdoms[i].alive) continue;
         for (size_t j = i + 1; j < n; ++j) {
