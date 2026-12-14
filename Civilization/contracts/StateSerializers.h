@@ -380,6 +380,42 @@ inline Artifact read_artifact(SnapshotReader& in) {
     return artifact;
 }
 
+inline void write_cultural_work(SnapshotWriter& out, const CulturalWork& work) {
+    out.write_i64(work.id);
+    out.write_u32(static_cast<uint32_t>(work.type));
+    out.write_string(work.title);
+    out.write_i64(work.creator_id);
+    out.write_i64(work.origin_kingdom_id);
+    out.write_i64(work.city_id);
+    out.write_i64(work.turn_created);
+    out.write_double(work.cultural_weight);
+    out.write_u32(work.is_destroyed ? 1u : 0u);
+    out.write_i64(work.owner_kingdom_id);
+    out.write_u32(static_cast<uint32_t>(work.origin_religion));
+    write_int_vector(out, work.known_kingdom_ids);
+    out.write_string(work.destruction_reason);
+    out.write_string(work.city_name);
+}
+
+inline CulturalWork read_cultural_work(SnapshotReader& in) {
+    CulturalWork work;
+    work.id = static_cast<int>(in.read_i64());
+    work.type = static_cast<WorkType>(in.read_u32());
+    work.title = in.read_string();
+    work.creator_id = static_cast<int>(in.read_i64());
+    work.origin_kingdom_id = static_cast<int>(in.read_i64());
+    work.city_id = static_cast<int>(in.read_i64());
+    work.turn_created = static_cast<int>(in.read_i64());
+    work.cultural_weight = in.read_double();
+    work.is_destroyed = in.read_u32() != 0;
+    work.owner_kingdom_id = static_cast<int>(in.read_i64());
+    work.origin_religion = static_cast<ReligionType>(in.read_u32());
+    read_int_vector(in, work.known_kingdom_ids);
+    work.destruction_reason = in.read_string();
+    work.city_name = in.read_string();
+    return work;
+}
+
 inline void write_settlement(SnapshotWriter& out, const Settlement& s) {
     out.write_i64(s.id);
     write_position(out, s.pos);
@@ -866,6 +902,48 @@ public:
 
 private:
     std::vector<Artifact>& state_;
+};
+
+class CulturalWorkSerializer : public ISerializable {
+public:
+    explicit CulturalWorkSerializer(CulturalWork& state) : state_(state) {}
+
+    uint32_t schema_version() const override { return kSnapshotSchemaVersion; }
+
+    void serialize_into(SnapshotWriter& out) const override {
+        snapshot_detail::write_cultural_work(out, state_);
+    }
+
+    void deserialize_from(SnapshotReader& in) override {
+        state_ = snapshot_detail::read_cultural_work(in);
+    }
+
+private:
+    CulturalWork& state_;
+};
+
+class CulturalWorkRegistrySerializer : public ISerializable {
+public:
+    explicit CulturalWorkRegistrySerializer(std::vector<CulturalWork>& state)
+        : state_(state) {}
+
+    uint32_t schema_version() const override { return kSnapshotSchemaVersion; }
+
+    void serialize_into(SnapshotWriter& out) const override {
+        out.write_u32(static_cast<uint32_t>(state_.size()));
+        for (const CulturalWork& work : state_)
+            snapshot_detail::write_cultural_work(out, work);
+    }
+
+    void deserialize_from(SnapshotReader& in) override {
+        state_.clear();
+        uint32_t count = in.read_u32();
+        for (uint32_t i = 0; i < count; ++i)
+            state_.push_back(snapshot_detail::read_cultural_work(in));
+    }
+
+private:
+    std::vector<CulturalWork>& state_;
 };
 
 class TradeRouteRegistrySerializer : public ISerializable {

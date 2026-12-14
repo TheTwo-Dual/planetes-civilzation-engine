@@ -138,6 +138,9 @@ private:
     ActionResult execute_incite_heresy(Kingdom& actor, Settlement& city,
                                        GameContext& ctx, int turn,
                                        std::vector<Kingdom>* kingdoms) const;
+    ActionResult execute_create_art(Person& actor, Settlement& city,
+                                    GameContext& ctx, int turn,
+                                    std::vector<Kingdom>* kingdoms) const;
 
     EffectCallback effect_callback_;
 };

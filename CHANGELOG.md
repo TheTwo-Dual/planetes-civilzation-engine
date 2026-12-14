@@ -1,5 +1,34 @@
 # Changelog
 
+## [2.24.0.0] - 2026-12-06
+
+### Added
+
+- CR-6 文化产物实体化：新增 `WorkType`（`EPIC` / `POEM` / `SCRIPTURE` / `SCULPTURE`）与 `CulturalWork`；作品绑定 `creator_id`、`origin_kingdom_id`、`city_id`、`cultural_weight` 与 `known_kingdom_ids`。
+- `GameContext.cultural_works` 与单调递增的 `next_cultural_work_id`；作品是实体，会消耗国库、被掠夺、被焚毁，而不是抽象统计值。
+- MA 动作总线新增 `create_art`（`PERSON -> SETTLEMENT`）：创伤、屠城/血腥标签、低 mood、高 pressure、学者身份、识字率、城市等级与国库共同决定效用。
+- 作品类型由社会条件决定：屠城/血腥创伤产生史诗，学者与高识字率产生经书，其余产生长诗/雕塑。
+- Z22 命名引擎接入：史诗标题由 `generate_epic_event_name` 生成，例如 `黑沼城_大屠杀` -> 《黑沼城大屠杀挽歌》；作品名同时写入事件 `name`。
+- 传播与毁灭：每 10 回合按确定性地缘概率传入邻国；屠城焚毁该城全部作品并写入 `【焚书】...从此失传`；劫掠按确定性概率把作品运往胜者首都。
+- 文化效果：同一史诗在两国传阅会混合文化向量并提高外交关系；异国经书提高人物压力、`has_heresy`、降低稳定度，极端时触发 `【宗教战争】`。
+- 知识毁灭：焚书降低城市所属国的稳定度、凝聚力、合法性与识字率，并给城市幸存者添加 `文化浩劫` 创伤。
+- 脚本属性：`kingdom.cultural_works_count`、`work.is_destroyed`、`work.cultural_weight`、`work.type`、`work.city_id`、`work.origin_kingdom_id`、`work.age`；新增 `hook_cultural_work_created` / `hook_cultural_work_spread` / `hook_cultural_work_destroyed`。
+- `legends.txt` 新增【文化产物列传】；`world_history.txt` 新增 `cultural_work`、`knowledge_destruction`、`cultural_loot`、`cultural_heresy`、`cultural_spread`、`religious_war` 分类。
+- 新增 `tests/test_cultural_works_cr6.cpp`，覆盖动作总线创作、Z22 标题、屠城焚书、劫掠转移、文化共鸣、异端压力与快照往返。
+- 补充 `culture.work_created` 语料 8 条。
+
+### Changed
+
+- 快照 schema 版本更新到 34，新增 `CulturalWorkSerializer` / `CulturalWorkRegistrySerializer`。
+- 动作注册表 PERSON 动作数由 9 增至 10。
+- 版本号更新到 `2.24.0.0`。
+
+### Verification
+
+- `make -j4 test`：`checks=7327 failures=0 failed_cases=0`
+- `make test-asan`：`checks=7327 failures=0 failed_cases=0`
+- `tools/baseline.sh check`：55 文件全部 SAME，`turns=500 sim_seed=12345 map_seed=12345 files=55 hash=42d340c9aa126dc8`。
+
 ## [2.23.0.0] - 2026-12-06
 
 ### Added

@@ -108,6 +108,32 @@ const Artifact* GameContext::find_artifact(int id) const {
     return nullptr;
 }
 
+int GameContext::add_cultural_work(CulturalWork work) {
+    if (work.id < 0) {
+        work.id = next_cultural_work_id++;
+    } else if (work.id >= next_cultural_work_id) {
+        next_cultural_work_id = work.id + 1;
+    }
+    cultural_works.push_back(std::move(work));
+    return cultural_works.back().id;
+}
+
+CulturalWork* GameContext::find_cultural_work(int id) {
+    if (id < 0) return nullptr;
+    for (CulturalWork& work : cultural_works) {
+        if (work.id == id) return &work;
+    }
+    return nullptr;
+}
+
+const CulturalWork* GameContext::find_cultural_work(int id) const {
+    if (id < 0) return nullptr;
+    for (const CulturalWork& work : cultural_works) {
+        if (work.id == id) return &work;
+    }
+    return nullptr;
+}
+
 int GameContext::register_global_event(EventRecord& event) {
     int existing_id = event.event_id >= 0 ? event.event_id : event.id;
     if (existing_id >= 0 && find_event(existing_id) == nullptr) {

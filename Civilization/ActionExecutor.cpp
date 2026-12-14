@@ -10,6 +10,7 @@
 #include "ArtifactSystem.h"
 #include "Common.h"
 #include "CultureWeight.h"
+#include "CulturalWorkSystem.h"
 #include "GameContext.h"
 #include "Kingdom.h"
 #include "KingdomFactory.h"
@@ -58,6 +59,7 @@ EventType event_type_for(const std::string& action_id) {
         return EventType::WAR;
     }
     if (action_id == "aid") return EventType::ECONOMIC;
+    if (action_id == "create_art") return EventType::CULTURAL;
     if (action_id == "massacre" || action_id == "raid" ||
         action_id.rfind("combo_war", 0) == 0 ||
         action_id.rfind("combo_raid", 0) == 0) {
@@ -1318,6 +1320,10 @@ ActionResult ActionExecutor::execute_massacre(
     enemy->politics.stability = std::max(0.0, enemy->politics.stability - 8.0);
     enemy->politics.legitimacy = std::max(0.0, enemy->politics.legitimacy - 5.0);
 
+    // CR-6: 屠城同时焚毁该城所有文化产物；作品不是抽象统计，而是实体。
+    const int destroyed_works = CulturalWorkSystem::destroy_city_works(
+        ctx, city.id, turn, actor.id, actor.name, city.name, city.pos, kingdoms);
+
     // CR-4: 屠城将领背负“极度血腥”，后续更容易陷入疯狂。
     Person* commander = massacre_commander(ctx, actor);
     if (commander != nullptr) {
@@ -1351,6 +1357,7 @@ ActionResult ActionExecutor::execute_massacre(
     result.context["dead"] = std::to_string(killed);
     result.context["loot"] = std::to_string(static_cast<int>(loot + 0.5));
     result.context["target_kingdom_id"] = std::to_string(enemy->id);
+    result.context["works_destroyed"] = std::to_string(destroyed_works);
     return result;
 }
 
@@ -1394,10 +1401,39 @@ ActionResult ActionExecutor::execute_raid(
             std::to_string(static_cast<int>(loot + 0.5)) + " 金。");
     }
     enemy->politics.stability = std::max(0.0, enemy->politics.stability - 2.0);
+    // CR-6: 未屠城时，劫掠可能把实体作品作为战利品运回胜者首都。
+    const int transferred_works = CulturalWorkSystem::transfer_works(
+        ctx, city.id, actor, turn);
+    result.context["works_transferred"] = std::to_string(transferred_works);
     result.context["raided"] = "1";
     result.context["killed"] = std::to_string(killed);
     result.context["dead"] = std::to_string(killed);
     result.context["loot"] = std::to_string(static_cast<int>(loot + 0.5));
+    return result;
+}
+
+ActionResult ActionExecutor::execute_create_art(
+    Person& actor, Settlement& city, GameContext& ctx, int turn,
+    std::vector<Kingdom>* kingdoms) const {
+    Kingdom* kingdom = find_kingdom_in(kingdoms, actor.kingdom_id);
+    if (kingdom == nullptr || !kingdom->alive) return ActionResult{};
+    const int work_id = CulturalWorkSystem::create_work(
+        ctx, actor, city, *kingdom, turn);
+    if (work_id < 0) return ActionResult{};
+    const CulturalWork* work = ctx.find_cultural_work(work_id);
+    if (work == nullptr) return ActionResult{};
+    ActionResult result;
+    result.executed = true;
+    result.narrative_key = "culture.work_created";
+    result.context["work_id"] = std::to_string(work_id);
+    result.context["title"] = work->title;
+    result.context["work_type"] = CulturalWorkSystem::work_type_name(work->type);
+    result.context["cultural_weight"] =
+        std::to_string(static_cast<int>(work->cultural_weight + 0.5));
+    result.context["person"] = actor.name;
+    result.context["kingdom"] = kingdom->name;
+    result.context["settlement"] = city.name;
+    result.context["turn"] = std::to_string(turn);
     return result;
 }
 
@@ -1746,6 +1782,8 @@ ActionResult ActionExecutor::execute(const ActionDescriptor& action,
         result = execute_commoner_riot(actor, target, ctx, turn, kingdoms);
     } else if (action.id == "madness_rampage") {
         result = execute_madness_rampage(actor, target, ctx, turn, kingdoms);
+    } else if (action.id == "create_art") {
+        result = execute_create_art(actor, target, ctx, turn, kingdoms);
     } else {
         std::map<std::string, std::string> extra;
         extra["actor_id"] = std::to_string(actor.id);

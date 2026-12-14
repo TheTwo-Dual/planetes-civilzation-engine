@@ -84,6 +84,13 @@ bool desert_ready(const Person& person, const Kingdom& kingdom) {
            kingdom.military.unpaid_turns >= 3;
 }
 
+bool has_trauma_tag(const Person& person, const char* needle) {
+    for (const std::string& tag : person.traumas) {
+        if (tag.find(needle) != std::string::npos) return true;
+    }
+    return false;
+}
+
 }  // namespace
 
 bool UtilityEvaluator::is_insane(const Person& person) {
@@ -380,10 +387,41 @@ double UtilityEvaluator::evaluate(const ActionDescriptor& action,
 double UtilityEvaluator::evaluate(const ActionDescriptor& action,
                                   const Person& actor,
                                   const Settlement& target,
-                                  const GameContext* ctx) const {
+                                  const GameContext* ctx,
+                                  const Kingdom* actor_kingdom) const {
     (void)ctx;
     if (action.id == "madness_rampage") {
         return madness_ready(actor) && target.population > 0 ? 100.0 : 0.0;
+    }
+    if (action.id == "create_art") {
+        if (!actor.is_alive || target.population <= 0 || target.ruined) return 0.0;
+        const double treasury = actor_kingdom != nullptr
+            ? std::max(0.0, actor_kingdom->economy.treasury)
+            : std::max(0.0, target.local_treasury);
+        if (treasury < Balance::ART_CREATION_MIN_TREASURY) return 0.0;
+
+        const bool massacre =
+            has_trauma_tag(actor, "屠城") || has_trauma_tag(actor, "屠杀") ||
+            has_trauma_tag(actor, "焚城") || has_trauma_tag(actor, "极度血腥");
+        const double trauma_pull =
+            static_cast<double>(actor.traumas.size()) *
+                Balance::ART_TRAUMA_UTILITY_PER_TAG +
+            (massacre ? Balance::ART_MASSACRE_TRAUMA_UTILITY : 0.0) +
+            std::max(0, 50 - actor.mood) * Balance::ART_LOW_MOOD_UTILITY_SCALE +
+            std::max(0.0, actor.pressure - 50.0) *
+                Balance::ART_PRESSURE_UTILITY_SCALE;
+        const double literacy = actor_kingdom != nullptr
+            ? actor_kingdom->population.literacy : 0.1;
+        const double scholarly =
+            (actor.is_scholar ? Balance::ART_SCHOLAR_UTILITY : 0.0) +
+            actor.education * 25.0 + literacy * Balance::ART_LITERACY_UTILITY_SCALE;
+        const double patronage =
+            std::min(Balance::ART_TREASURY_UTILITY_CAP,
+                     treasury * Balance::ART_TREASURY_UTILITY_SCALE) +
+            static_cast<double>(target.tier) * 3.0;
+        double utility = action.base_utility +
+                         std::max(trauma_pull, scholarly + patronage);
+        return clamp_person_utility(actor, action.id, utility);
     }
     if (action.id != "riot") return action.base_utility;
     if (!actor.is_commoner_representative ||

@@ -207,6 +207,28 @@ struct Artifact {
     std::vector<std::string> lore_events;  // 它的历史记录
 };
 
+// CR-6: 文化产物是实体，不是统计值。作品绑定在具体城市上，
+// 会消耗国库、被掠夺、被焚毁，并持续作用于文化/宗教向量。
+enum class WorkType { EPIC, POEM, SCRIPTURE, SCULPTURE };
+
+struct CulturalWork {
+    int id = -1;
+    WorkType type = WorkType::EPIC;
+    std::string title;
+    int creator_id = -1;
+    int origin_kingdom_id = -1;
+    int city_id = -1;              // 创作/当前所在城市
+    int turn_created = 0;
+    double cultural_weight = 0.0;  // 文化影响力
+    bool is_destroyed = false;
+    // CR-6 扩展：当前持有国、原始国教与已知晓该作品的王国。
+    int owner_kingdom_id = -1;
+    ReligionType origin_religion = ReligionType::PAGAN;
+    std::vector<int> known_kingdom_ids;
+    std::string destruction_reason;
+    std::string city_name;  // 最近一次所在城市名，便于失传后仍可追溯
+};
+
 struct Commander {
     std::string name;
     int person_id = -1;  // 指向 GameContext::persons

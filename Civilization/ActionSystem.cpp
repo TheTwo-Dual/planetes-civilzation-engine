@@ -583,10 +583,39 @@ bool ActionSystem::tick(GameContext& ctx, std::vector<Kingdom>& kingdoms, int tu
                                 ctx, action, raw, actor, &target, nullptr);
                             if (better(candidate, best)) best = candidate;
                         }
+                    } else if (action.id == "create_art" &&
+                               action.target_scope == ActionTargetScope::SETTLEMENT &&
+                               (actor->is_scholar || actor->education >= 0.6)) {
+                        Settlement* city = find_city(*actor_kingdom, actor->settlement_id);
+                        if (city == nullptr) continue;
+                        const double raw = evaluator_->evaluate(
+                            action, *actor, *city, &ctx, actor_kingdom);
+                        BestAction candidate;
+                        candidate.action = &action;
+                        candidate.target_id = city->id;
+                        candidate.target_scope = ActionTargetScope::SETTLEMENT;
+                        candidate.utility = apply_script_interventions(
+                            ctx, action, raw, actor, actor_kingdom, city);
+                        if (better(candidate, best)) best = candidate;
                     }
                     continue;
                 }
 
+                if (action.id == "create_art" &&
+                    action.target_scope == ActionTargetScope::SETTLEMENT) {
+                    Settlement* city = find_city(*actor_kingdom, actor->settlement_id);
+                    if (city == nullptr) continue;
+                    const double raw = evaluator_->evaluate(
+                        action, *actor, *city, &ctx, actor_kingdom);
+                    BestAction candidate;
+                    candidate.action = &action;
+                    candidate.target_id = city->id;
+                    candidate.target_scope = ActionTargetScope::SETTLEMENT;
+                    candidate.utility = apply_script_interventions(
+                        ctx, action, raw, actor, actor_kingdom, city);
+                    if (better(candidate, best)) best = candidate;
+                    continue;
+                }
                 if (action.id == "petition" || action.id == "join_rebellion" ||
                     (action.id == "riot" &&
                      action.actor_scope == ActionScope::PERSON)) {

@@ -1,7 +1,7 @@
 # Planetes Civilization Engine — Architecture
 
 当前分支：`feature/micro-macro-integration`  
-当前版本：`2.23.0.0`（CR-8 季节、冬季战争与改革进度）
+当前版本：`2.24.0.0`（CR-6 文化产物实体化与知识毁灭）
 模拟器入口：`Civilization/Simulation.cpp`  
 构建系统：`Civilization/Makefile`（C++14，无第三方库）
 
@@ -397,6 +397,44 @@ bool is_international;
 - 改革持续 2~3 回合；期间输出剩余回合，完成后触发 `【税制改革】` /
   `【政令生效】`，内乱时触发 `【政令作废】`。
 - 快照 schema 33 序列化全部进度字段。
+
+### CR-6：文化产物实体化与知识毁灭
+
+`CulturalWork` 是实体，不是统计值：
+
+- `WorkType`：`EPIC`、`POEM`、`SCRIPTURE`、`SCULPTURE`。
+- 作品字段：`id`、`title`、`creator_id`、`origin_kingdom_id`、`city_id`、
+  `turn_created`、`cultural_weight`、`is_destroyed`、`owner_kingdom_id`、
+  `origin_religion`、`known_kingdom_ids`。
+- `GameContext.cultural_works` 按创建顺序稳定存储；快照 schema 34 序列化全部字段。
+
+创作：
+
+- `create_art` 是 `PERSON -> SETTLEMENT` 动作，注册在 MA 动作总线。
+- 效用由创伤数量、屠城/血腥标签、低 mood、高 pressure、学者身份、识字率、
+  城市等级与国库共同决定；没有资源时返回 0。
+- 类型选择：屠城/血腥创伤 -> 史诗；学者与高识字率 -> 经书；其余 -> 长诗/雕塑。
+- 标题借用 Z22 `NameGenerator::generate_epic_event_name`，例如
+  `黑沼城_大屠杀` -> 《黑沼城大屠杀挽歌》。
+- 创作扣除国库，写入 `【文化巨作】` 事件、人物生平与
+  `hook_cultural_work_created`。
+
+传播与毁灭：
+
+- 每 10 回合，作品按确定性地缘概率传入邻国，写入 `known_kingdom_ids` 与
+  `【流传】` / `【异端经卷】`。
+- 同一史诗在两国传阅会混合文化向量并提高外交关系（文化共鸣）。
+- 异国经书会提高该国人物压力、`has_heresy`、降低稳定度；极端情况下触发
+  `【宗教战争】`。
+- 屠城调用 `destroy_city_works`：作品标记失传，写入 `【焚书】`，并降低城市
+  所属国的稳定度/凝聚力/合法性/识字率。
+- 劫掠调用 `transfer_works`：按确定性概率把作品运往胜者首都，写入 `【战利品】`。
+- `legends.txt` 新增【文化产物列传】；`world_history.txt` 新增
+  `cultural_work`、`knowledge_destruction`、`cultural_loot`、`cultural_heresy`、
+  `cultural_spread`、`religious_war` 分类。
+- 脚本属性：`kingdom.cultural_works_count`、`work.is_destroyed`、
+  `work.cultural_weight`、`work.type`、`work.city_id`、`work.origin_kingdom_id`、
+  `work.age`。
 
 ### 7.1 两个种子
 

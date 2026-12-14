@@ -6,6 +6,7 @@
 
 #include "GameContext.h"
 #include "CultureWeight.h"
+#include "CulturalWorkSystem.h"
 #include "Kingdom.h"
 #include "PersonSystem.h"
 #include "Types.h"
@@ -189,6 +190,49 @@ PropertyResolver::PropertyResolver() {
     });
     register_property("kingdom.population", [](const Person*, const Kingdom* k) {
         return k != nullptr ? static_cast<double>(k->total_population()) : 0.0;
+    });
+    // CR-6: 脚本可见的文化产物只读属性。
+    register_property("kingdom.cultural_works_count", [this](const Person*,
+                                                             const Kingdom* k) {
+        if (k == nullptr || context_ == nullptr) return 0.0;
+        return static_cast<double>(CulturalWorkSystem::count_active_works(*context_, k->id));
+    });
+    register_property("work.is_destroyed", [this](const Person*, const Kingdom*) {
+        if (context_ == nullptr) return 0.0;
+        const CulturalWork* work =
+            context_->find_cultural_work(context_->active_cultural_work_id);
+        return work != nullptr && work->is_destroyed ? 1.0 : 0.0;
+    });
+    register_property("work.cultural_weight", [this](const Person*, const Kingdom*) {
+        if (context_ == nullptr) return 0.0;
+        const CulturalWork* work =
+            context_->find_cultural_work(context_->active_cultural_work_id);
+        return work != nullptr ? work->cultural_weight : 0.0;
+    });
+    register_property("work.type", [this](const Person*, const Kingdom*) {
+        if (context_ == nullptr) return 0.0;
+        const CulturalWork* work =
+            context_->find_cultural_work(context_->active_cultural_work_id);
+        return work != nullptr ? static_cast<double>(work->type) : 0.0;
+    });
+    register_property("work.city_id", [this](const Person*, const Kingdom*) {
+        if (context_ == nullptr) return 0.0;
+        const CulturalWork* work =
+            context_->find_cultural_work(context_->active_cultural_work_id);
+        return work != nullptr ? static_cast<double>(work->city_id) : 0.0;
+    });
+    register_property("work.origin_kingdom_id", [this](const Person*, const Kingdom*) {
+        if (context_ == nullptr) return 0.0;
+        const CulturalWork* work =
+            context_->find_cultural_work(context_->active_cultural_work_id);
+        return work != nullptr ? static_cast<double>(work->origin_kingdom_id) : 0.0;
+    });
+    register_property("work.age", [this](const Person*, const Kingdom*) {
+        if (context_ == nullptr) return 0.0;
+        const CulturalWork* work =
+            context_->find_cultural_work(context_->active_cultural_work_id);
+        if (work == nullptr) return 0.0;
+        return static_cast<double>(context_->current_turn - work->turn_created);
     });
     register_property("military.morale", [](const Person*, const Kingdom* k) {
         return k != nullptr ? k->military.morale : 0.0;

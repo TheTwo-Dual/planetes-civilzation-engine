@@ -32,6 +32,7 @@
 #include "BuildingData.h"
 #include "Common.h"
 #include "DiplomacySystem.h"
+#include "CulturalWorkSystem.h"
 #include "contracts/ContractAdapters.h"
 
 namespace {
@@ -1020,6 +1021,62 @@ void write_legends_file(GameContext& ctx, const std::vector<Kingdom>& kingdoms,
             }
         }
         out << "\n";
+    }
+
+    std::map<int, std::string> city_names;
+    for (const Kingdom& kingdom : kingdoms) {
+        for (const Settlement& city : kingdom.territory.settlements) {
+            city_names[city.id] = city.name;
+        }
+    }
+    auto work_person_name = [&](int person_id) -> std::string {
+        const Person* person = ctx.find_person(person_id);
+        return person == nullptr ? std::string("未知") : person->name;
+    };
+    auto work_city_name = [&](const CulturalWork& work) -> std::string {
+        if (!work.city_name.empty()) return work.city_name;
+        const auto it = city_names.find(work.city_id);
+        return it == city_names.end() ? ("城市" + std::to_string(work.city_id)) : it->second;
+    };
+
+    std::vector<const CulturalWork*> works;
+    works.reserve(ctx.cultural_works.size());
+    for (const CulturalWork& work : ctx.cultural_works) works.push_back(&work);
+    std::sort(works.begin(), works.end(),
+              [](const CulturalWork* a, const CulturalWork* b) { return a->id < b->id; });
+
+    out << "\n========================================\n";
+    out << "【文化产物列传】\n";
+    out << "========================================\n";
+    for (const CulturalWork* work : works) {
+        out << "=== 作品: 《" << work->title << "》 ("
+            << CulturalWorkSystem::work_type_display_name(work->type) << ") ===\n";
+        out << "创作者: " << work_person_name(work->creator_id)
+            << " | 原属: " << kingdom_name(work->origin_kingdom_id)
+            << " | 当前持有: " << kingdom_name(work->owner_kingdom_id) << "\n";
+        out << "创作地/收藏地: " << work_city_name(*work)
+            << " | 创作回合: " << work->turn_created << "\n";
+        out << "文化影响力: " << static_cast<int>(work->cultural_weight + 0.5) << "\n";
+        out << "状态: ";
+        if (work->is_destroyed) {
+            out << "已失传";
+            if (!work->destruction_reason.empty()) {
+                out << "（" << work->destruction_reason << "）";
+            }
+            out << "\n";
+        } else {
+            out << "存世\n";
+        }
+        out << "流传于: ";
+        if (work->known_kingdom_ids.empty()) {
+            out << "无记载";
+        } else {
+            for (size_t i = 0; i < work->known_kingdom_ids.size(); ++i) {
+                if (i) out << " | ";
+                out << kingdom_name(work->known_kingdom_ids[i]);
+            }
+        }
+        out << "\n\n";
     }
     out.close();
 }

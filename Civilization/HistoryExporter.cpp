@@ -121,6 +121,13 @@ std::string classify_event(const EventRecord& ev) {
     if (desc.find("[撕毁条约]") != std::string::npos) return "betrayal";
     if (desc.find("【背刺】") != std::string::npos) return "betrayal";
     if (desc.find("【缔约】") != std::string::npos) return "treaty";
+    if (desc.find("【文化巨作】") != std::string::npos) return "cultural_work";
+    if (desc.find("【焚书】") != std::string::npos ||
+        desc.find("从此失传") != std::string::npos) return "knowledge_destruction";
+    if (desc.find("【战利品】") != std::string::npos) return "cultural_loot";
+    if (desc.find("【异端经卷】") != std::string::npos) return "cultural_heresy";
+    if (desc.find("【流传】") != std::string::npos) return "cultural_spread";
+    if (desc.find("【宗教战争】") != std::string::npos) return "religious_war";
     if (desc.find("【商路被劫】") != std::string::npos) return "caravan_raid";
     if (desc.find("【暴风雪失联】") != std::string::npos) return "caravan_blizzard";
     if (desc.find("【税制改革】") != std::string::npos) return "tax_reform";

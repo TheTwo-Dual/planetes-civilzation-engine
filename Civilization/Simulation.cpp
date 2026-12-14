@@ -51,6 +51,7 @@
 #include "RoadSystem.h"
 #include "CultureSystem.h"
 #include "CultureWeight.h"
+#include "CulturalWorkSystem.h"
 #include "OutputSystem.h"
 #include "ActionSystem.h"
 #include "Simulation.h"
@@ -565,6 +566,7 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
         if (turn % CULTURE_SPREAD_INTERVAL == 0) {
             spread_culture(ctx, kingdoms, world, turn);
         }
+        CulturalWorkSystem::process_turn(ctx, kingdoms, turn);
         recover_control(ctx, kingdoms, turn);
         update_alliances(ctx, kingdoms, world, turn);
         process_international_events(ctx, kingdoms, turn);

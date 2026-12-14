@@ -98,6 +98,12 @@ struct GameContext {
     std::vector<Artifact> artifacts;
     int next_artifact_id = 0;
 
+    // CR-6: 文化产物实体库。active_cultural_work_id 仅在触发脚本 hook 时
+    // 指向当前作品，供 work.is_destroyed 等只读属性解析。
+    std::vector<CulturalWork> cultural_works;
+    int next_cultural_work_id = 0;
+    int active_cultural_work_id = -1;
+
     // 人物网络的多维距离矩阵，键由 NetworkSystem::distance_key(a,b) 生成。
     std::unordered_map<int, double> network_distance;
 
@@ -119,6 +125,10 @@ struct GameContext {
     int add_artifact(Artifact artifact);
     Artifact* find_artifact(int id);
     const Artifact* find_artifact(int id) const;
+
+    int add_cultural_work(CulturalWork work);
+    CulturalWork* find_cultural_work(int id);
+    const CulturalWork* find_cultural_work(int id) const;
 
     int register_global_event(EventRecord& event);
     // 分配 ID、继承因果父节点并写入 globalEventLog。

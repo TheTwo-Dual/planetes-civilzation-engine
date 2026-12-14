@@ -39,6 +39,8 @@ void ActionRegistry::register_default_actions() {
                     ActionTargetScope::PERSON_OR_SETTLEMENT, 0.0);
     register_action("martyrdom", ActionScope::PERSON, ActionTargetScope::KINGDOM, 0.0);
     register_action("desert_and_plunder", ActionScope::PERSON, ActionTargetScope::KINGDOM, 0.0);
+    // CR-6: 创作艺术。人物对所在城市创作实体文化产物。
+    register_action("create_art", ActionScope::PERSON, ActionTargetScope::SETTLEMENT, 10.0);
 }
 
 bool ActionRegistry::register_action(const ActionDescriptor& descriptor) {

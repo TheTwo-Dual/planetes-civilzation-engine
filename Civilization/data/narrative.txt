@@ -1426,3 +1426,13 @@ tpl.bureaucracy_fail=没有人相信这道政令能推行下去：{grammar.decre
 tpl.bureaucracy_fail=第 {turn} 年，{settlement} 先等来了政令：{grammar.decree.enactment}。随后等来了废止：{grammar.decree.revoked}。
 tpl.bureaucracy_fail={person} 的改革从纸面开始：{grammar.decree.enactment}。然而 {grammar.decree.revoked}。
 tpl.bureaucracy_fail=第 {turn} 年，{kingdom} 的政令像一阵风：{grammar.decree.enactment}。风停之后，{grammar.decree.revoked}。
+
+# CR-6 文化产物
+culture.work_created=【文化巨作】{person} 在 {settlement} 完成了《{title}》，这是一部{type}，耗费 {cost} 金。
+culture.work_created=第 {turn} 年，{person} 在 {settlement} 写下了《{title}》。这部{type}耗去 {cost} 金，却让整座城市第一次拥有了可以传世的记忆。
+culture.work_created=【文化巨作】{kingdom} 的 {person} 在 {settlement} 完成了《{title}》。学者们说，这部{type}的文化影响力达到 {weight}。
+culture.work_created=《{title}》在 {settlement} 完成。{person} 把无法言说的经历写进了这部{type}，国库为此支付了 {cost} 金。
+culture.work_created=第 {turn} 年，{settlement} 的工匠与抄写员忙碌了整整一季，终于让《{title}》问世。这是一部{type}，耗费 {cost} 金。
+culture.work_created=【文化巨作】{person} 没有选择沉默。{settlement} 的《{title}》写成后，连 {kingdom} 的宫廷都派人来抄录这部{type}。
+culture.work_created=《{title}》被安放在 {settlement} 的殿堂里。{person} 的这部{type}耗资 {cost} 金，文化影响力为 {weight}。
+culture.work_created=【文化巨作】第 {turn} 年，{person} 在 {settlement} 完成《{title}》。从此，这座城市的名字与这部{type}绑在了一起。
