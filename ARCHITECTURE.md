@@ -418,6 +418,7 @@ bool is_international;
   `黑沼城_大屠杀` -> 《黑沼城大屠杀挽歌》。
 - 创作扣除国库，写入 `【文化巨作】` 事件、人物生平与
   `hook_cultural_work_created`。
+- 创作文本从 `grammar.cultural_work.{epic|scripture|poem|sculpture}` 取用。
 
 传播与毁灭：
 
@@ -425,9 +426,11 @@ bool is_international;
   `【流传】` / `【异端经卷】`。
 - 同一史诗在两国传阅会混合文化向量并提高外交关系（文化共鸣）。
 - 异国经书会提高该国人物压力、`has_heresy`、降低稳定度；极端情况下触发
-  `【宗教战争】`。
+  `【宗教战争】`，文本由 `tpl.religious_war_caused_by_book` 组合
+  `grammar.culture.heresy_scroll` 与 `grammar.culture.religious_war`。
 - 屠城调用 `destroy_city_works`：作品标记失传，写入 `【焚书】`，并降低城市
-  所属国的稳定度/凝聚力/合法性/识字率。
+  所属国的稳定度/凝聚力/合法性/识字率；文本由 `tpl.knowledge_destruction`
+  组合 `grammar.culture.burn_book` 与 `grammar.culture.lost_forever`。
 - 劫掠调用 `transfer_works`：按确定性概率把作品运往胜者首都，写入 `【战利品】`。
 - `legends.txt` 新增【文化产物列传】；`world_history.txt` 新增
   `cultural_work`、`knowledge_destruction`、`cultural_loot`、`cultural_heresy`、

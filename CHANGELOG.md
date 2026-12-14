@@ -16,6 +16,7 @@
 - `legends.txt` 新增【文化产物列传】；`world_history.txt` 新增 `cultural_work`、`knowledge_destruction`、`cultural_loot`、`cultural_heresy`、`cultural_spread`、`religious_war` 分类。
 - 新增 `tests/test_cultural_works_cr6.cpp`，覆盖动作总线创作、Z22 标题、屠城焚书、劫掠转移、文化共鸣、异端压力与快照往返。
 - 补充 `culture.work_created` 语料 8 条。
+- 扩充 CR-6 语料 255 条：`grammar.cultural_work.*` 100 条、`grammar.culture.*` 125 条、`tpl.cultural_work_created` / `tpl.knowledge_destruction` / `tpl.religious_war_caused_by_book` 30 条；创作、传播、焚书、失传、异端与宗教战争均改为从语料库取文本。
 
 ### Changed
 
@@ -25,9 +26,9 @@
 
 ### Verification
 
-- `make -j4 test`：`checks=7327 failures=0 failed_cases=0`
-- `make test-asan`：`checks=7327 failures=0 failed_cases=0`
-- `tools/baseline.sh check`：55 文件全部 SAME，`turns=500 sim_seed=12345 map_seed=12345 files=55 hash=42d340c9aa126dc8`。
+- `make -j4 test`：`checks=7351 failures=0 failed_cases=0`
+- `make test-asan`：`checks=7351 failures=0 failed_cases=0`
+- `tools/baseline.sh check`：55 文件全部 SAME，`turns=500 sim_seed=12345 map_seed=12345 files=55 hash=29758840b04d0380`。
 
 ## [2.23.0.0] - 2026-12-06
 

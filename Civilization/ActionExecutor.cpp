@@ -1322,7 +1322,8 @@ ActionResult ActionExecutor::execute_massacre(
 
     // CR-6: 屠城同时焚毁该城所有文化产物；作品不是抽象统计，而是实体。
     const int destroyed_works = CulturalWorkSystem::destroy_city_works(
-        ctx, city.id, turn, actor.id, actor.name, city.name, city.pos, kingdoms);
+        ctx, city.id, turn, actor.id, actor.name, city.name, city.pos, kingdoms,
+        killed);
 
     // CR-4: 屠城将领背负“极度血腥”，后续更容易陷入疯狂。
     Person* commander = massacre_commander(ctx, actor);

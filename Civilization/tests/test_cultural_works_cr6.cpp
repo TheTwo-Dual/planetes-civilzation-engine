@@ -1,6 +1,7 @@
 #include "test_framework.h"
 
 #include <cmath>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -335,4 +336,34 @@ TEST_CASE(cr6_script_properties_expose_work_state_and_kingdom_count) {
     CHECK_EQ(resolver.resolve_property("kingdom.cultural_works_count", nullptr, &kingdom),
              0.0);
     ctx.active_cultural_work_id = -1;
+}
+
+TEST_CASE(cr6_expanded_corpus_resolves_work_narratives) {
+    NarrativeTranslator::load_narrative_file("data/narrative.txt");
+    const std::map<std::string, std::string> args = {
+        {"person", "史官阿岚"}, {"kingdom", "黑沼王国"},
+        {"settlement", "黑沼城"}, {"city", "黑沼城"},
+        {"title", "黑沼城大屠杀挽歌"},
+        {"work_title", "黑沼城大屠杀挽歌"},
+        {"turn", "120"}, {"dead", "300"}, {"cost", "45"}, {"weight", "88"},
+        {"type", "史诗悲歌"}};
+    const char* grammar_keys[] = {
+        "grammar.cultural_work.epic", "grammar.cultural_work.scripture",
+        "grammar.cultural_work.poem", "grammar.cultural_work.sculpture",
+        "grammar.culture.burn_book", "grammar.culture.lost_forever",
+        "grammar.culture.heresy_scroll", "grammar.culture.religious_war",
+        "grammar.culture.spread_epic"};
+    for (const char* key : grammar_keys) {
+        const std::string text = NarrativeTranslator::get_narrative_random(key, 123, args);
+        CHECK(text != "An event happened.");
+        CHECK(text.find('{') == std::string::npos);
+    }
+    const char* tpl_keys[] = {
+        "tpl.cultural_work_created", "tpl.knowledge_destruction",
+        "tpl.religious_war_caused_by_book"};
+    for (const char* key : tpl_keys) {
+        const std::string text = NarrativeTranslator::get_narrative_random(key, 321, args);
+        CHECK(text != "An event happened.");
+        CHECK(text.find('{') == std::string::npos);
+    }
 }

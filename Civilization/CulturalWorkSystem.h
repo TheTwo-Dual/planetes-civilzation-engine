@@ -40,7 +40,8 @@ void process_turn(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn);
 int destroy_city_works(GameContext& ctx, int city_id, int turn,
                        int destroyer_kingdom_id, const std::string& destroyer_name,
                        const std::string& city_name, const Position& pos,
-                       std::vector<Kingdom>* kingdoms = nullptr);
+                       std::vector<Kingdom>* kingdoms = nullptr,
+                       int dead_count = 0);
 
 // 劫掠：按确定性概率把该城作品转移到胜者首都。
 int transfer_works(GameContext& ctx, int city_id, Kingdom& winner, int turn);

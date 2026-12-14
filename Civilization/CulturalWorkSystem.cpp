@@ -49,6 +49,29 @@ void add_known(CulturalWork& work, int kingdom_id) {
     work.known_kingdom_ids.push_back(kingdom_id);
 }
 
+const char* work_grammar_key(WorkType type) {
+    switch (type) {
+        case WorkType::EPIC: return "grammar.cultural_work.epic";
+        case WorkType::POEM: return "grammar.cultural_work.poem";
+        case WorkType::SCRIPTURE: return "grammar.cultural_work.scripture";
+        case WorkType::SCULPTURE: return "grammar.cultural_work.sculpture";
+    }
+    return "grammar.cultural_work.poem";
+}
+
+std::string kingdom_name_by_id(const std::vector<Kingdom>* kingdoms, int id) {
+    if (kingdoms == nullptr) return "";
+    for (const Kingdom& kingdom : *kingdoms) {
+        if (kingdom.id == id) return kingdom.name;
+    }
+    return "";
+}
+
+std::string person_name(const GameContext& ctx, int person_id) {
+    const Person* person = ctx.find_person(person_id);
+    return person == nullptr ? std::string() : person->name;
+}
+
 const Settlement* find_city(const Kingdom& kingdom, int city_id) {
     for (const Settlement& city : kingdom.territory.settlements) {
         if (city.id == city_id) return &city;
@@ -252,19 +275,26 @@ int create_work(GameContext& ctx, Person& creator, Settlement& city,
         ctx, creator.id,
         format_time(turn) + "【文化巨作】完成《" + stored.title + "》。");
 
+    const std::uint64_t narrative_seed =
+        stable_hash(stored.title + "|" + std::to_string(turn));
     std::map<std::string, std::string> args = {
         {"person", creator.name},
         {"kingdom", kingdom.name},
         {"settlement", city.name},
         {"city", city.name},
         {"title", stored.title},
+        {"work_title", stored.title},
         {"type", work_type_display_name(type)},
         {"turn", std::to_string(turn)},
+        {"dead", std::to_string(std::max(1, city.population / 10))},
         {"cost", std::to_string(static_cast<int>(cost + 0.5))},
         {"weight", std::to_string(static_cast<int>(stored.cultural_weight + 0.5))}};
     std::string narrative = NarrativeTranslator::get_narrative_random(
-        "culture.work_created",
-        stable_hash(stored.title + "|" + std::to_string(turn)), args);
+        work_grammar_key(type), narrative_seed, args);
+    if (narrative.empty() || narrative == "An event happened.") {
+        narrative = NarrativeTranslator::get_narrative_random(
+            "culture.work_created", narrative_seed, args);
+    }
     if (narrative.empty() || narrative == "An event happened.") {
         std::ostringstream fallback;
         fallback << "【文化巨作】" << creator.name << " 在 " << city.name
@@ -272,6 +302,9 @@ int create_work(GameContext& ctx, Person& creator, Settlement& city,
                  << work_type_display_name(type) << "，耗费 "
                  << static_cast<int>(cost + 0.5) << " 金。";
         narrative = fallback.str();
+    }
+    if (narrative.rfind("【文化巨作】", 0) != 0) {
+        narrative = "【文化巨作】" + narrative;
     }
     push_cultural_event(ctx, turn, kingdom.id, stored.title, narrative,
                         {kingdom.id}, city.pos.x, city.pos.y);
@@ -294,11 +327,31 @@ void process_turn(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn) {
         if (owner == nullptr || city == nullptr) {
             work.is_destroyed = true;
             work.destruction_reason = "城市已不存在";
-            std::ostringstream text;
-            text << "【焚书】" << work.title << " 的收藏地已经消失，"
-                 << "伟大的《" << work.title << "》从此失传。";
+            std::map<std::string, std::string> args = {
+                {"person", person_name(ctx, work.creator_id)},
+                {"kingdom", kingdom_name_by_id(&kingdoms, work.origin_kingdom_id)},
+                {"settlement", work.city_name.empty() ? "无名之地" : work.city_name},
+                {"city", work.city_name.empty() ? "无名之地" : work.city_name},
+                {"title", work.title},
+                {"work_title", work.title},
+                {"turn", std::to_string(turn)},
+                {"dead", "0"}};
+            const std::uint64_t seed = stable_hash(
+                std::to_string(work.id) + "|lost|" + std::to_string(turn));
+            std::string text = NarrativeTranslator::get_narrative_random(
+                "tpl.knowledge_destruction", seed, args);
+            if (text.empty() || text == "An event happened.") {
+                std::ostringstream fallback;
+                fallback << "【焚书】" << work.title << " 的收藏地已经消失，"
+                         << "伟大的《" << work.title << "》从此失传。";
+                text = fallback.str();
+            }
+            if (text.rfind("【焚书】", 0) != 0) text = "【焚书】" + text;
+            if (text.find("从此失传") == std::string::npos) {
+                text += "。从此失传。";
+            }
             push_cultural_event(ctx, turn, work.origin_kingdom_id,
-                                work.title + "失传", text.str(),
+                                work.title + "失传", text,
                                 {work.origin_kingdom_id}, -1, -1);
             trigger_work_hook(ctx, "hook_cultural_work_destroyed", work, nullptr);
             continue;
@@ -333,18 +386,52 @@ void process_turn(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn) {
             const bool foreign_scripture =
                 work.type == WorkType::SCRIPTURE &&
                 other.politics.religion_type != origin_religion;
-            std::ostringstream text;
+            std::map<std::string, std::string> spread_args = {
+                {"person", person_name(ctx, work.creator_id)},
+                {"kingdom", other.name},
+                {"settlement", city->name},
+                {"city", city->name},
+                {"title", work.title},
+                {"work_title", work.title},
+                {"turn", std::to_string(turn)},
+                {"dead", std::to_string(std::max(1, city->population / 10))}};
+            const std::uint64_t spread_seed = stable_hash(
+                std::to_string(work.id) + "|spread|" + std::to_string(turn) +
+                "|" + std::to_string(other.id));
+            std::string text;
             if (foreign_scripture) {
-                text << "【异端经卷】《" << work.title << "》传入 "
-                     << other.name << "，其国教与经书原产地不同，"
-                     << "祭司宣布这是需要审查的异端解读。";
+                text = NarrativeTranslator::get_narrative_random(
+                    "grammar.culture.heresy_scroll", spread_seed, spread_args);
+                if (text.empty() || text == "An event happened.") {
+                    std::ostringstream fallback;
+                    fallback << "【异端经卷】《" << work.title << "》传入 "
+                             << other.name << "，其国教与经书原产地不同，"
+                             << "祭司宣布这是需要审查的异端解读。";
+                    text = fallback.str();
+                }
                 other.politics.has_heresy = true;
+            } else if (work.type == WorkType::EPIC) {
+                text = NarrativeTranslator::get_narrative_random(
+                    "grammar.culture.spread_epic", spread_seed, spread_args);
+                if (text.empty() || text == "An event happened.") {
+                    std::ostringstream fallback;
+                    fallback << "【流传】《" << work.title << "》传入 "
+                             << other.name << "，抄写员与说书人开始在城市间传阅。";
+                    text = fallback.str();
+                }
             } else {
-                text << "【流传】《" << work.title << "》传入 " << other.name
-                     << "，抄写员与说书人开始在城市间传阅。";
+                std::ostringstream fallback;
+                fallback << "【流传】《" << work.title << "》传入 " << other.name
+                         << "，抄写员与说书人开始在城市间传阅。";
+                text = fallback.str();
+            }
+            if (foreign_scripture && text.rfind("【异端经卷】", 0) != 0) {
+                text = "【异端经卷】" + text;
+            } else if (!foreign_scripture && text.rfind("【流传】", 0) != 0) {
+                text = "【流传】" + text;
             }
             push_cultural_event(ctx, turn, other.id, work.title + "流传",
-                                text.str(), {owner->id, other.id},
+                                text, {owner->id, other.id},
                                 city->pos.x, city->pos.y);
             trigger_work_hook(ctx, "hook_cultural_work_spread", work, &other);
         }
@@ -401,12 +488,34 @@ void process_turn(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn) {
                         std::to_string(turn) + "|" + std::to_string(reader.id));
                     if (static_cast<double>(roll % 1000) / 1000.0 <
                         Balance::ART_HERESY_WAR_CHANCE) {
-                        std::ostringstream text;
-                        text << "【宗教战争】" << reader.name << " 的祭司宣布《"
-                             << work.title << "》是异端经卷，"
-                             << "对经书原产地 " << origin->name << " 发动圣战。";
+                        std::map<std::string, std::string> war_args = {
+                            {"person", person_name(ctx, work.creator_id)},
+                            {"kingdom", reader.name},
+                            {"settlement", city->name},
+                            {"city", city->name},
+                            {"title", work.title},
+                            {"work_title", work.title},
+                            {"turn", std::to_string(turn)},
+                            {"dead", std::to_string(std::max(
+                                         1, reader.total_population() / 100))}};
+                        const std::uint64_t war_seed = stable_hash(
+                            std::to_string(work.id) + "|holy_war_text|" +
+                            std::to_string(turn) + "|" + std::to_string(reader.id));
+                        std::string text = NarrativeTranslator::get_narrative_random(
+                            "tpl.religious_war_caused_by_book", war_seed, war_args);
+                        if (text.empty() || text == "An event happened.") {
+                            std::ostringstream fallback;
+                            fallback << "【宗教战争】" << reader.name
+                                     << " 的祭司宣布《" << work.title
+                                     << "》是异端经卷，对经书原产地 "
+                                     << origin->name << " 发动圣战。";
+                            text = fallback.str();
+                        }
+                        if (text.rfind("【宗教战争】", 0) != 0) {
+                            text = "【宗教战争】" + text;
+                        }
                         push_cultural_event(ctx, turn, reader.id,
-                                            "宗教战争", text.str(),
+                                            "宗教战争", text,
                                             {reader.id, origin->id}, -1, -1);
                         declare_war(ctx, reader, *origin, turn);
                     }
@@ -419,7 +528,7 @@ void process_turn(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn) {
 int destroy_city_works(GameContext& ctx, int city_id, int turn,
                        int destroyer_kingdom_id, const std::string& destroyer_name,
                        const std::string& city_name, const Position& pos,
-                       std::vector<Kingdom>* kingdoms) {
+                       std::vector<Kingdom>* kingdoms, int dead_count) {
     int destroyed = 0;
     for (CulturalWork& work : ctx.cultural_works) {
         if (work.is_destroyed || work.city_id != city_id) continue;
@@ -444,15 +553,34 @@ int destroy_city_works(GameContext& ctx, int city_id, int turn,
         PersonSystem::add_trauma_to_city(
             ctx, city_id, "文化浩劫", 10, turn,
             std::string("亲眼看着《") + work.title + "》被焚毁");
-        std::ostringstream text;
-        text << "【焚书】" << city_name
-             << " 陷落，其图书馆与神庙被付之一炬，伟大的《"
-             << work.title << "》从此失传。城市的文化记忆出现断层。";
+        std::map<std::string, std::string> args = {
+            {"person", destroyer_name},
+            {"kingdom", kingdom_name_by_id(kingdoms, destroyer_kingdom_id)},
+            {"settlement", city_name},
+            {"city", city_name},
+            {"title", work.title},
+            {"work_title", work.title},
+            {"turn", std::to_string(turn)},
+            {"dead", std::to_string(std::max(0, dead_count))}};
+        const std::uint64_t seed = stable_hash(
+            std::to_string(work.id) + "|burn|" + std::to_string(turn));
+        std::string text = NarrativeTranslator::get_narrative_random(
+            "tpl.knowledge_destruction", seed, args);
+        if (text.empty() || text == "An event happened.") {
+            std::ostringstream fallback;
+            fallback << "【焚书】" << city_name
+                     << " 陷落，其图书馆与神庙被付之一炬，伟大的《"
+                     << work.title << "》从此失传。城市的文化记忆出现断层。";
+            text = fallback.str();
+        }
+        if (text.rfind("【焚书】", 0) != 0) text = "【焚书】" + text;
+        if (text.find("从此失传") == std::string::npos) {
+            text += "。从此失传。";
+        }
         push_cultural_event(ctx, turn, destroyer_kingdom_id,
-                            work.title + "失传", text.str(),
+                            work.title + "失传", text,
                             {destroyer_kingdom_id, work.origin_kingdom_id},
                             pos.x, pos.y);
-        (void)destroyer_name;
         trigger_work_hook(ctx, "hook_cultural_work_destroyed", work, nullptr);
         ++destroyed;
     }
