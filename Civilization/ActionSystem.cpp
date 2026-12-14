@@ -1,6 +1,7 @@
 #include "ActionSystem.h"
 
 #include "ActionCompositor.h"
+#include "ActionCombo.h"
 
 #include <algorithm>
 #include <cmath>
@@ -392,13 +393,19 @@ bool ActionSystem::tick(GameContext& ctx, std::vector<Kingdom>& kingdoms, int tu
             }
         }
 
-        const ActionPlan plan = ActionCompositor::select(candidates, 40.0);
+        const ActionPlan plan = ActionCompositor::select(
+            candidates, 40.0, &ActionComboRegistry::instance(), &ctx, &actor);
         if (!plan.has_primary() || plan.primary.utility < threshold) continue;
 
         ActionResult result;
         if (plan.has_secondary) {
-            result = executor_->execute_combo(plan.primary, plan.secondary, actor,
-                                              ctx, turn, &kingdoms);
+            if (plan.external_combo) {
+                result = execute_external_action_combo(plan, actor, ctx, turn,
+                                                       &kingdoms, *executor_);
+            } else {
+                result = executor_->execute_combo(plan.primary, plan.secondary,
+                                                  actor, ctx, turn, &kingdoms);
+            }
             if (!result.executed) {
                 result = executor_->execute_kingdom_action(
                     plan.primary, actor, ctx, turn, &kingdoms);

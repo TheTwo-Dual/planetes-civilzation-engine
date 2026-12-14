@@ -107,6 +107,10 @@ struct GameContext {
     // 人物网络的多维距离矩阵，键由 NetworkSystem::distance_key(a,b) 生成。
     std::unordered_map<int, double> network_distance;
 
+    // CR-7B: persistent micro-script variables. Key is "<script_id>:<name>";
+    // std::map keeps snapshot output deterministic.
+    std::map<std::string, double> script_vars;
+
     int current_turn = 0;
     Season current_season = Season::SPRING;
 

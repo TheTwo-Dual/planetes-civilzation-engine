@@ -1,7 +1,7 @@
 # Planetes Civilization Engine — Architecture
 
 当前分支：`feature/micro-macro-integration`  
-当前版本：`2.25.0.0`（CR-7A 脚本变量、算术、条件与有限循环）
+当前版本：`2.26.0.0`（CR-7B 持久脚本变量与外部组合动作规则）
 模拟器入口：`Civilization/Simulation.cpp`  
 构建系统：`Civilization/Makefile`（C++14，无第三方库）
 
@@ -457,6 +457,37 @@ Z25 微脚本在保持旧语法兼容的前提下增加了可控的程序化能�
 - 只读保护继续生效：`person.is_alive`、`kingdom.alive` 及 `loop.person.is_alive`
   等属性只 warning，不写入。
 - 不消耗 `global_rng`，循环容器均为 vector/map 并显式按 ID 排序。
+
+### CR-7B：持久脚本变量与外部组合动作规则
+
+在 CR-7A 的运行期变量之外，新增跨回合持久变量与热加载组合规则：
+
+- `GameContext::script_vars` 保存 `std::map<std::string, double>`，键为
+  `<script_id>:<name>`；`ScriptEngine` 以 Hook 名、文件名词干或显式
+  `set_script_id()` 作为命名空间，因此不同脚本互不污染。
+- 脚本语法支持 `script_var.<name> = <expr>`、`+=`、`-=` 与条件读取。
+  未写入的变量读作 0；变量不自动递减，冷却等语义必须由脚本显式维护。
+- 每个脚本最多 64 个变量，变量名长度不超过 64；写入值 clamp 到
+  `[-1e9, 1e9]`，非有限值归零。写入第 65 个新变量会被拒绝。
+- 快照 schema 升到 35；`ScriptVarStateSerializer` 按 key 排序序列化/恢复
+  `script_vars`，保证 roundtrip 与快照确定性。
+- `data/scripts/action_combos.txt` 定义外部组合规则：`[combo]`、`id`、
+  `action_a`、`action_b`、`narrative_key`、`condition_all:`、`mode`、
+  `allow_war_combo`。默认文件为空，不改变既有基线。
+- `ActionComboRegistry` 解析规则时安全跳过缺失字段、未知属性、非法 mode、
+  超长/超量条件并输出 warning；规则按 id 排序，文件按 mtime/size 热加载。
+- `ActionCompositor::select` 先按 id 顺序匹配外部规则，再回退 CR-3 的
+  内置 Top-2 组合逻辑。条件复用 `ScriptExpression` 与 `PropertyResolver`，
+  支持 `kingdom.official_religion`、`kingdom.has_religion(MONOTHEIST)` 等。
+- 外部规则默认 `mode = sequential`：由独立的
+  `execute_external_action_combo` 依次执行 `action_a` 与 `action_b` 的真实
+  效果，不修改 MA 的 `ActionExecutor`。含战争动作时仍执行 CR-3 的 Top1
+  保护，除非规则显式 `allow_war_combo = true`。
+- 每次完整外部组合先写入父事件，再把子动作事件挂到父事件
+  `parent_event_id` 下；覆盖既有组合的 `narrative_key` 只影响父事件叙事，
+  不会重复执行效果。
+- 新增示例 Hook `hook_script_var_cooldown` 演示 `script_var.cooldown == 0`
+  触发、写入 10 后保持冷却，不隐式递减。
 
 ### 7.1 两个种子
 

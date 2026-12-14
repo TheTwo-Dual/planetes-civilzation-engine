@@ -36,6 +36,14 @@ std::string lower_copy(const std::string& value) {
     return result;
 }
 
+std::string script_id_from_path(const std::string& path) {
+    const size_t slash = path.find_last_of("/\\");
+    const std::string filename =
+        slash == std::string::npos ? path : path.substr(slash + 1);
+    const size_t dot = filename.find_last_of('.');
+    return dot == std::string::npos ? filename : filename.substr(0, dot);
+}
+
 void collect_let_names(const ScriptNode& node, std::set<std::string>& names) {
     if (node.type == NodeType::LET && !node.action_target.empty()) {
         names.insert(node.action_target);
@@ -73,6 +81,12 @@ void ScriptEngine::set_context(GameContext* context) {
 
 void ScriptEngine::set_event_callback(ScriptActionExecutor::EventCallback callback) {
     executor_.set_event_callback(std::move(callback));
+}
+
+void ScriptEngine::set_script_id(const std::string& script_id) {
+    script_id_ = script_id;
+    script_id_explicit_ = true;
+    resolver_.set_script_id(script_id_);
 }
 
 void ScriptEngine::on_event(const std::string& text) {
@@ -138,6 +152,8 @@ void ScriptEngine::validate_program(ScriptProgram& program,
 }
 
 bool ScriptEngine::load_file(const std::string& path) {
+    if (!script_id_explicit_) script_id_ = script_id_from_path(path);
+    resolver_.set_script_id(script_id_);
     program_ = ScriptParser::parse_file(path);
     validate_program(program_, path);
     loaded_ = true;
@@ -145,13 +161,21 @@ bool ScriptEngine::load_file(const std::string& path) {
 }
 
 bool ScriptEngine::load_text(const std::string& source) {
+    if (!script_id_explicit_) script_id_ = "<text>";
+    resolver_.set_script_id(script_id_);
     program_ = ScriptParser::parse_text(source);
     validate_program(program_, "<text>");
     loaded_ = true;
     return true;
 }
 
+bool ScriptEngine::load_text(const std::string& source, const std::string& script_id) {
+    set_script_id(script_id);
+    return load_text(source);
+}
+
 bool ScriptEngine::run_program(const ScriptProgram& program, Person* person, Kingdom* kingdom) {
+    resolver_.set_script_id(script_id_);
     active_kingdom_id_ = kingdom != nullptr ? kingdom->id : -1;
     const bool triggered =
         !program.root || evaluator_.evaluate(*program.root, person, kingdom);
@@ -175,5 +199,11 @@ bool ScriptEngine::run_file(const std::string& path, Person* person, Kingdom* ki
 
 bool ScriptEngine::run_text(const std::string& source, Person* person, Kingdom* kingdom) {
     if (!load_text(source)) return false;
+    return run(person, kingdom);
+}
+
+bool ScriptEngine::run_text(const std::string& source, const std::string& script_id,
+                            Person* person, Kingdom* kingdom) {
+    if (!load_text(source, script_id)) return false;
     return run(person, kingdom);
 }

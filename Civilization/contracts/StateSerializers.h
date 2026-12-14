@@ -11,6 +11,7 @@
 #define CIVILIZATION_STATESERIALIZERS_H
 
 #include <algorithm>
+#include <map>
 #include <set>
 #include <utility>
 #include <vector>
@@ -72,6 +73,25 @@ inline void write_string_double_map(
 
 inline void read_string_double_map(
     SnapshotReader& in, std::unordered_map<std::string, double>& values) {
+    values.clear();
+    uint32_t count = in.read_u32();
+    for (uint32_t i = 0; i < count; ++i) {
+        const std::string key = in.read_string();
+        values[key] = in.read_double();
+    }
+}
+
+inline void write_string_double_map(
+    SnapshotWriter& out, const std::map<std::string, double>& values) {
+    out.write_u32(static_cast<uint32_t>(values.size()));
+    for (const auto& entry : values) {
+        out.write_string(entry.first);
+        out.write_double(entry.second);
+    }
+}
+
+inline void read_string_double_map(
+    SnapshotReader& in, std::map<std::string, double>& values) {
     values.clear();
     uint32_t count = in.read_u32();
     for (uint32_t i = 0; i < count; ++i) {
@@ -579,6 +599,25 @@ inline Caravan read_caravan(SnapshotReader& in) {
 }
 
 } // namespace snapshot_detail
+
+class ScriptVarStateSerializer : public ISerializable {
+public:
+    explicit ScriptVarStateSerializer(std::map<std::string, double>& state)
+        : state_(state) {}
+
+    uint32_t schema_version() const override { return kSnapshotSchemaVersion; }
+
+    void serialize_into(SnapshotWriter& out) const override {
+        snapshot_detail::write_string_double_map(out, state_);
+    }
+
+    void deserialize_from(SnapshotReader& in) override {
+        snapshot_detail::read_string_double_map(in, state_);
+    }
+
+private:
+    std::map<std::string, double>& state_;
+};
 
 class PopulationStateSerializer : public ISerializable {
 public:

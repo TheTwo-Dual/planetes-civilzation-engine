@@ -1,5 +1,34 @@
 # Changelog
 
+## [2.26.0.0] - 2026-12-06
+
+### Added
+
+- CR-7B 持久脚本变量：`GameContext.script_vars` 以 `<script_id>:<name>` 为键保存 `double`，跨 Hook/脚本执行保留并随快照序列化。
+- 脚本语法支持 `script_var.<name> = <expr>`、`+=`、`-=` 与条件读取；未写入变量读作 0，不自动递减，冷却等语义由脚本显式维护。
+- 每脚本最多 64 个变量、变量名最长 64；写入 clamp 到 `[-1e9, 1e9]`，非有限值归零，超出变量上限的新写入被拒绝。
+- `ScriptEngine` 新增脚本命名空间：Hook 使用 Hook 名，文件使用词干，文本脚本使用 `<text>`，也可通过 `set_script_id()` 显式指定。
+- 快照 schema 升到 35，新增 `ScriptVarStateSerializer`，按 key 排序完成 `script_vars` roundtrip。
+- 外部组合规则 `data/scripts/action_combos.txt`：`[combo]`、`id`、`action_a`、`action_b`、`narrative_key`、`condition_all:`、`mode`、`allow_war_combo`。
+- `ActionComboRegistry` 支持按 mtime/size 热加载、按 id 排序、条件复用 `ScriptExpression`/`PropertyResolver`，解析异常安全跳过并 warning。
+- `ActionCompositor::select` 优先匹配外部规则，再回退 CR-3 内置 Top-2 组合；`ActionSystem` 通过独立的 `execute_external_action_combo` 顺序执行外部组合。
+- 外部组合默认 `mode = sequential`，依次执行 `action_a` 与 `action_b` 的真实效果；含战争动作时仍执行 CR-3 Top1 保护，除非 `allow_war_combo = true`。
+- 完整外部组合生成父事件与子事件因果链；`narrative_key` 覆盖只影响父事件叙事，不重复执行效果。
+- 新增示例 Hook `hook_script_var_cooldown`，验证 `script_var.cooldown == 0` 触发、写入 10 后保持冷却。
+- 新增 `tests/test_script_cr7b.cpp`，覆盖持久变量、脚本隔离、上限与 clamp、外部规则匹配/热加载/战争保护/父子事件；序列化测试新增 `script_vars` roundtrip。
+
+### Changed
+
+- 默认 `action_combos.txt` 为空，未配置外部规则时行为与 CR-7A 完全一致。
+- 未修改 MA 的 `ActionExecutor`；外部组合由独立执行路径完成。
+- 版本号更新到 `2.26.0.0`。
+
+### Verification
+
+- `make -j4 test`：`checks=7460 failures=0 failed_cases=0`
+- `make -j4 test-asan`：`checks=7460 failures=0 failed_cases=0`
+- `tools/baseline.sh check`：55 文件全部 SAME，`turns=500 sim_seed=12345 map_seed=12345 files=55 hash=29758840b04d0380`。
+
 ## [2.25.0.0] - 2026-12-06
 
 ### Added

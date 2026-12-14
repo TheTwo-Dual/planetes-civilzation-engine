@@ -1,0 +1,12 @@
+# CR-7B external action-combo rules.
+# Empty by default: the built-in CR-3 combos remain byte-identical.
+#
+# [combo]
+# id = raid_and_convert
+# action_a = raid
+# action_b = force_conversion
+# narrative_key = tpl.combo_raid_and_convert
+# condition_all:
+#     kingdom.official_religion == 1
+# mode = sequential
+# allow_war_combo = false

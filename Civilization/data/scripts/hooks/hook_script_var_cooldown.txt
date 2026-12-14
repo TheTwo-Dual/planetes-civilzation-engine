@@ -1,0 +1,10 @@
+[script]
+id = hook_script_var_cooldown
+scope = kingdom
+
+trigger_all:
+    script_var.cooldown == 0
+
+effect_all:
+    script_var.cooldown = 10
+    spawn_event = "冷却示例：本 Hook 已进入冷却。"

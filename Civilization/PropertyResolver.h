@@ -30,6 +30,10 @@ public:
     // OS1: 允许 script action 作用于全国人物，例如 kingdom.crown_tax = 0.1。
     void set_context(GameContext* context) { context_ = context; }
 
+    // CR-7B: namespace for persistent script_var.<name> storage.
+    void set_script_id(const std::string& script_id) { script_id_ = script_id; }
+    const std::string& script_id() const { return script_id_; }
+
     // Optional bridge for function-style properties such as
     // kingdom.has_treaty(TRADE). Without a bridge the value is false.
     void set_treaty_query(TreatyQuery query);
@@ -55,6 +59,7 @@ private:
     std::unordered_map<std::string, Getter> getters_;
     TreatyQuery treaty_query_;
     GameContext* context_ = nullptr;
+    std::string script_id_;
     bool action_score_active_ = false;
     std::string action_score_key_;
     double action_score_ = 0.0;

@@ -41,6 +41,11 @@ struct ActionPlan {
     ActionCandidate primary;
     ActionCandidate secondary;
     bool has_secondary = false;
+    // CR-7B: external action_combos.txt rule selected for this plan.
+    bool external_combo = false;
+    std::string combo_id;
+    std::string combo_narrative_key;
+    bool allow_war_combo = false;
 
     bool has_primary() const { return !primary.action.id.empty(); }
 };

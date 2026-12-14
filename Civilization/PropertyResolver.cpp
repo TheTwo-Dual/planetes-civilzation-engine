@@ -2,7 +2,11 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
+#include <cstdlib>
 #include <utility>
+
+#include "Constants.h"
 
 #include "GameContext.h"
 #include "CultureWeight.h"
@@ -31,6 +35,46 @@ const Settlement* settlement_for(const Person* person, const Kingdom* kingdom) {
         if (settlement.id == person->settlement_id) return &settlement;
     }
     return nullptr;
+}
+
+bool script_var_name(const std::string& name, std::string& variable) {
+    const std::string prefix = "script_var.";
+    if (name.compare(0, prefix.size(), prefix) != 0) return false;
+    variable = name.substr(prefix.size());
+    return !variable.empty() && variable.size() <= MAX_SCRIPT_VAR_NAME_LENGTH;
+}
+
+std::string script_var_key(const std::string& script_id, const std::string& variable) {
+    return script_id + ":" + variable;
+}
+
+bool parse_religion_name(const std::string& text, ReligionType& type) {
+    std::string lower = text;
+    for (char& c : lower) {
+        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    }
+    if (lower == "pagan") { type = ReligionType::PAGAN; return true; }
+    if (lower == "polytheist") { type = ReligionType::POLYTHEIST; return true; }
+    if (lower == "monotheist") { type = ReligionType::MONOTHEIST; return true; }
+    if (lower == "humanist") { type = ReligionType::HUMANIST; return true; }
+    char* end = nullptr;
+    const long numeric = std::strtol(lower.c_str(), &end, 10);
+    if (end == lower.c_str() || *end != '\0') return false;
+    if (numeric < static_cast<long>(ReligionType::PAGAN) ||
+        numeric > static_cast<long>(ReligionType::HUMANIST)) {
+        return false;
+    }
+    type = static_cast<ReligionType>(numeric);
+    return true;
+}
+
+bool parse_religion_call(const std::string& name, ReligionType& type) {
+    const std::string prefix = "kingdom.has_religion(";
+    if (name.compare(0, prefix.size(), prefix) != 0) return false;
+    if (name.size() <= prefix.size() || name.back() != ')') return false;
+    const std::string arg = trim(name.substr(prefix.size(),
+                                             name.size() - prefix.size() - 1));
+    return !arg.empty() && parse_religion_name(arg, type);
 }
 
 }  // namespace
@@ -269,6 +313,16 @@ void PropertyResolver::register_property(const std::string& name, Getter getter)
 double PropertyResolver::resolve_property(const std::string& prop_name, const Person* person,
                                           const Kingdom* kingdom) const {
     const std::string name = trim(prop_name);
+    std::string variable;
+    if (script_var_name(name, variable)) {
+        if (context_ == nullptr || script_id_.empty()) return 0.0;
+        const auto found = context_->script_vars.find(script_var_key(script_id_, variable));
+        return found != context_->script_vars.end() ? found->second : 0.0;
+    }
+    ReligionType religion = ReligionType::PAGAN;
+    if (parse_religion_call(name, religion)) {
+        return kingdom != nullptr && kingdom->politics.religion_type == religion ? 1.0 : 0.0;
+    }
     if (name.compare(0, 12, "loop.person.") == 0) {
         if (loop_person_ == nullptr || name.compare(12, 5, "loop.") == 0) return 0.0;
         return resolve_property("person." + name.substr(12), loop_person_, kingdom);
@@ -317,6 +371,26 @@ double PropertyResolver::resolve_property(const std::string& prop_name, const Pe
 void PropertyResolver::set_property(const std::string& prop_name, Person* person,
                                     Kingdom* kingdom, double value) {
     const std::string name = trim(prop_name);
+    std::string variable;
+    if (script_var_name(name, variable)) {
+        if (context_ == nullptr || script_id_.empty()) return;
+        const std::string key = script_var_key(script_id_, variable);
+        if (context_->script_vars.find(key) == context_->script_vars.end()) {
+            const std::string prefix = script_id_ + ":";
+            size_t count = 0;
+            for (const auto& entry : context_->script_vars) {
+                if (entry.first.compare(0, prefix.size(), prefix) == 0 &&
+                    entry.first.find(':', prefix.size()) == std::string::npos) {
+                    ++count;
+                }
+            }
+            if (count >= static_cast<size_t>(MAX_SCRIPT_VARS_PER_SCRIPT)) return;
+        }
+        double bounded = std::isfinite(value) ? value : 0.0;
+        bounded = std::max(SCRIPT_VAR_MIN, std::min(SCRIPT_VAR_MAX, bounded));
+        context_->script_vars[key] = bounded;
+        return;
+    }
     if (name.compare(0, 12, "loop.person.") == 0) {
         if (loop_person_ == nullptr || name.compare(12, 5, "loop.") == 0) return;
         set_property("person." + name.substr(12), const_cast<Person*>(loop_person_),
@@ -460,6 +534,10 @@ void PropertyResolver::set_property(const std::string& prop_name, Person* person
 
 bool PropertyResolver::has_property(const std::string& prop_name) const {
     const std::string name = trim(prop_name);
+    std::string variable;
+    if (script_var_name(name, variable)) return true;
+    ReligionType religion = ReligionType::PAGAN;
+    if (parse_religion_call(name, religion)) return true;
     if (name.compare(0, 12, "loop.person.") == 0) {
         if (name.compare(12, 5, "loop.") == 0) return false;
         return has_property("person." + name.substr(12));
@@ -489,6 +567,8 @@ bool PropertyResolver::has_property(const std::string& prop_name) const {
 
 bool PropertyResolver::is_writable(const std::string& prop_name) const {
     const std::string name = trim(prop_name);
+    std::string variable;
+    if (script_var_name(name, variable)) return true;
     if (name.compare(0, 12, "loop.person.") == 0) {
         if (name.compare(12, 5, "loop.") == 0) return false;
         return is_writable("person." + name.substr(12));

@@ -21,14 +21,20 @@ public:
 
     void set_context(GameContext* context);
     void set_event_callback(ScriptActionExecutor::EventCallback callback);
+    // CR-7B: namespace for persistent script_var.<name> values.
+    void set_script_id(const std::string& script_id);
+    const std::string& script_id() const { return script_id_; }
 
     bool load_file(const std::string& path);
     bool load_text(const std::string& source);
+    bool load_text(const std::string& source, const std::string& script_id);
 
     bool run(Person* person, Kingdom* kingdom);
     bool run(const std::string& path, Person* person, Kingdom* kingdom);
     bool run_file(const std::string& path, Person* person, Kingdom* kingdom);
     bool run_text(const std::string& source, Person* person, Kingdom* kingdom);
+    bool run_text(const std::string& source, const std::string& script_id,
+                  Person* person, Kingdom* kingdom);
     bool run_program(const ScriptProgram& program, Person* person, Kingdom* kingdom);
 
     const ScriptProgram& program() const { return program_; }
@@ -48,6 +54,8 @@ private:
     ScriptActionExecutor executor_;
     ScriptProgram program_;
     GameContext* context_ = nullptr;
+    std::string script_id_;
+    bool script_id_explicit_ = false;
     int active_kingdom_id_ = -1;
     bool loaded_ = false;
 };

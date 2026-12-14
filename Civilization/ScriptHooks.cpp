@@ -25,6 +25,7 @@ void ScriptHooks::trigger_hook(const std::string& hook_name, GameContext& ctx,
 
     try {
         ScriptEngine engine(&ctx);
+        engine.set_script_id(hook_name);
         engine.run_file(path, person, kingdom);
     } catch (...) {
         // A broken mod script must not take down the simulation.

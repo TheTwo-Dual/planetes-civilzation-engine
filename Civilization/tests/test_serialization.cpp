@@ -8,6 +8,7 @@
 #include "test_framework.h"
 
 #include <cmath>
+#include <map>
 #include <stdexcept>
 #include <vector>
 
@@ -262,6 +263,29 @@ TEST_CASE(serialize_territory_roundtrip) {
     CHECK(restored.tiles.count(42) == 1);
     CHECK(restored.tiles.count(1001) == 1);
     CHECK_EQ(restored.max_territory_size, 3);
+    CHECK(reader.eof());
+}
+
+TEST_CASE(serialize_script_vars_roundtrip) {
+    std::map<std::string, double> source;
+    source["hook_a:cooldown"] = 10.0;
+    source["hook_a:threshold"] = -2.5;
+    source["hook_b:counter"] = 1.0e9;
+
+    MemorySnapshotWriter writer;
+    ScriptVarStateSerializer out(source);
+    CHECK_EQ(out.schema_version(), kSnapshotSchemaVersion);
+    out.serialize_into(writer);
+
+    std::map<std::string, double> restored;
+    MemorySnapshotReader reader(writer.bytes());
+    ScriptVarStateSerializer in(restored);
+    in.deserialize_from(reader);
+
+    CHECK_EQ(restored.size(), source.size());
+    CHECK(std::abs(restored["hook_a:cooldown"] - 10.0) < 1e-12);
+    CHECK(std::abs(restored["hook_a:threshold"] + 2.5) < 1e-12);
+    CHECK(std::abs(restored["hook_b:counter"] - 1.0e9) < 1e-6);
     CHECK(reader.eof());
 }
 

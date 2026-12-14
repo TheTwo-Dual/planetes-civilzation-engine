@@ -3,6 +3,8 @@
 #ifndef CIVILIZATION_CONSTANTS_H
 #define CIVILIZATION_CONSTANTS_H
 
+#include <cstddef>
+
 constexpr int WORLD_WIDTH          = 600;
 constexpr int WORLD_HEIGHT         = 600;
 constexpr int BUFFER_SIZE          = 0;
@@ -17,6 +19,17 @@ constexpr int MAX_KINGDOM_COUNT    = 64;
 constexpr int MAX_SETTLEMENTS_PER_KINGDOM = 200;
 constexpr int MAX_SCRIPT_OPS_PER_RUN = 10000;
 constexpr int MAX_SCRIPT_DEPTH = 16;
+// CR-7B: persistent script variables are bounded per script and clamped.
+constexpr int MAX_SCRIPT_VARS_PER_SCRIPT = 64;
+constexpr size_t MAX_SCRIPT_VAR_NAME_LENGTH = 64;
+constexpr double SCRIPT_VAR_MIN = -1.0e9;
+constexpr double SCRIPT_VAR_MAX = 1.0e9;
+// CR-7B: external action-combo hot-load limits.
+constexpr int MAX_ACTION_COMBO_RULES = 256;
+constexpr int MAX_ACTION_COMBO_CONDITIONS = 32;
+constexpr size_t MAX_ACTION_COMBO_LINE_LENGTH = 1024;
+constexpr size_t MAX_ACTION_COMBO_EXPR_LENGTH = 512;
+constexpr int MAX_ACTION_COMBO_LINES = 10000;
 constexpr double ARMY_POP_RATIO_LIMIT   = 0.3;
 constexpr double ARMY_BASE_LIMIT        = 50.0;
 constexpr double MAX_GOLD               = 100000.0;
