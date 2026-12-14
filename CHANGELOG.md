@@ -1,5 +1,30 @@
 # Changelog
 
+## [2.25.0.0] - 2026-12-06
+
+### Added
+
+- CR-7A 微脚本引擎升级：`ScriptLexer` 支持 `+ - * /` 与括号，`ScriptExpression` 提供共享的算术表达式与比较求值。
+- `let <name> = <expr>` 局部变量：仅在本次脚本执行期间有效，支持属性、变量、数字、括号与四则运算，乘除优先；变量也可作为效果动作目标（如 `count += 1`）。
+- `effect_if <condition>:` / `else:` 条件效果块，条件复用现有比较语法，支持嵌套。
+- 有限循环：`for_each_settlement_in_kingdom`、`for_each_person_in_kingdom`、`for_each_treaty_in_kingdom`，通过 `loop.person.*`、`loop.settlement.*`、`loop.treaty.*` 暴露当前实体。
+- 循环遍历先按实体 ID 排序，保证确定性；不消耗 `global_rng`。
+- `PropertyResolver` 新增 `person.id`、`person.mood`、`settlement.id`、`settlement.population`、`settlement.happiness`、`settlement.local_issues` 与 treaty 只读属性；`loop.settlement.local_issues` 可按数量写入。
+- 脚本执行预算：`MAX_SCRIPT_OPS_PER_RUN = 10000`，嵌套深度上限 `MAX_SCRIPT_DEPTH = 16`；超限输出 warning 并安全中止。
+- 非法属性与只读属性（如 `person.is_alive`、`kingdom.alive`、`loop.person.is_alive`）继续 warning 并跳过。
+- 新增 `tests/test_script_engine_cr7a.cpp`，覆盖变量与算术优先级、条件分支、确定性循环、条约循环、预算中止与非法/只读写入。
+
+### Changed
+
+- 现有 Hook 与旧脚本 AST 行为保持不变；未使用新语法的脚本输出字节级一致。
+- 版本号更新到 `2.25.0.0`。
+
+### Verification
+
+- `make -j4 test`：`checks=7390 failures=0 failed_cases=0`
+- `make -j4 test-asan`：`checks=7390 failures=0 failed_cases=0`
+- `tools/baseline.sh check`：55 文件全部 SAME，`turns=500 sim_seed=12345 map_seed=12345 files=55 hash=29758840b04d0380`。
+
 ## [2.24.0.0] - 2026-12-06
 
 ### Added

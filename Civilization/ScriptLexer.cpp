@@ -101,6 +101,7 @@ std::vector<ScriptLine> ScriptLexer::lex_file(const std::string& path) {
 
 std::vector<ScriptToken> ScriptLexer::tokenize_expression(const std::string& expression) {
     std::vector<ScriptToken> tokens;
+    bool expect_operand = true;
     size_t i = 0;
     while (i < expression.size()) {
         const char c = expression[i];
@@ -111,16 +112,19 @@ std::vector<ScriptToken> ScriptLexer::tokenize_expression(const std::string& exp
 
         if (c == '(') {
             tokens.push_back({ScriptToken::Type::LPAREN, "("});
+            expect_operand = true;
             ++i;
             continue;
         }
         if (c == ')') {
             tokens.push_back({ScriptToken::Type::RPAREN, ")"});
+            expect_operand = false;
             ++i;
             continue;
         }
         if (c == ',') {
             tokens.push_back({ScriptToken::Type::COMMA, ","});
+            expect_operand = true;
             ++i;
             continue;
         }
@@ -139,6 +143,7 @@ std::vector<ScriptToken> ScriptLexer::tokenize_expression(const std::string& exp
             }
             if (i < expression.size()) ++i;
             tokens.push_back({ScriptToken::Type::STRING, value});
+            expect_operand = false;
             continue;
         }
 
@@ -149,21 +154,42 @@ std::vector<ScriptToken> ScriptLexer::tokenize_expression(const std::string& exp
                 ++i;
             }
             tokens.push_back({ScriptToken::Type::OPERATOR, op});
+            expect_operand = true;
             ++i;
             continue;
         }
 
-        const bool negative_number = c == '-' && i + 1 < expression.size() &&
-                                     std::isdigit(static_cast<unsigned char>(expression[i + 1]));
-        if (std::isdigit(static_cast<unsigned char>(c)) || negative_number) {
+        if (c == '+' || c == '-' || c == '*' || c == '/') {
+            const bool negative_number =
+                c == '-' && expect_operand && i + 1 < expression.size() &&
+                std::isdigit(static_cast<unsigned char>(expression[i + 1]));
+            if (negative_number) {
+                size_t start = i++;
+                while (i < expression.size() &&
+                       (std::isdigit(static_cast<unsigned char>(expression[i])) ||
+                        expression[i] == '.')) {
+                    ++i;
+                }
+                tokens.push_back({ScriptToken::Type::NUMBER,
+                                  expression.substr(start, i - start)});
+                expect_operand = false;
+            } else {
+                tokens.push_back({ScriptToken::Type::OPERATOR, std::string(1, c)});
+                expect_operand = true;
+                ++i;
+            }
+            continue;
+        }
+
+        if (std::isdigit(static_cast<unsigned char>(c))) {
             size_t start = i;
-            if (negative_number) ++i;
             while (i < expression.size() &&
                    (std::isdigit(static_cast<unsigned char>(expression[i])) ||
                     expression[i] == '.')) {
                 ++i;
             }
             tokens.push_back({ScriptToken::Type::NUMBER, expression.substr(start, i - start)});
+            expect_operand = false;
             continue;
         }
 
@@ -177,6 +203,7 @@ std::vector<ScriptToken> ScriptLexer::tokenize_expression(const std::string& exp
                     ? ScriptToken::Type::BOOLEAN
                     : ScriptToken::Type::IDENTIFIER;
             tokens.push_back({type, word});
+            expect_operand = false;
             continue;
         }
 

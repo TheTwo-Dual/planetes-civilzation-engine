@@ -7,6 +7,8 @@
 
 struct Person;
 struct Kingdom;
+struct Settlement;
+struct Treaty;
 struct GameContext;
 
 // Z25-A: reflection center for script-visible properties.
@@ -38,6 +40,17 @@ public:
     double action_score() const { return action_score_; }
     bool action_score_active() const { return action_score_active_; }
 
+    // CR-7A: bounded loop contexts. The executor saves/restores these around
+    // each iteration so nested loops do not leak state.
+    void set_loop_person(const Person* person) { loop_person_ = person; }
+    const Person* loop_person() const { return loop_person_; }
+    void set_loop_settlement(const Settlement* settlement) { loop_settlement_ = settlement; }
+    const Settlement* loop_settlement() const { return loop_settlement_; }
+    void set_loop_treaty(const Treaty* treaty) { loop_treaty_ = treaty; }
+    const Treaty* loop_treaty() const { return loop_treaty_; }
+
+    GameContext* context() const { return context_; }
+
 private:
     std::unordered_map<std::string, Getter> getters_;
     TreatyQuery treaty_query_;
@@ -45,6 +58,9 @@ private:
     bool action_score_active_ = false;
     std::string action_score_key_;
     double action_score_ = 0.0;
+    const Person* loop_person_ = nullptr;
+    const Settlement* loop_settlement_ = nullptr;
+    const Treaty* loop_treaty_ = nullptr;
 };
 
 #endif  // CIVILIZATION_PROPERTYRESOLVER_H

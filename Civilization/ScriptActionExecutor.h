@@ -2,6 +2,7 @@
 #define CIVILIZATION_ACTIONEXECUTOR_H
 
 #include <functional>
+#include <map>
 #include <string>
 
 #include "PropertyResolver.h"
@@ -31,7 +32,19 @@ public:
     const PropertyResolver& resolver() const { return *resolver_; }
 
 private:
-    bool execute_action(const ScriptNode& node, Person* person, Kingdom* kingdom) const;
+    struct ExecState {
+        std::map<std::string, double> variables;
+        int ops = 0;
+        bool aborted = false;
+        bool budget_warned = false;
+        bool depth_warned = false;
+    };
+
+    bool execute_node(const ScriptNode& node, Person* person, Kingdom* kingdom,
+                      ExecState& state, int depth) const;
+    bool execute_action(const ScriptNode& node, Person* person, Kingdom* kingdom,
+                        ExecState& state) const;
+    bool charge(ExecState& state) const;
 
     PropertyResolver owned_resolver_;
     PropertyResolver* resolver_;

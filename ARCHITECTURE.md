@@ -1,7 +1,7 @@
 # Planetes Civilization Engine — Architecture
 
 当前分支：`feature/micro-macro-integration`  
-当前版本：`2.24.0.0`（CR-6 文化产物实体化与知识毁灭）
+当前版本：`2.25.0.0`（CR-7A 脚本变量、算术、条件与有限循环）
 模拟器入口：`Civilization/Simulation.cpp`  
 构建系统：`Civilization/Makefile`（C++14，无第三方库）
 
@@ -438,6 +438,25 @@ bool is_international;
 - 脚本属性：`kingdom.cultural_works_count`、`work.is_destroyed`、
   `work.cultural_weight`、`work.type`、`work.city_id`、`work.origin_kingdom_id`、
   `work.age`。
+
+### CR-7A：脚本变量、算术、条件与有限循环
+
+Z25 微脚本在保持旧语法兼容的前提下增加了可控的程序化能力：
+
+- `ScriptLexer::tokenize_expression` 支持 `+ - * /`、括号与一元负号。
+- `ScriptExpression` 统一负责算术表达式、比较条件和属性收集；触发求值与效果执行共用同一套规则。
+- `let <name> = <expr>` 定义本次脚本运行期变量，不持久化；变量优先于同名属性解析，也可作为效果动作目标。
+- `effect_if <condition>:` / `else:` 是效果块，条件复用 `> < >= <= == !=` 比较语法，可嵌套。
+- `for_each_settlement_in_kingdom` / `for_each_person_in_kingdom` /
+  `for_each_treaty_in_kingdom` 遍历前按 ID 排序；循环内通过
+  `loop.settlement.*`、`loop.person.*`、`loop.treaty.*` 读写当前实体。
+- `PropertyResolver` 保存可嵌套保存/恢复的 loop 上下文；`loop.settlement.local_issues`
+  以数量语义写入，`loop.treaty.trust` 可写。
+- 每次脚本执行最多 `MAX_SCRIPT_OPS_PER_RUN = 10000` 个操作，AST 递归深度最多
+  `MAX_SCRIPT_DEPTH = 16`；超限向 stderr 输出 warning 并中止，不影响模拟主循环。
+- 只读保护继续生效：`person.is_alive`、`kingdom.alive` 及 `loop.person.is_alive`
+  等属性只 warning，不写入。
+- 不消耗 `global_rng`，循环容器均为 vector/map 并显式按 ID 排序。
 
 ### 7.1 两个种子
 

@@ -1,6 +1,7 @@
 #ifndef CIVILIZATION_SCRIPTENGINE_H
 #define CIVILIZATION_SCRIPTENGINE_H
 
+#include <set>
 #include <string>
 
 #include "ScriptActionExecutor.h"
@@ -39,7 +40,8 @@ private:
     void install_event_callback();
     void on_event(const std::string& text);
     void validate_program(ScriptProgram& program, const std::string& source_name);
-    void validate_node(ScriptNode& node, const std::string& source_name);
+    void validate_node(ScriptNode& node, const std::string& source_name,
+                       const std::set<std::string>& local_vars);
 
     PropertyResolver resolver_;
     ScriptEvaluator evaluator_;

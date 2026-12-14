@@ -97,8 +97,18 @@ ScriptProgram ScriptParser::parse(const std::vector<ScriptLine>& lines) {
     struct Frame {
         ScriptNode* node;
         int indent;
+        bool else_branch;
     };
     std::vector<Frame> stack;
+
+    const auto add_effect_child = [&stack](std::unique_ptr<ScriptNode> node) {
+        ScriptNode* parent = stack.back().node;
+        if (stack.back().else_branch) {
+            parent->else_children.push_back(std::move(node));
+        } else {
+            parent->children.push_back(std::move(node));
+        }
+    };
 
     for (const ScriptLine& line : lines) {
         const size_t equals_pos = line.text.find('=');
@@ -118,7 +128,8 @@ ScriptProgram ScriptParser::parse(const std::vector<ScriptLine>& lines) {
         if (line.is_block) {
             while (!stack.empty() && stack.back().indent >= line.indent) stack.pop_back();
 
-            if (lower_copy(trim(line.text)) == "effect_any") {
+            const std::string lower = lower_copy(trim(line.text));
+            if (lower == "effect_any") {
                 throw std::runtime_error(
                     "effect_any is no longer supported; use effect_all at line " +
                     std::to_string(line.line_number));
@@ -134,8 +145,70 @@ ScriptProgram ScriptParser::parse(const std::vector<ScriptLine>& lines) {
                 }
                 effect_root.reset(new ScriptNode(NodeType::ALL));
                 effect_root->line_number = line.line_number;
-                stack.push_back({effect_root.get(), line.indent});
+                stack.push_back({effect_root.get(), line.indent, false});
                 effect_context = true;
+                continue;
+            }
+
+            if (effect_context) {
+                if (stack.empty()) {
+                    throw std::runtime_error("effect block outside effect_all at line " +
+                                             std::to_string(line.line_number));
+                }
+                if (lower == "else") {
+                    ScriptNode* parent = stack.back().node;
+                    std::vector<std::unique_ptr<ScriptNode>>& siblings =
+                        stack.back().else_branch ? parent->else_children
+                                                 : parent->children;
+                    if (siblings.empty() ||
+                        siblings.back()->type != NodeType::EFFECT_IF) {
+                        throw std::runtime_error("else without effect_if at line " +
+                                                 std::to_string(line.line_number));
+                    }
+                    ScriptNode* if_node = siblings.back().get();
+                    if (if_node->has_else) {
+                        throw std::runtime_error("duplicate else at line " +
+                                                 std::to_string(line.line_number));
+                    }
+                    if_node->has_else = true;
+                    stack.push_back({if_node, line.indent, true});
+                    continue;
+                }
+
+                NodeType effect_type = NodeType::ALL;
+                std::string condition;
+                if (lower == "effect_if" ||
+                    (lower.compare(0, 9, "effect_if") == 0 &&
+                     lower.size() > 9 &&
+                     std::isspace(static_cast<unsigned char>(line.text[9])))) {
+                    condition = trim(line.text.substr(9));
+                    if (condition.empty()) {
+                        throw std::runtime_error("effect_if without condition at line " +
+                                                 std::to_string(line.line_number));
+                    }
+                    effect_type = NodeType::EFFECT_IF;
+                } else if (lower == "for_each_settlement_in_kingdom" ||
+                           lower == "for_each_settlement") {
+                    effect_type = NodeType::FOR_EACH_SETTLEMENT;
+                } else if (lower == "for_each_person_in_kingdom" ||
+                           lower == "for_each_person") {
+                    effect_type = NodeType::FOR_EACH_PERSON;
+                } else if (lower == "for_each_treaty_in_kingdom" ||
+                           lower == "for_each_treaty_of_kingdom" ||
+                           lower == "for_each_treaty") {
+                    effect_type = NodeType::FOR_EACH_TREATY;
+                } else {
+                    throw std::runtime_error("unknown effect block at line " +
+                                             std::to_string(line.line_number) + ": " +
+                                             line.text);
+                }
+
+                std::unique_ptr<ScriptNode> node(new ScriptNode(effect_type));
+                node->line_number = line.line_number;
+                node->expression = condition;
+                ScriptNode* raw = node.get();
+                add_effect_child(std::move(node));
+                stack.push_back({raw, line.indent, false});
                 continue;
             }
 
@@ -152,7 +225,7 @@ ScriptProgram ScriptParser::parse(const std::vector<ScriptLine>& lines) {
             } else {
                 stack.back().node->children.push_back(std::move(node));
             }
-            stack.push_back({raw, line.indent});
+            stack.push_back({raw, line.indent, false});
             effect_context = false;
             continue;
         }
@@ -162,25 +235,50 @@ ScriptProgram ScriptParser::parse(const std::vector<ScriptLine>& lines) {
                 throw std::runtime_error("action outside effect block at line " +
                                          std::to_string(line.line_number));
             }
-            std::unique_ptr<ScriptNode> node(new ScriptNode(NodeType::ACTION));
-            node->expression = line.text;
-            node->line_number = line.line_number;
-            if (!split_action(line.text, node->action_target, node->action_operator,
-                              node->action_value)) {
-                throw std::runtime_error("invalid action at line " +
-                                         std::to_string(line.line_number) + ": " + line.text);
+            const std::string lower = lower_copy(trim(line.text));
+            std::unique_ptr<ScriptNode> node;
+            if (lower.compare(0, 3, "let") == 0 && lower.size() > 3 &&
+                std::isspace(static_cast<unsigned char>(line.text[3]))) {
+                const std::string rest = trim(line.text.substr(3));
+                const size_t eq = rest.find('=');
+                if (eq == std::string::npos) {
+                    throw std::runtime_error("invalid let at line " +
+                                             std::to_string(line.line_number) + ": " +
+                                             line.text);
+                }
+                const std::string name = trim(rest.substr(0, eq));
+                const std::string value = trim(rest.substr(eq + 1));
+                if (name.empty() || value.empty()) {
+                    throw std::runtime_error("invalid let at line " +
+                                             std::to_string(line.line_number) + ": " +
+                                             line.text);
+                }
+                node.reset(new ScriptNode(NodeType::LET));
+                node->action_target = name;
+                node->action_value = value;
+                node->expression = line.text;
+            } else {
+                node.reset(new ScriptNode(NodeType::ACTION));
+                node->expression = line.text;
+                if (!split_action(line.text, node->action_target, node->action_operator,
+                                  node->action_value)) {
+                    throw std::runtime_error("invalid action at line " +
+                                             std::to_string(line.line_number) + ": " +
+                                             line.text);
+                }
             }
-            stack.back().node->children.push_back(std::move(node));
+            node->line_number = line.line_number;
+            add_effect_child(std::move(node));
             continue;
         }
 
         if (!root) {
             root.reset(new ScriptNode(NodeType::ALL));
-            stack.push_back({root.get(), -1});
+            stack.push_back({root.get(), -1, false});
         }
         while (!stack.empty() && stack.back().indent >= line.indent) stack.pop_back();
         if (stack.empty()) {
-            stack.push_back({root.get(), -1});
+            stack.push_back({root.get(), -1, false});
         }
 
         std::unique_ptr<ScriptNode> node(new ScriptNode(NodeType::COMPARE));

@@ -12,7 +12,12 @@ enum class NodeType {
     ALL,
     ANY,
     COMPARE,
-    ACTION
+    ACTION,
+    LET,
+    EFFECT_IF,
+    FOR_EACH_SETTLEMENT,
+    FOR_EACH_PERSON,
+    FOR_EACH_TREATY
 };
 
 struct ScriptNode {
@@ -23,7 +28,9 @@ struct ScriptNode {
     std::string action_value;
     int line_number = 0;
     bool valid = true;
+    bool has_else = false;
     std::vector<std::unique_ptr<ScriptNode>> children;
+    std::vector<std::unique_ptr<ScriptNode>> else_children;
 
     explicit ScriptNode(NodeType node_type = NodeType::ALL) : type(node_type) {}
 };

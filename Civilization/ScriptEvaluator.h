@@ -29,8 +29,6 @@ public:
     PropertyResolver& resolver() { return *resolver_; }
 
 private:
-    double operand_value(const std::string& operand, const Person* person,
-                         const Kingdom* kingdom) const;
     bool evaluate_compare(const std::string& expression, const Person* person,
                           const Kingdom* kingdom) const;
 

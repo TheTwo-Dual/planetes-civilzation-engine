@@ -3,12 +3,14 @@
 #include <cctype>
 #include <cstdlib>
 #include <iostream>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "Common.h"
 #include "GameContext.h"
+#include "ScriptExpression.h"
 
 namespace {
 
@@ -34,63 +36,16 @@ std::string lower_copy(const std::string& value) {
     return result;
 }
 
-bool split_comparison(const std::string& expression, std::string& lhs,
-                      std::string& op, std::string& rhs) {
-    int depth = 0;
-    for (size_t i = 0; i < expression.size(); ++i) {
-        const char c = expression[i];
-        if (c == '(') {
-            ++depth;
-            continue;
-        }
-        if (c == ')') {
-            if (depth > 0) --depth;
-            continue;
-        }
-        if (depth != 0) continue;
-
-        size_t width = 0;
-        if ((c == '>' || c == '<' || c == '=' || c == '!') &&
-            i + 1 < expression.size() && expression[i + 1] == '=') {
-            width = 2;
-        } else if (c == '>' || c == '<') {
-            width = 1;
-        }
-        if (width == 0) continue;
-
-        lhs = trim(expression.substr(0, i));
-        op = expression.substr(i, width);
-        rhs = trim(expression.substr(i + width));
-        return !lhs.empty() && !rhs.empty();
+void collect_let_names(const ScriptNode& node, std::set<std::string>& names) {
+    if (node.type == NodeType::LET && !node.action_target.empty()) {
+        names.insert(node.action_target);
     }
-    return false;
-}
-
-void collect_operand(const std::string& raw, std::vector<std::string>& operands) {
-    const std::string value = trim(raw);
-    if (value.empty()) return;
-    const std::string lower = lower_copy(value);
-    if (lower == "true" || lower == "false") return;
-    if (value.front() == '"' || value.front() == '\'') return;
-
-    char* end = nullptr;
-    std::strtod(value.c_str(), &end);
-    if (end != nullptr && *end == '\0') return;
-
-    operands.push_back(value);
-}
-
-void collect_operands(const std::string& expression,
-                      std::vector<std::string>& operands) {
-    std::string lhs;
-    std::string op;
-    std::string rhs;
-    if (split_comparison(expression, lhs, op, rhs)) {
-        collect_operand(lhs, operands);
-        collect_operand(rhs, operands);
-        return;
+    for (const std::unique_ptr<ScriptNode>& child : node.children) {
+        if (child) collect_let_names(*child, names);
     }
-    collect_operand(expression, operands);
+    for (const std::unique_ptr<ScriptNode>& child : node.else_children) {
+        if (child) collect_let_names(*child, names);
+    }
 }
 
 }  // namespace
@@ -128,19 +83,30 @@ void ScriptEngine::on_event(const std::string& text) {
     context_->globalEventLog.push_back(event);
 }
 
-void ScriptEngine::validate_node(ScriptNode& node, const std::string& source_name) {
-    if (node.type == NodeType::COMPARE) {
-        std::vector<std::string> operands;
-        collect_operands(node.expression, operands);
-        for (const std::string& property : operands) {
+void ScriptEngine::validate_node(ScriptNode& node, const std::string& source_name,
+                                  const std::set<std::string>& local_vars) {
+    const auto validate_expression = [&](const std::string& expression) {
+        for (const std::string& property :
+             ScriptExpression::collect_properties(expression)) {
+            if (local_vars.find(property) != local_vars.end()) continue;
             if (resolver_.has_property(property)) continue;
             node.valid = false;
+            const std::string context =
+                node.type == NodeType::COMPARE ? "in trigger; condition skipped"
+                                               : "in expression; node skipped";
             std::cerr << "[script warning] " << source_name << ":" << node.line_number
-                      << ": unknown property '" << property
-                      << "' in trigger; condition skipped" << std::endl;
+                      << ": unknown property '" << property << "' " << context
+                      << std::endl;
         }
+    };
+
+    if (node.type == NodeType::COMPARE || node.type == NodeType::EFFECT_IF) {
+        validate_expression(node.expression);
+    } else if (node.type == NodeType::LET) {
+        validate_expression(node.action_value);
     } else if (node.type == NodeType::ACTION) {
-        if (node.action_target != "spawn_event") {
+        if (node.action_target != "spawn_event" &&
+            local_vars.find(node.action_target) == local_vars.end()) {
             if (!resolver_.has_property(node.action_target)) {
                 node.valid = false;
                 std::cerr << "[script warning] " << source_name << ":" << node.line_number
@@ -156,14 +122,19 @@ void ScriptEngine::validate_node(ScriptNode& node, const std::string& source_nam
     }
 
     for (const std::unique_ptr<ScriptNode>& child : node.children) {
-        if (child) validate_node(*child, source_name);
+        if (child) validate_node(*child, source_name, local_vars);
+    }
+    for (const std::unique_ptr<ScriptNode>& child : node.else_children) {
+        if (child) validate_node(*child, source_name, local_vars);
     }
 }
 
 void ScriptEngine::validate_program(ScriptProgram& program,
                                     const std::string& source_name) {
-    if (program.root) validate_node(*program.root, source_name);
-    if (program.effect_root) validate_node(*program.effect_root, source_name);
+    std::set<std::string> local_vars;
+    if (program.effect_root) collect_let_names(*program.effect_root, local_vars);
+    if (program.root) validate_node(*program.root, source_name, local_vars);
+    if (program.effect_root) validate_node(*program.effect_root, source_name, local_vars);
 }
 
 bool ScriptEngine::load_file(const std::string& path) {

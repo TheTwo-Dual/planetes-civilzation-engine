@@ -36,8 +36,14 @@ const Settlement* settlement_for(const Person* person, const Kingdom* kingdom) {
 }  // namespace
 
 PropertyResolver::PropertyResolver() {
+    register_property("person.id", [](const Person* p, const Kingdom*) {
+        return p != nullptr ? static_cast<double>(p->id) : 0.0;
+    });
     register_property("person.pressure", [](const Person* p, const Kingdom*) {
         return p != nullptr ? p->pressure : 0.0;
+    });
+    register_property("person.mood", [](const Person* p, const Kingdom*) {
+        return p != nullptr ? static_cast<double>(p->mood) : 0.0;
     });
     register_property("person.inertia", [](const Person* p, const Kingdom*) {
         return p != nullptr ? p->inertia : 0.0;
@@ -79,6 +85,23 @@ PropertyResolver::PropertyResolver() {
         return p != nullptr ? p->prestige : 0.0;
     });
 
+    register_property("settlement.id", [](const Person* p, const Kingdom* k) {
+        const Settlement* settlement = settlement_for(p, k);
+        return settlement != nullptr ? static_cast<double>(settlement->id) : 0.0;
+    });
+    register_property("settlement.population", [](const Person* p, const Kingdom* k) {
+        const Settlement* settlement = settlement_for(p, k);
+        return settlement != nullptr ? static_cast<double>(settlement->population) : 0.0;
+    });
+    register_property("settlement.happiness", [](const Person* p, const Kingdom* k) {
+        const Settlement* settlement = settlement_for(p, k);
+        return settlement != nullptr ? settlement->happiness : 0.0;
+    });
+    register_property("settlement.local_issues", [](const Person* p, const Kingdom* k) {
+        const Settlement* settlement = settlement_for(p, k);
+        return settlement != nullptr
+            ? static_cast<double>(settlement->local_issues.size()) : 0.0;
+    });
     register_property("settlement.local_treasury", [](const Person* p, const Kingdom* k) {
         const Settlement* settlement = settlement_for(p, k);
         return settlement != nullptr ? settlement->local_treasury : 0.0;
@@ -246,6 +269,31 @@ void PropertyResolver::register_property(const std::string& name, Getter getter)
 double PropertyResolver::resolve_property(const std::string& prop_name, const Person* person,
                                           const Kingdom* kingdom) const {
     const std::string name = trim(prop_name);
+    if (name.compare(0, 12, "loop.person.") == 0) {
+        if (loop_person_ == nullptr || name.compare(12, 5, "loop.") == 0) return 0.0;
+        return resolve_property("person." + name.substr(12), loop_person_, kingdom);
+    }
+    if (name.compare(0, 16, "loop.settlement.") == 0) {
+        if (loop_settlement_ == nullptr || name.compare(16, 5, "loop.") == 0) return 0.0;
+        Person proxy;
+        proxy.settlement_id = loop_settlement_->id;
+        return resolve_property("settlement." + name.substr(16), &proxy, kingdom);
+    }
+    if (name.compare(0, 12, "loop.treaty.") == 0) {
+        if (loop_treaty_ == nullptr || name.compare(12, 5, "loop.") == 0) return 0.0;
+        const std::string suffix = name.substr(12);
+        if (suffix == "id") return static_cast<double>(loop_treaty_->id);
+        if (suffix == "type") return static_cast<double>(loop_treaty_->type);
+        if (suffix == "party_a") return static_cast<double>(loop_treaty_->party_a);
+        if (suffix == "party_b") return static_cast<double>(loop_treaty_->party_b);
+        if (suffix == "sign_turn") return static_cast<double>(loop_treaty_->sign_turn);
+        if (suffix == "expire_turn") return static_cast<double>(loop_treaty_->expire_turn);
+        if (suffix == "trust") return loop_treaty_->trust;
+        if (suffix == "breaker_id") return static_cast<double>(loop_treaty_->breaker_id);
+        if (suffix == "broken_turn") return static_cast<double>(loop_treaty_->broken_turn);
+        if (suffix == "is_broken") return loop_treaty_->breaker_id >= 0 ? 1.0 : 0.0;
+        return 0.0;
+    }
     if (action_score_active_ &&
         (name == action_score_key_ || name == "action.score")) {
         return action_score_;
@@ -269,6 +317,26 @@ double PropertyResolver::resolve_property(const std::string& prop_name, const Pe
 void PropertyResolver::set_property(const std::string& prop_name, Person* person,
                                     Kingdom* kingdom, double value) {
     const std::string name = trim(prop_name);
+    if (name.compare(0, 12, "loop.person.") == 0) {
+        if (loop_person_ == nullptr || name.compare(12, 5, "loop.") == 0) return;
+        set_property("person." + name.substr(12), const_cast<Person*>(loop_person_),
+                     kingdom, value);
+        return;
+    }
+    if (name.compare(0, 16, "loop.settlement.") == 0) {
+        if (loop_settlement_ == nullptr || name.compare(16, 5, "loop.") == 0) return;
+        Person proxy;
+        proxy.settlement_id = loop_settlement_->id;
+        set_property("settlement." + name.substr(16), &proxy, kingdom, value);
+        return;
+    }
+    if (name.compare(0, 12, "loop.treaty.") == 0) {
+        if (loop_treaty_ == nullptr || name.compare(12, 5, "loop.") == 0) return;
+        if (name.substr(12) == "trust") {
+            const_cast<Treaty*>(loop_treaty_)->trust = value;
+        }
+        return;
+    }
     const auto clamp = [](double v, double low, double high) {
         return std::max(low, std::min(high, v));
     };
@@ -284,6 +352,10 @@ void PropertyResolver::set_property(const std::string& prop_name, Person* person
     }
     if (name == "person.inertia" && person != nullptr) {
         person->inertia = clamp(value, 0.0, 100.0);
+        return;
+    }
+    if (name == "person.mood" && person != nullptr) {
+        person->mood = static_cast<int>(clamp(value, 0.0, 100.0));
         return;
     }
     if (name == "person.loyalty" && person != nullptr) {
@@ -323,6 +395,20 @@ void PropertyResolver::set_property(const std::string& prop_name, Person* person
         return;
     }
 
+    if (name == "settlement.local_issues" && person != nullptr && kingdom != nullptr) {
+        for (Settlement& settlement : kingdom->territory.settlements) {
+            if (settlement.id != person->settlement_id) continue;
+            const int target = static_cast<int>(clamp(value, 0.0, 1000.0));
+            while (static_cast<int>(settlement.local_issues.size()) < target) {
+                settlement.local_issues.push_back("脚本干预");
+            }
+            while (static_cast<int>(settlement.local_issues.size()) > target) {
+                settlement.local_issues.pop_back();
+            }
+            break;
+        }
+        return;
+    }
     if (name == "settlement.culture_clash_pressure" && person != nullptr &&
         kingdom != nullptr && context_ != nullptr) {
         for (Settlement& settlement : kingdom->territory.settlements) {
@@ -374,6 +460,23 @@ void PropertyResolver::set_property(const std::string& prop_name, Person* person
 
 bool PropertyResolver::has_property(const std::string& prop_name) const {
     const std::string name = trim(prop_name);
+    if (name.compare(0, 12, "loop.person.") == 0) {
+        if (name.compare(12, 5, "loop.") == 0) return false;
+        return has_property("person." + name.substr(12));
+    }
+    if (name.compare(0, 16, "loop.settlement.") == 0) {
+        if (name.compare(16, 5, "loop.") == 0) return false;
+        return has_property("settlement." + name.substr(16));
+    }
+    if (name.compare(0, 12, "loop.treaty.") == 0) {
+        if (name.compare(12, 5, "loop.") == 0) return false;
+        const std::string suffix = name.substr(12);
+        return suffix == "id" || suffix == "type" || suffix == "party_a" ||
+               suffix == "party_b" || suffix == "sign_turn" ||
+               suffix == "expire_turn" || suffix == "trust" ||
+               suffix == "breaker_id" || suffix == "broken_turn" ||
+               suffix == "is_broken";
+    }
     if (action_score_active_ &&
         (name == action_score_key_ || name == "action.score")) {
         return true;
@@ -386,6 +489,18 @@ bool PropertyResolver::has_property(const std::string& prop_name) const {
 
 bool PropertyResolver::is_writable(const std::string& prop_name) const {
     const std::string name = trim(prop_name);
+    if (name.compare(0, 12, "loop.person.") == 0) {
+        if (name.compare(12, 5, "loop.") == 0) return false;
+        return is_writable("person." + name.substr(12));
+    }
+    if (name.compare(0, 16, "loop.settlement.") == 0) {
+        if (name.compare(16, 5, "loop.") == 0) return false;
+        return is_writable("settlement." + name.substr(16));
+    }
+    if (name.compare(0, 12, "loop.treaty.") == 0) {
+        if (name.compare(12, 5, "loop.") == 0) return false;
+        return name.substr(12) == "trust";
+    }
     if (action_score_active_ &&
         (name == action_score_key_ || name == "action.score")) {
         return true;
@@ -395,12 +510,14 @@ bool PropertyResolver::is_writable(const std::string& prop_name) const {
            name == "person.research_skill" || name == "person.is_scholar" ||
            name == "person.age" || name == "person.is_commoner" ||
            name == "person.dangerous_rebel" || name == "person.private_wealth" ||
-           name == "person.prestige" || name == "kingdom.gold" ||
+           name == "person.prestige" || name == "person.mood" ||
+           name == "kingdom.gold" ||
            name == "kingdom.treasury" ||
            name == "kingdom.crown_tax" || name == "kingdom.stability" ||
            name == "kingdom.tax_rate" || name == "kingdom.legitimacy" ||
            name == "military.morale" ||
-           name == "settlement.culture_clash_pressure";
+           name == "settlement.culture_clash_pressure" ||
+           name == "settlement.local_issues";
 }
 
 void PropertyResolver::set_treaty_query(TreatyQuery query) {
