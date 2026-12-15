@@ -75,8 +75,8 @@ template<> struct hash<Position> {
 }
 
 struct Effect {
-    EffectStat stat;
-    double value;
+    EffectStat stat = EffectStat::FOOD;
+    double value = 0.0;
     int duration = 0;
     std::string target = "self";
     double chance = 1.0;
@@ -87,7 +87,7 @@ struct Effect {
 };
 
 struct Condition {
-    ConditionStat stat;
+    ConditionStat stat = ConditionStat::FOOD;
     std::string op;
     double value_num = 0.0;
     bool value_bool = true;
@@ -237,8 +237,8 @@ struct CulturalWork {
 struct Commander {
     std::string name;
     int person_id = -1;  // 指向 GameContext::persons
-    double aggression;
-    double caution;
+    double aggression = 0.5;
+    double caution = 0.5;
     int wins = 0;
     int losses = 0;
     bool active = true;
@@ -256,12 +256,12 @@ struct Commander {
 struct Settlement {
     int id = -1;
     Position pos;
-    int population;
+    int population = 0;
     int tier = 1;  // 聚落等级：1=村落, 2=城镇, 3=都市, 4=巨型都市
-    bool is_capital;
+    bool is_capital = false;
     std::string name;
-    double political_weight;
-    double military_weight;
+    double political_weight = 0.0;
+    double military_weight = 0.0;
     double garrison = 0.0;
     int support_arrival_turn = -1;
     int support_source_settlement_id = -1;
@@ -324,8 +324,8 @@ struct Settlement {
 
 struct KingRecord {
     std::string name;
-    int reign_start_turn;
-    int reign_end_turn;
+    int reign_start_turn = 0;
+    int reign_end_turn = -1;
     KingRecord() = default;
     KingRecord(const std::string& n, int start)
         : name(n), reign_start_turn(start), reign_end_turn(-1) {}
@@ -390,9 +390,9 @@ struct EventRecord {
 using GlobalEventRecord = EventRecord;
 
 struct Ruin {
-    int x, y;
-    double danger;
-    double wealth;
+    int x = 0, y = 0;
+    double danger = 0.0;
+    double wealth = 0.0;
     std::string name;
     int origin_kingdom_id = -1;
     Ruin() = default;

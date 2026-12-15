@@ -242,14 +242,49 @@ void GameContext::init_maps(int width, int height) {
     std::array<double, CULTURE_DIM> zero_culture = {0.0, 0.0, 0.0, 0.0};
     cultureMap.assign(height, std::vector<std::array<double, CULTURE_DIM>>(width, zero_culture));
     roadMap.assign(height, std::vector<int>(width, 0));
+
     warMatrix.clear();
+    warStateMatrix.clear();
     allianceMatrix.clear();
+    diplomacyMatrix.clear();
+
+    globalEventLog.clear();
+    next_global_event_id = 0;
+    next_event_id = 0;
+    current_causal_parent_event_id = -1;
+    eventQueue = std::queue<InternalEvent>();
+
     active_treaties.clear();
     next_treaty_id = 0;
+
+    trade = TradeState();
     trade_routes.clear();
     next_trade_route_id = 0;
     active_caravans.clear();
     next_caravan_id = 0;
+
+    persons.clear();
+    person_index.clear();
+    person_pressure_by_city.clear();
+    person_pressure_cache_valid = false;
+    next_person_id = 0;
+
+    artifacts.clear();
+    next_artifact_id = 0;
+    cultural_works.clear();
+    next_cultural_work_id = 0;
+    active_cultural_work_id = -1;
+
+    network_distance.clear();
+    script_vars.clear();
+    kingdom_policies.clear();
+
+    climate_epoch = ClimateEpoch::NORMAL;
+    market_cycle = MarketCycle::BALANCED;
+    next_policy_turn = 20;
+    next_market_cycle_turn = 50;
+    current_turn = 0;
+    current_season = Season::SPRING;
 }
 
 void GameContext::resize_matrices(size_t new_size) {

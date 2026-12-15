@@ -784,6 +784,7 @@ double ActionSystem::apply_script_interventions(GameContext& ctx,
 
     static ScriptEngine engine;
     engine.set_context(&ctx);
+    engine.set_script_id("hook_action_score");
     engine.resolver().begin_action_score(action.id, score);
     try {
         engine.run_program(cache.program,

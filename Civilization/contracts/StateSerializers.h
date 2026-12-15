@@ -183,6 +183,7 @@ inline void write_commander(SnapshotWriter& out, const Commander& c) {
     out.write_u32(static_cast<uint32_t>(c.memories.size()));
     for (const MemoryEvent& m : c.memories)
         write_memory_event(out, m);
+    out.write_u32(c.is_commoner ? 1u : 0u);
 }
 
 inline Commander read_commander(SnapshotReader& in) {
@@ -202,6 +203,7 @@ inline Commander read_commander(SnapshotReader& in) {
     uint32_t mem_count = in.read_u32();
     for (uint32_t i = 0; i < mem_count; ++i)
         c.memories.push_back(read_memory_event(in));
+    c.is_commoner = in.read_u32() != 0;
     return c;
 }
 
@@ -308,6 +310,7 @@ inline void write_person(SnapshotWriter& out, const Person& p) {
     // CR-4: hidden revanchist pressure survives snapshots.
     out.write_double(p.revanchism);
     out.write_double(p.prestige);
+    out.write_u32(p.is_commoner ? 1u : 0u);
 }
 
 inline Person read_person(SnapshotReader& in) {
@@ -365,6 +368,7 @@ inline Person read_person(SnapshotReader& in) {
     read_string_double_map(in, p.values);
     p.revanchism = in.read_double();
     p.prestige = in.read_double();
+    p.is_commoner = in.read_u32() != 0;
     return p;
 }
 
