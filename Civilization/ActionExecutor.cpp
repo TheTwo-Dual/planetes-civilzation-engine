@@ -478,7 +478,9 @@ ActionResult ActionExecutor::execute_secede(Settlement& city, Kingdom& parent,
         parent.territory.settlements.size() <= 1 || ctx.ownerMap.empty()) {
         return ActionResult{};
     }
-    // 独立城市允许突破动态建国上限：分裂本身就是对“只兼并”的反向修正。
+    if (active_kingdom_count(*kingdoms) >= MAX_KINGDOM_COUNT) {
+        return ActionResult{};
+    }
 
     const int parent_id = parent.id;
     const int city_id = city.id;
@@ -507,6 +509,7 @@ ActionResult ActionExecutor::execute_secede(Settlement& city, Kingdom& parent,
     const size_t event_start = ctx.globalEventLog.size();
     const int new_id = create_kingdom(ctx, *kingdoms, world,
                                       city.pos.x, city.pos.y, turn);
+    if (new_id < 0) return result;
     Kingdom* rebel = find_kingdom_in(kingdoms, new_id);
     Kingdom* parent_now = find_kingdom_in(kingdoms, parent_id);
     if (rebel == nullptr || parent_now == nullptr) return result;

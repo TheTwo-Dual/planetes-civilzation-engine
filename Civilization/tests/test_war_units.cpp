@@ -230,7 +230,7 @@ TEST_CASE(war_exhaustion_is_bounded_and_stable) {
     CHECK(std::abs(d - d2) < 1e-12);
 }
 
-TEST_CASE(surrender_clears_settlements_on_ceded_tiles) {
+TEST_CASE(surrender_transfers_settlements_on_ceded_tiles) {
     auto run = [](bool a_surrenders) {
         GameContext ctx;
         ctx.init_maps(WORLD_WIDTH, WORLD_HEIGHT);
@@ -241,8 +241,10 @@ TEST_CASE(surrender_clears_settlements_on_ceded_tiles) {
         std::vector<Kingdom> ks(2);
         ks[0].id = 0;
         ks[0].name = "A";
+        ks[0].alive = true;
         ks[1].id = 1;
         ks[1].name = "B";
+        ks[1].alive = true;
 
         Kingdom& loser = a_surrenders ? ks[0] : ks[1];
         Kingdom& winner = a_surrenders ? ks[1] : ks[0];
@@ -256,9 +258,28 @@ TEST_CASE(surrender_clears_settlements_on_ceded_tiles) {
             loser.territory.tiles.insert(idx);
             ctx.ownerMap[0][x] = loser.id;
             ctx.controlMap[0][x] = 1.0;
-            loser.territory.settlements.push_back(
-                Settlement(x, 0, 100, false, "S", 1.0, 1.0));
+            Settlement city(x, 0, 100 + x, x == 0, "S" + std::to_string(x), 1.0, 1.0);
+            city.id = x;
+            city.local_treasury = 100.0 + x;
+            city.buildings = {BuildingType::FARM, BuildingType::MARKET};
+            city.happiness = 10.0;
+            city.local_culture = {{0.9, 0.8, 0.7, 0.6}};
+            city.local_religions[ReligionType::MONOTHEIST] = 1.0;
+            loser.territory.settlements.push_back(city);
+
+            Person person;
+            person.name = "p" + std::to_string(x);
+            person.kingdom_id = loser.id;
+            person.settlement_id = x;
+            person.is_alive = true;
+            person.pressure = 10.0;
+            ctx.add_person(person);
         }
+
+        Settlement winner_capital(30, 30, 500, true, "W", 1.0, 1.0);
+        winner_capital.id = 100;
+        winner.territory.settlements.push_back(winner_capital);
+        ctx.ownerMap[30][30] = winner.id;
 
         check_surrender(ctx, ks[0], ks[1], 3);
         CHECK_EQ(ctx.eventQueue.size(), static_cast<size_t>(1));
@@ -267,16 +288,52 @@ TEST_CASE(surrender_clears_settlements_on_ceded_tiles) {
         CHECK(ev.type == InternalEventType::SURRENDER);
         CHECK_EQ(ev.sub_type, 2);
 
-        // 割地/赔款必须在 check_surrender 返回前完成，队列只留日志。
         CHECK_EQ(loser.territory.tiles.size(), static_cast<size_t>(9));
         CHECK_EQ(loser.territory.settlements.size(), static_cast<size_t>(9));
         CHECK_EQ(winner.territory.tiles.size(), static_cast<size_t>(1));
+        CHECK_EQ(winner.territory.settlements.size(), static_cast<size_t>(2));
         CHECK_EQ(ctx.warMatrix[0][1], 0);
+
+        int loser_capitals = 0;
         for (const auto& s : loser.territory.settlements) {
             int idx = linear_index(s.pos.x, s.pos.y, WORLD_WIDTH);
             CHECK(loser.territory.tiles.count(idx) == 1);
             CHECK_EQ(ctx.ownerMap[s.pos.y][s.pos.x], loser.id);
+            if (s.is_capital) ++loser_capitals;
         }
+        CHECK_EQ(loser_capitals, 1);
+
+        const Settlement* moved = nullptr;
+        for (const auto& s : winner.territory.settlements) {
+            if (s.id != 100) moved = &s;
+        }
+        CHECK(moved != nullptr);
+        if (moved == nullptr) return;
+        CHECK_EQ(moved->population, 100 + moved->id);
+        CHECK(std::abs(moved->local_treasury - (100.0 + moved->id)) < 1e-9);
+        CHECK_EQ(moved->buildings.size(), static_cast<size_t>(2));
+        CHECK(!moved->is_capital);
+        CHECK_EQ(moved->occupied_until_turn, 3 + Balance::OCCUPATION_TURNS);
+        CHECK_EQ(moved->former_owner_kingdom_id, loser.id);
+        CHECK(!moved->local_issues.empty());
+        CHECK(moved->local_issues.back().find("被占领") != std::string::npos);
+
+        Person* resident = nullptr;
+        for (Person& p : ctx.persons) {
+            if (p.settlement_id == moved->id) resident = &p;
+        }
+        CHECK(resident != nullptr);
+        if (resident != nullptr) {
+            CHECK_EQ(resident->kingdom_id, winner.id);
+            CHECK(resident->kingdom_relations[loser.id] > 0.0);
+            CHECK(resident->pressure > 10.0);
+            bool has_homeland_trauma = false;
+            for (const std::string& trauma : resident->traumas) {
+                if (trauma.find("失去祖国") != std::string::npos) has_homeland_trauma = true;
+            }
+            CHECK(has_homeland_trauma);
+        }
+
         for (int idx : winner.territory.tiles) {
             int x = idx % WORLD_WIDTH;
             int y = idx / WORLD_WIDTH;
@@ -284,6 +341,22 @@ TEST_CASE(surrender_clears_settlements_on_ceded_tiles) {
             for (const auto& s : loser.territory.settlements) {
                 CHECK(!(s.pos.x == x && s.pos.y == y));
             }
+        }
+
+        process_occupations(ctx, ks, 4);
+        CHECK(moved->occupation_resistance > 0.0);
+        bool occupation_issue = false;
+        for (const std::string& issue : moved->local_issues) {
+            if (issue.find("占领区") != std::string::npos) occupation_issue = true;
+        }
+        CHECK(occupation_issue);
+
+        process_occupations(ctx, ks, 3 + Balance::OCCUPATION_TURNS);
+        CHECK_EQ(moved->occupied_until_turn, -1);
+        CHECK(std::abs(moved->occupation_resistance) < 1e-9);
+        for (const std::string& issue : moved->local_issues) {
+            CHECK(issue.find("占领区") == std::string::npos);
+            CHECK(issue.find("被占领") == std::string::npos);
         }
     };
 

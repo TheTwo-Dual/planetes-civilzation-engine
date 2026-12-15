@@ -25,8 +25,12 @@ bool should_last_stand(double defender_morale, double attacker_army,
 double season_march_speed(Season season);
 double war_progress_step(Season season, double base_step);
 void process_support_arrivals(GameContext& ctx, Kingdom& k, int turn);
-void check_surrender(GameContext& ctx, Kingdom& a, Kingdom& b, int turn);
-void apply_surrender(GameContext& ctx, Kingdom& loser, Kingdom& winner, int turn);
+void check_surrender(GameContext& ctx, Kingdom& a, Kingdom& b, int turn,
+                     std::vector<Kingdom>* kingdoms = nullptr);
+void apply_surrender(GameContext& ctx, Kingdom& loser, Kingdom& winner, int turn,
+                     std::vector<Kingdom>* kingdoms = nullptr);
+// FR-3D: 每回合推进占领期反抗，到期后把城市恢复为普通城市。
+void process_occupations(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn);
 std::string apply_surrender_diplomatic_penalty(GameContext& ctx, Kingdom& loser, Kingdom& winner, int turn);
 void ally_join_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn);
 void check_world_war(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn);

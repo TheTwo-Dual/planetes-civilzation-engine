@@ -259,8 +259,17 @@ void add_initial_commander(GameContext& ctx, Kingdom& k) {
     k.military.commanders.push_back(cmd);
     k.active_cmd_index = 0;
 }
+int active_kingdom_count(const std::vector<Kingdom>& kingdoms) {
+    int count = 0;
+    for (const Kingdom& k : kingdoms) {
+        if (k.alive) ++count;
+    }
+    return count;
+}
+
 int create_kingdom(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldData& world,
                    int capital_x, int capital_y, int turn) {
+    if (active_kingdom_count(kingdoms) >= MAX_KINGDOM_COUNT) return -1;
     Kingdom new_kingdom;
     new_kingdom.id = static_cast<int>(kingdoms.size());
     new_kingdom.culture.values = generate_initial_culture(ctx);
@@ -322,6 +331,8 @@ int create_kingdom(GameContext& ctx, std::vector<Kingdom>& kingdoms, const World
 
     size_t new_size = kingdoms.size();
     ctx.resize_matrices(new_size);
+    // FR-3D 6.9: 首都建立后立即把国王/贵族/指挥官的 settlement_id 对齐到新首都。
+    PersonSystem::sync_kingdom_persons(ctx, kingdoms.back(), turn);
 
     std::ostringstream oss;
     oss << "新王国 \"" << new_kingdom.name << "\" 在 (" << capital_x << ", " << capital_y
@@ -333,6 +344,194 @@ int create_kingdom(GameContext& ctx, std::vector<Kingdom>& kingdoms, const World
     std::cout << "[" << turn << "] " << oss.str() << std::endl;
     return new_kingdom.id;
 }
+namespace {
+
+static std::uint64_t fr3d_mix(std::uint64_t x) {
+    x += 0x9e3779b97f4a7c15ULL;
+    x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ULL;
+    x = (x ^ (x >> 27)) * 0x94d049bb133111ebULL;
+    return x ^ (x >> 31);
+}
+
+static std::uint64_t fr3d_seed(int city_id, int turn, int person_id, int salt) {
+    return fr3d_mix(static_cast<std::uint64_t>(city_id) ^
+                    (static_cast<std::uint64_t>(turn) << 17) ^
+                    (static_cast<std::uint64_t>(person_id) << 33) ^
+                    static_cast<std::uint64_t>(salt));
+}
+
+}  // namespace
+
+int create_kingdom_from_rebellion(GameContext& ctx, std::vector<Kingdom>& kingdoms,
+                                  const WorldData& world, Kingdom& original,
+                                  int rebel_city_id, int rebel_leader_id, int turn) {
+    (void)world;
+    if (active_kingdom_count(kingdoms) >= MAX_KINGDOM_COUNT) return -1;
+    Person* leader = ctx.find_person(rebel_leader_id);
+    if (leader == nullptr || !leader->is_alive) return -1;
+
+    auto city_it = std::find_if(original.territory.settlements.begin(),
+                                original.territory.settlements.end(),
+                                [rebel_city_id](const Settlement& s) {
+                                    return s.id == rebel_city_id;
+                                });
+    if (city_it == original.territory.settlements.end()) return -1;
+
+    const int new_id = static_cast<int>(kingdoms.size());
+    const int original_id = original.id;
+    const int original_population = original.total_population();
+    const double original_food = original.population.food;
+    const double original_tech = original.tech.level;
+    Settlement moved = *city_it;
+    const bool was_capital = moved.is_capital;
+    original.territory.settlements.erase(city_it);
+
+    // 战火洗劫：使用确定性 hash，避免改变全局 RNG 顺序。
+    const int loss_percent = 10 + static_cast<int>(
+        fr3d_seed(moved.id, turn, rebel_leader_id, 1) % 11);  // 10%~20%
+    moved.population = std::max(
+        Balance::MIN_SETTLEMENT_POP,
+        moved.population * (100 - loss_percent) / 100);
+    if (moved.age_groups.empty()) {
+        moved.age_groups.assign(Balance::AGE_GROUP_COUNT, 0);
+        moved.age_groups[3] = moved.population;
+    } else {
+        moved.sync_age_groups_to_population(ctx);
+    }
+
+    std::vector<BuildingType> surviving_buildings;
+    surviving_buildings.reserve(moved.buildings.size());
+    for (size_t i = 0; i < moved.buildings.size(); ++i) {
+        const std::uint64_t roll =
+            fr3d_seed(moved.id, turn, rebel_leader_id, 100 + static_cast<int>(i)) % 100;
+        if (roll < static_cast<std::uint64_t>(Balance::REBELLION_SACK_BUILDING_LOSS * 100.0)) {
+            BuildingType bt = moved.buildings[i];
+            auto worker_it = moved.assigned_workers.find(bt);
+            if (worker_it != moved.assigned_workers.end() && worker_it->second > 0) {
+                --worker_it->second;
+            }
+        } else {
+            surviving_buildings.push_back(moved.buildings[i]);
+        }
+    }
+    moved.buildings.swap(surviving_buildings);
+    moved.local_treasury *= (1.0 - Balance::REBELLION_SACK_TREASURY_LOSS);
+    if (moved.local_issues.size() < 8) {
+        moved.local_issues.push_back(
+            "战火洗劫：城市在独立战中损失 " + std::to_string(loss_percent) +
+            "% 人口，建筑与地方财富受损");
+    }
+
+    std::vector<int> city_person_ids;
+    for (const Person& p : ctx.persons) {
+        if (p.is_alive && p.settlement_id == moved.id) city_person_ids.push_back(p.id);
+    }
+    for (auto it = original.military.commanders.begin();
+         it != original.military.commanders.end();) {
+        if (std::find(city_person_ids.begin(), city_person_ids.end(), it->person_id) !=
+            city_person_ids.end()) {
+            it = original.military.commanders.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    if (original.active_cmd_index >= static_cast<int>(original.military.commanders.size())) {
+        original.active_cmd_index = 0;
+    }
+
+    Kingdom rebel;
+    rebel.id = new_id;
+    rebel.name = moved.name + "王国";
+    rebel.alive = true;
+    rebel.establish_turn = turn;
+    rebel.people_seeded = true;
+    rebel.culture.values = moved.local_culture;
+    bool has_local_culture = false;
+    for (double v : rebel.culture.values) {
+        if (std::abs(v) > 1e-9) { has_local_culture = true; break; }
+    }
+    if (!has_local_culture) rebel.culture.values = original.culture.values;
+    rebel.politics.religion_type =
+        CultureWeightSystem::dominant_local_religion(moved, leader->religion_type);
+    rebel.politics.stability = 40.0;
+    rebel.politics.legitimacy = 20.0;
+    rebel.politics.tax_rate = Balance::INITIAL_TAX_RATE;
+    rebel.economy.treasury = 0.0;
+    rebel.population.food = original_population > 0
+        ? original_food * static_cast<double>(moved.population) /
+              static_cast<double>(original_population)
+        : Balance::INITIAL_FOOD * 0.5;
+    rebel.military.infantry = std::max(Balance::INITIAL_ARMY, moved.garrison * 0.5);
+    rebel.tech.level = original_tech;
+    rebel.ruler.name = leader->name;
+    rebel.ruler.age = leader->age;
+    rebel.ruler.person_id = leader->id;
+    rebel.ruler.history.clear();
+    rebel.ruler.history.push_back(KingRecord(leader->name, turn));
+    rebel.ruler.recent_names.clear();
+    rebel.ruler.recent_names.push_back(leader->name);
+    rebel.personality.aggression = std::max(0.0, std::min(1.0,
+        leader->preference[NeedType::POWER] / 2.0));
+    rebel.personality.greed = std::max(0.0, std::min(1.0,
+        leader->preference[NeedType::WEALTH] / 2.0));
+    rebel.personality.caution = std::max(0.0, std::min(1.0,
+        1.0 - leader->martial / 100.0));
+    rebel.personality.industriousness = 0.5;
+    rebel.personality.diplomacy = std::max(0.0, std::min(1.0,
+        leader->preference[NeedType::SECURITY] / 2.0));
+
+    moved.is_capital = true;
+    moved.occupied_until_turn = -1;
+    moved.former_owner_kingdom_id = -1;
+    moved.occupation_resistance = 0.0;
+    original.territory.tiles.erase(linear_index(moved.pos.x, moved.pos.y, WORLD_WIDTH));
+    rebel.territory.settlements.push_back(moved);
+    const int city_tile = linear_index(moved.pos.x, moved.pos.y, WORLD_WIDTH);
+    rebel.territory.tiles.insert(city_tile);
+    rebel.territory.max_territory_size = 1;
+
+    kingdoms.push_back(rebel);
+    ctx.resize_matrices(kingdoms.size());
+
+    for (Person& p : ctx.persons) {
+        if (!p.is_alive || p.settlement_id != moved.id) continue;
+        p.kingdom_id = new_id;
+        p.last_idle_turn = turn;
+        if (p.pressure >= 50.0) {
+            p.pressure = std::min(100.0, p.pressure + 10.0);
+        }
+    }
+    leader = ctx.find_person(rebel_leader_id);
+    if (leader != nullptr) {
+        leader->kingdom_id = new_id;
+        leader->is_alive = true;
+        leader->death_turn = -1;
+        leader->settlement_id = moved.id;
+    }
+
+    ctx.ownerMap[moved.pos.y][moved.pos.x] = new_id;
+    ctx.controlMap[moved.pos.y][moved.pos.x] = 0.5;
+    ctx.cultureMap[moved.pos.y][moved.pos.x] = rebel.culture.values;
+
+    Kingdom& original_after = kingdoms[original_id];
+    if (was_capital) {
+        bool capital_set = false;
+        for (const Settlement& s : original_after.territory.settlements) {
+            if (s.is_capital) { capital_set = true; break; }
+        }
+        if (!capital_set && !original_after.territory.settlements.empty()) {
+            original_after.territory.settlements.front().is_capital = true;
+        }
+    }
+    original_after.update_cached_effects(ctx);
+    kingdoms[new_id].update_cached_effects(ctx);
+    CultureWeightSystem::recompute_official(original_after);
+    CultureWeightSystem::recompute_official(kingdoms[new_id]);
+    PersonSystem::refresh_notable_people(ctx, original_after);
+    PersonSystem::refresh_notable_people(ctx, kingdoms[new_id]);
+    return new_id;
+}
+
 void initialize_first_kingdom(GameContext& ctx, const WorldData& world, std::vector<Kingdom>& kingdoms) {
     std::vector<Position> candidates;
     for (int y = 0; y < WORLD_HEIGHT; ++y) {
@@ -347,11 +546,11 @@ void initialize_first_kingdom(GameContext& ctx, const WorldData& world, std::vec
     std::uniform_int_distribution<size_t> dist(0, candidates.size() - 1);
     Position capital = candidates[dist(ctx.global_rng)];
 
-    create_kingdom(ctx, kingdoms, world, capital.x, capital.y, 0);
+    if (create_kingdom(ctx, kingdoms, world, capital.x, capital.y, 0) < 0) return;
 }
 void check_for_new_kingdoms(GameContext& ctx, int turn, const WorldData& world, std::vector<Kingdom>& kingdoms) {
     if (!FeatureToggle::DYNAMIC_KINGDOMS) return;
-    if (static_cast<int>(kingdoms.size()) >= MAX_KINGDOM_COUNT) return;
+    if (active_kingdom_count(kingdoms) >= MAX_KINGDOM_COUNT) return;
     double prob = DYNAMIC_KINGDOM_BASE_PROB / (1.0 + 0.1 * static_cast<double>(kingdoms.size()));
     std::uniform_real_distribution<double> dist(0.0, 1.0);
     if (dist(ctx.global_rng) > prob) return;
@@ -385,6 +584,7 @@ void check_for_new_kingdoms(GameContext& ctx, int turn, const WorldData& world, 
     std::uniform_int_distribution<size_t> pos_dist(0, candidates.size() - 1);
     Position pos = candidates[pos_dist(ctx.global_rng)];
     int new_id = create_kingdom(ctx, kingdoms, world, pos.x, pos.y, turn);
+    if (new_id < 0) return;
     kingdoms[new_id].economy.treasury = Balance::NEW_KINGDOM_GOLD;
     kingdoms[new_id].population.food = Balance::NEW_KINGDOM_FOOD;
     kingdoms[new_id].military.infantry = Balance::NEW_KINGDOM_ARMY;

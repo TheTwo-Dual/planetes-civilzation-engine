@@ -119,6 +119,18 @@ namespace Balance {
 	constexpr double MASSACRE_REBUILD_MIN = 200.0;
 	constexpr double MASSACRE_RESERVE_RATIO = 0.50;
 
+	// FR-3D: 占领期与叛乱建国的物理语义。
+	constexpr int    OCCUPATION_TURNS                 = 60;
+	constexpr double OCCUPATION_OUTPUT_PENALTY        = 0.40;
+	constexpr double OCCUPATION_RESISTANCE_THRESHOLD  = 55.0;
+	constexpr double OCCUPATION_RIOT_THRESHOLD        = 75.0;
+	constexpr double OCCUPATION_TRAUMA_MOOD_LOSS      = 20.0;
+	constexpr double OCCUPATION_PRESSURE_BOOST        = 12.0;
+	constexpr double REBELLION_SACK_MIN_POP_LOSS      = 0.10;
+	constexpr double REBELLION_SACK_MAX_POP_LOSS      = 0.20;
+	constexpr double REBELLION_SACK_BUILDING_LOSS     = 0.20;
+	constexpr double REBELLION_SACK_TREASURY_LOSS     = 0.30;
+
 	constexpr double WAR_DECLARATION_BASE  = 0.03;
 	constexpr double PEACE_BASE_PROB       = 0.05;
 	constexpr double WAR_EXHAUSTION_FACTOR = 0.05;

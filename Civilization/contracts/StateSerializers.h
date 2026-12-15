@@ -494,6 +494,9 @@ inline void write_settlement(SnapshotWriter& out, const Settlement& s) {
     out.write_u32(s.ruined ? 1u : 0u);
     out.write_double(s.rebuild_cost);
     out.write_i64(s.terrain_type);
+    out.write_i64(s.occupied_until_turn);
+    out.write_i64(s.former_owner_kingdom_id);
+    out.write_double(s.occupation_resistance);
 }
 
 inline Settlement read_settlement(SnapshotReader& in) {
@@ -548,6 +551,9 @@ inline Settlement read_settlement(SnapshotReader& in) {
     s.ruined = in.read_u32() != 0;
     s.rebuild_cost = in.read_double();
     s.terrain_type = static_cast<int>(in.read_i64());
+    s.occupied_until_turn = static_cast<int>(in.read_i64());
+    s.former_owner_kingdom_id = static_cast<int>(in.read_i64());
+    s.occupation_resistance = in.read_double();
     return s;
 }
 

@@ -207,8 +207,14 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
     }
 
     double building_food = 0.0;
+    std::vector<double> settlement_building_food(k.territory.settlements.size(), 0.0);
     std::vector<double> settlement_building_gold(k.territory.settlements.size(), 0.0);
     std::vector<double> settlement_building_maintenance(k.territory.settlements.size(), 0.0);
+    auto occupation_factor = [turn](const Settlement& s) {
+        if (!s.is_occupied(turn)) return 1.0;
+        const double resistance = std::max(0.0, std::min(100.0, s.occupation_resistance));
+        return 1.0 - Balance::OCCUPATION_OUTPUT_PENALTY * resistance / 100.0;
+    };
     for (size_t si = 0; si < k.territory.settlements.size(); ++si) {
         const Settlement& s = k.territory.settlements[si];
         double required = kBalanceCounts.at(BalanceCountKey::WORKERS_PER_BUILDING);
@@ -219,7 +225,7 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
                 if (bd.type == bt) {
                     for (const Effect& eff : bd.effects) {
                         if (eff.stat == EffectStat::FOOD) {
-                            building_food += eff.value * ratio;
+                            settlement_building_food[si] += eff.value * ratio;
                         } else if (eff.stat == EffectStat::GOLD) {
                             settlement_building_gold[si] += eff.value * ratio;
                         }
@@ -229,6 +235,10 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
                 }
             }
         }
+    }
+    for (size_t si = 0; si < k.territory.settlements.size(); ++si) {
+        building_food += settlement_building_food[si] *
+                         occupation_factor(k.territory.settlements[si]);
     }
 
     double corruption_factor = 1.0 / (1.0 + static_cast<double>(k.territory.tiles.size()) / 1000.0);
@@ -254,6 +264,21 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
         EventRecord event(turn, format_time(turn), EventType::ECONOMIC, k.id, oss.str(), false);
         ctx.globalEventLog.push_back(event);
         std::cout << "[" << turn << "] " << oss.str() << std::endl;
+    }
+
+    double occupied_resistance_weight = 0.0;
+    double settlement_population_weight = 0.0;
+    for (const Settlement& s : k.territory.settlements) {
+        const double pop = static_cast<double>(std::max(0, s.population));
+        settlement_population_weight += pop;
+        if (s.is_occupied(turn)) {
+            occupied_resistance_weight +=
+                pop * std::max(0.0, std::min(100.0, s.occupation_resistance)) / 100.0;
+        }
+    }
+    if (settlement_population_weight > 1e-9) {
+        base_food *= 1.0 - Balance::OCCUPATION_OUTPUT_PENALTY *
+                             occupied_resistance_weight / settlement_population_weight;
     }
 
     double industriousness_factor = 0.8 + k.personality.industriousness * 0.4;
@@ -314,6 +339,7 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
         local_output += static_cast<double>(s.population) * kLocalOutputPerPop;
         double local_maintenance = settlement_building_maintenance[si] * k.mods.maintenance_mod;
         double net_output = std::max(0.0, local_output - local_maintenance);
+        net_output *= occupation_factor(s);
 
         std::vector<Person*> residents;
         double total_weight = 0.0;

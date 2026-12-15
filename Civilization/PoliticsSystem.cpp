@@ -314,6 +314,7 @@ bool split_kingdom_by_claimants(GameContext& ctx, int mother_id,
         if (c.seat.x < 0 || c.seat.y < 0) continue;
         const int new_id = create_kingdom(ctx, kingdoms, world,
                                           c.seat.x, c.seat.y, turn);
+        if (new_id < 0) break;
         Kingdom& mother_now = kingdoms[mother_id];
         Kingdom& rebel = kingdoms[new_id];
         if (!PersonSystem::promote_rebel(ctx, mother_now, rebel, c.person_id, turn)) {
@@ -1133,6 +1134,7 @@ void handle_rebellion(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdo
         return;
     }
     int new_id = create_kingdom(ctx, kingdoms, world, rebel_pos.x, rebel_pos.y, turn);
+    if (new_id < 0 || new_id >= static_cast<int>(kingdoms.size())) return;
     ctx.resize_matrices(kingdoms.size());
 
     Kingdom& mother = kingdoms[old_kingdom_id];

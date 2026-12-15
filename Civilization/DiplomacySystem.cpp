@@ -638,7 +638,7 @@ void update_diplomacy(GameContext& ctx, std::vector<Kingdom>& kingdoms, const Wo
 	for (size_t i = 0; i < n; ++i) {
 	    for (size_t j = i + 1; j < n; ++j) {
 	        if (war.is_at_war(static_cast<int>(i), static_cast<int>(j))) {
-	            check_surrender(ctx, kingdoms[i], kingdoms[j], turn);
+	            check_surrender(ctx, kingdoms[i], kingdoms[j], turn, &kingdoms);
 	        }
 	    }
 	}

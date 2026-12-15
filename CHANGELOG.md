@@ -1,5 +1,35 @@
 # Changelog
 
+## [2.28.0.0] - 2026-12-15
+
+### Added
+
+- FR-3D 占领期语义：`Balance::OCCUPATION_TURNS = 60`、产出惩罚、抵抗阈值、暴动阈值、创伤/压力常量；`Settlement` 新增 `occupied_until_turn`、`former_owner_kingdom_id`、`occupation_resistance` 与 `is_occupied()`；快照 schema 升到 38。
+- `WarSystem::process_occupations()`：每回合处理被占领城市的抵抗度、暴动事件、创伤/压力、地方问题与 60 回合后的消化；在 `Simulation.cpp` 中于 `process_sieges()` 之后调用。
+- `KingdomFactory::active_kingdom_count()`：王国上限按存活王国数判断；`create_kingdom()` 达到上限返回 `-1` 且不改变容器。
+- `create_kingdom()` 建立首都后调用 `PersonSystem::sync_kingdom_persons()`，把国王/贵族/指挥官的 `settlement_id` 对齐到新首都。
+- `create_kingdom_from_rebellion()` 辅助函数与 `tests/test_fr3d.cpp`，覆盖叛乱建国的城市转移、战火洗劫、人物同步与上限拒绝。
+
+### Fixed
+
+- 投降割地不再直接删除割让地块上的定居点，而是把定居点转移给胜者；`check_surrender()` 增加 `kingdoms` 参数以执行转移与首都补位。
+- `EconomySystem` 的建筑食物/金币/维护费改为按定居点分别累计，避免占领城市与普通城市共用同一份建筑产出。
+- 王国上限守卫不再被已灭亡王国占满；`create_kingdom()`、动态建国、叛乱入口、分裂入口与动作割据入口统一检查存活数。
+- `split_kingdom_by_claimants()` 保留原有 `kingdoms.size()` 上限判断，只增加 `new_id < 0` 防御，避免单次王位死亡创建过多继任国导致历史崩溃。
+
+### Changed
+
+- FR-3D 的 6.8 新叛乱建国路径（城市直接改旗易帜、保留城市 id/建筑/金库、不生成临时首都/国王）已完成实现与单元测试，但**未接入主循环**：完整接入后 500 回合存活政权降到 5 个，低于 20 的安全下限。主循环继续使用旧路径（空城重建 + `promote_rebel`）。
+- 新增 `docs/rebellion-redesign.md`，记录 6.8 崩溃的数据、机制反推与 A/B/C 三个候选方案；下一轮讨论后再决定是否实施。
+- 版本号更新到 `2.28.0.0`。
+
+### Verification
+
+- `make -j4 test`：`checks=7718 failures=0 failed_cases=0`
+- `make -j4 test-asan`：`checks=7718 failures=0 failed_cases=0`
+- `tools/baseline.sh capture` / `check`：60 文件全部 SAME，`turns=500 sim_seed=12345 map_seed=12345 files=60 hash=5c606a5448996097`
+- 500 回合期末存活 49 个政权。
+
 ## [2.27.0.1] - 2026-12-15
 
 ### Fixed

@@ -575,6 +575,7 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
         ally_join_wars(ctx, kingdoms, turn);
         process_wars(ctx, kingdoms, world, turn);
         process_sieges(ctx, kingdoms, world, turn);
+        process_occupations(ctx, kingdoms, turn);
         // U2: 复仇之战逼宫（不依赖主战派标签，直接检查将领仇恨极深时强制宣战）
         for (auto& k : kingdoms) {
             if (!k.alive) continue;

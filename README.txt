@@ -1,6 +1,6 @@
 # Planetes Civilization Engine — Quick Start
 
-当前版本：v2.27.0.1（2026-12-15，FR-3B 战争状态修正：外交状态与战时惩罚强度分离）
+当前版本：v2.28.0.0（2026-12-15，FR-3D 占领语义、建国同步与王国上限守卫）
 当前分支：`feature/micro-macro-integration`
 
 C++14 程序化文明模拟器，为文字 RPG「Planetes」提供世界史引擎。
@@ -78,14 +78,19 @@ FR-2 前同一环境的 1000 回合约为 `40.2s`；500 回合约 `6.4s`，优�
 
 ## 当前状态
 
-- 测试：7637 checks / 0 failures / 0 failed cases
-- 金标准：58 文件（`timeline.csv` / `legends.txt` / 47 个 `kingdom_*.bin` 等），指纹
-  `turns=500 sim_seed=12345 map_seed=12345 files=58 hash=8a32427983e9215a`
-- FR-3B 重新捕获基线：`warMatrix` 是外交战争状态的唯一事实源；经济、人口、幸福度、
-  人物与政治等致命惩罚强度仍以 `war.timer`（已发生会战次数）为代理，避免“宣战即持续中毒”。
-  条约背叛历史独立保存，市场周期事件使用当前回合，动作金库/战利品/贡赋语义修正。
-  500 回合期末存活 47 个政权。
-- FR-1 前的 MA4 基线为 `4855 / 26 / 4883e56d641acf59`；确定性容器改造后已重新捕获。
+- 测试：7718 checks / 0 failures / 0 failed cases
+- 金标准：60 文件（`timeline.csv` / `legends.txt` / 49 个 `kingdom_*.bin` 等），指纹
+  `turns=500 sim_seed=12345 map_seed=12345 files=60 hash=5c606a5448996097`
+- FR-3D 重新捕获基线：
+  - 投降割地时定居点转移给胜者，不再直接清除；占领期 60 回合，含产出折扣、
+    抵抗度、暴动事件与创伤/压力。
+  - `create_kingdom()` 建立首都后立即同步国王/贵族/指挥官的 `settlement_id`。
+  - 王国数量上限按**存活王国数**判断，避免已灭亡王国占满 64 个槽位后阻断新国家。
+  - 6.8 新叛乱建国路径（城市直接改旗易帜）因 500 回合存活政权跌到 5 个，
+    已回滚到旧路径；分析与三个候选方案见 `docs/rebellion-redesign.md`。
+  - 500 回合期末存活 49 个政权。
+- FR-3B 基线为 `files=58 hash=8a32427983e9215a`；FR-1 前的 MA4 基线为
+  `4855 / 26 / 4883e56d641acf59`，均仅作为历史记录保留。
 
 ## CI 与 Sanitizer
 

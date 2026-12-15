@@ -1,7 +1,7 @@
 # Planetes Civilization Engine — Architecture
 
 当前分支：`feature/micro-macro-integration`  
-当前版本：`2.27.0.1`（FR-3B 战争状态修正：外交状态与战时惩罚强度分离）
+当前版本：`2.28.0.0`（FR-3D 占领语义、建国同步与王国上限守卫）
 模拟器入口：`Civilization/Simulation.cpp`  
 构建系统：`Civilization/Makefile`（C++14，无第三方库）
 
@@ -34,6 +34,8 @@
 ├── CHANGELOG.md                 # 版本变更
 ├── README.txt                   # 快速开始
 ├── VERSION                      # 当前版本
+├── docs/
+│   └── rebellion-redesign.md    # 6.8 叛乱建国重设计分析（未实施）
 └── Civilization/
     ├── Simulation.cpp           # 主循环与系统编排
     ├── GameContext.{h,cpp}      # 全局状态、RNG、地图、事件、人物
@@ -81,7 +83,7 @@
     文化传播
     联盟、国际事件、强国援助
     科技传播、盟友参战
-    战争、围城、复仇宣战
+    战争、围城、占领处理、复仇宣战
     人物性格演化
     压力网络共振
     外交、间谍
@@ -642,6 +644,26 @@ Baseline OK: all output files match golden
 
 新轨迹在 500 回合时存活 47 个政权，`kingdom_*.bin` 恢复生成。旧 CR-7B 基线为
 `files=55 hash=29758840b04d0380`，仅作为历史记录保留。
+
+FR-3D 将投降割地改为定居点转移、增加 60 回合占领期、建国后人物位置同步，并把
+王国上限改为按存活王国数判断；同时保留旧叛乱建国路径。新轨迹重新捕获：
+
+```text
+checks=7718 failures=0 failed_cases=0
+turns=500 sim_seed=12345 map_seed=12345
+files=60 hash=5c606a5448996097
+Baseline OK: all output files match golden
+```
+
+FR-3D 的 500 回合期末存活政权为 49 个。占领相关字段：
+`Settlement.occupied_until_turn`、`former_owner_kingdom_id`、`occupation_resistance`；
+每回合由 `WarSystem::process_occupations()` 在围城结算后处理，60 回合后消化。
+快照 schema 为 38。
+
+6.8 的“城市直接改旗易帜”新路径没有接入主循环：完整接入后 500 回合存活政权降到
+5 个，低于 20 的安全下限。逐项二分显示，问题不是占领经济，而是叛乱路径改变后
+RNG 抽取顺序、城市拓扑与新生政权人口/建筑/合法性组合共同造成的早期历史分叉。
+三个候选方案与数据见 `docs/rebellion-redesign.md`，下一轮讨论后再实施。
 
 `2.13` 的 `26/4883...` 是旧无序迭代下的历史基线，不再作为当前基线。  
 当前唯一权威基线是 `Civilization/tools/baseline/golden/` 与 `baseline.sh check` 的结果。

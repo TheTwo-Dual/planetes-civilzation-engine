@@ -314,6 +314,11 @@ struct Settlement {
     double rebuild_cost = 0.0;
     // CR-5: 城市所在地形，供 Z25 属性与战斗叙事读取。
     int terrain_type = 0;
+    // FR-3D: 被割让/占领的城市保留原归属，并在占领期内产生反抗倾向。
+    int occupied_until_turn = -1;
+    int former_owner_kingdom_id = -1;
+    double occupation_resistance = 0.0;
+    bool is_occupied(int turn) const { return occupied_until_turn > turn; }
     // Z21: 灾害与卫生状态按聚落独立记录，避免全国一刀切。
     double sanitation = 100.0;
     int plague_timer = 0;

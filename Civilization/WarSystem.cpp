@@ -635,7 +635,92 @@ static void report_battle_deaths(GameContext& ctx, const Kingdom& attacker,
     }
 }
 
-void apply_surrender(GameContext& ctx, Kingdom& loser, Kingdom& winner, int turn) {
+namespace {
+
+static bool is_loser_commander(const Kingdom& loser, int person_id) {
+    for (const Commander& c : loser.military.commanders) {
+        if (c.person_id == person_id) return true;
+    }
+    return false;
+}
+
+static void ensure_capital_after_loss(GameContext& ctx, Kingdom& loser,
+                                      std::vector<Kingdom>* kingdoms, int turn) {
+    if (loser.territory.settlements.empty()) {
+        if (kingdoms != nullptr) {
+            WorldData world(WORLD_WIDTH, WORLD_HEIGHT);
+            check_extinction(ctx, loser, *kingdoms, world, turn);
+        } else {
+            loser.death_reason = "领土丧失殆尽";
+        }
+        return;
+    }
+    for (const Settlement& s : loser.territory.settlements) {
+        if (s.is_capital) return;
+    }
+    loser.territory.settlements.front().is_capital = true;
+}
+
+static void transfer_settlement_to_winner(GameContext& ctx, Kingdom& loser,
+                                          Kingdom& winner, Settlement& city,
+                                          std::vector<Kingdom>* kingdoms, int turn) {
+    const int city_id = city.id;
+    const Position city_pos = city.pos;
+    const bool was_capital = city.is_capital;
+    auto it = std::find_if(loser.territory.settlements.begin(),
+                           loser.territory.settlements.end(),
+                           [city_id, city_pos](const Settlement& s) {
+                               return s.id == city_id && s.pos.x == city_pos.x &&
+                                      s.pos.y == city_pos.y;
+                           });
+    if (it == loser.territory.settlements.end()) return;
+
+    Settlement moved = *it;
+    loser.territory.settlements.erase(it);
+    moved.is_capital = winner.get_capital_position().x == -1;
+    moved.occupied_until_turn = turn + Balance::OCCUPATION_TURNS;
+    moved.former_owner_kingdom_id = loser.id;
+    moved.occupation_resistance = 50.0;
+    if (moved.local_issues.size() < 8) {
+        moved.local_issues.push_back(
+            "被占领：" + loser.name + " 的故土被 " + winner.name + " 接管");
+    }
+
+    for (Person& p : ctx.persons) {
+        if (!p.is_alive || p.settlement_id != city_id) continue;
+        if (p.id == loser.ruler.person_id || is_loser_commander(loser, p.id)) {
+            p.kingdom_id = loser.id;
+            continue;
+        }
+        p.kingdom_id = winner.id;
+        p.kingdom_relations[loser.id] =
+            std::max(30.0, p.kingdom_relations[loser.id]);
+        p.pressure = std::min(100.0, p.pressure + Balance::OCCUPATION_PRESSURE_BOOST);
+    }
+    PersonSystem::add_trauma_to_city(
+        ctx, city_id, "失去祖国", Balance::OCCUPATION_TRAUMA_MOOD_LOSS, turn,
+        loser.name + " 将 " + moved.name + " 割让给 " + winner.name);
+    winner.territory.settlements.push_back(moved);
+
+    if (was_capital) ensure_capital_after_loss(ctx, loser, kingdoms, turn);
+    loser.update_cached_effects(ctx);
+    winner.update_cached_effects(ctx);
+    CultureWeightSystem::recompute_official(loser);
+    // 胜者官方文化不因一次割让立刻被新城市改写；占领反抗需要对照原官方文化。
+}
+
+static double occupation_culture_similarity(const Settlement& city, const Kingdom& owner) {
+    double total = 0.0;
+    for (double v : city.local_culture) total += std::abs(v);
+    if (total < 1e-9) return 1.0;
+    return std::max(0.0, std::min(1.0,
+        cosine_similarity(city.local_culture, owner.culture.values)));
+}
+
+}  // namespace
+
+void apply_surrender(GameContext& ctx, Kingdom& loser, Kingdom& winner, int turn,
+                     std::vector<Kingdom>* kingdoms) {
     // 战争状态即将被清空，先保留战败方统帅供微观结算。
     const int defeated_commander_id =
         ctx.warStateMatrix[loser.id][winner.id].commander_person_id;
@@ -669,10 +754,9 @@ void apply_surrender(GameContext& ctx, Kingdom& loser, Kingdom& winner, int turn
             ctx.cultureMap[y][x] = winner.culture.values;
             loser.territory.tiles.erase(idx);
             winner.territory.tiles.insert(idx);
-            for (int si = 0; si < (int)loser.territory.settlements.size(); ++si) {
-                if (loser.territory.settlements[si].pos.x == x && loser.territory.settlements[si].pos.y == y) {
-                    loser.territory.settlements.erase(loser.territory.settlements.begin() + si);
-                    loser.update_cached_effects(ctx);
+            for (Settlement& city : loser.territory.settlements) {
+                if (city.pos.x == x && city.pos.y == y) {
+                    transfer_settlement_to_winner(ctx, loser, winner, city, kingdoms, turn);
                     break;
                 }
             }
@@ -683,7 +767,7 @@ void apply_surrender(GameContext& ctx, Kingdom& loser, Kingdom& winner, int turn
     winner.economy.treasury += transfer_gold;
     loser.politics.stability = std::min(MAX_STABILITY, loser.politics.stability + 15.0);
     CultureWeightSystem::recompute_official(loser);
-    CultureWeightSystem::recompute_official(winner);
+    // 胜者官方文化在占领期结束后再吸收新城市，避免割让瞬间抹平反抗。
     sync_military_from_garrisons(ctx, loser);
     sync_military_from_garrisons(ctx, winner);
 
@@ -743,7 +827,99 @@ void apply_surrender(GameContext& ctx, Kingdom& loser, Kingdom& winner, int turn
     ctx.eventQueue.push(ev);
 }
 
-void check_surrender(GameContext& ctx, Kingdom& a, Kingdom& b, int turn) {
+void process_occupations(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn) {
+    for (Kingdom& owner : kingdoms) {
+        if (!owner.alive) continue;
+        for (Settlement& city : owner.territory.settlements) {
+            if (city.occupied_until_turn < 0) continue;
+            if (turn >= city.occupied_until_turn) {
+                city.occupied_until_turn = -1;
+                city.former_owner_kingdom_id = -1;
+                city.occupation_resistance = 0.0;
+                city.local_issues.erase(
+                    std::remove_if(city.local_issues.begin(), city.local_issues.end(),
+                        [](const std::string& issue) {
+                            return issue.rfind("被占领：", 0) == 0 ||
+                                   issue.rfind("占领区", 0) == 0;
+                        }),
+                    city.local_issues.end());
+                CultureWeightSystem::recompute_official(owner);
+                continue;
+            }
+
+            const Kingdom* former = nullptr;
+            if (city.former_owner_kingdom_id >= 0 &&
+                city.former_owner_kingdom_id < static_cast<int>(kingdoms.size())) {
+                former = &kingdoms[city.former_owner_kingdom_id];
+            }
+
+            const double culture_gap = 1.0 - occupation_culture_similarity(city, owner);
+            double religion_gap = 0.0;
+            if (!city.local_religions.empty()) {
+                religion_gap =
+                    CultureWeightSystem::dominant_local_religion(
+                        city, owner.politics.religion_type) ==
+                            owner.politics.religion_type ? 0.0 : 1.0;
+            }
+
+            double homeland = 0.0;
+            double pressure_sum = 0.0;
+            int resident_count = 0;
+            Person* highest_pressure = nullptr;
+            for (Person& p : ctx.persons) {
+                if (!p.is_alive || p.settlement_id != city.id) continue;
+                ++resident_count;
+                pressure_sum += p.pressure;
+                if (highest_pressure == nullptr || p.pressure > highest_pressure->pressure) {
+                    highest_pressure = &p;
+                }
+                if (former != nullptr && former->alive) {
+                    double relation = 0.0;
+                    auto it = p.kingdom_relations.find(former->id);
+                    if (it != p.kingdom_relations.end()) relation = it->second;
+                    homeland += std::max(0.0, std::min(1.0, relation / 40.0));
+                    p.kingdom_relations[former->id] = std::max(20.0, relation);
+                }
+            }
+            if (resident_count > 0) {
+                homeland /= static_cast<double>(resident_count);
+                pressure_sum /= static_cast<double>(resident_count);
+            }
+
+            const double happiness_gap =
+                std::max(0.0, std::min(1.0, (100.0 - city.happiness) / 100.0));
+            const double pressure_gap =
+                std::max(0.0, std::min(1.0, pressure_sum / 100.0));
+            const double resistance = 100.0 * (
+                0.28 * culture_gap +
+                0.18 * religion_gap +
+                0.22 * homeland +
+                0.16 * happiness_gap +
+                0.16 * pressure_gap);
+            city.occupation_resistance =
+                std::max(0.0, std::min(100.0, resistance));
+
+            if (city.occupation_resistance >= Balance::OCCUPATION_RESISTANCE_THRESHOLD) {
+                const std::string issue =
+                    city.occupation_resistance >= Balance::OCCUPATION_RIOT_THRESHOLD
+                        ? "占领区暴动：市民拒绝新政权，地方秩序失控"
+                        : "占领区动荡：文化、宗教与故国记忆持续发酵";
+                if (city.local_issues.size() < 8 &&
+                    std::find(city.local_issues.begin(), city.local_issues.end(), issue) ==
+                        city.local_issues.end()) {
+                    city.local_issues.push_back(issue);
+                }
+                if (highest_pressure != nullptr) {
+                    highest_pressure->pressure =
+                        std::min(100.0, highest_pressure->pressure + 6.0);
+                }
+            }
+        }
+    }
+}
+
+void check_surrender(GameContext& ctx, Kingdom& a, Kingdom& b, int turn,
+                     std::vector<Kingdom>* kingdoms) {
     // 战争可能已在本回合更早的 process_wars 中结束；避免重复割地/赔款。
     // 单测可能只构造两个王国而没有初始化完整矩阵，因此先做边界检查。
     if (a.id < 0 || b.id < 0 ||
@@ -766,7 +942,7 @@ void check_surrender(GameContext& ctx, Kingdom& a, Kingdom& b, int turn) {
 
     if (a_surrender) {
         // 立即执行，避免 b 在 a 已经投降后仍按战争状态行动。
-        apply_surrender(ctx, a, b, turn);
+        apply_surrender(ctx, a, b, turn, kingdoms);
         return;
     }
 
@@ -778,7 +954,7 @@ void check_surrender(GameContext& ctx, Kingdom& a, Kingdom& b, int turn) {
     if (b.personality.caution < 0.4 || capital_has_wonder(b)) b_surrender = false;
 
     if (b_surrender) {
-        apply_surrender(ctx, b, a, turn);
+        apply_surrender(ctx, b, a, turn, kingdoms);
     }
 }
 void process_support_arrivals(GameContext& ctx, Kingdom& k, int turn) {
