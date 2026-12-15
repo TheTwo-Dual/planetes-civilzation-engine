@@ -227,7 +227,8 @@ std::vector<Claimant> collect_claimants(GameContext& ctx, const Kingdom& k,
         if (ambitious) c.weight += 15.0;
 
         double pressure = 0.0;
-        PersonSystem::compute_pressure_inertia(p, k, pressure, c.inertia);
+        PersonSystem::compute_pressure_inertia(
+            p, k, pressure, c.inertia, SystemCalc::kingdom_at_war(ctx, k));
         c.distance = NetworkSystem::total_distance(ctx, old_king_id, p.id);
         claimants.push_back(c);
     }
@@ -947,7 +948,7 @@ void update_personality_dynamics(GameContext& ctx, Kingdom& k) {
     ArtifactSystem::apply_kingdom_crown_effects(ctx, k, ctx.current_turn);
 
     const int turn = ctx.current_turn;
-    const bool at_war = k.war.in_world_war || k.war.timer > 0;
+    const bool at_war = SystemCalc::kingdom_at_war(ctx, k);
     const bool disadvantage = k.lost_battle_this_turn ||
                               static_cast<int>(k.territory.settlements.size()) <
                                   k.turn_start_settlements;
@@ -1000,7 +1001,8 @@ void update_personality_dynamics(GameContext& ctx, Kingdom& k) {
 
         double pressure = 0.0;
         double inertia = 0.0;
-        PersonSystem::compute_pressure_inertia(*p, k, pressure, inertia);
+        PersonSystem::compute_pressure_inertia(
+            *p, k, pressure, inertia, at_war);
         auto policy_it = ctx.kingdom_policies.find(k.id);
         if (policy_it != ctx.kingdom_policies.end()) {
             pressure += PersonSystem::policy_pressure_bonus(*p, policy_it->second);
@@ -1298,7 +1300,7 @@ void check_king_death(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdo
     if (k.ruler.age > 80) {
         death_prob += (k.ruler.age - 80) * 0.01;
     }
-    if (k.war.timer > 0) {
+    if (SystemCalc::kingdom_at_war(ctx, k)) {
         death_prob += kBalanceDefinitions.at(BalanceKey::KING_DEATH_WAR_BONUS);
     }
     if (k.politics.stability < 30.0) {
@@ -1743,8 +1745,9 @@ void update_cohesion(GameContext& ctx, Kingdom& k, const std::vector<Kingdom>& k
     }
     target += k.civilization.level * kBalanceDefinitions.at(BalanceKey::COHESION_CIV_LEVEL_BONUS);
     target += (k.personality.diplomacy - 0.5) * kBalanceDefinitions.at(BalanceKey::COHESION_DIPLOMACY_BONUS);
-    if (k.war.timer > 0) {
-        target -= kBalanceDefinitions.at(BalanceKey::COHESION_WAR_PENALTY_PER_TURN) * (k.war.timer / 10.0 + 1.0);
+    if (SystemCalc::kingdom_at_war(ctx, k)) {
+        target -= kBalanceDefinitions.at(BalanceKey::COHESION_WAR_PENALTY_PER_TURN) *
+                  (k.war.timer / 10.0 + 1.0);
     }
     target = std::max(kBalanceDefinitions.at(BalanceKey::COHESION_MIN), std::min(kBalanceDefinitions.at(BalanceKey::COHESION_MAX), target));
     double diff = target - k.politics.cohesion;

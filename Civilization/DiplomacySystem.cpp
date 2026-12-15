@@ -156,7 +156,7 @@ void break_treaties_for_war_internal(GameContext& ctx, Kingdom& aggressor, Kingd
 }
 
 bool has_recent_betrayal(const GameContext& ctx, int a, int b, int turn, int window = 36) {
-    for (const Treaty& treaty : ctx.active_treaties) {
+    for (const Treaty& treaty : ctx.betrayal_history) {
         if (treaty.breaker_id < 0) continue;
         if (treaty.broken_turn < 0 || turn - treaty.broken_turn >= window) continue;
         const bool pair = (treaty.party_a == a && treaty.party_b == b) ||
@@ -175,6 +175,7 @@ void mark_other_treaties_broken(GameContext& ctx, int breaker_id, int victim_id,
         if (!pair) continue;
         other.breaker_id = breaker_id;
         other.broken_turn = turn;
+        ctx.betrayal_history.push_back(other);
     }
 }
 
@@ -249,7 +250,7 @@ int sign_treaty(GameContext& ctx, Kingdom& a, Kingdom& b, TreatyType type, int t
                 int duration_turns) {
     if (a.id < 0 || b.id < 0 || a.id == b.id) return -1;
     if (has_recent_betrayal(ctx, a.id, b.id, turn)) return -1;
-    const Treaty* existing = ctx.find_active_treaty(a.id, b.id);
+    const Treaty* existing = ctx.find_active_treaty(a.id, b.id, type);
     if (existing != nullptr && existing->type == type) return existing->id;
 
     Treaty treaty;
@@ -309,6 +310,7 @@ bool break_treaty(GameContext& ctx, Treaty& treaty, Kingdom& breaker, Kingdom& v
 
     treaty.breaker_id = breaker.id;
     treaty.broken_turn = turn;
+    ctx.betrayal_history.push_back(treaty);
 
     if (treaty.type == TreatyType::ALLIANCE &&
         breaker.id < static_cast<int>(ctx.allianceMatrix.size()) &&
@@ -432,7 +434,7 @@ void review_treaties(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn)
     ctx.active_treaties.erase(
         std::remove_if(ctx.active_treaties.begin(), ctx.active_treaties.end(),
                        [&](const Treaty& treaty) {
-                           if (treaty.breaker_id >= 0) return false;
+                           if (treaty.breaker_id >= 0) return true;
                            if (treaty.expire_turn >= 0 && turn >= treaty.expire_turn) return true;
                            for (const Kingdom& k : kingdoms) {
                                if (!k.alive && (k.id == treaty.party_a || k.id == treaty.party_b)) {
@@ -661,18 +663,17 @@ void update_alliances(GameContext& ctx, std::vector<Kingdom>& kingdoms, const Wo
 
     std::uniform_real_distribution<double> prob(0.0, 1.0);
 
-    // 先根据 ctx.allianceMatrix 同步盟友列表
+    // 条约是同盟的唯一事实来源；矩阵只是本回合投影，不能反过来复活旧同盟。
     for (auto& k : kingdoms) {
         k.diplomacy.allies.clear();
         for (size_t j = 0; j < n; ++j) {
             if (j == static_cast<size_t>(k.id)) continue;
-            const Treaty* alliance = ctx.find_active_treaty(k.id, static_cast<int>(j));
-            if (ctx.allianceMatrix[k.id][j] ||
-                (alliance != nullptr && alliance->type == TreatyType::ALLIANCE)) {
-                ctx.allianceMatrix[k.id][j] = true;
-                ctx.allianceMatrix[j][k.id] = true;
-                k.diplomacy.allies.push_back(static_cast<int>(j));
-            }
+            const Treaty* alliance = ctx.find_active_treaty(
+                k.id, static_cast<int>(j), TreatyType::ALLIANCE);
+            const bool allied = alliance != nullptr;
+            ctx.allianceMatrix[k.id][j] = allied;
+            ctx.allianceMatrix[j][k.id] = allied;
+            if (allied) k.diplomacy.allies.push_back(static_cast<int>(j));
         }
     }
 
@@ -683,13 +684,11 @@ void update_alliances(GameContext& ctx, std::vector<Kingdom>& kingdoms, const Wo
             Kingdom& b = kingdoms[j];
             if (!a.alive || !b.alive) continue;
 
-            const Treaty* alliance = ctx.find_active_treaty(static_cast<int>(i), static_cast<int>(j));
-            bool currently_allied = ctx.allianceMatrix[i][j] ||
-                                    (alliance != nullptr && alliance->type == TreatyType::ALLIANCE);
-            if (currently_allied) {
-                ctx.allianceMatrix[i][j] = true;
-                ctx.allianceMatrix[j][i] = true;
-            }
+            const Treaty* alliance = ctx.find_active_treaty(
+                static_cast<int>(i), static_cast<int>(j), TreatyType::ALLIANCE);
+            bool currently_allied = alliance != nullptr;
+            ctx.allianceMatrix[i][j] = currently_allied;
+            ctx.allianceMatrix[j][i] = currently_allied;
 
             // 若处于战争状态，强制解除联盟
             if (war.is_at_war(static_cast<int>(i), static_cast<int>(j))) {
@@ -1166,7 +1165,8 @@ void process_strong_aid(GameContext& ctx, std::vector<Kingdom>& kingdoms, const 
             Kingdom& recipient = kingdoms[j];
             if (!recipient.alive) continue;
             // 受援国必须满足条件：稳定度低或正在战争
-            if (recipient.politics.stability >= 40.0 && recipient.war.timer == 0) continue;
+            if (recipient.politics.stability >= 40.0 &&
+                !SystemCalc::kingdom_at_war(ctx, recipient)) continue;
             // 检查是否接壤（简单边界检查）
             if (!SystemCalc::kingdoms_share_border(ctx, donor, recipient)) continue;
             // 文化相似度（可放宽）

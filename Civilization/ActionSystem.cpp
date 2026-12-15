@@ -902,15 +902,17 @@ void ActionSystem::process_vassal_tribute(GameContext& ctx,
             continue;
         }
 
-        double due = 0.0;
+        double requested = 0.0;
         for (Settlement& settlement : vassal.territory.settlements) {
             const double tribute = std::max(0.0, settlement.local_treasury) * 0.2;
-            settlement.local_treasury = std::max(0.0, settlement.local_treasury - tribute);
-            due += tribute;
+            settlement.local_treasury =
+                std::max(0.0, settlement.local_treasury - tribute);
+            requested += tribute;
         }
+        const double due = std::min(requested, std::max(0.0, vassal.economy.treasury));
         if (due <= 1e-9) continue;
         vassal.economy.treasury -= due;
-        overlord->economy.treasury += due;
+        overlord->economy.treasury = std::min(MAX_GOLD, overlord->economy.treasury + due);
 
         std::map<std::string, std::string> args = {
             {"vassal", vassal.name},

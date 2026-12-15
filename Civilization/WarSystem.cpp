@@ -222,7 +222,8 @@ double war_progress_step(Season season, double base_step) {
 
 void update_army_morale(GameContext& ctx, Kingdom& kingdom, int turn) {
     (void)turn;
-    if (ctx.current_season == Season::WINTER && kingdom.war.timer > 0) {
+    if (ctx.current_season == Season::WINTER &&
+        SystemCalc::kingdom_at_war(ctx, kingdom)) {
         kingdom.military.morale = std::max(
             0.0, kingdom.military.morale - Balance::WINTER_MORALE_DRAIN);
     }

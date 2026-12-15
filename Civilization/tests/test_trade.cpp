@@ -337,7 +337,7 @@ TEST_CASE(test_market_price_dynamic) {
     glut_ks.push_back(glut_k);
     const double glut_start = glut_ctx.trade.price_food;
     const double glut_floor = TradeBalance::kFoodBasePrice * TradeBalance::kPriceFloorMul;
-    update_market_prices(glut_ctx, glut_ks);
+    update_market_prices(glut_ctx, glut_ks, 0);
     CHECK(glut_ctx.trade.price_food < glut_start);
     CHECK(glut_ctx.trade.price_food > glut_floor);
 
@@ -353,7 +353,7 @@ TEST_CASE(test_market_price_dynamic) {
     famine_ks.push_back(famine_k);
     const double famine_start = famine_ctx.trade.price_food;
     const double famine_ceil = TradeBalance::kFoodBasePrice * TradeBalance::kPriceCeilMul;
-    update_market_prices(famine_ctx, famine_ks);
+    update_market_prices(famine_ctx, famine_ks, 0);
     CHECK(famine_ctx.trade.price_food > famine_start);
     CHECK(famine_ctx.trade.price_food < famine_ceil);
 }
@@ -391,7 +391,7 @@ TEST_CASE(test_market_price_smooth) {
     std::vector<Kingdom> ks;
     ks.push_back(k);
 
-    update_market_prices(ctx, ks);
+    update_market_prices(ctx, ks, 0);
     double expected = 1.0 + (5.0 - 1.0) * TradeBalance::kPriceSmooth;
     expected += (TradeBalance::kFoodBasePrice - expected) * TradeBalance::kPriceMeanReversion;
     CHECK(std::abs(ctx.trade.price_food - expected) < 1e-12);
@@ -399,7 +399,7 @@ TEST_CASE(test_market_price_smooth) {
 
     double prev = ctx.trade.price_food;
     for (int i = 0; i < 10; ++i) {
-        update_market_prices(ctx, ks);
+        update_market_prices(ctx, ks, 0);
         CHECK(ctx.trade.price_food + 1e-12 >= prev);
         CHECK(ctx.trade.price_food < 5.0);
         prev = ctx.trade.price_food;

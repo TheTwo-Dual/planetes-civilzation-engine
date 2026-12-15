@@ -236,6 +236,19 @@ const Treaty* GameContext::find_active_treaty(int party_a, int party_b) const {
     return nullptr;
 }
 
+const Treaty* GameContext::find_active_treaty(int party_a, int party_b,
+                                             TreatyType type) const {
+    if (party_a < 0 || party_b < 0 || party_a == party_b) return nullptr;
+    for (const Treaty& treaty : active_treaties) {
+        if (treaty.type != type || treaty.breaker_id >= 0) continue;
+        if (treaty.expire_turn >= 0 && current_turn >= treaty.expire_turn) continue;
+        const bool forward = treaty.party_a == party_a && treaty.party_b == party_b;
+        const bool reverse = treaty.party_a == party_b && treaty.party_b == party_a;
+        if (forward || reverse) return &treaty;
+    }
+    return nullptr;
+}
+
 void GameContext::init_maps(int width, int height) {
     ownerMap.assign(height, std::vector<int>(width, -1));
     controlMap.assign(height, std::vector<double>(width, 0.0));
@@ -255,6 +268,7 @@ void GameContext::init_maps(int width, int height) {
     eventQueue = std::queue<InternalEvent>();
 
     active_treaties.clear();
+    betrayal_history.clear();
     next_treaty_id = 0;
 
     trade = TradeState();

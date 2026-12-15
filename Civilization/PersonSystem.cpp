@@ -225,10 +225,11 @@ std::string choose_commoner_occupation(const Kingdom& k, const Settlement& city,
     return ((city.id + turn) % 3 == 0) ? "农夫领袖" : "铁匠";
 }
 
-double scholar_pressure(const Person& person, const Kingdom& k, int turn) {
+double scholar_pressure(const Person& person, const Kingdom& k, int turn,
+                        bool at_war) {
     double pressure = 0.0;
     double inertia = 0.0;
-    compute_pressure_inertia(person, k, pressure, inertia);
+    compute_pressure_inertia(person, k, pressure, inertia, at_war);
     const bool civil_war = k.politics.stability < 30.0 || k.politics.cohesion < 30.0;
     const bool plague = k.population.plague_timer > 0;
     const bool high_tax = k.politics.tax_rate > 0.35;
@@ -240,7 +241,7 @@ double scholar_pressure(const Person& person, const Kingdom& k, int turn) {
     if (high_tax) pressure += 1.5;
     if (k.economy.treasury < 0.0) pressure += 1.5;
     if (persecution) pressure += 2.0;
-    if (k.war.timer > 0) pressure += 1.0;
+    if (at_war) pressure += 1.0;
     const Settlement* city = find_settlement(k, person.settlement_id);
     if (city != nullptr && (city->is_besieged || city->plague_timer > 0)) pressure += 2.0;
     if (person.research_skill >= 65.0) pressure += 0.5;
@@ -381,7 +382,7 @@ void add_trauma_to_kingdom(GameContext& ctx, int kingdom_id,
 
 void update_mood(GameContext& ctx, Kingdom& k, int turn) {
     if (!k.alive) return;
-    const bool at_war = k.war.in_world_war || k.war.timer > 0;
+    const bool at_war = SystemCalc::kingdom_at_war(ctx, k);
     for (Person& person : ctx.persons) {
         if (!person.is_alive || person.kingdom_id != k.id) continue;
         const Settlement* city = find_settlement(k, person.settlement_id);
@@ -976,7 +977,8 @@ void process_scholar_exile(GameContext& ctx, std::vector<Kingdom>& kingdoms, int
             if (!person.is_alive || !person.is_scholar ||
                 person.kingdom_id != from.id ||
                 person.id == from.ruler.person_id) continue;
-            const double margin = scholar_pressure(person, from, turn);
+            const double margin = scholar_pressure(
+                person, from, turn, SystemCalc::kingdom_at_war(ctx, from));
             if (margin > 0.0) candidates.push_back(std::make_pair(margin, person.id));
         }
         std::sort(candidates.begin(), candidates.end(),
@@ -1310,7 +1312,7 @@ std::string war_declaration_text(const Kingdom& aggressor, const Kingdom& target
 }
 
 void compute_pressure_inertia(const Person& person, const Kingdom& k,
-                              double& pressure, double& inertia) {
+                              double& pressure, double& inertia, bool at_war) {
     const double wealth = PersonDecision::need_value(
         person.satisfaction, NeedType::WEALTH, 50.0);
     const double power = PersonDecision::need_value(
@@ -1322,7 +1324,6 @@ void compute_pressure_inertia(const Person& person, const Kingdom& k,
     const double security_pref = PersonDecision::preference_value(person, NeedType::SECURITY);
 
     pressure = 0.0;
-    const bool at_war = k.war.in_world_war || k.war.timer > 0;
     const bool disadvantage = k.lost_battle_this_turn ||
         static_cast<int>(k.territory.settlements.size()) < k.turn_start_settlements;
     if (at_war && disadvantage) pressure += 2.0;
@@ -1384,7 +1385,8 @@ int find_rebel_candidate(GameContext& ctx, Kingdom& k) {
             PersonDecision::preference_value(p, NeedType::WEALTH) > 1.5) continue;
         double pressure = 0.0;
         double inertia = 0.0;
-        compute_pressure_inertia(p, k, pressure, inertia);
+        compute_pressure_inertia(
+            p, k, pressure, inertia, SystemCalc::kingdom_at_war(ctx, k));
         auto policy_it = ctx.kingdom_policies.find(k.id);
         if (policy_it != ctx.kingdom_policies.end()) {
             pressure += policy_pressure_bonus(p, policy_it->second);

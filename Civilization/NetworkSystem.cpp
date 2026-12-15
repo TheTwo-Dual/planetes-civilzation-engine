@@ -16,6 +16,7 @@
 #include "GameContext.h"
 #include "Kingdom.h"
 #include "KingdomFactory.h"
+#include "SystemCalc.h"
 #include "NarrativeSystem.h"
 #include "NameGenerator.h"
 #include "PersonDecisionSystem.h"
@@ -411,7 +412,9 @@ std::string resonance_cause(const GameContext& ctx, const Kingdom& kingdom,
 
     if (kingdom.politics.tax_rate > 0.3) return "苛捐杂税与贫困";
     if (kingdom.population.food <= 0.0 || wealth < 30.0) return "饥饿与贫困";
-    if (kingdom.war.timer > 0 || security < 35.0) return "战乱与恐惧";
+    if (SystemCalc::kingdom_at_war(ctx, kingdom) || security < 35.0) {
+        return "战乱与恐惧";
+    }
     if (power < 35.0) return "权力被剥夺";
     return "长期积压的怨愤";
 }

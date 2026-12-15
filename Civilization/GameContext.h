@@ -59,6 +59,8 @@ struct GameContext {
 
     // Z23: 具体外交条约。矩阵是条约状态的投影，条约才是可追溯的实体。
     std::vector<Treaty> active_treaties;
+    // 被撕毁条约的不可变历史，供背叛判定与叙事展示读取。
+    std::vector<Treaty> betrayal_history;
     int next_treaty_id = 0;
 
     // Z24: 地图上真实存在的商路与商队。条约/贸易额是生成条件，商队才是可劫掠实体。
@@ -146,6 +148,7 @@ struct GameContext {
     Treaty* find_treaty(int id);
     const Treaty* find_treaty(int id) const;
     const Treaty* find_active_treaty(int party_a, int party_b) const;
+    const Treaty* find_active_treaty(int party_a, int party_b, TreatyType type) const;
 };
 
 #endif // CIVILIZATION_GAMECONTEXT_H

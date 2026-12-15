@@ -1,6 +1,6 @@
 # Planetes Civilization Engine — Quick Start
 
-当前版本：v2.22.0.0（2026-12-06，CR-5 地形、兵种克制与士气）
+当前版本：v2.27.0.0（2026-12-15，FR-3B 战争状态、条约背叛历史与动作经济语义）
 当前分支：`feature/micro-macro-integration`
 
 C++14 程序化文明模拟器，为文字 RPG「Planetes」提供世界史引擎。
@@ -78,9 +78,11 @@ FR-2 前同一环境的 1000 回合约为 `40.2s`；500 回合约 `6.4s`，优�
 
 ## 当前状态
 
-- 测试：5052 checks / 0 failures / 0 failed cases
-- 金标准：21 文件（含 `timeline.csv` / `legends.txt`），指纹
-  `turns=500 sim_seed=12345 map_seed=12345 files=21 hash=41223321dc417c5a`
+- 测试：7637 checks / 0 failures / 0 failed cases
+- 金标准：11 文件（`timeline.csv` / `legends.txt` 等），指纹
+  `turns=500 sim_seed=12345 map_seed=12345 files=11 hash=8d1ea9e9ec56035e`
+- FR-3B 重新捕获基线：`warMatrix` 成为战争状态唯一事实源，条约背叛历史独立保存，
+  市场周期事件使用当前回合，动作金库/战利品/贡赋语义修正。
 - FR-1 前的 MA4 基线为 `4855 / 26 / 4883e56d641acf59`；确定性容器改造后已重新捕获。
 
 ## CI 与 Sanitizer

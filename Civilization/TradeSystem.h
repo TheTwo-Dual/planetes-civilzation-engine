@@ -18,7 +18,8 @@ void record_trade_event(TradeState& trade, int route_id, int turn,
 void reconcile_settlements(GameContext& ctx, const std::vector<Kingdom>& kingdoms, int turn);
 void update_trade(GameContext& ctx, std::vector<Kingdom>& kingdoms,
                   const WorldData& world, int turn);
-void update_market_prices(GameContext& ctx, const std::vector<Kingdom>& kingdoms);
+void update_market_prices(GameContext& ctx, const std::vector<Kingdom>& kingdoms,
+                          int turn = 0);
 Goods compute_settlement_production(const SettlementRecord& rec,
                                     const WorldData& world,
                                     const GameContext& ctx);

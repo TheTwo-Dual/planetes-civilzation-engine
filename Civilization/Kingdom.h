@@ -152,10 +152,10 @@ struct DiplomacyState {
 };
 
 struct WarDomainState {
+    // 已发生的会战次数；是否处于战争由 warMatrix 判定。
     int timer = 0;
     int peace_timer = 0;
     int total_wars = 0;
-    bool in_world_war = false;
 };
 
 struct Kingdom {

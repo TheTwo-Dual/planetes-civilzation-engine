@@ -103,7 +103,9 @@ TEST_CASE(os4_scholar_research_is_suppressed_by_siege_and_pressure) {
     const double starving = scholar_research_points(ctx, k, 0);
     CHECK(std::abs(starving - normal * 0.25) < 1e-12);
 
-    k.war.timer = 1;
+    ctx.resize_matrices(2);
+    ctx.warMatrix[0][1] = 1;
+    ctx.warMatrix[1][0] = 1;
     const double at_war = scholar_research_points(ctx, k, 0);
     CHECK(std::abs(at_war - starving * Balance::TECH_WAR_RESEARCH_PENALTY) < 1e-12);
 

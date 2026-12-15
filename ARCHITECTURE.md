@@ -1,7 +1,7 @@
 # Planetes Civilization Engine — Architecture
 
 当前分支：`feature/micro-macro-integration`  
-当前版本：`2.26.0.0`（CR-7B 持久脚本变量与外部组合动作规则）
+当前版本：`2.27.0.0`（FR-3B 战争状态、条约背叛历史与动作经济语义）
 模拟器入口：`Civilization/Simulation.cpp`  
 构建系统：`Civilization/Makefile`（C++14，无第三方库）
 
@@ -620,6 +620,20 @@ Baseline OK: all output files match golden
 ```
 
 CR-4 的 500 回合期末存活政权为 28 个，高于 CR-3 的 3 个。
+
+FR-3B 将战争状态统一到 `warMatrix`、把条约背叛历史独立为 `betrayal_history`、
+修正市场周期事件时间戳与动作金库/战利品/贡赋语义后，历史分支改变并重新捕获：
+
+```text
+checks=7637 failures=0 failed_cases=0
+turns=500 sim_seed=12345 map_seed=12345
+files=11 hash=8d1ea9e9ec56035e
+Baseline OK: all output files match golden
+```
+
+新轨迹在 500 回合时无存活政权，因此 `kingdom_*.bin` 不再生成；旧的 44 个
+`kingdom_*.bin` 已从 golden 清理。旧 CR-7B 基线为
+`files=55 hash=29758840b04d0380`，仅作为历史记录保留。
 
 `2.13` 的 `26/4883...` 是旧无序迭代下的历史基线，不再作为当前基线。  
 当前唯一权威基线是 `Civilization/tools/baseline/golden/` 与 `baseline.sh check` 的结果。

@@ -28,10 +28,11 @@ namespace SystemCalc {
 
 // ---------- 通用查询（纯读，供多系统共享） ----------
 bool at_war(const GameContext& ctx, const Kingdom& a, const Kingdom& b);
+bool kingdom_at_war(const GameContext& ctx, const Kingdom& k);
 bool kingdoms_share_border(const GameContext& ctx, const Kingdom& a, const Kingdom& b);
 
 // ---------- 科技系统决策数学 ----------
-double tech_research_points(const Kingdom& k);
+double tech_research_points(const Kingdom& k, bool at_war = false);
 double tech_threat(const GameContext& ctx, const Kingdom& k);
 bool tech_is_expanding(const Kingdom& k, int turn);
 std::map<std::string, double> tech_domain_urgency(

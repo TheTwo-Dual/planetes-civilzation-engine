@@ -76,7 +76,6 @@ TEST_CASE(serialize_war_domain_roundtrip) {
     source.timer = 12;
     source.peace_timer = 7;
     source.total_wars = 3;
-    source.in_world_war = true;
 
     MemorySnapshotWriter writer;
     WarDomainStateSerializer out(source);
@@ -90,7 +89,6 @@ TEST_CASE(serialize_war_domain_roundtrip) {
     CHECK_EQ(restored.timer, source.timer);
     CHECK_EQ(restored.peace_timer, source.peace_timer);
     CHECK_EQ(restored.total_wars, source.total_wars);
-    CHECK(restored.in_world_war == source.in_world_war);
     CHECK(reader.eof());
 }
 

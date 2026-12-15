@@ -74,7 +74,8 @@ double derive_caution(const Person& person);
 // 计算人物的微观压力 P 与惯性 I。P 来自国家处境与需求缺口，I 来自资产、
 // 与国王的关系、军功和子嗣。
 void compute_pressure_inertia(const Person& person, const Kingdom& k,
-                              double& pressure, double& inertia);
+                              double& pressure, double& inertia,
+                              bool at_war = false);
 
 // 政策摩擦：受损群体在当前政策下获得的额外压力。
 double policy_pressure_bonus(const Person& person, Policy policy);

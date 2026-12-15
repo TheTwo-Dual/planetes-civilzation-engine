@@ -108,7 +108,7 @@ void process_domestic_events(GameContext& ctx, Kingdom& k, int turn) {
 
         bool conditions_met = true;
         for (const Condition& cond : ev.conditions) {
-            if (!evaluate_condition(k, cond, turn)) {
+            if (!evaluate_condition(k, cond, turn, &ctx)) {
                 conditions_met = false;
                 break;
             }
@@ -142,7 +142,7 @@ void process_hidden_events(GameContext& ctx, Kingdom& k, int turn) {
 
         bool conditions_met = true;
         for (const Condition& cond : ev.conditions) {
-            if (!evaluate_condition(k, cond, turn)) {
+            if (!evaluate_condition(k, cond, turn, &ctx)) {
                 conditions_met = false;
                 break;
             }
@@ -571,7 +571,7 @@ void apply_disasters(GameContext& ctx, Kingdom& k, const WorldData& world, int t
         // 检查王国整体条件（如果有）
         bool conditions_met = true;
         for (const Condition& cond : ev.conditions) {
-            if (!evaluate_condition(k, cond, turn)) {
+            if (!evaluate_condition(k, cond, turn, &ctx)) {
                 conditions_met = false;
                 break;
             }

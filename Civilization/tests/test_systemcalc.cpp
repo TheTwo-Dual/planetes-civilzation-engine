@@ -33,15 +33,12 @@ TEST_CASE(systemcalc_research_points_pure) {
     Kingdom k;
     k.personality.industriousness = 1.0;
     k.mods.research_mod = 1.0;
-    k.war.timer = 0;
     k.tech.level = 0.0;
     CHECK(std::abs(SystemCalc::tech_research_points(k) - Balance::RESEARCH_BASE_POINTS) < 1e-12);
 
     // 战时折损
-    k.war.timer = 1;
-    CHECK(std::abs(SystemCalc::tech_research_points(k)
+    CHECK(std::abs(SystemCalc::tech_research_points(k, true)
                    - Balance::RESEARCH_BASE_POINTS * Balance::TECH_WAR_RESEARCH_PENALTY) < 1e-12);
-    k.war.timer = 0;
 
     // 瓶颈衰减：tech_level=6 -> penalty = 1 - 1*0.15 = 0.85
     k.tech.level = Balance::TECH_BOTTLENECK_START_LEVEL + 1.0;

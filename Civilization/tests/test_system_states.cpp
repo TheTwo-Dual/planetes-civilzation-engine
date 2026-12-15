@@ -108,7 +108,6 @@ TEST_CASE(war_domain_state_defaults) {
     CHECK_EQ(k.war.timer, 0);
     CHECK_EQ(k.war.peace_timer, 0);
     CHECK_EQ(k.war.total_wars, 0);
-    CHECK(!k.war.in_world_war);
 }
 
 TEST_CASE(cached_effects_preserve_rebellion_risk_mod) {

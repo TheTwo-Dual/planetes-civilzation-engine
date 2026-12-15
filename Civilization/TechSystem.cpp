@@ -81,7 +81,9 @@ double scholar_research_points(const GameContext& ctx, const Kingdom& k, int tur
                  education_bonus * suppression;
     }
     total *= k.mods.research_mod;
-    if (k.war.timer > 0) total *= Balance::TECH_WAR_RESEARCH_PENALTY;
+    if (SystemCalc::kingdom_at_war(ctx, k)) {
+        total *= Balance::TECH_WAR_RESEARCH_PENALTY;
+    }
     if (k.economy.treasury < 0.0) total *= 0.5;
     if (k.politics.tax_rate > 0.35) total *= 0.7;
     if (k.tech.level > Balance::TECH_BOTTLENECK_START_LEVEL) {
@@ -102,7 +104,7 @@ void update_technology(GameContext& ctx, Kingdom& k, const WorldData& world, int
     if (research_points <= 0.0) return;
 
     // ---------- 2. 需求推导：由当前处境计算各领域紧迫度 ----------
-    bool at_war = (k.war.timer > 0);
+    bool at_war = SystemCalc::kingdom_at_war(ctx, k);
     bool expanding = SystemCalc::tech_is_expanding(k, turn);
     double threat = SystemCalc::tech_threat(ctx, k);
     std::map<std::string, double> U =

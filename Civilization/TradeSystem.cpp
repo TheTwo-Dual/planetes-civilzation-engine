@@ -343,7 +343,8 @@ static double step_market_price(double current, double base, double target) {
     return clamp_market_price(current, base);
 }
 
-void update_market_prices(GameContext& ctx, const std::vector<Kingdom>& kingdoms) {
+void update_market_prices(GameContext& ctx, const std::vector<Kingdom>& kingdoms,
+                          int turn) {
     // 每 50 回合评估市场周期
     if (ctx.next_market_cycle_turn <= 0) {
         // 计算全球供给和需求
@@ -379,7 +380,7 @@ void update_market_prices(GameContext& ctx, const std::vector<Kingdom>& kingdoms
                 oss << "全球经济进入买方市场（产能过剩），物价低迷，消费国占据主导。";
             }
             if (!oss.str().empty()) {
-                EventRecord event(ctx.next_market_cycle_turn, format_time(ctx.next_market_cycle_turn), EventType::ECONOMIC, -1, oss.str(), true);
+                EventRecord event(turn, format_time(turn), EventType::ECONOMIC, -1, oss.str(), true);
                 ctx.globalEventLog.push_back(event);
             }
         }
@@ -608,7 +609,7 @@ void update_trade(GameContext& ctx, std::vector<Kingdom>& kingdoms,
     const bool production_updated = maybe_recalc_production(ctx, world, turn);
     reconcile_routes(ctx, turn);
     maybe_match_routes(ctx, turn, production_updated);
-    update_market_prices(ctx, kingdoms);
+    update_market_prices(ctx, kingdoms, turn);
     settle_active_routes(ctx, kingdoms, turn);
     apply_market_cycle_effects(ctx, kingdoms, turn);
 }

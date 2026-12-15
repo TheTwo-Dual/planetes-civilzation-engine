@@ -238,7 +238,9 @@ TEST_CASE(person_satisfaction_update_reacts_to_deficit_and_war) {
     k.lost_battle_this_turn = true;
     k.turn_start_settlements = 1;
     k.territory.settlements.resize(1);
-    k.war.timer = 1;
+    ctx.resize_matrices(2);
+    ctx.warMatrix[0][1] = 1;
+    ctx.warMatrix[1][0] = 1;
 
     Person p;
     p.name = "Aster";

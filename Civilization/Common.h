@@ -21,7 +21,8 @@ double cosine_similarity(const std::array<double, CULTURE_DIM>& a,
 bool apply_one_effect(Kingdom& k, const Effect& eff);
 void apply_effects(GameContext& ctx, Kingdom& k, const std::vector<Effect>& effects,
                    const std::string& target_override = "");
-bool evaluate_condition(const Kingdom& k, const Condition& cond, int turn = -1);
+bool evaluate_condition(const Kingdom& k, const Condition& cond, int turn = -1,
+                        const GameContext* ctx = nullptr);
 std::string format_time(int turn);
 std::string building_name(BuildingType type);
 

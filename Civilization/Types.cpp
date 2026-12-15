@@ -9,6 +9,7 @@
 #include "Constants.h"
 #include "GameContext.h"
 #include "Kingdom.h"
+#include "SystemCalc.h"
 #include "contracts/ContractAdapters.h"
 
 void Settlement::init_age_groups(int total_pop, GameContext& ctx) {
@@ -213,7 +214,7 @@ void Settlement::update_happiness(const Kingdom& k, const GameContext& ctx) {
     }
 
     // 战争
-    if (k.war.timer > 0) {
+    if (SystemCalc::kingdom_at_war(ctx, k)) {
         bool border = false;
         const int dx[4] = {1,-1,0,0};
         const int dy[4] = {0,0,1,-1};

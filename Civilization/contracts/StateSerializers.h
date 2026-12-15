@@ -731,14 +731,12 @@ public:
         out.write_i64(state_.timer);
         out.write_i64(state_.peace_timer);
         out.write_i64(state_.total_wars);
-        out.write_u32(state_.in_world_war ? 1u : 0u);
     }
 
     void deserialize_from(SnapshotReader& in) override {
         state_.timer = static_cast<int>(in.read_i64());
         state_.peace_timer = static_cast<int>(in.read_i64());
         state_.total_wars = static_cast<int>(in.read_i64());
-        state_.in_world_war = in.read_u32() != 0;
     }
 
 private:

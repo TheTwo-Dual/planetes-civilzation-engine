@@ -25,6 +25,7 @@
 #include "Enums.h"
 #include "Types.h"
 #include "Kingdom.h"
+#include "SystemCalc.h"
 #include "WorldData.h"
 #include "EconomySystem.h"
 #include "GlobalState.h"
@@ -284,7 +285,7 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
 
     double army_food_cost = k.military.army() * kBalanceDefinitions.at(BalanceKey::ARMY_FOOD_PER_UNIT);
     double army_gold_cost = k.military.army() * kBalanceDefinitions.at(BalanceKey::ARMY_GOLD_PER_UNIT);
-    if (k.war.timer > 0) {
+    if (SystemCalc::kingdom_at_war(ctx, k)) {
         army_food_cost *= kBalanceDefinitions.at(BalanceKey::WAR_ARMY_COST_MULTIPLIER);
         army_gold_cost *= kBalanceDefinitions.at(BalanceKey::WAR_ARMY_COST_MULTIPLIER);
         if (ctx.current_season == Season::WINTER) {
@@ -397,7 +398,8 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
     if (avg_dist > 0) {
         extra_food_cost = k.military.army() * kBalanceDefinitions.at(BalanceKey::ARMY_EXTRA_FOOD_COST_PER_DIST) * avg_dist;
         extra_gold_cost = k.military.army() * kBalanceDefinitions.at(BalanceKey::ARMY_EXTRA_GOLD_COST_PER_DIST) * avg_dist;
-        if (ctx.current_season == Season::WINTER && k.war.timer > 0) {
+        if (ctx.current_season == Season::WINTER &&
+            SystemCalc::kingdom_at_war(ctx, k)) {
             extra_food_cost *= Balance::WINTER_WAR_FOOD_MULT;
         }
     }

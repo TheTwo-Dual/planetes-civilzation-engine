@@ -15,6 +15,17 @@ bool at_war(const GameContext& ctx, const Kingdom& a, const Kingdom& b) {
     return war.is_at_war(a.id, b.id);
 }
 
+bool kingdom_at_war(const GameContext& ctx, const Kingdom& k) {
+    WarQueryAdapter war(ctx);
+    if (war.war_count(k.id) > 0) return true;
+    // warMatrix is symmetric by construction, but tolerate a one-sided entry so
+    // a query never depends on which kingdom happened to be written first.
+    for (int other = 0; other < war.kingdom_count(); ++other) {
+        if (other != k.id && war.is_at_war(k.id, other)) return true;
+    }
+    return false;
+}
+
 bool kingdoms_share_border(const GameContext& ctx, const Kingdom& a, const Kingdom& b) {
     // 战争是对称关系，只需从一个方向判断即与另一向一致。
     // 固定从领土更小的一方出发，在不改变复杂度的前提下尽量减少格点考察。
@@ -40,7 +51,7 @@ bool kingdoms_share_border(const GameContext& ctx, const Kingdom& a, const Kingd
     return false;
 }
 
-double tech_research_points(const Kingdom& k) {
+double tech_research_points(const Kingdom& k, bool at_war) {
     double research_points = Balance::RESEARCH_BASE_POINTS * k.personality.industriousness;
     research_points *= k.mods.research_mod;
 
@@ -55,7 +66,7 @@ double tech_research_points(const Kingdom& k) {
     }
     research_points *= literacy_bonus;
 
-    if (k.war.timer > 0) research_points *= Balance::TECH_WAR_RESEARCH_PENALTY;
+    if (at_war) research_points *= Balance::TECH_WAR_RESEARCH_PENALTY;
 
     // 科技瓶颈衰减
     if (k.tech.level > Balance::TECH_BOTTLENECK_START_LEVEL) {

@@ -337,7 +337,7 @@ void write_kingdom_file(GameContext& ctx, const Kingdom& k, const std::string& d
     out << "\n已撕毁条约: ";
     bool first_broken = true;
     int broken_shown = 0;
-    for (const Treaty& treaty : ctx.active_treaties) {
+    for (const Treaty& treaty : ctx.betrayal_history) {
         if (treaty.breaker_id < 0) continue;
         if (treaty.party_a != k.id && treaty.party_b != k.id) continue;
         if (broken_shown >= 12) {

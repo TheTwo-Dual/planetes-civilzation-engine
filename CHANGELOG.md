@@ -1,5 +1,32 @@
 # Changelog
 
+## [2.27.0.0] - 2026-12-15
+
+### Fixed
+
+- FR-3B 战争状态统一由 `warMatrix` 判定：`war.timer` 只表示已发生的会战次数，不再作为“是否处于战争”的布尔值。新增 `SystemCalc::kingdom_at_war` / `at_war`，并替换经济、人口、政治、人物、科技、网络、幸福度、战争士气、外交援助与事件条件中的旧判断。
+- 条约背叛历史独立保存：`GameContext.betrayal_history` 记录被撕毁条约，`has_recent_betrayal` 不再依赖会被清理的 `active_treaties`；`update_alliances` 只以 `ALLIANCE` 条约为事实源，`allianceMatrix` 仅作为本回合投影。
+- 市场周期事件使用当前回合 `turn`，不再把倒计时字段 `next_market_cycle_turn` 当作事件年份。
+- 动作金库/战利品/贡赋语义修正：劫掠、暴动、屠城、叛逃、割据建国与附庸纳贡的地方金库/王国金库扣减和转移不再产生或吞掉金币；附庸纳贡同时从城市地方金库与王国国库支付，宗主只获得实际支付额。
+- 移除 `WarDomainState.in_world_war`，快照 schema 升到 37；战争状态不再有第二份可失同步的布尔副本。
+
+### Changed
+
+- 测试数从 `7639` 调整为 `7637`：删除 2 条依赖已移除 `in_world_war` 字段的断言；FR-3A 的 `next_policy_turn` 重置断言已恢复。无跳过、无合并。
+- 版本号更新到 `2.27.0.0`。
+
+### Verification
+
+- `make -j4 test`：`checks=7637 failures=0 failed_cases=0`
+- `tools/baseline.sh check`：11 文件全部 SAME，`turns=500 sim_seed=12345 map_seed=12345 files=11 hash=8d1ea9e9ec56035e`
+- 新基线相较旧 CR-7B 基线 `files=55 hash=29758840b04d0380` 的差异：
+  - `chronicle.txt`、`timeline.csv`、`world_history.txt`、`legends.txt`、`history.bin`：战争状态、条约背叛与动作经济修正改变事件链、人物生平与最终历史。
+  - `fallen_kingdoms.bin`：政权灭亡时间与原因随新轨迹变化。
+  - `international.bin`：同盟/和平/背叛记录改由条约实体与 `betrayal_history` 驱动。
+  - `trade.bin`、`trade_routes.txt`：人口与政权萎缩后贸易网络同步缩小。
+  - `roads.bin`、`territory.bin`：最终道路与领土控制随存活政权变化。
+  - 44 个 `kingdom_*.bin`：新轨迹在 500 回合时无存活政权，`OutputSystem` 不再生成存活王国文件；旧文件已由 `baseline.sh capture` 清理。
+
 ## [2.26.0.0] - 2026-12-06
 
 ### Added

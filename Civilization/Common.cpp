@@ -30,6 +30,7 @@
 #include "BuildingData.h"
 #include "GlobalState.h"
 #include "DataRegistry.h"
+#include "SystemCalc.h"
 
 int linear_index(int x, int y, int width) {
     return y * width + x;
@@ -171,7 +172,8 @@ void apply_effects(GameContext& ctx, Kingdom& k, const std::vector<Effect>& effe
         }
     }
 }
-bool evaluate_condition(const Kingdom& k, const Condition& cond, int turn) {
+bool evaluate_condition(const Kingdom& k, const Condition& cond, int turn,
+                        const GameContext* ctx) {
     double actual_value = 0.0;
     bool actual_bool = false;
     std::string actual_str = "";
@@ -200,10 +202,14 @@ bool evaluate_condition(const Kingdom& k, const Condition& cond, int turn) {
         break;
     }
     case ConditionStat::AT_PEACE:
-        actual_bool = (k.war.timer == 0);
+        actual_bool = ctx != nullptr
+                          ? !SystemCalc::kingdom_at_war(*ctx, k)
+                          : (k.war.timer == 0);
         break;
     case ConditionStat::AT_WAR:
-        actual_bool = (k.war.timer > 0);
+        actual_bool = ctx != nullptr
+                          ? SystemCalc::kingdom_at_war(*ctx, k)
+                          : (k.war.timer > 0);
         break;
     case ConditionStat::HAS_BUILDING: {
         int wanted = cond.has_value_num ? static_cast<int>(std::llround(cond.value_num)) : -1;

@@ -529,7 +529,6 @@ ActionResult ActionExecutor::execute_secede(Settlement& city, Kingdom& parent,
     rebel->territory.tiles.insert(linear_index(moved.pos.x, moved.pos.y, WORLD_WIDTH));
     rebel->territory.max_territory_size = 1;
     rebel->name = moved.name + "共和国";
-    rebel->economy.treasury = std::max(rebel->economy.treasury, moved.local_treasury);
     rebel->culture.values = moved.local_culture;
     rebel->politics.religion_type = CultureWeightSystem::dominant_local_religion(
         moved, parent_now->politics.religion_type);
@@ -609,7 +608,8 @@ ActionResult ActionExecutor::execute_riot(Settlement& city, Settlement& target,
     if (!result.executed) return result;
 
     city.last_action_turn = turn;
-    city.local_treasury = std::max(0.0, city.local_treasury * 0.6);
+    const double economic_loss = std::max(0.0, city.local_treasury * 0.4);
+    city.local_treasury = std::max(0.0, city.local_treasury - economic_loss);
     city.happiness = std::max(0.0, city.happiness - 20.0);
     const int loss = std::max(1, city.population / 50);
     city.population = std::max(0, city.population - loss);
@@ -620,6 +620,9 @@ ActionResult ActionExecutor::execute_riot(Settlement& city, Settlement& target,
         for (Kingdom& kingdom : *kingdoms) {
             if (!kingdom.alive) continue;
             if (find_city(kingdom, city.id) == nullptr) continue;
+            kingdom.economy.treasury = std::max(
+                0.0, kingdom.economy.treasury -
+                         std::min(economic_loss, std::max(0.0, kingdom.economy.treasury)));
             kingdom.politics.stability = std::max(0.0, kingdom.politics.stability - 3.0);
             kingdom.politics.legitimacy = std::max(0.0, kingdom.politics.legitimacy - 2.0);
             break;
@@ -795,7 +798,12 @@ ActionResult ActionExecutor::execute_commoner_riot(Person& actor, Settlement& ci
     }
 
     city.last_action_turn = turn;
-    city.local_treasury = std::max(0.0, city.local_treasury * (success ? 0.4 : 0.7));
+    const double economic_loss =
+        std::max(0.0, city.local_treasury * (success ? 0.6 : 0.3));
+    city.local_treasury = std::max(0.0, city.local_treasury - economic_loss);
+    parent->economy.treasury = std::max(
+        0.0, parent->economy.treasury -
+                 std::min(economic_loss, std::max(0.0, parent->economy.treasury)));
     city.happiness = std::max(0.0, city.happiness - (success ? 20.0 : 8.0));
     const int loss = std::max(1, city.population / (success ? 60 : 150));
     city.population = std::max(0, city.population - loss);
@@ -844,7 +852,6 @@ ActionResult ActionExecutor::execute_petition(Person& actor, Kingdom& kingdom,
     const double cost = std::min(std::max(0.0, kingdom.economy.treasury * 0.01), 5.0);
     kingdom.economy.treasury = std::max(0.0, kingdom.economy.treasury - cost);
     kingdom.politics.legitimacy = std::max(0.0, kingdom.politics.legitimacy - 2.0);
-    city->local_treasury += cost;
     city->happiness = std::min(100.0, city->happiness + 6.0);
     if (!city->local_issues.empty()) city->local_issues.pop_back();
     for (Person& person : ctx.persons) {
@@ -1007,6 +1014,12 @@ ActionResult ActionExecutor::execute_madness_rampage(
     const int killed = std::max(1, target.population * 35 / 100);
     target.population = std::max(0, target.population - killed);
     target.sync_age_groups_to_population(ctx);
+    if (owner != nullptr) {
+        owner->economy.treasury = std::max(
+            0.0, owner->economy.treasury -
+                     std::min(std::max(0.0, target.local_treasury),
+                              std::max(0.0, owner->economy.treasury)));
+    }
     target.local_treasury = 0.0;
     target.garrison = std::max(0.0, target.garrison * 0.5);
     target.happiness = 0.0;
@@ -1116,7 +1129,10 @@ ActionResult ActionExecutor::execute_desert_and_plunder(
     const std::string target_name = target.name;
     const std::string city_name = city->name;
     const double troops = std::max(0.0, actor.led_troops);
-    const int loot = static_cast<int>(std::max(0.0, city->local_treasury) + 0.5);
+    const int loot = static_cast<int>(
+        std::min(std::max(0.0, city->local_treasury),
+                 std::max(0.0, target.economy.treasury)) +
+        0.5);
 
     ActionDescriptor action;
     action.id = "desert_and_plunder";
@@ -1135,7 +1151,7 @@ ActionResult ActionExecutor::execute_desert_and_plunder(
     if (!result.executed) return result;
 
     city->garrison = std::max(0.0, city->garrison - troops);
-    city->local_treasury = 0.0;
+    city->local_treasury = std::max(0.0, city->local_treasury - loot);
     const int killed = std::max(1, city->population * 10 / 100);
     city->population = std::max(0, city->population - killed);
     city->sync_age_groups_to_population(ctx);
@@ -1190,7 +1206,6 @@ ActionResult ActionExecutor::execute_aid(Kingdom& actor, Settlement& city,
 
     actor.economy.treasury = std::max(0.0, actor.economy.treasury - cost);
     actor.last_aid_turn = turn;
-    city.local_treasury += cost * 0.5;
     city.happiness = std::min(100.0, city.happiness + 8.0);
     if (!city.local_issues.empty()) city.local_issues.pop_back();
     for (Person& person : ctx.persons) {
@@ -1244,7 +1259,9 @@ ActionResult ActionExecutor::execute_massacre(
         Balance::MASSACRE_REBUILD_MIN,
         static_cast<double>(killed) * Balance::MASSACRE_REBUILD_PER_POP +
             static_cast<double>(razed_buildings) * Balance::MASSACRE_REBUILD_PER_BUILDING);
-    const double loot = std::max(0.0, city.local_treasury);
+    const double loot = std::min(
+        std::max(0.0, city.local_treasury),
+        std::max(0.0, enemy->economy.treasury));
     ActionDescriptor action;
     action.id = "massacre";
     action.actor_scope = ActionScope::KINGDOM;
@@ -1274,6 +1291,7 @@ ActionResult ActionExecutor::execute_massacre(
     if (!result.executed) return result;
 
     actor.economy.treasury = std::min(MAX_GOLD, actor.economy.treasury + loot);
+    enemy->economy.treasury = std::max(0.0, enemy->economy.treasury - loot);
     PersonSystem::add_trauma_to_city(ctx, city.id, "目睹屠城", 40, turn,
                                      "亲眼目睹 " + city.name + " 被攻破与屠戮");
     Person* enemy_ruler = ctx.find_person(enemy->ruler.person_id);
@@ -1369,7 +1387,9 @@ ActionResult ActionExecutor::execute_raid(
     Kingdom* enemy = find_kingdom_for_city(kingdoms, city.id, actor.id);
     if (enemy == nullptr || !enemy->alive) return ActionResult{};
 
-    const double loot = std::max(0.0, city.local_treasury * 0.5);
+    const double loot = std::min(
+        std::max(0.0, city.local_treasury * 0.5),
+        std::max(0.0, enemy->economy.treasury));
     const int killed = std::max(1, city.population * 8 / 100);
     ActionDescriptor action;
     action.id = "raid";
@@ -1391,6 +1411,7 @@ ActionResult ActionExecutor::execute_raid(
     if (!result.executed) return result;
 
     actor.economy.treasury = std::min(MAX_GOLD, actor.economy.treasury + loot);
+    enemy->economy.treasury = std::max(0.0, enemy->economy.treasury - loot);
     city.local_treasury = std::max(0.0, city.local_treasury - loot);
     city.population = std::max(0, city.population - killed);
     city.sync_age_groups_to_population(ctx);
@@ -1627,7 +1648,6 @@ ActionResult ActionExecutor::execute_incite_heresy(
     city.local_religions[official] = std::max(0.05, official_share - 0.25);
     city.local_religions[chosen] += 0.25;
     CultureWeightSystem::normalize_religion_map(city.local_religions);
-    city.local_treasury += cost * 0.2;
     city.happiness = std::max(0.0, city.happiness - 15.0);
     city.culture_clash_cooldown_until = turn + 5;
     city.local_issues.push_back("异端煽动：外部资金扶持地方教派，宗教冲突加剧。");

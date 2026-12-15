@@ -25,6 +25,7 @@
 #include "Enums.h"
 #include "Types.h"
 #include "Kingdom.h"
+#include "SystemCalc.h"
 #include "WorldData.h"
 #include "PopulationSystem.h"
 #include "GlobalState.h"
@@ -245,7 +246,9 @@ void grow_population(GameContext& ctx, Kingdom& k, int turn) {
             for (BuildingType bt : s.buildings)
                 if (bt == BuildingType::HOSPITAL || bt == BuildingType::BATHHOUSE || bt == BuildingType::AQUEDUCT)
                     medical_mod *= kBalanceDefinitions.at(BalanceKey::MEDICAL_MOD_FACTOR);
-            double war_factor = (k.war.timer > 0) ? kBalanceDefinitions.at(BalanceKey::WAR_MORTALITY_FACTOR) : 1.0;
+            double war_factor = SystemCalc::kingdom_at_war(ctx, k)
+                                    ? kBalanceDefinitions.at(BalanceKey::WAR_MORTALITY_FACTOR)
+                                    : 1.0;
             double mortality = std::min(kBalanceDefinitions.at(BalanceKey::MAX_MORTALITY), base * stab_factor * food_factor * medical_mod * war_factor);
             int deaths = static_cast<int>(s.age_groups[g] * mortality);
             if (deaths > 0) { s.age_groups[g] -= deaths; total_deaths += deaths; }
@@ -428,7 +431,8 @@ for (const auto& s : k.territory.settlements) {
             if (bd.category == "agriculture" && food_shortage) desire += 3.0;
             if (bd.category == "economy" && gold_shortage) desire += 3.0;
             if (bd.category == "military" && army_shortage) desire += 3.0;
-            if (bd.category == "defense" && k.war.timer > 0) desire += 2.0;
+            if (bd.category == "defense" &&
+                SystemCalc::kingdom_at_war(ctx, k)) desire += 2.0;
             if (bd.category == "tech" && tech_low) desire += 2.5;
             if (bd.category == "culture" && stability_low) desire += 2.5;
             if (bd.category == "welfare" && stability_low) desire += 2.0;
@@ -527,7 +531,8 @@ for (const auto& s : k.territory.settlements) {
         if (k.economy.treasury < cost) continue;
         double desire = 0.0;
         if (k.personality.industriousness > 0.5) desire += 10.0;
-        if (k.personality.greed > 0.75 && k.war.timer > 0) desire -= 5.0;
+        if (k.personality.greed > 0.75 &&
+            SystemCalc::kingdom_at_war(ctx, k)) desire -= 5.0;
         if (desire <= 0.0) continue;
         double food_cost = cost * 0.8;
         if (k.population.food < food_cost) continue;
