@@ -983,6 +983,24 @@ void capture_turn(const GameContext& ctx, const std::vector<Kingdom>& kingdoms, 
         snapshot.kingdoms.push_back(state);
     }
 
+    std::map<int, double> max_same_kingdom_distance;
+    for (size_t i = 0; i < ctx.persons.size(); ++i) {
+        const Person& a = ctx.persons[i];
+        if (!a.is_alive) continue;
+        for (size_t j = i + 1; j < ctx.persons.size(); ++j) {
+            const Person& b = ctx.persons[j];
+            if (!b.is_alive || a.kingdom_id != b.kingdom_id) continue;
+            const double distance = NetworkSystem::total_distance(ctx, a.id, b.id);
+            if (!std::isfinite(distance)) continue;
+            auto it = max_same_kingdom_distance.find(a.id);
+            if (it == max_same_kingdom_distance.end()) max_same_kingdom_distance[a.id] = distance;
+            else it->second = std::max(it->second, distance);
+            it = max_same_kingdom_distance.find(b.id);
+            if (it == max_same_kingdom_distance.end()) max_same_kingdom_distance[b.id] = distance;
+            else it->second = std::max(it->second, distance);
+        }
+    }
+
     for (const Person& person : ctx.persons) {
         if (!person.is_alive) continue;
         const Kingdom* kingdom = find_kingdom(kingdoms, person.kingdom_id);
@@ -1016,16 +1034,9 @@ void capture_turn(const GameContext& ctx, const std::vector<Kingdom>& kingdoms, 
             if (std::isfinite(distance)) state.distance_to_ruler = distance;
         }
 
-        double max_distance = -1.0;
-        for (const Person& other : ctx.persons) {
-            if (!other.is_alive || other.id == person.id ||
-                other.kingdom_id != person.kingdom_id) {
-                continue;
-            }
-            const double distance = NetworkSystem::total_distance(ctx, person.id, other.id);
-            if (std::isfinite(distance)) max_distance = std::max(max_distance, distance);
-        }
-        state.max_same_kingdom_distance = max_distance;
+        auto max_it = max_same_kingdom_distance.find(person.id);
+        state.max_same_kingdom_distance =
+            max_it == max_same_kingdom_distance.end() ? -1.0 : max_it->second;
         snapshot.persons.push_back(state);
     }
 

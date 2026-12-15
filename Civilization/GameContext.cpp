@@ -144,6 +144,7 @@ int GameContext::register_global_event(EventRecord& event) {
         }
         if (existing_id >= next_event_id) next_event_id = existing_id + 1;
         if (existing_id >= next_global_event_id) next_global_event_id = existing_id + 1;
+        global_event_index[existing_id] = globalEventLog.size();
         return existing_id;
     }
     int candidate = next_event_id;
@@ -155,15 +156,18 @@ int GameContext::register_global_event(EventRecord& event) {
     }
     next_event_id = candidate + 1;
     next_global_event_id = next_event_id;
+    global_event_index[candidate] = globalEventLog.size();
     return candidate;
 }
 
 int GameContext::push_global_event(EventRecord& event) {
     const int id = register_global_event(event);
     globalEventLog.push_back(event);
+    global_event_index[id] = globalEventLog.size() - 1;
     return id;
 }
 void GameContext::ensure_event_ids() {
+    global_event_index.clear();
     for (EventRecord& event : globalEventLog) {
         if (event.event_id >= 0) {
             if (event.id < 0) event.id = event.event_id;
@@ -178,19 +182,38 @@ void GameContext::ensure_event_ids() {
         event.event_id = next_event_id++;
         event.id = event.event_id;
     }
+    for (size_t i = 0; i < globalEventLog.size(); ++i) {
+        const EventRecord& event = globalEventLog[i];
+        if (event.id >= 0) global_event_index.emplace(event.id, i);
+        if (event.event_id >= 0) global_event_index.emplace(event.event_id, i);
+    }
     next_global_event_id = next_event_id;
 }
 
 EventRecord* GameContext::find_event(int id) {
     if (id < 0) return nullptr;
-    for (EventRecord& event : globalEventLog) {
+    auto it = global_event_index.find(id);
+    if (it != global_event_index.end() && it->second < globalEventLog.size()) {
+        EventRecord& event = globalEventLog[it->second];
         if (event.id == id || event.event_id == id) return &event;
+    }
+    for (size_t i = 0; i < globalEventLog.size(); ++i) {
+        EventRecord& event = globalEventLog[i];
+        if (event.id == id || event.event_id == id) {
+            global_event_index[id] = i;
+            return &event;
+        }
     }
     return nullptr;
 }
 
 const EventRecord* GameContext::find_event(int id) const {
     if (id < 0) return nullptr;
+    auto it = global_event_index.find(id);
+    if (it != global_event_index.end() && it->second < globalEventLog.size()) {
+        const EventRecord& event = globalEventLog[it->second];
+        if (event.id == id || event.event_id == id) return &event;
+    }
     for (const EventRecord& event : globalEventLog) {
         if (event.id == id || event.event_id == id) return &event;
     }
@@ -262,6 +285,7 @@ void GameContext::init_maps(int width, int height) {
     diplomacyMatrix.clear();
 
     globalEventLog.clear();
+    global_event_index.clear();
     next_global_event_id = 0;
     next_event_id = 0;
     current_causal_parent_event_id = -1;

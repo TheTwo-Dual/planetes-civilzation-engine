@@ -26,8 +26,6 @@
 namespace NetworkSystem {
 namespace {
 
-constexpr int kDistanceKeyBase = 100000;
-
 double inertia_of(const Person& person) {
     return person.inertia > 0.0 ? person.inertia : 1.0;
 }
@@ -204,9 +202,10 @@ void apply_resonance_rebellion(GameContext& ctx, std::vector<Kingdom>& kingdoms,
 
 }  // namespace
 
-int distance_key(int a, int b) {
+std::int64_t distance_key(int a, int b) {
     if (a > b) std::swap(a, b);
-    return a * kDistanceKeyBase + b;
+    return (static_cast<std::int64_t>(a) << 32) |
+           static_cast<std::int64_t>(static_cast<std::uint32_t>(b));
 }
 
 double physical_distance(const Person& a, const Person& b) {
@@ -260,6 +259,7 @@ double total_distance(const GameContext& ctx, int a, int b) {
 
 void update_distances(GameContext& ctx, const std::vector<Kingdom>& kingdoms, int turn) {
     (void)turn;
+    ctx.network_distance.clear();
     std::vector<int> ids;
     for (const Person& person : ctx.persons) {
         if (person.is_alive) ids.push_back(person.id);

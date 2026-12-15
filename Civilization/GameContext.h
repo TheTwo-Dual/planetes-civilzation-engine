@@ -5,6 +5,7 @@
 
 #include <vector>
 #include <array>
+#include <cstdint>
 #include <random>
 #include <queue>
 #include <map>
@@ -52,6 +53,8 @@ struct GameContext {
     std::vector<std::vector<bool>> allianceMatrix;
     std::vector<std::vector<double>> diplomacyMatrix;
     std::vector<EventRecord> globalEventLog;
+    // event_id -> globalEventLog 下标；只用于查找，不参与遍历。
+    std::unordered_map<int, size_t> global_event_index;
     int next_global_event_id = 0;  // 兼容旧分配器
     int next_event_id = 0;         // MA2: 事件 ID 权威分配器
     // MA2: 当前动作/事件的因果父节点；register_global_event 会自动继承。
@@ -107,7 +110,7 @@ struct GameContext {
     int active_cultural_work_id = -1;
 
     // 人物网络的多维距离矩阵，键由 NetworkSystem::distance_key(a,b) 生成。
-    std::unordered_map<int, double> network_distance;
+    std::unordered_map<std::int64_t, double> network_distance;
 
     // CR-7B: persistent micro-script variables. Key is "<script_id>:<name>";
     // std::map keeps snapshot output deterministic.

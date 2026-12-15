@@ -554,21 +554,18 @@ double derive_caution(const Person& person) {
 void assign_person_locations(GameContext& ctx, Kingdom& k) {
     if (k.territory.settlements.empty()) return;
     int capital_id = k.territory.settlements.front().id;
+    bool found_capital = false;
+    std::set<int> known_ids;
     for (const Settlement& s : k.territory.settlements) {
-        if (s.is_capital) {
+        known_ids.insert(s.id);
+        if (s.is_capital && !found_capital) {
             capital_id = s.id;
-            break;
+            found_capital = true;
         }
     }
     for (Person& p : ctx.persons) {
         if (p.kingdom_id != k.id) continue;
-        bool known_settlement = false;
-        for (const Settlement& s : k.territory.settlements) {
-            if (s.id == p.settlement_id) {
-                known_settlement = true;
-                break;
-            }
-        }
+        const bool known_settlement = known_ids.count(p.settlement_id) != 0;
         if (p.id == k.ruler.person_id) {
             p.settlement_id = capital_id;
         } else if (!known_settlement) {

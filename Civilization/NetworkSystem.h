@@ -4,6 +4,7 @@
 #ifndef CIVILIZATION_NETWORKSYSTEM_H
 #define CIVILIZATION_NETWORKSYSTEM_H
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -15,7 +16,7 @@ struct WorldData;
 
 namespace NetworkSystem {
 
-int distance_key(int a, int b);
+std::int64_t distance_key(int a, int b);
 
 double physical_distance(const Person& a, const Person& b);
 double social_distance(const Person& a, const Person& b);
