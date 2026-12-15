@@ -20,6 +20,7 @@
 #include <ctime>
 #include <map>
 
+#include "PersonSystem.h"
 #include "Constants.h"
 #include "Enums.h"
 #include "Types.h"
@@ -215,10 +216,9 @@ void process_culture_tension(GameContext& ctx, std::vector<Kingdom>& kingdoms, i
                 kingdom, settlement);
 
             if (weight < separatist_threshold) {
-                if (settlement.local_issues.size() < 6) {
-                    settlement.local_issues.push_back(
-                        "异端聚落：" + settlement.name + " 拒绝国教，暗中积蓄怨气");
-                }
+                PersonSystem::push_local_issue(
+                    settlement,
+                    "异端聚落：" + settlement.name + " 拒绝国教，暗中积蓄怨气");
                 add_city_pressure(ctx, kingdom, settlement, 5.0);
                 continue;
             }
@@ -240,10 +240,8 @@ void process_culture_tension(GameContext& ctx, std::vector<Kingdom>& kingdoms, i
 
             add_city_pressure(ctx, kingdom, settlement, 15.0);
             settlement.culture_clash_cooldown_until = turn + 30;
-            if (settlement.local_issues.size() < 6) {
-                settlement.local_issues.push_back(
-                    "文化撕裂：" + settlement.name + " 与首都正统冲突");
-            }
+            PersonSystem::push_local_issue(
+                settlement, "文化撕裂：" + settlement.name + " 与首都正统冲突");
 
             Person* representative = nullptr;
             for (Person& person : ctx.persons) {

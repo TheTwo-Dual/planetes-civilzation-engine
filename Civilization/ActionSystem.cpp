@@ -1,3 +1,4 @@
+#include "PersonSystem.h"
 #include "ActionSystem.h"
 
 #include "ActionCompositor.h"
@@ -878,7 +879,7 @@ void ActionSystem::process_ruined_settlements(GameContext& ctx,
             city.population = std::max(20, city.population);
             city.sync_age_groups_to_population(ctx);
             city.happiness = std::max(city.happiness, 50.0);
-            city.local_issues.push_back("重建：废墟被清理，幸存者开始返回。");
+            PersonSystem::push_local_issue(city, "重建：废墟被清理，幸存者开始返回。");
             auto record = ctx.trade.records.find(city.id);
             if (record != ctx.trade.records.end()) {
                 record->second.ruined = false;

@@ -706,10 +706,8 @@ void process_garrison_mutiny(GameContext& ctx, Kingdom& k, int turn) {
         settlement.warlord_controlled = true;
         settlement.warlord_person_id = leader->id;
         settlement.mutiny_cooldown_until = turn + 40;
-        if (settlement.local_issues.size() < 8) {
-            settlement.local_issues.push_back(
-                "军政府：" + leader->name + " 驱逐文官，截留地方税款");
-        }
+        PersonSystem::push_local_issue(
+            settlement, "军政府：" + leader->name + " 驱逐文官，截留地方税款");
         k.politics.stability = std::max(MIN_STABILITY, k.politics.stability - 8.0);
         k.politics.cohesion = std::max(0.0, k.politics.cohesion - 5.0);
         k.military.unpaid_turns = 0;

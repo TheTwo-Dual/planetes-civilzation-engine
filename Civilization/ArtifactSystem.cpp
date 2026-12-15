@@ -1,3 +1,4 @@
+#include "PersonSystem.h"
 #include "ArtifactSystem.h"
 
 #include <algorithm>
@@ -182,7 +183,7 @@ void on_rebel_usurpation(GameContext& ctx, Kingdom& mother, int old_king_id,
                     artifact.current_owner_id != rebel_person_id) continue;
                 Person* old_person_after = ctx.find_person(old_king_id);
                 if (old_person_after != nullptr && old_person_after->is_alive) {
-                    old_person_after->life_events.push_back(
+                    PersonSystem::push_life_event(*old_person_after,
                         year_prefix(turn) + "王冠 " + artifact.name + " 被夺走，朝中贵族开始重新权衡效忠。");
                 }
                 const std::string text = NarrativeTranslator::get_narrative(
@@ -257,7 +258,7 @@ void on_capital_captured(GameContext& ctx, Kingdom& attacker, Kingdom& defender,
                  {"city", refuge_name}});
             artifact.lore_events.push_back(year_prefix(turn) + text);
             if (old_person != nullptr && old_person->is_alive) {
-                old_person->life_events.push_back(year_prefix(turn) + text);
+                PersonSystem::push_life_event(*old_person, year_prefix(turn) + text);
             }
             emit_event(ctx, turn, defender.id, text);
             continue;
@@ -265,7 +266,7 @@ void on_capital_captured(GameContext& ctx, Kingdom& attacker, Kingdom& defender,
 
         artifact.current_owner_id = new_owner_id;
         if (old_person != nullptr && old_person->is_alive) {
-            old_person->life_events.push_back(
+            PersonSystem::push_life_event(*old_person,
                 year_prefix(turn) + "王冠 " + artifact.name + " 被夺走，朝中贵族开始重新权衡效忠。");
         }
         defender.politics.stability = std::max(

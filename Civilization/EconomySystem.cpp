@@ -20,6 +20,7 @@
 #include <ctime>
 #include <map>
 
+#include "PersonSystem.h"
 #include "Constants.h"
 #include "contracts/BalanceTable.h"
 #include "Enums.h"
@@ -71,7 +72,7 @@ void resolve_local_crises(GameContext& ctx, Kingdom& k, int turn) {
             if (!person.is_alive || person.kingdom_id != k.id ||
                 person.settlement_id != s.id) continue;
             person.pressure = std::min(100.0, person.pressure + 15.0);
-            person.life_events.push_back("第 " + std::to_string(turn) + " 年，" +
+            PersonSystem::push_life_event(person, "第 " + std::to_string(turn) + " 年，" +
                                          s.name + " 爆发抗税暴动。");
         }
         k.politics.stability = std::max(MIN_STABILITY, k.politics.stability - 2.0);
@@ -112,11 +113,11 @@ void pay_army(GameContext& ctx, Kingdom& k, double payroll, int turn) {
         double corruption_chance =
             std::min(0.45, std::max(0.0, 0.02 + std::max(0.0, greed - 1.0) * 0.12));
         if (roll(ctx.global_rng) >= corruption_chance) continue;
-        person->hidden_secrets.push_back(
+        PersonSystem::push_hidden_secret(*person,
             "第 " + std::to_string(turn) + " 年，克扣了 30% 的军饷。");
         Settlement* settlement = find_settlement(k, person->settlement_id);
         if (settlement != nullptr) {
-            settlement->local_issues.push_back("军饷贪污：" + person->name);
+            PersonSystem::push_local_issue(*settlement, "军饷贪污：" + person->name);
         }
         k.military.corruption_penalty =
             std::min(0.25, k.military.corruption_penalty + 0.06);
@@ -367,10 +368,10 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
                     0.35, std::max(0.0, 0.01 + std::max(0.0, wealth_pref - 1.0) * 0.08 +
                                              (p->is_commoner ? 0.02 : 0.0)));
                 if (evasion_roll(ctx.global_rng) < evasion_chance) {
-                    p->hidden_secrets.push_back(
+                    PersonSystem::push_hidden_secret(*p,
                         "第 " + std::to_string(turn) +
                         " 年，向王室隐瞒了十车货物的税款。");
-                    s.local_issues.push_back("逃税：" + p->name + " 隐瞒税款");
+                    PersonSystem::push_local_issue(s, "逃税：" + p->name + " 隐瞒税款");
                 } else {
                     double paid_tax = std::min(tax, p->private_wealth);
                     p->private_wealth -= paid_tax;
@@ -379,8 +380,6 @@ void collect_resources(GameContext& ctx, Kingdom& k, WorldData& world, int turn)
             }
         }
     }
-
-    resolve_local_crises(ctx, k, turn);
 
     double local_tax_total = 0.0;
     for (Settlement& s : k.territory.settlements) {
@@ -676,10 +675,9 @@ void recruit_army(GameContext& ctx, Kingdom& k, int turn) {
     recruit_city->update_total_workers();
     const int drained = old_city_pop - recruit_city->population;
     if (drained > 0 && (drained * 5 >= old_city_pop || recruit_city->population <= min_pop + 5)) {
-        if (recruit_city->local_issues.size() < 8) {
-            recruit_city->local_issues.push_back(
-                "反战情绪：" + recruit_city->name + " 被抽丁 " + std::to_string(drained) + " 人");
-        }
+        PersonSystem::push_local_issue(
+            *recruit_city,
+            "反战情绪：" + recruit_city->name + " 被抽丁 " + std::to_string(drained) + " 人");
         recruit_city->happiness = std::max(0.0, recruit_city->happiness - 8.0);
         for (Person& person : ctx.persons) {
             if (!person.is_alive || person.kingdom_id != k.id ||

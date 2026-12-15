@@ -472,7 +472,7 @@ void PropertyResolver::set_property(const std::string& prop_name, Person* person
     if (name == "settlement.local_issues" && person != nullptr && kingdom != nullptr) {
         for (Settlement& settlement : kingdom->territory.settlements) {
             if (settlement.id != person->settlement_id) continue;
-            const int target = static_cast<int>(clamp(value, 0.0, 1000.0));
+            const int target = static_cast<int>(clamp(value, 0.0, 12.0));
             while (static_cast<int>(settlement.local_issues.size()) < target) {
                 settlement.local_issues.push_back("脚本干预");
             }

@@ -77,7 +77,7 @@ Person make_noble(GameContext& ctx, const Kingdom& k, int turn, bool ambitious) 
     }
     p.is_alive = true;
     p.last_idle_turn = turn;
-    p.life_events.push_back(year_prefix(turn) + "作为贵族加入 " + k.name + "。");
+    push_life_event(p, year_prefix(turn) + "作为贵族加入 " + k.name + "。");
     return p;
 }
 
@@ -101,7 +101,7 @@ Person make_commoner(GameContext& ctx, const Kingdom& k, int turn) {
     p.education = 0.05 + jitter(ctx.global_rng) * 0.15;
     p.is_alive = true;
     p.last_idle_turn = turn;
-    p.life_events.push_back(year_prefix(turn) + "作为平民加入 " + k.name + "。");
+    push_life_event(p, year_prefix(turn) + "作为平民加入 " + k.name + "。");
     return p;
 }
 
@@ -149,7 +149,7 @@ Person make_scholar(GameContext& ctx, const Kingdom& k, int turn, int settlement
     p.satisfaction[NeedType::POWER] = 25.0 + jitter(ctx.global_rng) * 20.0;
     p.satisfaction[NeedType::SECURITY] = 50.0 + jitter(ctx.global_rng) * 25.0;
     p.last_idle_turn = turn;
-    p.life_events.push_back(year_prefix(turn) + "以学者身份加入 " + k.name + "。");
+    push_life_event(p, year_prefix(turn) + "以学者身份加入 " + k.name + "。");
     return p;
 }
 
@@ -172,7 +172,7 @@ bool has_local_issue(const Settlement& city, const std::string& text) {
            city.local_issues.end();
 }
 
-void push_local_issue(Settlement& city, const std::string& text) {
+void push_local_issue_impl(Settlement& city, const std::string& text) {
     if (text.empty() || has_local_issue(city, text)) return;
     if (city.local_issues.size() >= 12) city.local_issues.erase(city.local_issues.begin());
     city.local_issues.push_back(text);
@@ -291,9 +291,27 @@ bool is_famous_person(const Kingdom& k, const Person& person) {
 
 }  // namespace
 
+void push_local_issue(Settlement& city, const std::string& text) {
+    push_local_issue_impl(city, text);
+}
+
+void push_hidden_secret(Person& person, const std::string& text) {
+    if (text.empty()) return;
+    if (person.hidden_secrets.size() >= 20) person.hidden_secrets.erase(
+        person.hidden_secrets.begin());
+    person.hidden_secrets.push_back(text);
+}
+
+void push_life_event(Person& person, const std::string& text) {
+    if (text.empty()) return;
+    if (person.life_events.size() >= 50) person.life_events.erase(
+        person.life_events.begin());
+    person.life_events.push_back(text);
+}
+
 void append_life_event(GameContext& ctx, int person_id, const std::string& text) {
     Person* p = ctx.find_person(person_id);
-    if (p != nullptr && !text.empty()) p->life_events.push_back(text);
+    if (p != nullptr) push_life_event(*p, text);
 }
 
 double person_value(const Person& person, const std::string& key,
@@ -357,7 +375,7 @@ void add_trauma(GameContext& ctx, int person_id, const std::string& tag,
 
     const std::string detail = cause.empty()
         ? tag : (cause + "（" + tag + "）");
-    person->life_events.push_back(year_prefix(turn) + "【创伤】" + detail + "。");
+    push_life_event(*person, year_prefix(turn) + "【创伤】" + detail + "。");
 }
 
 void add_trauma_to_city(GameContext& ctx, int settlement_id,
@@ -433,7 +451,7 @@ void update_mood(GameContext& ctx, Kingdom& k, int turn) {
                         ? "【暴君之殇】" + person.name + " 在绝望中陷入疯狂。"
                         : "【痛史】" + person.name + " 背负的创伤再也无法愈合。";
                 }
-                person.life_events.push_back(year_prefix(turn) + text);
+                push_life_event(person, year_prefix(turn) + text);
                 EventRecord event(turn, format_time(turn), EventType::POLITICAL,
                                   k.id, text, true);
                 event.name = person.name + (is_insane(person) ? "_疯狂" : "_创伤");
@@ -456,6 +474,9 @@ void remember_event(GameContext& ctx, int person_id, int event_id) {
     if (person == nullptr) return;
     if (std::find(person->memory_event_ids.begin(), person->memory_event_ids.end(),
                   event_id) == person->memory_event_ids.end()) {
+        if (person->memory_event_ids.size() >= 30) {
+            person->memory_event_ids.erase(person->memory_event_ids.begin());
+        }
         person->memory_event_ids.push_back(event_id);
     }
 }
@@ -504,7 +525,7 @@ void mark_person_dead(GameContext& ctx, int person_id, int turn,
 
     p->is_alive = false;
     if (p->death_turn < 0) p->death_turn = turn;
-    if (!reason.empty()) p->life_events.push_back(year_prefix(turn) + reason);
+    if (!reason.empty()) push_life_event(*p, year_prefix(turn) + reason);
     if (p->is_scholar && p->research_skill >= 55.0) {
         ScriptHooks::trigger_hook("hook_scholar_death", ctx, p, kingdom);
     }
@@ -528,10 +549,10 @@ void mark_person_dead(GameContext& ctx, int person_id, int turn,
             relation = std::max(-100.0, std::min(100.0, relation + kv.second));
         }
         if (!inherited.empty()) {
-            child->life_events.push_back(year_prefix(turn) + "继承 " + p->name +
+            push_life_event(*child, year_prefix(turn) + "继承 " + p->name +
                                          " 未竟的仇恨。");
         } else {
-            child->life_events.push_back(year_prefix(turn) + "继承 " + p->name +
+            push_life_event(*child, year_prefix(turn) + "继承 " + p->name +
                                          " 的遗志。");
         }
     }
@@ -789,7 +810,7 @@ void update_commoner_pressure(GameContext& ctx, Kingdom& k, int turn) {
                     return event.find("失去家园") != std::string::npos;
                 });
             if (!homeless_noted) {
-                person.life_events.push_back(
+                push_life_event(person,
                     year_prefix(turn) + person.occupation + " " + person.name +
                     " 失去家园，流离失所。");
             }
@@ -809,7 +830,7 @@ void update_commoner_pressure(GameContext& ctx, Kingdom& k, int turn) {
                        event.find("断绝") != std::string::npos;
             });
         if (!already_noted) {
-            person.life_events.push_back(
+            push_life_event(person,
                 year_prefix(turn) + "商路因战争断绝，物价飞涨，" + person.occupation +
                 " " + person.name + " 的生计日益艰难。");
         }
@@ -917,7 +938,7 @@ void promote_commoners(GameContext& ctx, Kingdom& k, int turn, bool force) {
             p.education = occupation == "异端牧师" ? 0.30 + jitter(ctx.global_rng) * 0.20
                                                    : 0.05 + jitter(ctx.global_rng) * 0.15;
             p.last_idle_turn = turn;
-            p.life_events.push_back(
+            push_life_event(p,
                 year_prefix(turn) + "作为" + occupation + "被推举为 " + city.name +
                 " 的平民代表，代表 " + std::to_string(family_size) + " 名家人。");
             ctx.add_person(p);
@@ -1046,7 +1067,7 @@ void process_scholar_exile(GameContext& ctx, std::vector<Kingdom>& kingdoms, int
             scholar->last_idle_turn = turn;
             scholar->pressure = std::max(0.0, scholar->pressure - 20.0);
             scholar->loyalty = std::max(0.0, scholar->loyalty - 10.0);
-            scholar->life_events.push_back(
+            push_life_event(*scholar,
                 year_prefix(turn) + "因不满" + reason + "，携带书籍逃往 " +
                 best->name + "。");
 
@@ -1426,7 +1447,7 @@ bool defect_person(GameContext& ctx, Kingdom& from, Kingdom& to,
 
     p->kingdom_id = to.id;
     p->last_idle_turn = turn;
-    p->life_events.push_back(year_prefix(turn) + PersonDecision::defect_reason(*p, to));
+    push_life_event(*p, year_prefix(turn) + PersonDecision::defect_reason(*p, to));
     refresh_notable_people(ctx, from);
     refresh_notable_people(ctx, to);
     return true;
@@ -1493,7 +1514,7 @@ bool promote_rebel(GameContext& ctx, Kingdom& mother, Kingdom& rebel, int person
     p->is_alive = true;
     p->death_turn = -1;
     p->last_idle_turn = turn;
-    p->life_events.push_back(year_prefix(turn) + "发动叛变，建立新国。");
+    push_life_event(*p, year_prefix(turn) + "发动叛变，建立新国。");
 
     rebel.ruler.name = p->name;
     rebel.ruler.age = p->age;
@@ -1557,7 +1578,7 @@ void process_adulthood(GameContext& ctx, const std::vector<Kingdom>& kingdoms, i
                     break;
                 }
             }
-            p.life_events.push_back(year_prefix(turn) + "自幼听闻 " + enemy_name +
+            push_life_event(p, year_prefix(turn) + "自幼听闻 " + enemy_name +
                                     " 的暴行，誓报此仇。");
         }
     }
@@ -1659,7 +1680,7 @@ void purge_rebel_family(GameContext& ctx, Kingdom& mother, int rebel_person_id, 
     }
 
     if (killed > 0) {
-        rebel->life_events.push_back(
+        push_life_event(*rebel,
             year_prefix(turn) + NarrativeTranslator::get_narrative(
                 "rebellion.family_massacre"));
         add_trauma(ctx, rebel_person_id, "家破人亡", 45, turn,

@@ -416,11 +416,9 @@ int create_kingdom_from_rebellion(GameContext& ctx, std::vector<Kingdom>& kingdo
     }
     moved.buildings.swap(surviving_buildings);
     moved.local_treasury *= (1.0 - Balance::REBELLION_SACK_TREASURY_LOSS);
-    if (moved.local_issues.size() < 8) {
-        moved.local_issues.push_back(
-            "战火洗劫：城市在独立战中损失 " + std::to_string(loss_percent) +
-            "% 人口，建筑与地方财富受损");
-    }
+    PersonSystem::push_local_issue(
+        moved, "战火洗劫：城市在独立战中损失 " + std::to_string(loss_percent) +
+                   "% 人口，建筑与地方财富受损");
 
     std::vector<int> city_person_ids;
     for (const Person& p : ctx.persons) {

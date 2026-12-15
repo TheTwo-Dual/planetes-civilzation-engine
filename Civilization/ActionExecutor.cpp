@@ -345,7 +345,7 @@ ActionResult ActionExecutor::execute_vassalize(Kingdom& actor, Kingdom& target,
         person.revanchism += Balance::VASSAL_REVANCHISM_GAIN;
         person.pressure = std::min(100.0, person.pressure + 10.0);
         person.kingdom_relations[actor.id] -= 30.0;
-        person.life_events.push_back(
+        PersonSystem::push_life_event(person,
             "【复国主义】他拒绝承认" + actor.name + "的宗主权。");
     }
     result.context["vassalized"] = "1";
@@ -617,7 +617,7 @@ ActionResult ActionExecutor::execute_riot(Settlement& city, Settlement& target,
     const int loss = std::max(1, city.population / 50);
     city.population = std::max(0, city.population - loss);
     city.sync_age_groups_to_population(ctx);
-    city.local_issues.push_back("暴动：平民冲击官署，地方经济受损。");
+    PersonSystem::push_local_issue(city, "暴动：平民冲击官署，地方经济受损。");
 
     if (kingdoms != nullptr) {
         for (Kingdom& kingdom : *kingdoms) {
@@ -749,7 +749,7 @@ ActionResult ActionExecutor::execute_flee(Person& actor, Kingdom& target,
     actor.pressure = std::max(0.0, actor.pressure - 20.0);
     actor.loyalty = std::max(0.0, actor.loyalty - 10.0);
     actor.last_idle_turn = turn;
-    actor.life_events.push_back(
+    PersonSystem::push_life_event(actor,
         "第 " + std::to_string(turn) + " 年，因不满局势，逃往 " + target.name + "。");
     PersonSystem::add_trauma(ctx, actor.id, "流亡", 10, turn,
                              "离开 " + source_name + " 逃往 " + target.name);
@@ -814,19 +814,17 @@ ActionResult ActionExecutor::execute_commoner_riot(Person& actor, Settlement& ci
     parent->politics.stability = std::max(0.0, parent->politics.stability - (success ? 4.0 : 1.0));
     parent->politics.legitimacy = std::max(0.0, parent->politics.legitimacy - (success ? 2.0 : 1.0));
     actor.pressure = std::max(0.0, actor.pressure - (success ? 15.0 : 5.0));
-    actor.life_events.push_back(
+    PersonSystem::push_life_event(actor,
         "第 " + std::to_string(turn) + " 年，" + actor.occupation + " " + actor.name +
         (success ? " 带领市民暴动，冲击官署。" : " 试图发动暴动，但被驻军镇压。"));
     if (!success) {
         PersonSystem::add_trauma(ctx, actor.id, "暴动被镇压", 20, turn,
                                  city.name + " 的驻军镇压了暴动");
     }
-    if (city.local_issues.size() < 12) {
-        city.local_issues.push_back(
-            "平民暴动：" + actor.occupation + " " + actor.name +
-            (success ? " 率众冲击官署，城市秩序短暂失控。"
-                     : " 的暴动被驻军镇压。"));
-    }
+    PersonSystem::push_local_issue(
+        city, "平民暴动：" + actor.occupation + " " + actor.name +
+                  (success ? " 率众冲击官署，城市秩序短暂失控。"
+                           : " 的暴动被驻军镇压。"));
     result.context["riot_success"] = success ? "1" : "0";
     result.context["population_loss"] = std::to_string(loss);
     return result;
@@ -865,13 +863,12 @@ ActionResult ActionExecutor::execute_petition(Person& actor, Kingdom& kingdom,
         person.pressure = std::max(0.0, person.pressure - 8.0);
     }
     actor.pressure = std::max(0.0, actor.pressure - 20.0);
-    actor.life_events.push_back(
+    PersonSystem::push_life_event(actor,
         "第 " + std::to_string(turn) + " 年，" + actor.occupation + " " + actor.name +
         " 代表 " + city->name + " 向国王请愿，换来少量赈济。");
-    if (city->local_issues.size() < 12) {
-        city->local_issues.push_back(
-            "请愿：" + actor.occupation + " " + actor.name + " 代表市民向国王请愿，城市压力暂时缓解。");
-    }
+    PersonSystem::push_local_issue(
+        *city, "请愿：" + actor.occupation + " " + actor.name +
+                   " 代表市民向国王请愿，城市压力暂时缓解。");
     result.context["petition"] = "1";
     result.context["amount"] = std::to_string(static_cast<int>(cost + 0.5));
     return result;
@@ -911,21 +908,19 @@ ActionResult ActionExecutor::execute_join_rebellion(Person& actor, Kingdom& targ
         target_city->population += family;
         target_city->sync_age_groups_to_population(ctx);
     }
-    if (source_city != nullptr && source_city->local_issues.size() < 12) {
-        source_city->local_issues.push_back(
-            "流亡：" + actor.occupation + " " + actor.name + " 带领 " +
-            std::to_string(family) + " 名家人投奔 " + target.name + "。");
+    if (source_city != nullptr) {
+        PersonSystem::push_local_issue(
+            *source_city, "流亡：" + actor.occupation + " " + actor.name + " 带领 " +
+                              std::to_string(family) + " 名家人投奔 " + target.name + "。");
     }
-    if (target_city->local_issues.size() < 12) {
-        target_city->local_issues.push_back(
-            "接纳：" + actor.occupation + " " + actor.name + " 带领 " +
-            std::to_string(family) + " 名家人从 " + source->name + " 来投。");
-    }
+    PersonSystem::push_local_issue(
+        *target_city, "接纳：" + actor.occupation + " " + actor.name + " 带领 " +
+                          std::to_string(family) + " 名家人从 " + source->name + " 来投。");
     actor.kingdom_id = target.id;
     actor.settlement_id = target_city->id;
     actor.pressure = std::max(0.0, actor.pressure - 25.0);
     actor.loyalty = std::max(0.0, actor.loyalty - 15.0);
-    actor.life_events.push_back(
+    PersonSystem::push_life_event(actor,
         "第 " + std::to_string(turn) + " 年，" + actor.occupation + " " + actor.name +
         " 带领 " + std::to_string(family) + " 名家人离开 " + source->name +
         "，投奔 " + target.name + " 的异端起义。");
@@ -1026,11 +1021,9 @@ ActionResult ActionExecutor::execute_madness_rampage(
     target.local_treasury = 0.0;
     target.garrison = std::max(0.0, target.garrison * 0.5);
     target.happiness = 0.0;
-    if (target.local_issues.size() < 12) {
-        target.local_issues.push_back(
-            "疯狂暴走：" + actor_name + " 在城中大开杀戒，死者约 " +
-            std::to_string(killed) + " 人。");
-    }
+    PersonSystem::push_local_issue(
+        target, "疯狂暴走：" + actor_name + " 在城中大开杀戒，死者约 " +
+                    std::to_string(killed) + " 人。");
     if (owner != nullptr) {
         owner->politics.stability = std::max(0.0, owner->politics.stability - 15.0);
         owner->politics.legitimacy = std::max(0.0, owner->politics.legitimacy - 5.0);
@@ -1085,10 +1078,8 @@ ActionResult ActionExecutor::execute_martyrdom(Person& actor, Kingdom& target,
         city.local_religions[faith] += 0.30;
         CultureWeightSystem::normalize_religion_map(city.local_religions);
         city.happiness = std::max(0.0, city.happiness - 20.0);
-        if (city.local_issues.size() < 12) {
-            city.local_issues.push_back(
-                "殉道：" + actor_name + " 为信仰自尽，城市宗教狂热骤然升高。");
-        }
+        PersonSystem::push_local_issue(
+            city, "殉道：" + actor_name + " 为信仰自尽，城市宗教狂热骤然升高。");
     }
 
     PersonSystem::mark_person_dead(ctx, actor_id, turn,
@@ -1159,11 +1150,10 @@ ActionResult ActionExecutor::execute_desert_and_plunder(
     city->population = std::max(0, city->population - killed);
     city->sync_age_groups_to_population(ctx);
     city->happiness = std::max(0.0, city->happiness - 25.0);
-    if (city->local_issues.size() < 12) {
-        city->local_issues.push_back(
-            "变节：" + actor_name + " 率 " + std::to_string(static_cast<int>(troops + 0.5)) +
-            " 名驻军叛逃并劫掠本城，损失约 " + std::to_string(loot) + " 金。");
-    }
+    PersonSystem::push_local_issue(
+        *city, "变节：" + actor_name + " 率 " +
+                   std::to_string(static_cast<int>(troops + 0.5)) +
+                   " 名驻军叛逃并劫掠本城，损失约 " + std::to_string(loot) + " 金。");
     target.economy.treasury = std::max(0.0, target.economy.treasury - loot);
     target.politics.stability = std::max(0.0, target.politics.stability - 10.0);
     target.military.infantry = std::max(0.0, target.military.infantry - troops);
@@ -1173,7 +1163,7 @@ ActionResult ActionExecutor::execute_desert_and_plunder(
     actor.led_troops = 0.0;
     actor.loyalty = 0.0;
     actor.pressure = std::min(100.0, actor.pressure + 10.0);
-    actor.life_events.push_back(
+    PersonSystem::push_life_event(actor,
         "第 " + std::to_string(turn) + " 年，" + actor_name +
         " 因长期欠饷率部叛逃，劫掠了 " + city_name + "。");
     result.context["deserted"] = "1";
@@ -1327,11 +1317,9 @@ ActionResult ActionExecutor::execute_massacre(
     city.siege_last_tick_turn = -1;
     city.siege_parent_event_id = -1;
     city.besieged_by_kingdom_id = -1;
-    if (city.local_issues.size() < 12) {
-        city.local_issues.push_back(
-            "屠城：城市被攻破后遭到洗劫与焚毁，重建至少需要 " +
-            std::to_string(static_cast<int>(rebuild_cost + 0.5)) + " 金。");
-    }
+    PersonSystem::push_local_issue(
+        city, "屠城：城市被攻破后遭到洗劫与焚毁，重建至少需要 " +
+                  std::to_string(static_cast<int>(rebuild_cost + 0.5)) + " 金。");
     auto trade_record = ctx.trade.records.find(city.id);
     if (trade_record != ctx.trade.records.end()) {
         trade_record->second.ruined = true;
@@ -1420,11 +1408,9 @@ ActionResult ActionExecutor::execute_raid(
     city.sync_age_groups_to_population(ctx);
     city.garrison = std::max(0.0, city.garrison * 0.85);
     city.happiness = std::max(0.0, city.happiness - 15.0);
-    if (city.local_issues.size() < 12) {
-        city.local_issues.push_back(
-            "劫掠：" + actor.name + " 的骑兵掠走了 " +
-            std::to_string(static_cast<int>(loot + 0.5)) + " 金。");
-    }
+    PersonSystem::push_local_issue(
+        city, "劫掠：" + actor.name + " 的骑兵掠走了 " +
+                  std::to_string(static_cast<int>(loot + 0.5)) + " 金。");
     enemy->politics.stability = std::max(0.0, enemy->politics.stability - 2.0);
     // CR-6: 未屠城时，劫掠可能把实体作品作为战利品运回胜者首都。
     const int transferred_works = CulturalWorkSystem::transfer_works(
@@ -1653,7 +1639,7 @@ ActionResult ActionExecutor::execute_incite_heresy(
     CultureWeightSystem::normalize_religion_map(city.local_religions);
     city.happiness = std::max(0.0, city.happiness - 15.0);
     city.culture_clash_cooldown_until = turn + 5;
-    city.local_issues.push_back("异端煽动：外部资金扶持地方教派，宗教冲突加剧。");
+    PersonSystem::push_local_issue(city, "异端煽动：外部资金扶持地方教派，宗教冲突加剧。");
     for (Person& person : ctx.persons) {
         if (!person.is_alive || person.kingdom_id != enemy->id ||
             person.settlement_id != city.id) {

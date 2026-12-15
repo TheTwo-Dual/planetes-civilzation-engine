@@ -170,8 +170,7 @@ static Person* city_representative(GameContext& ctx, const Kingdom& kingdom,
 }
 
 static void add_city_issue(Settlement& settlement, const std::string& issue) {
-    if (settlement.local_issues.size() >= 8) return;
-    settlement.local_issues.push_back(issue);
+    PersonSystem::push_local_issue(settlement, issue);
 }
 
 static void begin_siege(Kingdom& attacker, Settlement& target, int turn) {
@@ -681,10 +680,8 @@ static void transfer_settlement_to_winner(GameContext& ctx, Kingdom& loser,
     moved.occupied_until_turn = turn + Balance::OCCUPATION_TURNS;
     moved.former_owner_kingdom_id = loser.id;
     moved.occupation_resistance = 50.0;
-    if (moved.local_issues.size() < 8) {
-        moved.local_issues.push_back(
-            "被占领：" + loser.name + " 的故土被 " + winner.name + " 接管");
-    }
+    PersonSystem::push_local_issue(
+        moved, "被占领：" + loser.name + " 的故土被 " + winner.name + " 接管");
 
     for (Person& p : ctx.persons) {
         if (!p.is_alive || p.settlement_id != city_id) continue;
@@ -904,11 +901,7 @@ void process_occupations(GameContext& ctx, std::vector<Kingdom>& kingdoms, int t
                     city.occupation_resistance >= Balance::OCCUPATION_RIOT_THRESHOLD
                         ? "占领区暴动：市民拒绝新政权，地方秩序失控"
                         : "占领区动荡：文化、宗教与故国记忆持续发酵";
-                if (city.local_issues.size() < 8 &&
-                    std::find(city.local_issues.begin(), city.local_issues.end(), issue) ==
-                        city.local_issues.end()) {
-                    city.local_issues.push_back(issue);
-                }
+                PersonSystem::push_local_issue(city, issue);
                 if (highest_pressure != nullptr) {
                     highest_pressure->pressure =
                         std::min(100.0, highest_pressure->pressure + 6.0);

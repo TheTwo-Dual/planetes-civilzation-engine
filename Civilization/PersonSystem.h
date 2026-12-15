@@ -44,6 +44,11 @@ void refresh_notable_people(GameContext& ctx, Kingdom& k);
 // 给人物分配所在城市；新人物同时继承王国信仰。幂等。
 void assign_person_locations(GameContext& ctx, Kingdom& k);
 
+// 有界历史列表：超过上限时按先进先出丢弃最旧记录。
+void push_local_issue(Settlement& city, const std::string& text);
+void push_hidden_secret(Person& person, const std::string& text);
+void push_life_event(Person& person, const std::string& text);
+
 // 建国时生成国王、2 名贵族、1 名将领。每个王国只执行一次。
 void seed_founding_people(GameContext& ctx, Kingdom& k, int turn);
 

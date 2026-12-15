@@ -133,7 +133,7 @@ void apply_forced_treaty_backlash(GameContext& ctx, Kingdom& a, Kingdom& b,
         hawk->kingdom_relations[other.id] -= 18.0;
         hawk->satisfaction[NeedType::SECURITY] =
             std::max(0.0, hawk->satisfaction[NeedType::SECURITY] - 5.0);
-        hawk->life_events.push_back(
+        PersonSystem::push_life_event(*hawk,
             std::string("他拒绝承认") + treaty.name + "，认为这是对死者的背叛。");
         EventRecord event(turn, format_time(turn), EventType::POLITICAL,
                           home.id,
