@@ -382,7 +382,7 @@ void add_trauma_to_kingdom(GameContext& ctx, int kingdom_id,
 
 void update_mood(GameContext& ctx, Kingdom& k, int turn) {
     if (!k.alive) return;
-    const bool at_war = SystemCalc::kingdom_at_war(ctx, k);
+    const bool at_war = k.war.timer > 0;
     for (Person& person : ctx.persons) {
         if (!person.is_alive || person.kingdom_id != k.id) continue;
         const Settlement* city = find_settlement(k, person.settlement_id);
@@ -978,7 +978,7 @@ void process_scholar_exile(GameContext& ctx, std::vector<Kingdom>& kingdoms, int
                 person.kingdom_id != from.id ||
                 person.id == from.ruler.person_id) continue;
             const double margin = scholar_pressure(
-                person, from, turn, SystemCalc::kingdom_at_war(ctx, from));
+                person, from, turn, from.war.timer > 0);
             if (margin > 0.0) candidates.push_back(std::make_pair(margin, person.id));
         }
         std::sort(candidates.begin(), candidates.end(),
@@ -1386,7 +1386,7 @@ int find_rebel_candidate(GameContext& ctx, Kingdom& k) {
         double pressure = 0.0;
         double inertia = 0.0;
         compute_pressure_inertia(
-            p, k, pressure, inertia, SystemCalc::kingdom_at_war(ctx, k));
+            p, k, pressure, inertia, k.war.timer > 0);
         auto policy_it = ctx.kingdom_policies.find(k.id);
         if (policy_it != ctx.kingdom_policies.end()) {
             pressure += policy_pressure_bonus(p, policy_it->second);

@@ -152,7 +152,7 @@ struct DiplomacyState {
 };
 
 struct WarDomainState {
-    // 已发生的会战次数；是否处于战争由 warMatrix 判定。
+    // 已发生的会战次数；外交战争状态由 warMatrix 判定，战时惩罚强度仍以会战次数为代理。
     int timer = 0;
     int peace_timer = 0;
     int total_wars = 0;

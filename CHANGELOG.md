@@ -1,5 +1,23 @@
 # Changelog
 
+## [2.27.0.1] - 2026-12-15
+
+### Fixed
+
+- 修正 FR-3B 6.12 导致的 500 回合零存活政权：`warMatrix` 只作为外交战争状态，不再驱动经济、人口、幸福度、人物压力与政治惩罚。上述惩罚继续以 `war.timer`（已发生会战次数）为强度代理，避免“宣战即持续中毒”。
+- 保留 6.12 的安全部分：`AT_WAR` / `AT_PEACE` 事件条件、外交援助、科技战时研发折损、冬季士气与网络共振原因使用 `SystemCalc::kingdom_at_war` / `at_war`。
+- 更新 `test_person` 与 `test_psychology_cr2`：人物士气/压力路径重新断言 `war.timer`；科技研发路径继续断言 `warMatrix`。
+
+### Changed
+
+- 版本号更新到 `2.27.0.1`。
+
+### Verification
+
+- `make -j4 test`：`checks=7637 failures=0 failed_cases=0`
+- `tools/baseline.sh check`：58 文件全部 SAME，`turns=500 sim_seed=12345 map_seed=12345 files=58 hash=8a32427983e9215a`
+- 500 回合期末存活 47 个政权，期末总人口 9749。
+
 ## [2.27.0.0] - 2026-12-15
 
 ### Fixed
@@ -19,6 +37,7 @@
 
 - `make -j4 test`：`checks=7637 failures=0 failed_cases=0`
 - `tools/baseline.sh check`：11 文件全部 SAME，`turns=500 sim_seed=12345 map_seed=12345 files=11 hash=8d1ea9e9ec56035e`
+- 注：该版本基线在 500 回合时无存活政权，属于 6.12 过度使用 `warMatrix` 的缺陷，已由 `2.27.0.1` 取代。
 - 新基线相较旧 CR-7B 基线 `files=55 hash=29758840b04d0380` 的差异：
   - `chronicle.txt`、`timeline.csv`、`world_history.txt`、`legends.txt`、`history.bin`：战争状态、条约背叛与动作经济修正改变事件链、人物生平与最终历史。
   - `fallen_kingdoms.bin`：政权灭亡时间与原因随新轨迹变化。

@@ -82,9 +82,7 @@ TEST_CASE(cr2_mood_responds_to_state_and_is_clamped) {
     kingdom.politics.legitimacy = 10.0;
     kingdom.politics.tax_rate = 0.5;
     kingdom.economy.treasury = -50.0;
-    ctx.resize_matrices(kingdom.id + 2);
-    ctx.warMatrix[kingdom.id][0] = 1;
-    ctx.warMatrix[0][kingdom.id] = 1;
+    kingdom.war.timer = 10;
 
     Person person = make_psychology_person(1, "苦民");
     person.mood = 80;

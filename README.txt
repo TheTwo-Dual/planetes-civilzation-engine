@@ -1,6 +1,6 @@
 # Planetes Civilization Engine — Quick Start
 
-当前版本：v2.27.0.0（2026-12-15，FR-3B 战争状态、条约背叛历史与动作经济语义）
+当前版本：v2.27.0.1（2026-12-15，FR-3B 战争状态修正：外交状态与战时惩罚强度分离）
 当前分支：`feature/micro-macro-integration`
 
 C++14 程序化文明模拟器，为文字 RPG「Planetes」提供世界史引擎。
@@ -79,10 +79,12 @@ FR-2 前同一环境的 1000 回合约为 `40.2s`；500 回合约 `6.4s`，优�
 ## 当前状态
 
 - 测试：7637 checks / 0 failures / 0 failed cases
-- 金标准：11 文件（`timeline.csv` / `legends.txt` 等），指纹
-  `turns=500 sim_seed=12345 map_seed=12345 files=11 hash=8d1ea9e9ec56035e`
-- FR-3B 重新捕获基线：`warMatrix` 成为战争状态唯一事实源，条约背叛历史独立保存，
-  市场周期事件使用当前回合，动作金库/战利品/贡赋语义修正。
+- 金标准：58 文件（`timeline.csv` / `legends.txt` / 47 个 `kingdom_*.bin` 等），指纹
+  `turns=500 sim_seed=12345 map_seed=12345 files=58 hash=8a32427983e9215a`
+- FR-3B 重新捕获基线：`warMatrix` 是外交战争状态的唯一事实源；经济、人口、幸福度、
+  人物与政治等致命惩罚强度仍以 `war.timer`（已发生会战次数）为代理，避免“宣战即持续中毒”。
+  条约背叛历史独立保存，市场周期事件使用当前回合，动作金库/战利品/贡赋语义修正。
+  500 回合期末存活 47 个政权。
 - FR-1 前的 MA4 基线为 `4855 / 26 / 4883e56d641acf59`；确定性容器改造后已重新捕获。
 
 ## CI 与 Sanitizer

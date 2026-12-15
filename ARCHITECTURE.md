@@ -1,7 +1,7 @@
 # Planetes Civilization Engine — Architecture
 
 当前分支：`feature/micro-macro-integration`  
-当前版本：`2.27.0.0`（FR-3B 战争状态、条约背叛历史与动作经济语义）
+当前版本：`2.27.0.1`（FR-3B 战争状态修正：外交状态与战时惩罚强度分离）
 模拟器入口：`Civilization/Simulation.cpp`  
 构建系统：`Civilization/Makefile`（C++14，无第三方库）
 
@@ -621,18 +621,26 @@ Baseline OK: all output files match golden
 
 CR-4 的 500 回合期末存活政权为 28 个，高于 CR-3 的 3 个。
 
-FR-3B 将战争状态统一到 `warMatrix`、把条约背叛历史独立为 `betrayal_history`、
-修正市场周期事件时间戳与动作金库/战利品/贡赋语义后，历史分支改变并重新捕获：
+FR-3B 将外交战争状态统一到 `warMatrix`、把条约背叛历史独立为 `betrayal_history`、
+修正市场周期事件时间戳与动作金库/战利品/贡赋语义后，历史分支改变并重新捕获。
+
+首次捕获（`2.27.0.0`）出现 500 回合零存活政权。逐项二分定位到 6.12：把经济、人口、
+幸福度、人物与政治中的 `war.timer` 全部替换成 `warMatrix` 后，宣战本身就会触发
+军队粮耗翻倍、战时节育死亡率、幸福度/士气/凝聚度下降与叛乱压力，国家在首次会战前
+即被持续惩罚拖垮。`2.27.0.1` 因此把战争语义拆成两层：
+
+- `warMatrix`：外交战争状态，用于 `AT_WAR` / `AT_PEACE` 事件条件、外交援助、
+  科技战时研发折损、冬季士气与网络共振原因。
+- `war.timer`：已发生会战次数，继续作为经济、人口、幸福度、人物压力与政治惩罚的强度代理。
 
 ```text
 checks=7637 failures=0 failed_cases=0
 turns=500 sim_seed=12345 map_seed=12345
-files=11 hash=8d1ea9e9ec56035e
+files=58 hash=8a32427983e9215a
 Baseline OK: all output files match golden
 ```
 
-新轨迹在 500 回合时无存活政权，因此 `kingdom_*.bin` 不再生成；旧的 44 个
-`kingdom_*.bin` 已从 golden 清理。旧 CR-7B 基线为
+新轨迹在 500 回合时存活 47 个政权，`kingdom_*.bin` 恢复生成。旧 CR-7B 基线为
 `files=55 hash=29758840b04d0380`，仅作为历史记录保留。
 
 `2.13` 的 `26/4883...` 是旧无序迭代下的历史基线，不再作为当前基线。  
