@@ -25,6 +25,7 @@
 #include "Types.h"
 #include "Kingdom.h"
 #include "WorldData.h"
+#include "MemoryUtils.h"
 #include "DiplomacySystem.h"
 #include "CultureWeight.h"
 #include "PersonSystem.h"
@@ -368,8 +369,12 @@ bool break_treaty(GameContext& ctx, Treaty& treaty, Kingdom& breaker, Kingdom& v
     MemoryEvent betrayal_memory(turn, breaker.id, text, -60.0);
     betrayal_memory.target_name = breaker.name;
     victim.ruler.memories.push_back(betrayal_memory);
+    trim_ruler_memories(victim);
     for (Commander& commander : victim.military.commanders) {
-        if (commander.active) commander.memories.push_back(betrayal_memory);
+        if (commander.active) {
+            commander.memories.push_back(betrayal_memory);
+            trim_commander_memories(commander);
+        }
     }
     PersonSystem::append_life_event(ctx, victim.ruler.person_id, text);
     PersonSystem::append_life_event(ctx, breaker.ruler.person_id, text);
@@ -548,8 +553,12 @@ void update_diplomacy(GameContext& ctx, std::vector<Kingdom>& kingdoms, const Wo
                         MemoryEvent decl_mem(turn, aggressor.id, aggressor.name + " 无缘无故侵犯了我们", Balance::MEMORY_HATRED_DECLARED);
                         decl_mem.target_name = aggressor.name;
                         victim.ruler.memories.push_back(decl_mem);
+                        trim_ruler_memories(victim);
                         for (auto& vc : victim.military.commanders) {
-                            if (vc.active) vc.memories.push_back(decl_mem);
+                            if (vc.active) {
+                                vc.memories.push_back(decl_mem);
+                                trim_commander_memories(vc);
+                            }
                         }
                     }
 
@@ -1198,6 +1207,7 @@ void process_strong_aid(GameContext& ctx, std::vector<Kingdom>& kingdoms, const 
             MemoryEvent aid_mem(turn, donor.id, "", 10.0);
             aid_mem.target_name = donor.name;
             recipient.ruler.memories.push_back(aid_mem);
+            trim_ruler_memories(recipient);
         }
 
         // 记录事件

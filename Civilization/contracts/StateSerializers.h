@@ -20,6 +20,7 @@
 #include "Enums.h"
 #include "Types.h"
 #include "Kingdom.h"
+#include "MemoryUtils.h"
 
 namespace snapshot_detail {
 
@@ -203,6 +204,7 @@ inline Commander read_commander(SnapshotReader& in) {
     uint32_t mem_count = in.read_u32();
     for (uint32_t i = 0; i < mem_count; ++i)
         c.memories.push_back(read_memory_event(in));
+    trim_commander_memories(c);
     c.is_commoner = in.read_u32() != 0;
     return c;
 }

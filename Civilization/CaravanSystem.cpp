@@ -12,6 +12,7 @@
 
 #include "Common.h"
 #include "Constants.h"
+#include "MemoryUtils.h"
 #include "DiplomacySystem.h"
 #include "NameGenerator.h"
 #include "PersonSystem.h"
@@ -162,8 +163,12 @@ void record_raid_memory(GameContext& ctx, Kingdom& victim, int attacker_kingdom,
     MemoryEvent memory(turn, attacker_kingdom, event.description, -100.0);
     memory.target_name = attacker_label;
     victim.ruler.memories.push_back(memory);
+    trim_ruler_memories(victim);
     for (Commander& commander : victim.military.commanders) {
-        if (commander.active) commander.memories.push_back(memory);
+        if (commander.active) {
+            commander.memories.push_back(memory);
+            trim_commander_memories(commander);
+        }
     }
     for (Person& person : ctx.persons) {
         if (!person.is_alive || person.kingdom_id != victim.id) continue;

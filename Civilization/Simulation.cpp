@@ -449,9 +449,11 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
                 if (!k.alive) continue;
                 auto decay = [&](std::vector<MemoryEvent>& mems) {
                     for (auto& m : mems) {
-                        if (war.is_at_war(k.id, m.target_kingdom_id)) continue;
-                        if (m.emotion > 0.0) m.emotion = std::max(0.0, m.emotion - Balance::MEMORY_DECAY_AMOUNT);
-                        else if (m.emotion < 0.0) m.emotion = std::min(0.0, m.emotion + Balance::MEMORY_DECAY_AMOUNT);
+                        const double amount = war.is_at_war(k.id, m.target_kingdom_id)
+                            ? Balance::MEMORY_DECAY_AMOUNT * 0.5
+                            : Balance::MEMORY_DECAY_AMOUNT;
+                        if (m.emotion > 0.0) m.emotion = std::max(0.0, m.emotion - amount);
+                        else if (m.emotion < 0.0) m.emotion = std::min(0.0, m.emotion + amount);
                     }
                     mems.erase(std::remove_if(mems.begin(), mems.end(),
                         [](const MemoryEvent& m) { return std::abs(m.emotion) < 0.25; }),
@@ -468,9 +470,11 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
                 if (!k.alive) continue;
                 for (auto& c : k.military.commanders) {
                     for (auto& m : c.memories) {
-                        if (war.is_at_war(k.id, m.target_kingdom_id)) continue;
-                        if (m.emotion > 0.0) m.emotion = std::max(0.0, m.emotion - Balance::MEMORY_DECAY_AMOUNT);
-                        else if (m.emotion < 0.0) m.emotion = std::min(0.0, m.emotion + Balance::MEMORY_DECAY_AMOUNT);
+                        const double amount = war.is_at_war(k.id, m.target_kingdom_id)
+                            ? Balance::MEMORY_DECAY_AMOUNT * 0.5
+                            : Balance::MEMORY_DECAY_AMOUNT;
+                        if (m.emotion > 0.0) m.emotion = std::max(0.0, m.emotion - amount);
+                        else if (m.emotion < 0.0) m.emotion = std::min(0.0, m.emotion + amount);
                     }
                     c.memories.erase(std::remove_if(c.memories.begin(), c.memories.end(),
                         [](const MemoryEvent& m) { return std::abs(m.emotion) < 0.25; }),

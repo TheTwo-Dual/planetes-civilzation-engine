@@ -12,6 +12,7 @@
 #include "Constants.h"
 #include "Enums.h"
 #include "Common.h"
+#include "MemoryUtils.h"
 #include "EventSystem.h"
 #include "contracts/ContractAdapters.h"
 
@@ -479,6 +480,8 @@ static void settle_active_routes(GameContext& ctx, std::vector<Kingdom>& kingdom
                 tm.target_name = from_k->name;
                 from_k->ruler.memories.push_back(fm);
                 to_k->ruler.memories.push_back(tm);
+                trim_ruler_memories(*from_k);
+                trim_ruler_memories(*to_k);
             }
         }
     }

@@ -26,6 +26,7 @@
 #include "Types.h"
 #include "Kingdom.h"
 #include "WorldData.h"
+#include "MemoryUtils.h"
 #include "PoliticsSystem.h"
 #include "CultureWeight.h"
 #include "PersonSystem.h"
@@ -260,6 +261,7 @@ void install_claimant_as_ruler(GameContext& ctx, Kingdom& k, int person_id, int 
     if (k.ruler.recent_names.size() > Balance::KING_NAME_HISTORY_SIZE) {
         k.ruler.recent_names.erase(k.ruler.recent_names.begin());
     }
+    inherit_ruler_memories(k, turn);
     k.personality.aggression = PersonSystem::derive_aggression(*p);
     k.personality.greed = std::max(0.0, std::min(1.0,
         PersonDecision::preference_value(*p, NeedType::WEALTH) / 2.0));
@@ -1259,17 +1261,7 @@ void check_revolution(GameContext& ctx, Kingdom& k, int turn, bool forced) {
         }
     };
     generate_new_king(ctx, k, old_personality, false);
-    // U2: inherit 40% of deep hatred (national trauma)
-    {
-        std::vector<MemoryEvent> inherited;
-        for (const auto& mem : k.ruler.memories) {
-            if (mem.emotion < -5.0) {
-                MemoryEvent inv(turn, mem.target_kingdom_id, "[传承]" + mem.description, mem.emotion * 0.4);
-                inherited.push_back(inv);
-            }
-        }
-        for (const auto& im : inherited) k.ruler.memories.push_back(im);
-    }
+    inherit_ruler_memories(k, turn);
     KingRecord new_record(k.ruler.name, turn);
     k.ruler.history.push_back(new_record);
     PersonSystem::sync_kingdom_persons(ctx, k, turn);
@@ -1432,6 +1424,7 @@ void apply_king_death(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdo
         std::cout << "[" << turn << "] " << peaceful.str() << std::endl;
     } else {
         generate_new_king(ctx, k, old_personality, false);
+        inherit_ruler_memories(k, turn);
         std::uniform_int_distribution<int> age_dist(18, 40);
         k.ruler.age = age_dist(ctx.global_rng);
         KingRecord new_record(k.ruler.name, turn);
@@ -1604,8 +1597,12 @@ void check_extinction(GameContext& ctx, Kingdom& k, std::vector<Kingdom>& kingdo
                 exile_mem.target_name = kingdoms[hated_target].name;
             }
             host->ruler.memories.push_back(exile_mem);
+            trim_ruler_memories(*host);
             for (auto& hc : host->military.commanders) {
-                if (hc.active) hc.memories.push_back(exile_mem);
+                if (hc.active) {
+                    hc.memories.push_back(exile_mem);
+                    trim_commander_memories(hc);
+                }
             }
             std::ostringstream eoss;
             eoss << k.name << " 的余部流亡至 " << host->name << "，将不灭的国仇家恨一并带去；";

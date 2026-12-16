@@ -26,6 +26,7 @@
 #include "Types.h"
 #include "Kingdom.h"
 #include "WorldData.h"
+#include "MemoryUtils.h"
 #include "AIDecision.h"
 #include "WarSystem.h"
 #include "CultureWeight.h"
@@ -1552,8 +1553,12 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                             attacker.name + " 掠夺了我们的 " + captured_settlement, conquest_hatred);
                         hatred_mem.target_name = attacker.name;
                         defender.ruler.memories.push_back(hatred_mem);
+                        trim_ruler_memories(defender);
                         for (auto& dc : defender.military.commanders) {
-                            if (dc.active) dc.memories.push_back(hatred_mem);
+                            if (dc.active) {
+                                dc.memories.push_back(hatred_mem);
+                                trim_commander_memories(dc);
+                            }
                         }
                         PersonSystem::add_trauma_to_city(
                             ctx, transferred_city.id, "家园沦陷", 25, turn,
@@ -1564,8 +1569,12 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                                 attacker.name + " 血洗了 " + captured_settlement + "，血海深仇", -40.0);
                             feud_mem.target_name = attacker.name;
                             defender.ruler.memories.push_back(feud_mem);
+                            trim_ruler_memories(defender);
                             for (auto& dc : defender.military.commanders) {
-                                if (dc.active) dc.memories.push_back(feud_mem);
+                                if (dc.active) {
+                                    dc.memories.push_back(feud_mem);
+                                    trim_commander_memories(dc);
+                                }
                             }
                         }
                         
@@ -1613,8 +1622,12 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                             attacker.name + " 蚕食了我们的边境", Balance::MEMORY_HATRED_BORDER_TILE);
                         friction_mem.target_name = attacker.name;
                         defender.ruler.memories.push_back(friction_mem);
+                        trim_ruler_memories(defender);
                         for (auto& dc : defender.military.commanders) {
-                            if (dc.active) dc.memories.push_back(friction_mem);
+                            if (dc.active) {
+                                dc.memories.push_back(friction_mem);
+                                trim_commander_memories(dc);
+                            }
                         }
                     }
 
