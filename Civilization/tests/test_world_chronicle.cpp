@@ -18,7 +18,9 @@ TEST_CASE(world_epic_names_do_not_leak_placeholders_or_underscores) {
                              "peace", "boom", "depression", "renaissance",
                              "schism", "unification", "warlord", "population_boom",
                              "population_collapse", "urban", "stagnation",
-                             "mercenary", "climate", "aftermath"}) {
+                             "mercenary", "climate", "aftermath",
+                             "war_religious", "war_succession", "war_trade",
+                             "war_independence", "war_extinction", "war_unification"}) {
         const std::string name = NameGenerator::generate_epic_event_name("", "", type);
         CHECK(!name.empty());
         CHECK(name.find('_') == std::string::npos);

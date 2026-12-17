@@ -2,6 +2,42 @@
 
 ## [Unreleased]
 
+## [3.3.0.0] - 2026-12-06
+
+### Added
+
+- 新增 6 种战争类型：宗教战争、继承战争、商业战争、独立战争、灭绝战争、
+  统一战争。`WarType` 与 `classify_war_type()` 根据附庸关系、宗教/异端、
+  商人权力、贸易路线、国库、文化相似度、合法性、领土与人口规模给出只读分类。
+- 开启 `CIV_WAR_TYPES=1` 后，`declare_war()` 使用 `war.type_*` 叙事模板输出
+  带类型的宣战文案；核心默认关闭，保持既有 golden 与文案不变。
+- 世界编年史新增 6 类战争时代事件：`【宗教战争时代】`、`【继承战争时代】`、
+  `【商业战争时代】`、`【独立战争时代】`、`【灭绝战争时代】`、
+  `【统一战争时代】`。年度统计按类型累计当前交战对，任一类型出现即记录对应时代。
+- `NameGenerator` 新增 6 组战争类型后缀池；核心与 mod 的 `toponymy.txt`
+  新增对应词根段；`narrative.txt` 新增 6 个 `war.type_*` 宣战模板与
+  12 条 `epic.*_war_era` 时代叙事（每类两条变体）。
+- 新增 `tests/test_war_types.cpp`：覆盖 7 类分类、带类型宣战文案、6 类战争时代事件。
+
+### Changed
+
+- `WorldEraStats` 新增 `war_types` 计数；`WorldChronicleState` 新增 6 个
+  `*_war_era_recorded` 幂等标记。
+- `mods/legend_of_the_unnamed/activate.sh` 显式开启 `CIV_WAR_TYPES=1`；
+  mod 运行时宣战与编年史都会显示战争类型。
+- 版本号同步更新到 `3.3.0.0`：`VERSION`、`README.md`、`README.txt`、
+  `ARCHITECTURE.md`、mod 教程与 mod 清单；`legend_of_the_unnamed` 升到 `1.3.0`，
+  目标引擎同步为 `3.3.0.0`。
+
+### Verification
+
+- `make -C Civilization -j4 test`：`checks=14750 failures=0 failed_cases=0`
+- `Civilization/tools/baseline.sh`：73 文件全部 SAME，
+  `turns=500 sim_seed=12345 map_seed=12345 files=73 hash=4170163f7ff0ed4b`
+- `mods/legend_of_the_unnamed/activate.sh 1 500`：6 类战争时代全部出现；
+  宣战文案出现 `【宗教战争】`、`【继承战争】`、`【商业战争】`、`【独立战争】`、
+  `【灭绝战争】`、`【统一战争】` 六种标签。
+
 ## [3.2.0.0] - 2026-12-06
 
 ### Added

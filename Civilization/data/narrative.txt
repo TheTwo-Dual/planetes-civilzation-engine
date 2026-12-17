@@ -1747,3 +1747,23 @@ epic.migration_settlement=【移民定居】流民在边境扎下新的村落，
 epic.migration_settlement=【移民定居】当 {population} 名流民终于拿到田契，{kingdoms} 个王国的边境出现新的口音；这段安顿期被称为“{name}”。
 epic.dark_age=【黑暗时代】王国覆灭后的废墟上，幸存者用旧王冠熔成农具；史官把这段漫长低谷称为“{name}”。
 epic.dark_age=【黑暗时代】当 {kingdoms} 个王国只剩 {population} 人守着旧城墙，连史官都开始口述而非书写；这段低谷被称为“{name}”。
+
+war.type_religious=【宗教战争】{king} 以捍卫国教正统为名，向 {enemy} 宣战；{name} 被推为圣战统帅。
+war.type_succession=【继承战争】{king} 以追索 {enemy} 的王位继承权为由，命 {name} 率军越过边境。
+war.type_trade=【商业战争】{king} 为争夺商路与港口，向 {enemy} 宣战；{name} 负责保护商队与税关。
+war.type_independence=【独立战争】{king} 拒绝继续向 {enemy} 称臣，{name} 在边境举起自己的旗帜。
+war.type_extinction=【灭绝战争】{king} 要把 {enemy} 从地图上抹去，{name} 奉命执行焦土政策。
+war.type_unification=【统一战争】{king} 以统一同族与同信仰为名，向 {enemy} 宣战；{name} 率军推进。
+
+epic.religious_war_era=【宗教战争时代】{count} 对王国以正信为名开战，{kingdoms} 个政权被拖入祭坛与刀剑的循环；史官称这段岁月为“{name}”。
+epic.religious_war_era=【宗教战争时代】当 {count} 场战争同时打出圣战旗号，{kingdoms} 个王国的祭司开始为同一片土地祈祷；这段年代被记作“{name}”。
+epic.succession_war_era=【继承战争时代】{count} 场战争围绕空王座展开，{kingdoms} 个王国的贵族各自拥立宣称者；史官称这段岁月为“{name}”。
+epic.succession_war_era=【继承战争时代】王冠的归属比边境更先崩塌：{count} 对王国为继承权开战，{kingdoms} 个政权被卷入“{name}”。
+epic.trade_war_era=【商业战争时代】{count} 对王国为商路、港口与关税开战，{kingdoms} 个政权的国库随着航线一起起伏；这段年代被称为“{name}”。
+epic.trade_war_era=【商业战争时代】当商队需要军队护送、税关开始扣留敌国货物，{count} 场贸易战争把 {kingdoms} 个王国拖入“{name}”。
+epic.independence_war_era=【独立战争时代】{count} 场战争以脱离宗主为名爆发，{kingdoms} 个王国的边境重新画线；史官称这段岁月为“{name}”。
+epic.independence_war_era=【独立战争时代】旧宗主还在调兵，{count} 面新旗已经升起；{kingdoms} 个政权在“{name}”中重写臣属关系。
+epic.extinction_war_era=【灭绝战争时代】{count} 场战争以灭国为目标，{kingdoms} 个王国的地图上出现了无法复原的空白；这段年代被称为“{name}”。
+epic.extinction_war_era=【灭绝战争时代】当战争不再要求臣服、只要求消失，{count} 个弱国在“{name}”中被从史书上抹去。
+epic.unification_war_era=【统一战争时代】{count} 场战争以同族同信仰的统一为名，{kingdoms} 个王国的边界向同一个中心收缩；史官称这段岁月为“{name}”。
+epic.unification_war_era=【统一战争时代】{count} 对同族王国在“{name}”中互相吞并，{kingdoms} 个政权开始争夺同一顶王冠。

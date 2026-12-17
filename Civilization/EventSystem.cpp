@@ -36,6 +36,7 @@
 #include "NarrativeSystem.h"
 #include "NameGenerator.h"
 #include "PersonSystem.h"
+#include "WarSystem.h"
 
 namespace {
 
@@ -677,6 +678,7 @@ struct WorldEraStats {
     int active_war_pairs = 0;
     int cultural_works = 0;
     int active_routes = 0;
+    std::map<WarType, int> war_types;
 };
 
 WorldEraStats collect_world_era_stats(GameContext& ctx,
@@ -728,7 +730,10 @@ WorldEraStats collect_world_era_stats(GameContext& ctx,
         for (size_t j = i + 1; j < stats.alive_ids.size(); ++j) {
             const int b = stats.alive_ids[j];
             if (b < 0 || static_cast<size_t>(b) >= ctx.warMatrix[a].size()) continue;
-            if (ctx.warMatrix[a][b] > 0) ++stats.active_war_pairs;
+            if (ctx.warMatrix[a][b] > 0) {
+                ++stats.active_war_pairs;
+                ++stats.war_types[classify_war_type(ctx, kingdoms[a], kingdoms[b])];
+            }
         }
     }
 
@@ -972,6 +977,48 @@ void check_world_eras(GameContext& ctx, const std::vector<Kingdom>& kingdoms, in
             turn, alive_ids);
         wc.climate_crisis_epoch = static_cast<int>(ctx.climate_epoch);
     }
+
+    auto war_type_count = [&s](WarType type) {
+        const auto it = s.war_types.find(type);
+        return it == s.war_types.end() ? 0 : it->second;
+    };
+    auto emit_war_era = [&](WarType type, bool& recorded,
+                            const char* narrative_key, const char* tag,
+                            EventType event_type) {
+        if (recorded || turn < 30 || s.alive < 3) return;
+        const int count = war_type_count(type);
+        if (count <= 0) return;
+        emit_world_narrative(
+            ctx, event_type, war_type_key(type), narrative_key,
+            static_cast<std::uint64_t>(turn) * 131u + 30u +
+                static_cast<std::uint64_t>(type),
+            {{"count", std::to_string(count)},
+             {"kingdoms", std::to_string(s.alive)},
+             {"pairs", std::to_string(s.active_war_pairs)},
+             {"turn", std::to_string(turn)}},
+            std::string(tag) + "大陆上有 " + std::to_string(count) +
+                " 对王国以这种名义交战，史官把这段岁月称为“{name}”。",
+            turn, alive_ids);
+        recorded = true;
+    };
+    emit_war_era(WarType::RELIGIOUS, wc.religious_war_era_recorded,
+                 "epic.religious_war_era",
+                 "【宗教战争时代】", EventType::RELIGIOUS);
+    emit_war_era(WarType::SUCCESSION, wc.succession_war_era_recorded,
+                 "epic.succession_war_era",
+                 "【继承战争时代】", EventType::POLITICAL);
+    emit_war_era(WarType::TRADE, wc.trade_war_era_recorded,
+                 "epic.trade_war_era",
+                 "【商业战争时代】", EventType::ECONOMIC);
+    emit_war_era(WarType::INDEPENDENCE, wc.independence_war_era_recorded,
+                 "epic.independence_war_era",
+                 "【独立战争时代】", EventType::WAR);
+    emit_war_era(WarType::EXTINCTION, wc.extinction_war_era_recorded,
+                 "epic.extinction_war_era",
+                 "【灭绝战争时代】", EventType::EXTINCTION);
+    emit_war_era(WarType::UNIFICATION, wc.unification_war_era_recorded,
+                 "epic.unification_war_era",
+                 "【统一战争时代】", EventType::WAR);
 
     if (!wc.golden_age_recorded && s.alive >= 3 &&
         s.avg_stability >= GOLDEN_AGE_STABILITY && s.avg_tech >= 0.9) {

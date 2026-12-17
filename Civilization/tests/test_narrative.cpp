@@ -210,7 +210,9 @@ TEST_CASE(narrative_z18_war_disaster_split_corpus_is_resolved) {
         {"routes", "12"}, {"treasury", "9000"}, {"works", "9"},
         {"heresies", "2"}, {"vassals", "3"}, {"growth", "12"},
         {"population", "1200"}, {"loss", "15"}, {"ratio", "31"},
-        {"climate", "小冰期"}, {"food", "400"}};
+        {"climate", "小冰期"}, {"food", "400"},
+        {"king", "甲国国王"}, {"enemy", "乙国"}, {"count", "3"},
+        {"pairs", "7"}};
 
     for (int seed = 0; seed < 32; ++seed) {
         for (const char* key : {"grammar.war.attacker", "grammar.war.defender",
@@ -242,7 +244,13 @@ TEST_CASE(narrative_z18_war_disaster_split_corpus_is_resolved) {
                                 "epic.famine_recovery", "epic.plague_recovery",
                                 "epic.golden_twilight", "epic.faith_schism",
                                 "epic.war_aftermath", "epic.tech_diffusion",
-                                "epic.migration_settlement", "epic.dark_age"}) {
+                                "epic.migration_settlement", "epic.dark_age",
+                                "epic.religious_war_era", "epic.succession_war_era",
+                                "epic.trade_war_era", "epic.independence_war_era",
+                                "epic.extinction_war_era", "epic.unification_war_era",
+                                "war.type_religious", "war.type_succession",
+                                "war.type_trade", "war.type_independence",
+                                "war.type_extinction", "war.type_unification"}) {
             const std::string text =
                 NarrativeTranslator::get_narrative_random(key, seed, args);
             CHECK(!text.empty());

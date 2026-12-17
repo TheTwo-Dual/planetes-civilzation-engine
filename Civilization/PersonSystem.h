@@ -70,7 +70,8 @@ WarLeader prepare_war(GameContext& ctx, Kingdom& aggressor, Kingdom& target,
 
 // 标准宣战文案：在 [将军] 的煽动下，[国王] 下令对 [敌国] 宣战。
 std::string war_declaration_text(const Kingdom& aggressor, const Kingdom& target,
-                                 const WarLeader& leader);
+                                 const WarLeader& leader,
+                                 WarType type = WarType::CONQUEST);
 
 // 从需求偏好推导旧 Commander 字段使用的进攻性/谨慎度（0~1）。
 double derive_aggression(const Person& person);

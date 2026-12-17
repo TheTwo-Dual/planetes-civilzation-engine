@@ -11,6 +11,11 @@
 #include "GameContext.h"
 
 std::vector<int> get_enemy_border_tiles(GameContext& ctx, const Kingdom& attacker, const Kingdom& defender);
+// 按参战双方的政治、宗教、贸易与领土状态给出战争类型；只读，不消耗 RNG。
+WarType classify_war_type(const GameContext& ctx, const Kingdom& aggressor,
+                          const Kingdom& target);
+const char* war_type_key(WarType type);
+const char* war_type_label(WarType type);
 // MA2: 真正的宣战入口。写入战争矩阵、战争状态，并生成带父事件的宣战事件。
 bool declare_war(GameContext& ctx, Kingdom& aggressor, Kingdom& target, int turn,
                  int parent_event_id = -1);

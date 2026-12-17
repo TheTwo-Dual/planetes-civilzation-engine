@@ -46,6 +46,12 @@ struct ToponymyData {
     std::vector<std::string> mercenary_suffixes;
     std::vector<std::string> climate_suffixes;
     std::vector<std::string> aftermath_suffixes;
+    std::vector<std::string> religious_war_suffixes;
+    std::vector<std::string> succession_war_suffixes;
+    std::vector<std::string> trade_war_suffixes;
+    std::vector<std::string> independence_war_suffixes;
+    std::vector<std::string> extinction_war_suffixes;
+    std::vector<std::string> unification_war_suffixes;
 };
 
 ToponymyData g_data;
@@ -114,6 +120,12 @@ ToponymyData fallback_data() {
     data.mercenary_suffixes = {"佣兵时代", "刀口讨薪", "战争商人"};
     data.climate_suffixes = {"气候灾变", "长冬", "焦土之夏"};
     data.aftermath_suffixes = {"余波", "重建年代", "灰烬之后"};
+    data.religious_war_suffixes = {"圣战年代", "祭坛与刀剑", "正信之役"};
+    data.succession_war_suffixes = {"王冠之争", "继承者之战", "空王座年代"};
+    data.trade_war_suffixes = {"商路争夺", "港口战争", "关税之役"};
+    data.independence_war_suffixes = {"独立烽火", "断枷之年", "自由战争"};
+    data.extinction_war_suffixes = {"灭国之战", "焦土年代", "最后一面王旗"};
+    data.unification_war_suffixes = {"统一战争", "同族之役", "单冠之路"};
     return data;
 }
 
@@ -167,6 +179,12 @@ bool load_file(const std::string& path, ToponymyData& data) {
     assign("event_mercenary_suffix", data.mercenary_suffixes);
     assign("event_climate_suffix", data.climate_suffixes);
     assign("event_aftermath_suffix", data.aftermath_suffixes);
+    assign("event_religious_war_suffix", data.religious_war_suffixes);
+    assign("event_succession_war_suffix", data.succession_war_suffixes);
+    assign("event_trade_war_suffix", data.trade_war_suffixes);
+    assign("event_independence_war_suffix", data.independence_war_suffixes);
+    assign("event_extinction_war_suffix", data.extinction_war_suffixes);
+    assign("event_unification_war_suffix", data.unification_war_suffixes);
     return true;
 }
 
@@ -281,6 +299,18 @@ std::string NameGenerator::generate_epic_event_name(const std::string& attacker,
         suffixes = &g_data.climate_suffixes;
     } else if (type == "aftermath") {
         suffixes = &g_data.aftermath_suffixes;
+    } else if (type == "war_religious") {
+        suffixes = &g_data.religious_war_suffixes;
+    } else if (type == "war_succession") {
+        suffixes = &g_data.succession_war_suffixes;
+    } else if (type == "war_trade") {
+        suffixes = &g_data.trade_war_suffixes;
+    } else if (type == "war_independence") {
+        suffixes = &g_data.independence_war_suffixes;
+    } else if (type == "war_extinction") {
+        suffixes = &g_data.extinction_war_suffixes;
+    } else if (type == "war_unification") {
+        suffixes = &g_data.unification_war_suffixes;
     }
     const std::string& suffix = pick(*suffixes,
                                      stable_hash(attacker + "|" + settlement + "|" + type));

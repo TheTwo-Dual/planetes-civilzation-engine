@@ -1074,6 +1074,85 @@ static void append_court_war_report(GameContext& ctx, const Kingdom& k, int turn
     std::cout << "[" << turn << "] " << text << std::endl;
 }
 
+namespace {
+
+int active_trade_route_count(const GameContext& ctx) {
+    int active = 0;
+    for (const TradeRoute& route : ctx.trade_routes) {
+        if (route.is_active) ++active;
+    }
+    return active;
+}
+
+bool is_weak_kingdom(const Kingdom& victim, const Kingdom& attacker) {
+    return victim.territory.settlements.size() <= 1 &&
+           victim.total_population() <= 120 &&
+           attacker.military.army() >= victim.military.army() * 1.5 + 1.0;
+}
+
+}  // namespace
+
+WarType classify_war_type(const GameContext& ctx, const Kingdom& aggressor,
+                          const Kingdom& target) {
+    if ((aggressor.is_vassal && aggressor.overlord_kingdom_id == target.id) ||
+        (target.is_vassal && target.overlord_kingdom_id == aggressor.id)) {
+        return WarType::INDEPENDENCE;
+    }
+    if (is_weak_kingdom(target, aggressor) || is_weak_kingdom(aggressor, target)) {
+        return WarType::EXTINCTION;
+    }
+    const bool different_religion =
+        aggressor.politics.religion_type != target.politics.religion_type;
+    if (different_religion &&
+        (aggressor.politics.has_heresy || target.politics.has_heresy ||
+         aggressor.politics.clergy_power >= 45.0 ||
+         target.politics.clergy_power >= 45.0)) {
+        return WarType::RELIGIOUS;
+    }
+    if (active_trade_route_count(ctx) >= 5 &&
+        aggressor.politics.merchant_power >= 30.0 &&
+        target.politics.merchant_power >= 30.0 &&
+        (aggressor.economy.treasury >= 300.0 || target.economy.treasury >= 300.0)) {
+        return WarType::TRADE;
+    }
+    if (aggressor.politics.religion_type == target.politics.religion_type &&
+        cosine_similarity(aggressor.culture.values, target.culture.values) >= 0.85 &&
+        (aggressor.territory.settlements.size() <= 2 ||
+         target.territory.settlements.size() <= 2)) {
+        return WarType::UNIFICATION;
+    }
+    if (aggressor.politics.legitimacy < 45.0 || target.politics.legitimacy < 45.0) {
+        return WarType::SUCCESSION;
+    }
+    return WarType::CONQUEST;
+}
+
+const char* war_type_key(WarType type) {
+    switch (type) {
+        case WarType::RELIGIOUS: return "war_religious";
+        case WarType::SUCCESSION: return "war_succession";
+        case WarType::TRADE: return "war_trade";
+        case WarType::INDEPENDENCE: return "war_independence";
+        case WarType::EXTINCTION: return "war_extinction";
+        case WarType::UNIFICATION: return "war_unification";
+        case WarType::CONQUEST: return "war";
+    }
+    return "war";
+}
+
+const char* war_type_label(WarType type) {
+    switch (type) {
+        case WarType::RELIGIOUS: return "宗教战争";
+        case WarType::SUCCESSION: return "继承战争";
+        case WarType::TRADE: return "商业战争";
+        case WarType::INDEPENDENCE: return "独立战争";
+        case WarType::EXTINCTION: return "灭绝战争";
+        case WarType::UNIFICATION: return "统一战争";
+        case WarType::CONQUEST: return "征服战争";
+    }
+    return "征服战争";
+}
+
 bool declare_war(GameContext& ctx, Kingdom& aggressor, Kingdom& target, int turn,
                  int parent_event_id) {
     if (!aggressor.alive || !target.alive || aggressor.id < 0 || target.id < 0 ||
@@ -1110,7 +1189,9 @@ bool declare_war(GameContext& ctx, Kingdom& aggressor, Kingdom& target, int turn
 
     PersonSystem::WarLeader leader = PersonSystem::prepare_war(
         ctx, aggressor, target, turn);
-    const std::string text = PersonSystem::war_declaration_text(aggressor, target, leader);
+    const WarType type = classify_war_type(ctx, aggressor, target);
+    const std::string text = PersonSystem::war_declaration_text(
+        aggressor, target, leader, type);
     EventRecord event(turn, format_time(turn), EventType::WAR, aggressor.id, text, true);
     event.parent_event_id = parent_event_id;
     event.involved_kingdom_ids = {aggressor.id, target.id};

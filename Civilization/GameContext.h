@@ -92,6 +92,12 @@ struct WorldChronicleState {
     bool tech_diffusion_recorded = false;
     bool migration_settlement_recorded = false;
     bool dark_age_recorded = false;
+    bool religious_war_era_recorded = false;
+    bool succession_war_era_recorded = false;
+    bool trade_war_era_recorded = false;
+    bool independence_war_era_recorded = false;
+    bool extinction_war_era_recorded = false;
+    bool unification_war_era_recorded = false;
     int last_world_famine_turn = -1;
     int last_world_plague_turn = -1;
     int last_golden_age_turn = -1;

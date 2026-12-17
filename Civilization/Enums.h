@@ -235,6 +235,16 @@ enum class ReligionType : int {
     HUMANIST
 };
 
+enum class WarType : int {
+    CONQUEST = 0,
+    RELIGIOUS,
+    SUCCESSION,
+    TRADE,
+    INDEPENDENCE,
+    EXTINCTION,
+    UNIFICATION
+};
+
 enum class ClimateEpoch : int {
     NORMAL = 0,
     LITTLE_ICE_AGE,

@@ -1298,12 +1298,29 @@ WarLeader prepare_war(GameContext& ctx, Kingdom& aggressor, Kingdom& target,
 }
 
 std::string war_declaration_text(const Kingdom& aggressor, const Kingdom& target,
-                                 const WarLeader& leader) {
+                                 const WarLeader& leader, WarType type) {
     std::string general = leader.name;
     if (general.empty()) general = aggressor.ruler.name.empty() ? "无名将领" : aggressor.ruler.name;
     std::string king = aggressor.ruler.name.empty() ? "国王" : aggressor.ruler.name;
     const bool leader_is_king = leader.person_id >= 0 &&
                                 leader.person_id == aggressor.ruler.person_id;
+    if (type != WarType::CONQUEST && optional_feature_enabled("CIV_WAR_TYPES")) {
+        const char* key = nullptr;
+        switch (type) {
+            case WarType::RELIGIOUS: key = "war.type_religious"; break;
+            case WarType::SUCCESSION: key = "war.type_succession"; break;
+            case WarType::TRADE: key = "war.type_trade"; break;
+            case WarType::INDEPENDENCE: key = "war.type_independence"; break;
+            case WarType::EXTINCTION: key = "war.type_extinction"; break;
+            case WarType::UNIFICATION: key = "war.type_unification"; break;
+            case WarType::CONQUEST: break;
+        }
+        if (key != nullptr) {
+            const std::string typed = NarrativeTranslator::get_narrative(
+                key, {{"name", general}, {"king", king}, {"enemy", target.name}});
+            if (!typed.empty() && typed != "An event happened.") return typed;
+        }
+    }
     if (leader.motive == "revenge") {
         if (leader_is_king) {
             return NarrativeTranslator::get_narrative(
