@@ -1,7 +1,7 @@
 # Planetes Civilization Engine — Architecture
 
 当前分支：`feature/micro-macro-integration`  
-当前版本：`3.3.0.0`（战争类型层）
+当前版本：`3.4.0.0`（命名文化层）
 模拟器入口：`Civilization/Simulation.cpp`  
 构建系统：`Civilization/Makefile`（C++14，无第三方库）
 
@@ -37,7 +37,8 @@
 ├── docs/
 │   └── rebellion-redesign.md    # 6.8 叛乱建国重设计分析（未实施）
 ├── mods/
-│   └── legend_of_the_unnamed/   # 《无名者传说》五族内容包与 RPG 规则
+│   ├── legend_of_the_unnamed/   # 《无名者传说》五族内容包与 RPG 规则
+│   └── custom_culture/          # 自定义命名文化示例（纯数据）
 └── Civilization/
     ├── Simulation.cpp           # 主循环与系统编排
     ├── GameContext.{h,cpp}      # 全局状态、RNG、地图、事件、人物
@@ -481,6 +482,25 @@ bool is_international;
 - 脚本属性：`kingdom.cultural_works_count`、`work.is_destroyed`、
   `work.cultural_weight`、`work.type`、`work.city_id`、`work.origin_kingdom_id`、
   `work.age`。
+
+### CR-7：数据驱动命名文化
+
+`CultureData` 把“文化向量”从纯随机初始值扩展为可选的数据定义：
+
+- `Civilization/data/cultures.txt` 提供核心文化表；`CIV_CULTURES_PATH` 可指向 mod
+  文件。文件格式为 `[culture:id]` 段 + `name/description/values/traits` 与可选
+  `food_mod/gold_mod/military_mod/research_mod/growth_mod/diplomacy_mod/culture_change_mod`。
+- `CIV_NAMED_CULTURES=1` 时，`create_kingdom()` 在王国命名后按
+  `hash(kingdom.name + id)` 稳定选择一个文化，写入 `Kingdom.culture.key` 并覆盖
+  初始四维向量；未开启时沿用原有随机文化，golden 不变。
+- `Kingdom::update_cached_effects()` 在重置缓存后叠加文化乘数/加值，因此文化传统
+  会长期影响粮食、金库、军事、研究、人口、外交与同化速度。
+- 叛乱建国继承母国的 `culture.key`；文化作品记录 `origin_culture_key`，随快照
+  schema 39 序列化。
+- `kingdom_*.bin` 输出 `文化传统: 名称（特质）`；`legends.txt` 的文化产物列传
+  输出作品原属文化。
+- `mods/custom_culture/` 是纯数据示例：`activate.sh` 只设置
+  `CIV_NAMED_CULTURES=1` 与 `CIV_CULTURES_PATH`，不修改 C++ 或核心 golden。
 
 ### CR-7A：脚本变量、算术、条件与有限循环
 

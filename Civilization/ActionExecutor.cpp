@@ -9,6 +9,7 @@
 
 #include "ArtifactSystem.h"
 #include "Common.h"
+#include "CultureData.h"
 #include "CultureWeight.h"
 #include "CulturalWorkSystem.h"
 #include "GameContext.h"
@@ -533,6 +534,7 @@ ActionResult ActionExecutor::execute_secede(Settlement& city, Kingdom& parent,
     rebel->territory.max_territory_size = 1;
     rebel->name = moved.name + "共和国";
     rebel->culture.values = moved.local_culture;
+    rebel->culture.key = parent_now->culture.key;
     rebel->politics.religion_type = CultureWeightSystem::dominant_local_religion(
         moved, parent_now->politics.religion_type);
     rebel->politics.stability = 40.0;

@@ -418,6 +418,7 @@ inline void write_cultural_work(SnapshotWriter& out, const CulturalWork& work) {
     out.write_u32(work.is_destroyed ? 1u : 0u);
     out.write_i64(work.owner_kingdom_id);
     out.write_u32(static_cast<uint32_t>(work.origin_religion));
+    out.write_string(work.origin_culture_key);
     write_int_vector(out, work.known_kingdom_ids);
     out.write_string(work.destruction_reason);
     out.write_string(work.city_name);
@@ -436,6 +437,7 @@ inline CulturalWork read_cultural_work(SnapshotReader& in) {
     work.is_destroyed = in.read_u32() != 0;
     work.owner_kingdom_id = static_cast<int>(in.read_i64());
     work.origin_religion = static_cast<ReligionType>(in.read_u32());
+    work.origin_culture_key = in.read_string();
     read_int_vector(in, work.known_kingdom_ids);
     work.destruction_reason = in.read_string();
     work.city_name = in.read_string();

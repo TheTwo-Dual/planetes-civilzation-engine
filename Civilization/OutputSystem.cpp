@@ -27,6 +27,7 @@
 #include "Kingdom.h"
 #include "WorldData.h"
 #include "OutputSystem.h"
+#include "CultureData.h"
 #include "GlobalState.h"
 #include "TechData.h"
 #include "BuildingData.h"
@@ -243,6 +244,12 @@ void write_kingdom_file(GameContext& ctx, const Kingdom& k, const std::string& d
         out << k.culture.values[c];
     }
     out << "]\n";
+    if (!k.culture.key.empty()) {
+        out << "文化传统: " << CultureData::display_name(k.culture.key);
+        const std::string traits = CultureData::trait_line(k.culture.key);
+        if (!traits.empty()) out << "（" << traits << "）";
+        out << "\n";
+    }
     out << "科技评定: " << std::fixed << std::setprecision(2) << tech_rating(k) << "\n";
     out << "经济评定: " << economy_rating(k) << "\n";
     out << "政治评定: " << political_rating(k) << "\n";
@@ -1054,6 +1061,9 @@ void write_legends_file(GameContext& ctx, const std::vector<Kingdom>& kingdoms,
         out << "创作者: " << work_person_name(work->creator_id)
             << " | 原属: " << kingdom_name(work->origin_kingdom_id)
             << " | 当前持有: " << kingdom_name(work->owner_kingdom_id) << "\n";
+        if (!work->origin_culture_key.empty()) {
+            out << "文化传统: " << CultureData::display_name(work->origin_culture_key) << "\n";
+        }
         out << "创作地/收藏地: " << work_city_name(*work)
             << " | 创作回合: " << work->turn_created << "\n";
         out << "文化影响力: " << static_cast<int>(work->cultural_weight + 0.5) << "\n";

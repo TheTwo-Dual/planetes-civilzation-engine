@@ -2,6 +2,37 @@
 
 ## [Unreleased]
 
+## [3.4.0.0] - 2026-12-06
+
+### Added
+
+- 数据驱动命名文化：新增 `Civilization/data/cultures.txt` 与 `CultureData` 注册表，
+  支持 `[culture:id]` 段、四维 `values`、`name/description/traits` 以及
+  `food_mod/gold_mod/military_mod/research_mod/growth_mod/diplomacy_mod/culture_change_mod`。
+- `CIV_NAMED_CULTURES=1` 时，新王国按 `hash(name + id)` 稳定分配一个文化，写入
+  `Kingdom.culture.key` 并覆盖初始文化向量；未开启时沿用原有随机文化，golden 不变。
+- `Kingdom::update_cached_effects()` 叠加文化长期修正；叛乱建国继承母国文化；
+  文化作品新增 `origin_culture_key`。
+- `kingdom_*.bin` 新增 `文化传统: 名称（特质）`；`legends.txt` 新增作品原属文化。
+- 新增 `mods/custom_culture/` 纯数据示例：自定义四个文化、长期修正与作品归属，
+  只通过 `CIV_NAMED_CULTURES` / `CIV_CULTURES_PATH` 生效。
+
+### Changed
+
+- 快照 schema 从 38 升到 39，`CulturalWorkSerializer` 读写 `origin_culture_key`。
+- 新增 `CIV_CULTURES_PATH` 与 `CIV_NAMED_CULTURES` 文档；`docs/mods-tutorial.md`
+  补充文化文件、环境变量与回退规则。
+- 版本号同步更新到 `3.4.0.0`：`VERSION`、`README.md`、`README.txt`、
+  `ARCHITECTURE.md`、mod 清单与两个 mod 的目标引擎版本。
+
+### Verification
+
+- `make -C Civilization -j4 test`：`checks=14782 failures=0 failed_cases=0`
+- `Civilization/tools/baseline.sh`：73 文件全部 SAME，
+  `turns=500 sim_seed=12345 map_seed=12345 files=73 hash=4170163f7ff0ed4b`
+- `mods/custom_culture/activate.sh 7 300`：多个王国分别获得不同自定义文化，
+  `kingdom_*.bin` 出现 `文化传统`，`legends.txt` 出现作品原属文化。
+
 ## [3.3.0.0] - 2026-12-06
 
 ### Added

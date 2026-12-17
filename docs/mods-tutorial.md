@@ -114,8 +114,9 @@ CIV_EVENTS_PATH=../mods/hello_mod/events.txt ./build/civsim 12345 500
 | `CIV_NARRATIVE_PATH` | `narrative.txt` |
 | `CIV_TOPONYMY_PATH` | `toponymy.txt` |
 | `CIV_ACTION_COMBOS_PATH` | `action_combos.txt` |
+| `CIV_CULTURES_PATH` | `cultures.txt` |
 
-事件层的四个可选增强默认关闭，不设置时核心输出与 `3.0.0.0` golden 一致：
+事件层与文化的可选增强默认关闭，不设置时核心输出与 `3.0.0.0` golden 一致：
 
 | 环境变量 | 作用 |
 |---|---|
@@ -123,6 +124,10 @@ CIV_EVENTS_PATH=../mods/hello_mod/events.txt ./build/civsim 12345 500
 | `CIV_EPIC_WAR_RECORDS=1` | 记录首次世界大战与最高死亡战役“绞肉机” |
 | `CIV_EPIC_WORLD_RECORDS=1` | 记录世界级饥荒、瘟疫、黄金时代、技术革命、信仰大一统、文明断层与大迁徙 |
 | `CIV_AGGREGATE_WAR_DECLARATIONS=1` | 合并同一王国同回合对多个目标的宣战 |
+| `CIV_NAMED_CULTURES=1` | 启用数据驱动的命名文化，并按稳定哈希分配给新王国 |
+
+命名文化文件格式见 `mods/custom_culture/README.md`；只有同时设置
+`CIV_NAMED_CULTURES=1` 时，`CIV_CULTURES_PATH` 才会改变模拟结果。
 
 没有设置环境变量时，按以下顺序查找：
 
@@ -148,6 +153,7 @@ data/<file>
 | `techs.txt` | 回退内置科技树 | 回退内置科技树 |
 | `event_templates.txt` | 回退内置事件模板 | 回退内置事件模板 |
 | `events.txt` | 不加载剧情事件，内置模板仍可用 | 不加载剧情事件 |
+| `cultures.txt` | 不启用命名文化，沿用随机初始文化 | 不启用命名文化，沿用随机初始文化 |
 | `names.txt` | 保留内置名字池 | 未识别的分节不会覆盖内置池 |
 | `toponymy.txt` | 使用内置词根 | 缺失分节使用内置词根 |
 | `narrative.txt` | 缺失键返回 `An event happened.` | 缺失键返回 `An event happened.` |

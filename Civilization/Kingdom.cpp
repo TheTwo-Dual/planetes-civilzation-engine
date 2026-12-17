@@ -28,6 +28,7 @@
 #include "TechData.h"
 #include "BuildingData.h"
 #include "GlobalState.h"
+#include "CultureData.h"
 #include "DataRegistry.h"
 
 void Kingdom::update_cached_effects(GameContext& ctx) {
@@ -54,6 +55,20 @@ void Kingdom::update_cached_effects(GameContext& ctx) {
     mods.soil_degrade_mod = 0.0;
     mods.research_points_flat = 0.0;
     mods.culture_change_mod = 0.0;
+
+    // 命名文化传统提供长期、可叠加的初始倾向；未启用命名文化时 key 为空。
+    if (!culture.key.empty()) {
+        const CultureDefinition* def = CultureData::find(culture.key);
+        if (def != nullptr) {
+            mods.food_mod *= def->food_mod;
+            mods.gold_mod *= def->gold_mod;
+            mods.military_mod *= def->military_mod;
+            mods.research_mod *= def->research_mod;
+            mods.growth_mod *= def->growth_mod;
+            mods.diplomacy_mod += def->diplomacy_mod;
+            mods.culture_change_mod += def->culture_change_mod;
+        }
+    }
 
     // 建筑/科技中的持续型效果统一在此累加：
     // - apply_one_effect 能处理的（缓存修正类）由其直接写入 mods 并返回 true；

@@ -229,6 +229,7 @@ struct CulturalWork {
     // CR-6 扩展：当前持有国、原始国教与已知晓该作品的王国。
     int owner_kingdom_id = -1;
     ReligionType origin_religion = ReligionType::PAGAN;
+    std::string origin_culture_key;
     std::vector<int> known_kingdom_ids;
     std::string destruction_reason;
     std::string city_name;  // 最近一次所在城市名，便于失传后仍可追溯

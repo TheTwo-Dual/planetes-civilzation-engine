@@ -85,6 +85,7 @@ struct PopulationState {
 
 struct CultureState {
     std::array<double, CULTURE_DIM> values{};
+    std::string key;  // named culture definition; empty means legacy random culture
 };
 
 struct TechState {

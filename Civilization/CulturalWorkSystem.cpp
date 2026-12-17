@@ -238,6 +238,7 @@ int create_work(GameContext& ctx, Person& creator, Settlement& city,
     work.turn_created = turn;
     work.owner_kingdom_id = kingdom.id;
     work.origin_religion = kingdom.politics.religion_type;
+    work.origin_culture_key = kingdom.culture.key;
     work.city_name = city.name;
     work.known_kingdom_ids.push_back(kingdom.id);
 

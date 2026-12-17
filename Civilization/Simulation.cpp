@@ -50,6 +50,7 @@
 #include "EspionageSystem.h"
 #include "RoadSystem.h"
 #include "CultureSystem.h"
+#include "CultureData.h"
 #include "CultureWeight.h"
 #include "CulturalWorkSystem.h"
 #include "OutputSystem.h"
@@ -381,6 +382,7 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
     }
     ctx.init_maps(WORLD_WIDTH, WORLD_HEIGHT);
     init_data_registry();
+    CultureData::load();
     init_global_events(ctx);
     HistoryExporter::reset();
 

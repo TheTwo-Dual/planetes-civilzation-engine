@@ -277,6 +277,7 @@ TEST_CASE(cr6_cultural_work_serialization_roundtrip) {
     source.is_destroyed = true;
     source.owner_kingdom_id = 3;
     source.origin_religion = ReligionType::MONOTHEIST;
+    source.origin_culture_key = "river_valley";
     source.known_kingdom_ids = {2, 3, 5};
     source.destruction_reason = "灰烬城陷落";
     source.city_name = "灰烬城";
@@ -301,6 +302,7 @@ TEST_CASE(cr6_cultural_work_serialization_roundtrip) {
     CHECK_EQ(restored.is_destroyed, source.is_destroyed);
     CHECK_EQ(restored.owner_kingdom_id, source.owner_kingdom_id);
     CHECK(restored.origin_religion == source.origin_religion);
+    CHECK_EQ(restored.origin_culture_key, source.origin_culture_key);
     CHECK_EQ(restored.known_kingdom_ids.size(), source.known_kingdom_ids.size());
     CHECK_EQ(restored.destruction_reason, source.destruction_reason);
     CHECK_EQ(restored.city_name, source.city_name);

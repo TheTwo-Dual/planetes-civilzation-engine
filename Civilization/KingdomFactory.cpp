@@ -26,6 +26,7 @@
 #include "Kingdom.h"
 #include "WorldData.h"
 #include "KingdomFactory.h"
+#include "CultureData.h"
 #include "CultureWeight.h"
 #include "NameGenerator.h"
 #include "PersonSystem.h"
@@ -289,6 +290,7 @@ int create_kingdom(GameContext& ctx, std::vector<Kingdom>& kingdoms, const World
     const std::string capital_name = generate_npc_settlement_name(
         ctx, new_kingdom, world, capital_x, capital_y, true);
     new_kingdom.name = capital_name + "王国";
+    CultureData::assign_initial_culture(new_kingdom);
     KingRecord record(new_kingdom.ruler.name, turn);
     new_kingdom.ruler.history.push_back(record);
     add_initial_commander(ctx, new_kingdom);
@@ -444,6 +446,7 @@ int create_kingdom_from_rebellion(GameContext& ctx, std::vector<Kingdom>& kingdo
     rebel.establish_turn = turn;
     rebel.people_seeded = true;
     rebel.culture.values = moved.local_culture;
+    rebel.culture.key = original.culture.key;
     bool has_local_culture = false;
     for (double v : rebel.culture.values) {
         if (std::abs(v) > 1e-9) { has_local_culture = true; break; }

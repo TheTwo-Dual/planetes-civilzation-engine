@@ -1,0 +1,56 @@
+# 自定义文化示例。
+# 用法：CIV_NAMED_CULTURES=1 CIV_CULTURES_PATH=<本文件>
+# values 是四个 0..1 的文化维度；引擎不赋予固定语义。
+# 修正项：food/gold/military/research/growth 为乘数，diplomacy/culture_change 为加值。
+
+[culture:ember_compact]
+name=余烬契约团
+description=以熔炉、契约和雇佣兵团维系的城市联盟，相信火焰能烧掉旧血统。
+values=0.74,0.36,0.54,0.46
+food_mod=0.96
+gold_mod=1.10
+military_mod=1.08
+research_mod=1.02
+growth_mod=0.98
+diplomacy_mod=0.02
+culture_change_mod=0.08
+traits=熔炉契约,雇佣兵,火器工坊
+
+[culture:frost_oath]
+name=霜誓氏族
+description=在北境长夜中守火、守誓、守山口，把沉默当作一种法律。
+values=0.70,0.28,0.40,0.80
+food_mod=0.94
+gold_mod=0.96
+military_mod=1.12
+research_mod=0.98
+growth_mod=1.00
+diplomacy_mod=-0.03
+culture_change_mod=-0.03
+traits=长夜守火,山口誓约,雪原狩猎
+
+[culture:dusk_bell]
+name=暮钟修会
+description=在旧钟楼与地下书库之间抄写、辩论、埋葬异端的修会传统。
+values=0.22,0.50,0.86,0.34
+food_mod=0.98
+gold_mod=0.98
+military_mod=0.92
+research_mod=1.14
+growth_mod=0.96
+diplomacy_mod=0.04
+culture_change_mod=0.12
+traits=抄本传统,钟楼议会,异端审判
+
+[culture:tide_republic]
+name=潮汐共和
+description=由港口议会、潮汐税和远洋船团组成的海洋共和传统。
+values=0.34,0.80,0.62,0.38
+food_mod=0.96
+gold_mod=1.16
+military_mod=0.98
+research_mod=1.04
+growth_mod=0.98
+diplomacy_mod=0.08
+culture_change_mod=0.08
+traits=港口议会,潮汐税,远洋船团
