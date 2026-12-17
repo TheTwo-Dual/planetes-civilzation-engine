@@ -1517,8 +1517,131 @@ static void init_tech_pool() {
     std::cout << "[INFO] 科技树初始化完成，共 " << globalTechPool.size() << " 个科技节点。" << std::endl;
 }
 
+bool load_event_templates_from_txt(const std::string& path, std::vector<EventTemplate>& out) {
+    ensure_enum_name_maps();
+    std::vector<DataTextBlock> blocks;
+    std::string used_path;
+    if (!data_load_blocks(path, "CIV_EVENT_TEMPLATES_PATH", "event_templates.txt", blocks, used_path)) {
+        std::cerr << "[DataRegistry] event_templates.txt not found; falling back to built-in templates" << std::endl;
+        return false;
+    }
+
+    std::vector<EventTemplate> loaded;
+    for (const DataTextBlock& block : blocks) {
+        if (block.section != "event_template") continue;
+
+        EventTemplate ev;
+        ev.id = 0;
+        ev.type = EventType::SOCIAL;
+        ev.probability = 1.0;
+        ev.scope = "domestic";
+        ev.cooldown = 0;
+        ev.last_triggered_turn = -1;
+        ev.record = true;
+        ev.is_international = false;
+        ev.is_story = false;
+        ev.valid = true;
+        bool has_id = false;
+        bool has_name = false;
+        bool valid = true;
+
+        for (const DataTextLine& entry : block.lines) {
+            if (entry.key == "id") {
+                if (!data_parse_int(entry.value, ev.id) || ev.id < 0) {
+                    std::cerr << "[DataRegistry] " << used_path << ":" << entry.line_no
+                              << ": invalid event template id '" << entry.value << "'; entry skipped" << std::endl;
+                    valid = false;
+                } else {
+                    has_id = true;
+                }
+            } else if (entry.key == "name") {
+                ev.name = entry.value;
+                has_name = !ev.name.empty();
+            } else if (entry.key == "type") {
+                if (!data_lookup_enum(g_event_type_to_enum, entry.value, ev.type)) {
+                    std::cerr << "[DataRegistry] " << used_path << ":" << entry.line_no
+                              << ": unknown event type '" << entry.value << "'; entry skipped" << std::endl;
+                    valid = false;
+                }
+            } else if (entry.key == "probability") {
+                if (!data_parse_double(entry.value, ev.probability) ||
+                    ev.probability < 0.0 || ev.probability > 1.0) {
+                    std::cerr << "[DataRegistry] " << used_path << ":" << entry.line_no
+                              << ": invalid event probability '" << entry.value << "'; entry skipped" << std::endl;
+                    valid = false;
+                }
+            } else if (entry.key == "scope") {
+                ev.scope = entry.value;
+            } else if (entry.key == "cooldown") {
+                if (!data_parse_int(entry.value, ev.cooldown) || ev.cooldown < 0) {
+                    std::cerr << "[DataRegistry] " << used_path << ":" << entry.line_no
+                              << ": invalid event cooldown '" << entry.value << "'; entry skipped" << std::endl;
+                    valid = false;
+                }
+            } else if (entry.key == "record") {
+                if (!data_parse_bool(entry.value, ev.record)) {
+                    std::cerr << "[DataRegistry] " << used_path << ":" << entry.line_no
+                              << ": invalid event record flag '" << entry.value << "'; entry skipped" << std::endl;
+                    valid = false;
+                }
+            } else if (entry.key == "is_international") {
+                if (!data_parse_bool(entry.value, ev.is_international)) {
+                    std::cerr << "[DataRegistry] " << used_path << ":" << entry.line_no
+                              << ": invalid is_international flag '" << entry.value << "'; entry skipped" << std::endl;
+                    valid = false;
+                }
+            } else if (entry.key == "message") {
+                ev.message = entry.value;
+            } else if (entry.key == "condition") {
+                Condition condition;
+                if (!data_parse_condition(entry.value, condition)) {
+                    std::cerr << "[DataRegistry] " << used_path << ":" << entry.line_no
+                              << ": invalid event condition '" << entry.value << "'; entry skipped" << std::endl;
+                    valid = false;
+                } else {
+                    ev.conditions.push_back(condition);
+                }
+            } else if (entry.key == "effect") {
+                Effect effect;
+                if (!data_parse_effect(entry.value, effect)) {
+                    std::cerr << "[DataRegistry] " << used_path << ":" << entry.line_no
+                              << ": invalid event effect '" << entry.value << "'; entry skipped" << std::endl;
+                    valid = false;
+                } else {
+                    ev.effects.push_back(effect);
+                }
+            } else if (entry.key == "last_triggered_turn") {
+                std::cerr << "[DataRegistry] " << used_path << ":" << entry.line_no
+                          << ": runtime event field 'last_triggered_turn' ignored" << std::endl;
+            } else {
+                std::cerr << "[DataRegistry] " << used_path << ":" << entry.line_no
+                          << ": unknown event key '" << entry.key << "' ignored" << std::endl;
+            }
+        }
+
+        if (!valid || !has_id || !has_name) {
+            std::cerr << "[DataRegistry] " << used_path << ":" << block.start_line
+                      << ": invalid event template entry skipped" << std::endl;
+            continue;
+        }
+        loaded.push_back(ev);
+    }
+
+    if (loaded.empty()) {
+        std::cerr << "[DataRegistry] '" << used_path
+                  << "' contains no valid [event_template] entries; falling back to built-in templates" << std::endl;
+        return false;
+    }
+    out.swap(loaded);
+    std::cout << "[DataRegistry] loaded " << out.size()
+              << " event template(s) from " << used_path << std::endl;
+    return true;
+}
+
+
 static void init_event_templates() {
     globalEventTemplates.clear();
+    if (load_event_templates_from_txt("", globalEventTemplates)) return;
 
     // ==================== 国内显性事件 ====================
     // 政治类
