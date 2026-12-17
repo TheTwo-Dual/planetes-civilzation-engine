@@ -627,7 +627,7 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
                         EventRecord rev_ev(turn, format_time(turn), EventType::WAR, k.id, rev_oss.str(), true);
                         rev_ev.involved_kingdom_ids = { k.id, deepest_target };
                         ctx.globalEventLog.push_back(rev_ev);
-                        std::cout << "[" << turn << "] " << rev_oss.str() << std::endl;
+                        record_war_declaration(ctx, k.id, k.name, enemy.name, rev_oss.str(), turn);
                     }
                 }
             }
@@ -666,6 +666,7 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
             ActionSystem::process_vassal_obedience(ctx, kingdoms, turn);
             ActionSystem::process_ruined_settlements(ctx, kingdoms, turn);
         }
+        flush_war_declarations(ctx, turn);
         check_world_war(ctx, kingdoms, turn);
         check_for_new_kingdoms(ctx, turn, world, kingdoms);
         update_trade(ctx, kingdoms, world, turn);

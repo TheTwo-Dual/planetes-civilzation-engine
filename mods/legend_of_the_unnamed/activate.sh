@@ -28,5 +28,9 @@ export CIV_EVENT_TEMPLATES_PATH="$MOD_DIR/data/event_templates.txt"
 export CIV_NAMES_PATH="$MOD_DIR/data/names.txt"
 export CIV_TOPONYMY_PATH="$MOD_DIR/data/toponymy.txt"
 export CIV_NARRATIVE_PATH="$MOD_DIR/data/narrative.txt"
+# 事件层可选增强：默认关闭以保持核心 golden；mod 运行时显式开启。
+export CIV_DEDUP_COURT_REPORTS=1
+export CIV_EPIC_WAR_RECORDS=1
+export CIV_AGGREGATE_WAR_DECLARATIONS=1
 
 exec "$APP" "$SEED" "$TURNS"

@@ -10,13 +10,29 @@
 - `mods/README.md`：独立 mod 目录索引与编写约定。
 - `mods/legend_of_the_unnamed/data/narrative.txt`：完整叙事表覆盖，新增因果、并列、
   递进、转折、结果五类连接词池，并改造高频灾害/战争/阶级冲突模板，减少固定
-  “紧接着”句式。
-- 不修改核心 C++、不改变 `3.0.0.0` golden 基线；mod 通过 `CIV_*_PATH` 数据路径激活。
+  “紧接着”句式；新增 `war.multi_declaration` 合并宣战模板。
+- 核心事件层可选增强，默认关闭、不改变 `3.0.0.0` golden：
+  `CIV_DEDUP_COURT_REPORTS` 去重宫廷战争报告；
+  `CIV_EPIC_WAR_RECORDS` 记录首次世界大战与最高死亡战役“绞肉机”；
+  `CIV_AGGREGATE_WAR_DECLARATIONS` 合并同一王国同回合的多个宣战。
+- `runs/legend_seed1_500_epic/`：开启上述三个开关后的 500 回合运行记录。
+- mod 仍通过 `CIV_*_PATH` 数据路径激活；核心增强只在显式设置环境变量时生效。
 
 ### Changed
 
 - `README.md` / `README.txt` 增加 mods 索引与示例 mod 入口；`docs/workspace-layout.md`
   增加 `mods/` 分类与激活说明。
+- `WarSystem` 新增 `record_war_declaration()` / `flush_war_declarations()`，把宣战
+  输出集中到一处；`GameContext` 新增 `pending_war_declarations` 缓冲。
+- 灾荒、瘟疫、灭绝、大战等已有史诗命名继续复用 `NameGenerator`；mod 的
+  `toponymy.txt` 增加“绞肉机 / 人间炼狱 / 白骨原”等战争后缀。
+
+### Verification
+
+- `make -C Civilization -j4 test`：`checks=12079 failures=0 failed_cases=0`
+- `mods/legend_of_the_unnamed/activate.sh 1 500`：两次运行日志完全一致，
+  事件行 22,155；合并宣战 95 条；世界大战 1 次；“绞肉机”记录 5 次。
+- 宫廷五类高频句从约 1,042 次降到 199 次；未解析占位符 0。
 
 ## [3.0.0.0] - 2026-12-06
 

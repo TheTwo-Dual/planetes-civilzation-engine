@@ -29,6 +29,7 @@
     "civsim 不读取 races.txt；RPG 属性/技能/装备规则由下游 RPG 或 tools/race_calc.py 使用。",
     "event_templates.txt 是完整表复制后追加 9001-9005；不要只保留追加部分。",
     "events.txt 是完整表复制后追加五条剧情事件。",
-    "narrative.txt 是完整表复制后改造；连接词池必须与全部原叙事 key 一起保留。"
+    "narrative.txt 是完整表复制后改造；连接词池必须与全部原叙事 key 一起保留。",
+    "activate.sh 额外设置 CIV_DEDUP_COURT_REPORTS=1、CIV_EPIC_WAR_RECORDS=1 与 CIV_AGGREGATE_WAR_DECLARATIONS=1；不设置时核心行为保持原版 golden。"
   ]
 }

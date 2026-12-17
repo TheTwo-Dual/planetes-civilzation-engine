@@ -501,7 +501,7 @@ static PersonSystem::WarLeader start_war_with_instigator(
                       aggressor.id, text, true);
     event.involved_kingdom_ids = {aggressor.id, victim.id};
     ctx.globalEventLog.push_back(event);
-    std::cout << "[" << turn << "] " << text << std::endl;
+    record_war_declaration(ctx, aggressor.id, aggressor.name, victim.name, text, turn);
     return leader;
 }
 

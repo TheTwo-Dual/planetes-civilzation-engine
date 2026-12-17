@@ -115,6 +115,14 @@ CIV_EVENTS_PATH=../mods/hello_mod/events.txt ./build/civsim 12345 500
 | `CIV_TOPONYMY_PATH` | `toponymy.txt` |
 | `CIV_ACTION_COMBOS_PATH` | `action_combos.txt` |
 
+事件层的三个可选增强默认关闭，不设置时核心输出与 `3.0.0.0` golden 一致：
+
+| 环境变量 | 作用 |
+|---|---|
+| `CIV_DEDUP_COURT_REPORTS=1` | 同一王国每 5 回合只输出一次宫廷战争报告 |
+| `CIV_EPIC_WAR_RECORDS=1` | 记录首次世界大战与最高死亡战役“绞肉机” |
+| `CIV_AGGREGATE_WAR_DECLARATIONS=1` | 合并同一王国同回合对多个目标的宣战 |
+
 没有设置环境变量时，按以下顺序查找：
 
 ```text

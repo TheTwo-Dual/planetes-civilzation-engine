@@ -42,10 +42,19 @@ CIV_EVENT_TEMPLATES_PATH
 CIV_NAMES_PATH
 CIV_TOPONYMY_PATH
 CIV_NARRATIVE_PATH
+CIV_DEDUP_COURT_REPORTS=1
+CIV_EPIC_WAR_RECORDS=1
+CIV_AGGREGATE_WAR_DECLARATIONS=1
 ```
 
 并进入 `Civilization/` 运行 `build/civsim`。脚本会自动创建 `output/`，并在缺少
 `worldmap.bin` 时调用 `Civilization/tools/gen_worldmap.sh` 生成地图。
+
+`CIV_DEDUP_COURT_REPORTS`、`CIV_EPIC_WAR_RECORDS` 与
+`CIV_AGGREGATE_WAR_DECLARATIONS` 是核心事件层的可选增强：分别让同一王国每 5 回合
+只输出一次宫廷战争报告、记录“绞肉机”式最高死亡战役与首次世界大战、把同一王国
+同回合的多个宣战合并成一句。三者默认关闭，只有本 mod 的 `activate.sh` 显式开启，
+因此不会改变原版 golden。
 
 手动激活：
 
@@ -56,6 +65,9 @@ CIV_EVENT_TEMPLATES_PATH=../mods/legend_of_the_unnamed/data/event_templates.txt 
 CIV_NAMES_PATH=../mods/legend_of_the_unnamed/data/names.txt \
 CIV_TOPONYMY_PATH=../mods/legend_of_the_unnamed/data/toponymy.txt \
 CIV_NARRATIVE_PATH=../mods/legend_of_the_unnamed/data/narrative.txt \
+CIV_DEDUP_COURT_REPORTS=1 \
+CIV_EPIC_WAR_RECORDS=1
+CIV_AGGREGATE_WAR_DECLARATIONS=1 \
 ./build/civsim 12345 500
 ```
 
@@ -129,6 +141,10 @@ mods/legend_of_the_unnamed/
 - `data/narrative.txt` 是**完整表复制**后改造；它新增了因果/并列/递进/转折/结果连接词池，
   并改造了高频的灾害、阶级冲突、冬季战役、宗教战争等模板。只保留新增部分会导致
   其他叙事 key 丢失。
+- 宫廷战争报告去重、最高死亡战役“绞肉机”、首次世界大战命名、同回合宣战合并是
+  核心事件层的可选功能，由 `CIV_DEDUP_COURT_REPORTS` / `CIV_EPIC_WAR_RECORDS` /
+  `CIV_AGGREGATE_WAR_DECLARATIONS` 开启；不设置时核心行为与 `3.0.0.0` golden
+  完全一致。
 - 不包含 `buildings.txt` / `techs.txt` 覆盖，默认使用引擎原版。
 - 不包含脚本 Hook：引擎的 Hook 触发点是固定的，且没有 per-person 种族字段；
   强行写通用 Hook 会把种族效果错误地施加给所有人物。
@@ -152,6 +168,9 @@ CIV_EVENT_TEMPLATES_PATH=../mods/legend_of_the_unnamed/data/event_templates.txt 
 CIV_NAMES_PATH=../mods/legend_of_the_unnamed/data/names.txt \
 CIV_TOPONYMY_PATH=../mods/legend_of_the_unnamed/data/toponymy.txt \
 CIV_NARRATIVE_PATH=../mods/legend_of_the_unnamed/data/narrative.txt \
+CIV_DEDUP_COURT_REPORTS=1 \
+CIV_EPIC_WAR_RECORDS=1
+CIV_AGGREGATE_WAR_DECLARATIONS=1 \
 ./build/civsim 12345 1
 ```
 

@@ -14,6 +14,12 @@ std::vector<int> get_enemy_border_tiles(GameContext& ctx, const Kingdom& attacke
 // MA2: 真正的宣战入口。写入战争矩阵、战争状态，并生成带父事件的宣战事件。
 bool declare_war(GameContext& ctx, Kingdom& aggressor, Kingdom& target, int turn,
                  int parent_event_id = -1);
+// 统一宣战输出：可选地把同一王国同回合的多个宣战合并成一句。
+void record_war_declaration(GameContext& ctx, int aggressor_id,
+                            const std::string& aggressor_name,
+                            const std::string& target_name,
+                            const std::string& text, int turn);
+void flush_war_declarations(GameContext& ctx, int turn);
 void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldData& world, int turn);
 void process_sieges(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldData& world, int turn);
 // CR-5: 每回合士气结算与溃逃判定；公开给测试。

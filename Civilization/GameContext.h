@@ -9,6 +9,7 @@
 #include <random>
 #include <queue>
 #include <map>
+#include <string>
 #include <unordered_map>
 #include <utility>
 
@@ -43,6 +44,14 @@ inline double season_food_multiplier(Season season) {
     return 1.0;
 }
 
+struct PendingWarDeclaration {
+    int turn = -1;
+    int aggressor_id = -1;
+    std::string aggressor_name;
+    std::string first_text;
+    std::vector<std::string> target_names;
+};
+
 struct GameContext {
     std::vector<std::vector<int>> ownerMap;
     std::vector<std::vector<double>> controlMap;
@@ -59,6 +68,10 @@ struct GameContext {
     int next_event_id = 0;         // MA2: 事件 ID 权威分配器
     // MA2: 当前动作/事件的因果父节点；register_global_event 会自动继承。
     int current_causal_parent_event_id = -1;
+    // 可选史诗战争记录；默认关闭时不影响原有 golden 行为。
+    int deadliest_battle_deaths = 0;
+    std::string deadliest_battle_name;
+    std::vector<PendingWarDeclaration> pending_war_declarations;
 
     // Z23: 具体外交条约。矩阵是条约状态的投影，条约才是可追溯的实体。
     std::vector<Treaty> active_treaties;

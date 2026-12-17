@@ -7,6 +7,7 @@
 #include <cmath>
 #include <algorithm>
 #include <cstdint>
+#include <cstdlib>
 #include <cfloat>
 #include <climits>
 #include <limits>
@@ -448,6 +449,38 @@ static std::uint64_t narrative_seed(int turn, int person_id, int event_type, int
            static_cast<std::uint64_t>(salt);
 }
 
+static bool optional_feature_enabled(const char* name) {
+    const char* value = std::getenv(name);
+    return value != nullptr && value[0] != '\0' && std::string(value) != "0";
+}
+
+void record_war_declaration(GameContext& ctx, int aggressor_id,
+                            const std::string& aggressor_name,
+                            const std::string& target_name,
+                            const std::string& text, int turn) {
+    if (!optional_feature_enabled("CIV_AGGREGATE_WAR_DECLARATIONS")) {
+        std::cout << "[" << turn << "] " << text << std::endl;
+        return;
+    }
+    auto it = std::find_if(
+        ctx.pending_war_declarations.begin(), ctx.pending_war_declarations.end(),
+        [&](const PendingWarDeclaration& pending) {
+            return pending.turn == turn && pending.aggressor_id == aggressor_id;
+        });
+    if (it == ctx.pending_war_declarations.end()) {
+        PendingWarDeclaration pending;
+        pending.turn = turn;
+        pending.aggressor_id = aggressor_id;
+        pending.aggressor_name = aggressor_name;
+        pending.first_text = text;
+        pending.target_names.push_back(target_name);
+        ctx.pending_war_declarations.push_back(pending);
+    } else if (std::find(it->target_names.begin(), it->target_names.end(), target_name) ==
+               it->target_names.end()) {
+        it->target_names.push_back(target_name);
+    }
+}
+
 static std::string battlefield_name(const Kingdom& attacker, const Kingdom& defender,
                                    int x, int y) {
     const Kingdom* sides[2] = {&attacker, &defender};
@@ -632,6 +665,35 @@ static void report_battle_deaths(GameContext& ctx, const Kingdom& attacker,
         }
         PersonSystem::append_life_event(ctx, attacker.ruler.person_id, epic.description);
         PersonSystem::append_life_event(ctx, defender.ruler.person_id, epic.description);
+    }
+
+    if (optional_feature_enabled("CIV_EPIC_WAR_RECORDS") &&
+        total_deaths > ctx.deadliest_battle_deaths) {
+        std::string record_place = place;
+        if (record_place.find("边境") != std::string::npos) record_place = "边境";
+        ctx.deadliest_battle_deaths = total_deaths;
+        ctx.deadliest_battle_name = "绞肉机·" + record_place;
+        std::string record_text = NarrativeTranslator::get_narrative_random(
+            "epic.deadliest", seed + 7,
+            {{"name", ctx.deadliest_battle_name},
+             {"attacker", attacker.name},
+             {"defender", defender.name},
+             {"settlement", record_place},
+             {"person", commander_name},
+             {"dead", std::to_string(total_deaths)},
+             {"turn", std::to_string(turn)}});
+        if (record_text == "An event happened.") {
+            record_text = "【绞肉机】" + record_place + " 一战死亡 " +
+                          std::to_string(total_deaths) + " 人，超过此前所有战役；后世称之为“" +
+                          ctx.deadliest_battle_name + "”。";
+        }
+        EventRecord record(turn, format_time(turn), EventType::WAR,
+                           primary_id, record_text, true, x, y);
+        record.name = ctx.deadliest_battle_name;
+        record.involved_kingdom_ids = {attacker.id, defender.id};
+        ctx.register_global_event(record);
+        ctx.globalEventLog.push_back(record);
+        std::cout << "[" << turn << "] " << record.description << std::endl;
     }
 }
 
@@ -1058,8 +1120,42 @@ bool declare_war(GameContext& ctx, Kingdom& aggressor, Kingdom& target, int turn
     event.parent_event_id = parent_event_id;
     event.involved_kingdom_ids = {aggressor.id, target.id};
     ctx.push_global_event(event);
-    std::cout << "[" << turn << "] " << text << std::endl;
+    record_war_declaration(ctx, aggressor.id, aggressor.name, target.name, text, turn);
     return true;
+}
+
+void flush_war_declarations(GameContext& ctx, int turn) {
+    if (!optional_feature_enabled("CIV_AGGREGATE_WAR_DECLARATIONS")) return;
+    for (const PendingWarDeclaration& pending : ctx.pending_war_declarations) {
+        if (pending.turn != turn) continue;
+        if (pending.target_names.size() <= 1) {
+            std::cout << "[" << turn << "] " << pending.first_text << std::endl;
+            continue;
+        }
+        std::ostringstream targets;
+        for (size_t i = 0; i < pending.target_names.size(); ++i) {
+            if (i > 0) targets << "、";
+            targets << pending.target_names[i];
+        }
+        const std::uint64_t seed = narrative_seed(
+            turn, pending.aggressor_id, static_cast<int>(EventType::WAR), 11);
+        std::string text = NarrativeTranslator::get_narrative_random(
+            "war.multi_declaration", seed,
+            {{"aggressor", pending.aggressor_name},
+             {"targets", targets.str()},
+             {"count", std::to_string(pending.target_names.size())}});
+        if (text == "An event happened.") {
+            text = pending.aggressor_name + " 接连对 " + targets.str() + " 宣战！！！";
+        }
+        std::cout << "[" << turn << "] " << text << std::endl;
+    }
+    ctx.pending_war_declarations.erase(
+        std::remove_if(ctx.pending_war_declarations.begin(),
+                       ctx.pending_war_declarations.end(),
+                       [turn](const PendingWarDeclaration& pending) {
+                           return pending.turn == turn;
+                       }),
+        ctx.pending_war_declarations.end());
 }
 
 void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldData& world, int turn) {
@@ -1911,10 +2007,21 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
     }
 
     if (turn % 5 == 0) {
+        const bool dedup = optional_feature_enabled("CIV_DEDUP_COURT_REPORTS");
+        std::unordered_set<int> reported;
         for (const auto& wp : war_pairs) {
             if (!war.is_at_war(wp.first, wp.second)) continue;
-            append_court_war_report(ctx, kingdoms[wp.first], turn);
-            append_court_war_report(ctx, kingdoms[wp.second], turn);
+            if (!dedup) {
+                append_court_war_report(ctx, kingdoms[wp.first], turn);
+                append_court_war_report(ctx, kingdoms[wp.second], turn);
+                continue;
+            }
+            if (reported.insert(wp.first).second) {
+                append_court_war_report(ctx, kingdoms[wp.first], turn);
+            }
+            if (reported.insert(wp.second).second) {
+                append_court_war_report(ctx, kingdoms[wp.second], turn);
+            }
         }
     }
 }
@@ -2150,7 +2257,7 @@ static bool join_war_with_person(GameContext& ctx, Kingdom& ally, Kingdom& targe
     event.involved_kingdom_ids = {ally.id, target.id};
     if (related_kingdom_id >= 0) event.involved_kingdom_ids.push_back(related_kingdom_id);
     ctx.globalEventLog.push_back(event);
-    std::cout << "[" << turn << "] " << text << std::endl;
+    record_war_declaration(ctx, ally.id, ally.name, target.name, text, turn);
     return true;
 }
 
@@ -2243,6 +2350,35 @@ void check_world_war(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn)
             }
         }
     }
+
+    if (!optional_feature_enabled("CIV_EPIC_WAR_RECORDS")) return;
+    for (const EventRecord& event : ctx.globalEventLog) {
+        if (event.name == "世界大战") return;
+    }
+
+    std::ostringstream names;
+    for (size_t i = 0; i < participants.size(); ++i) {
+        if (i > 0) names << "、";
+        names << kingdoms[participants[i]].name;
+    }
+    const std::uint64_t seed = narrative_seed(
+        turn, participants.front(), static_cast<int>(EventType::WAR), 9);
+    std::string text = NarrativeTranslator::get_narrative_random(
+        "epic.world_war", seed,
+        {{"count", std::to_string(participants.size())},
+         {"kingdoms", names.str()},
+         {"turn", std::to_string(turn)}});
+    if (text == "An event happened.") {
+        text = "【世界大战】" + std::to_string(participants.size()) +
+               " 个政权被卷入，战火从一条边境烧到整片大陆；史官称之为“世界大战”。";
+    }
+    EventRecord event(turn, format_time(turn), EventType::WAR,
+                      participants.front(), text, true);
+    event.name = "世界大战";
+    event.involved_kingdom_ids = participants;
+    ctx.register_global_event(event);
+    ctx.globalEventLog.push_back(event);
+    std::cout << "[" << turn << "] " << event.description << std::endl;
 }
 std::string apply_surrender_diplomatic_penalty(GameContext& ctx, Kingdom& loser, Kingdom& winner, int turn) {
     (void)turn;
