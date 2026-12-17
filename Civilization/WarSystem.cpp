@@ -449,11 +449,6 @@ static std::uint64_t narrative_seed(int turn, int person_id, int event_type, int
            static_cast<std::uint64_t>(salt);
 }
 
-static bool optional_feature_enabled(const char* name) {
-    const char* value = std::getenv(name);
-    return value != nullptr && value[0] != '\0' && std::string(value) != "0";
-}
-
 void record_war_declaration(GameContext& ctx, int aggressor_id,
                             const std::string& aggressor_name,
                             const std::string& target_name,

@@ -25,6 +25,13 @@ struct ToponymyData {
     std::vector<std::string> war_suffixes;
     std::vector<std::string> disaster_suffixes;
     std::vector<std::string> extinction_suffixes;
+    std::vector<std::string> world_famine_suffixes;
+    std::vector<std::string> world_plague_suffixes;
+    std::vector<std::string> collapse_suffixes;
+    std::vector<std::string> golden_age_suffixes;
+    std::vector<std::string> faith_suffixes;
+    std::vector<std::string> migration_suffixes;
+    std::vector<std::string> tech_suffixes;
 };
 
 ToponymyData g_data;
@@ -72,6 +79,13 @@ ToponymyData fallback_data() {
     data.war_suffixes = {"血战", "大屠杀", "围城战", "大捷"};
     data.disaster_suffixes = {"黑色瘟疫", "大饥荒", "天火"};
     data.extinction_suffixes = {"亡国", "覆灭", "末日"};
+    data.world_famine_suffixes = {"饥年", "空仓之年", "饿殍之春"};
+    data.world_plague_suffixes = {"黑色瘟疫", "无声之疫", "白喉之冬"};
+    data.collapse_suffixes = {"文明断层", "黑暗时代", "大崩坏"};
+    data.golden_age_suffixes = {"黄金时代", "盛世", "复兴年代"};
+    data.faith_suffixes = {"信仰大一统", "圣城时代", "万神殿"};
+    data.migration_suffixes = {"大迁徙", "流民潮", "离散时代"};
+    data.tech_suffixes = {"技术革命", "蒸汽前夜", "学院时代"};
     return data;
 }
 
@@ -104,6 +118,13 @@ bool load_file(const std::string& path, ToponymyData& data) {
     assign("event_war_suffix", data.war_suffixes);
     assign("event_disaster_suffix", data.disaster_suffixes);
     assign("event_extinction_suffix", data.extinction_suffixes);
+    assign("event_world_famine_suffix", data.world_famine_suffixes);
+    assign("event_world_plague_suffix", data.world_plague_suffixes);
+    assign("event_collapse_suffix", data.collapse_suffixes);
+    assign("event_golden_age_suffix", data.golden_age_suffixes);
+    assign("event_faith_suffix", data.faith_suffixes);
+    assign("event_migration_suffix", data.migration_suffixes);
+    assign("event_tech_suffix", data.tech_suffixes);
     return true;
 }
 
@@ -174,15 +195,34 @@ std::string NameGenerator::generate_epic_event_name(const std::string& attacker,
     const std::vector<std::string>* suffixes = &g_data.war_suffixes;
     if (type == "disaster" || type == "plague" || type == "famine") {
         suffixes = &g_data.disaster_suffixes;
+    } else if (type == "world_famine") {
+        suffixes = &g_data.world_famine_suffixes;
+    } else if (type == "world_plague") {
+        suffixes = &g_data.world_plague_suffixes;
     } else if (type == "extinction" || type == "fall") {
         suffixes = &g_data.extinction_suffixes;
+    } else if (type == "collapse") {
+        suffixes = &g_data.collapse_suffixes;
+    } else if (type == "golden") {
+        suffixes = &g_data.golden_age_suffixes;
+    } else if (type == "faith") {
+        suffixes = &g_data.faith_suffixes;
+    } else if (type == "migration") {
+        suffixes = &g_data.migration_suffixes;
+    } else if (type == "tech") {
+        suffixes = &g_data.tech_suffixes;
     }
     const std::string& suffix = pick(*suffixes,
                                      stable_hash(attacker + "|" + settlement + "|" + type));
     const std::string place = settlement.empty() ? "无名之地" : settlement;
-    const std::string base = attacker.empty()
-        ? place + "_" + suffix
-        : attacker + "_" + place + "_" + suffix;
+    std::string base;
+    if (attacker.empty() && settlement.empty()) {
+        base = suffix;
+    } else if (attacker.empty()) {
+        base = place + "_" + suffix;
+    } else {
+        base = attacker + "_" + place + "_" + suffix;
+    }
     if (g_epic_names.insert(base).second) return base;
     for (int suffix_index = 2; ; ++suffix_index) {
         const std::string candidate = base + "·" + std::to_string(suffix_index);

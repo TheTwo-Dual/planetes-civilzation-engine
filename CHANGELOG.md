@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [3.1.0.0] - 2026-12-06
+
 ### Added
 
 - `mods/legend_of_the_unnamed/`：《无名者传说》五族内容包。引擎层提供五族混合
@@ -14,8 +16,9 @@
 - 核心事件层可选增强，默认关闭、不改变 `3.0.0.0` golden：
   `CIV_DEDUP_COURT_REPORTS` 去重宫廷战争报告；
   `CIV_EPIC_WAR_RECORDS` 记录首次世界大战与最高死亡战役“绞肉机”；
+  `CIV_EPIC_WORLD_RECORDS` 记录世界级饥荒、瘟疫、黄金时代、技术革命、信仰大一统与文明断层；
   `CIV_AGGREGATE_WAR_DECLARATIONS` 合并同一王国同回合的多个宣战。
-- `runs/legend_seed1_500_epic/`：开启上述三个开关后的 500 回合运行记录。
+- `runs/legend_seed1_500_epic/`：开启上述开关后的 500 回合运行记录。
 - mod 仍通过 `CIV_*_PATH` 数据路径激活；核心增强只在显式设置环境变量时生效。
 
 ### Changed
@@ -26,13 +29,24 @@
   输出集中到一处；`GameContext` 新增 `pending_war_declarations` 缓冲。
 - 灾荒、瘟疫、灭绝、大战等已有史诗命名继续复用 `NameGenerator`；mod 的
   `toponymy.txt` 增加“绞肉机 / 人间炼狱 / 白骨原”等战争后缀。
+- `EventSystem` 新增 `check_world_milestones()`：按年度统计饥荒/瘟疫死亡、存活王国
+  数与宗教人口，触发世界级事件；`chronicle.txt` 将这些事件视为重大事件。
+  `NameGenerator` 增加世界饥荒、世界瘟疫、文明断层、黄金时代、技术革命、信仰与
+  迁徙后缀池；世界饥荒会生成后续难民流，使“大迁徙”事件在气候灾变之外也能出现。
+- 版本号同步更新到 `3.1.0.0`：`VERSION`、`README.md`、`README.txt`、
+  `ARCHITECTURE.md`、mod 教程与 mod 清单；`legend_of_the_unnamed` 升到 `1.1.0`，
+  目标引擎同步为 `3.1.0.0`。
 
 ### Verification
 
-- `make -C Civilization -j4 test`：`checks=12079 failures=0 failed_cases=0`
-- `mods/legend_of_the_unnamed/activate.sh 1 500`：两次运行日志完全一致，
-  事件行 22,155；合并宣战 95 条；世界大战 1 次；“绞肉机”记录 5 次。
-- 宫廷五类高频句从约 1,042 次降到 199 次；未解析占位符 0。
+- `make -C Civilization -j4 test`：`checks=12557 failures=0 failed_cases=0`
+- `Civilization/tools/baseline.sh check`：73 文件全部 SAME，
+  `turns=500 sim_seed=12345 map_seed=12345 files=73 hash=4170163f7ff0ed4b`
+- `mods/legend_of_the_unnamed/activate.sh 1 500`：两次运行日志与全部输出文件
+  完全一致；世界级事件 7 条（复兴年代/大瘟疫/技术革命/信仰大一统/文明断层/
+  大饥荒/大迁徙）；世界大战 1 次；“绞肉机”相关记录 85 行；未解析占位符 0。
+- 宫廷五类高频句从约 1,042 次降到 199 次；同回合多目标合并宣战逻辑已接入，
+  本次 seed 未出现该场景。
 
 ## [3.0.0.0] - 2026-12-06
 

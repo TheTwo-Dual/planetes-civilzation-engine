@@ -1,6 +1,6 @@
 # 《无名者传说》种族设定
 
-目标引擎：`3.0.0.0`  
+目标引擎：`3.1.0.0`
 类型：内容包 + 下游 RPG 规则包  
 目录：`mods/legend_of_the_unnamed/`
 
@@ -44,17 +44,19 @@ CIV_TOPONYMY_PATH
 CIV_NARRATIVE_PATH
 CIV_DEDUP_COURT_REPORTS=1
 CIV_EPIC_WAR_RECORDS=1
+CIV_EPIC_WORLD_RECORDS=1
 CIV_AGGREGATE_WAR_DECLARATIONS=1
 ```
 
 并进入 `Civilization/` 运行 `build/civsim`。脚本会自动创建 `output/`，并在缺少
 `worldmap.bin` 时调用 `Civilization/tools/gen_worldmap.sh` 生成地图。
 
-`CIV_DEDUP_COURT_REPORTS`、`CIV_EPIC_WAR_RECORDS` 与
+`CIV_DEDUP_COURT_REPORTS`、`CIV_EPIC_WAR_RECORDS`、`CIV_EPIC_WORLD_RECORDS` 与
 `CIV_AGGREGATE_WAR_DECLARATIONS` 是核心事件层的可选增强：分别让同一王国每 5 回合
-只输出一次宫廷战争报告、记录“绞肉机”式最高死亡战役与首次世界大战、把同一王国
-同回合的多个宣战合并成一句。三者默认关闭，只有本 mod 的 `activate.sh` 显式开启，
-因此不会改变原版 golden。
+只输出一次宫廷战争报告、记录“绞肉机”式最高死亡战役与首次世界大战、记录世界级
+饥荒/瘟疫/黄金时代/技术革命/信仰大一统/文明断层/大迁徙、把同一王国同回合的
+多个宣战合并成一句。
+四者默认关闭，只有本 mod 的 `activate.sh` 显式开启，因此不会改变原版 golden。
 
 手动激活：
 
@@ -66,7 +68,8 @@ CIV_NAMES_PATH=../mods/legend_of_the_unnamed/data/names.txt \
 CIV_TOPONYMY_PATH=../mods/legend_of_the_unnamed/data/toponymy.txt \
 CIV_NARRATIVE_PATH=../mods/legend_of_the_unnamed/data/narrative.txt \
 CIV_DEDUP_COURT_REPORTS=1 \
-CIV_EPIC_WAR_RECORDS=1
+CIV_EPIC_WAR_RECORDS=1 \
+CIV_EPIC_WORLD_RECORDS=1 \
 CIV_AGGREGATE_WAR_DECLARATIONS=1 \
 ./build/civsim 12345 500
 ```
@@ -134,15 +137,16 @@ mods/legend_of_the_unnamed/
 
 ## 兼容性与限制
 
-- 目标引擎：`3.0.0.0`；如果核心数据表结构变化，需要重新核对本 mod 的完整表副本。
+- 目标引擎：`3.1.0.0`；如果核心数据表结构变化，需要重新核对本 mod 的完整表副本。
 - `data/event_templates.txt` 是**完整表复制**后追加，不能只保留 9001-9005；
   否则内置事件会被整表替换掉。
 - `data/events.txt` 同理，保留原有 `black_death` / `golden_age` 后再追加。
 - `data/narrative.txt` 是**完整表复制**后改造；它新增了因果/并列/递进/转折/结果连接词池，
   并改造了高频的灾害、阶级冲突、冬季战役、宗教战争等模板。只保留新增部分会导致
   其他叙事 key 丢失。
-- 宫廷战争报告去重、最高死亡战役“绞肉机”、首次世界大战命名、同回合宣战合并是
-  核心事件层的可选功能，由 `CIV_DEDUP_COURT_REPORTS` / `CIV_EPIC_WAR_RECORDS` /
+- 宫廷战争报告去重、最高死亡战役“绞肉机”、首次世界大战命名、世界级饥荒/瘟疫/
+  黄金时代/技术革命/信仰大一统/文明断层/大迁徙、同回合宣战合并是核心事件层的可选功能，由
+  `CIV_DEDUP_COURT_REPORTS` / `CIV_EPIC_WAR_RECORDS` / `CIV_EPIC_WORLD_RECORDS` /
   `CIV_AGGREGATE_WAR_DECLARATIONS` 开启；不设置时核心行为与 `3.0.0.0` golden
   完全一致。
 - 不包含 `buildings.txt` / `techs.txt` 覆盖，默认使用引擎原版。
@@ -169,7 +173,8 @@ CIV_NAMES_PATH=../mods/legend_of_the_unnamed/data/names.txt \
 CIV_TOPONYMY_PATH=../mods/legend_of_the_unnamed/data/toponymy.txt \
 CIV_NARRATIVE_PATH=../mods/legend_of_the_unnamed/data/narrative.txt \
 CIV_DEDUP_COURT_REPORTS=1 \
-CIV_EPIC_WAR_RECORDS=1
+CIV_EPIC_WAR_RECORDS=1 \
+CIV_EPIC_WORLD_RECORDS=1 \
 CIV_AGGREGATE_WAR_DECLARATIONS=1 \
 ./build/civsim 12345 1
 ```

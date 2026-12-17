@@ -1,6 +1,6 @@
 # Mods 教程
 
-适用版本：`3.0.0.0`
+适用版本：`3.1.0.0`
 
 适用分支：`feature/micro-macro-integration`
 
@@ -115,12 +115,13 @@ CIV_EVENTS_PATH=../mods/hello_mod/events.txt ./build/civsim 12345 500
 | `CIV_TOPONYMY_PATH` | `toponymy.txt` |
 | `CIV_ACTION_COMBOS_PATH` | `action_combos.txt` |
 
-事件层的三个可选增强默认关闭，不设置时核心输出与 `3.0.0.0` golden 一致：
+事件层的四个可选增强默认关闭，不设置时核心输出与 `3.0.0.0` golden 一致：
 
 | 环境变量 | 作用 |
 |---|---|
 | `CIV_DEDUP_COURT_REPORTS=1` | 同一王国每 5 回合只输出一次宫廷战争报告 |
 | `CIV_EPIC_WAR_RECORDS=1` | 记录首次世界大战与最高死亡战役“绞肉机” |
+| `CIV_EPIC_WORLD_RECORDS=1` | 记录世界级饥荒、瘟疫、黄金时代、技术革命、信仰大一统、文明断层与大迁徙 |
 | `CIV_AGGREGATE_WAR_DECLARATIONS=1` | 合并同一王国同回合对多个目标的宣战 |
 
 没有设置环境变量时，按以下顺序查找：
@@ -878,7 +879,7 @@ Civilization/data/scripts/hooks/
 并备份原文件。建议 mod 的 `README.md` 写清楚：
 
 ```text
-目标版本：3.0.0.0
+目标版本：3.1.0.0
 替换文件：buildings.txt、events.txt
 是否改变 golden：是
 推荐运行：CIV_BUILDINGS_PATH=... CIV_EVENTS_PATH=... ./build/civsim 12345 500

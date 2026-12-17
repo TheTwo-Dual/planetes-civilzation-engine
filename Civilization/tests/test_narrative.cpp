@@ -203,7 +203,10 @@ TEST_CASE(narrative_z18_war_disaster_split_corpus_is_resolved) {
         {"settlement", "边城"}, {"person", "A"}, {"dead", "120"},
         {"turn", "50"}, {"cause", "权力争夺"}, {"new_kingdom", "丙国"},
         {"target", "老王"}, {"ally_count", "120"},
-        {"event", "黑沼要塞大屠杀"}, {"name", "黑沼要塞大屠杀"}};
+        {"event", "黑沼要塞大屠杀"}, {"name", "黑沼要塞大屠杀"},
+        {"kingdoms", "5"}, {"cities", "3"}, {"stability", "52"}, {"tech", "1.2"},
+        {"years", "3"}, {"religion", "一神教"}, {"share", "61"},
+        {"fallen", "3"}, {"alive", "8"}, {"refugees", "240"}};
 
     for (int seed = 0; seed < 32; ++seed) {
         for (const char* key : {"grammar.war.attacker", "grammar.war.defender",
@@ -221,7 +224,11 @@ TEST_CASE(narrative_z18_war_disaster_split_corpus_is_resolved) {
                                 "grammar.inherit.split", "tpl.class_rebellion",
                                 "tpl.inheritance_split", "tpl.local_disaster",
                                 "memory.revenge", "memory.rebellion", "memory.war",
-                                "epic.war", "epic.disaster", "epic.extinction"}) {
+                                "epic.war", "epic.disaster", "epic.extinction",
+                                "epic.world_famine", "epic.world_plague",
+                                "epic.golden_age", "epic.world_religion",
+                                "epic.mass_extinction", "epic.great_migration",
+                                "epic.tech_revolution"}) {
             const std::string text =
                 NarrativeTranslator::get_narrative_random(key, seed, args);
             CHECK(!text.empty());

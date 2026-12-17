@@ -1,8 +1,8 @@
 {
   "id": "legend_of_the_unnamed",
   "name": "《无名者传说》种族设定",
-  "version": "1.0.0",
-  "target_engine": "3.0.0.0",
+  "version": "1.1.0",
+  "target_engine": "3.1.0.0",
   "type": "content-pack",
   "author": "OpenHands",
   "description": "五族共存的奇幻文明内容包：人类、山地矮人、灰精灵、北方兽人、半身人。引擎层提供名字、地名、剧情事件与常见事件；RPG 层提供 races.txt 属性/天赋规则与计算器。",
@@ -30,6 +30,6 @@
     "event_templates.txt 是完整表复制后追加 9001-9005；不要只保留追加部分。",
     "events.txt 是完整表复制后追加五条剧情事件。",
     "narrative.txt 是完整表复制后改造；连接词池必须与全部原叙事 key 一起保留。",
-    "activate.sh 额外设置 CIV_DEDUP_COURT_REPORTS=1、CIV_EPIC_WAR_RECORDS=1 与 CIV_AGGREGATE_WAR_DECLARATIONS=1；不设置时核心行为保持原版 golden。"
+    "activate.sh 额外设置 CIV_DEDUP_COURT_REPORTS=1、CIV_EPIC_WAR_RECORDS=1、CIV_EPIC_WORLD_RECORDS=1 与 CIV_AGGREGATE_WAR_DECLARATIONS=1；不设置时核心行为保持原版 golden。"
   ]
 }

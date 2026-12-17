@@ -31,6 +31,7 @@ export CIV_NARRATIVE_PATH="$MOD_DIR/data/narrative.txt"
 # 事件层可选增强：默认关闭以保持核心 golden；mod 运行时显式开启。
 export CIV_DEDUP_COURT_REPORTS=1
 export CIV_EPIC_WAR_RECORDS=1
+export CIV_EPIC_WORLD_RECORDS=1
 export CIV_AGGREGATE_WAR_DECLARATIONS=1
 
 exec "$APP" "$SEED" "$TURNS"

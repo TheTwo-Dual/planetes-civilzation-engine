@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <cfloat>
 #include <climits>
+#include <cstdlib>
 #include <limits>
 #include <queue>
 #include <unordered_set>
@@ -293,4 +294,8 @@ std::string building_name(BuildingType type) {
         if (bd.type == type) return bd.name;
     }
     return "未知建筑";
+}
+bool optional_feature_enabled(const char* name) {
+    const char* value = std::getenv(name);
+    return value != nullptr && value[0] != '\0' && std::string(value) != "0";
 }

@@ -893,6 +893,20 @@ epic.deadliest=史官在 {settlement} 写下新的死亡纪录：{dead} 人；�
 epic.deadliest=【绞肉机】{attacker} 与 {defender} 在 {settlement} 反复争夺，{dead} 人倒下；这个名字成了后来者的噩梦。
 epic.world_war=【世界大战】{count} 个政权被卷入，{kingdoms} 的军队在多个战场同时厮杀；史官称之为“世界大战”。
 epic.world_war=【世界大战】{kingdoms} 相继卷入同一场战争，{count} 个政权、无数边境同时燃烧；后世只记得“世界大战”这个名字。
+epic.world_famine=【大饥荒】{name} 席卷大陆，{dead} 人在一年内死去；史官把它记作“{name}”。
+epic.world_famine=那一年，{kingdoms} 个王国的粮仓同时见底，{dead} 人没能等到下一季收成；后世称之为“{name}”。
+epic.world_plague=【大瘟疫】{name} 在 {cities} 座城市爆发，{dead} 人没能活过这个冬天。
+epic.world_plague=商路把疫病带到每一座城，{cities} 座城市沦陷，{dead} 人倒下；人们只记得“{name}”这个名字。
+epic.golden_age=【黄金时代】{name} 降临大陆：{kingdoms} 个王国的平均稳定度回到 {stability}，学院与商队重新挤满街道。
+epic.golden_age=在长期动荡之后，{kingdoms} 个王国迎来了难得的相对繁荣；史官称这段岁月为“{name}”。
+epic.world_religion=【信仰大一统】{religion} 的信徒占世界人口 {share}%，{name} 成为这个时代的共同信仰。
+epic.world_religion=【信仰大一统】从 {kingdoms} 个王国的王都到边境村庄，{religion} 的钟声同时响起；后世称之为“{name}”。
+epic.mass_extinction=【文明断层】一年之内 {fallen} 个王国灭亡，{name} 成为史官对这段黑暗岁月的称呼。
+epic.mass_extinction=当 {fallen} 面王旗在同一年倒下，幸存者只记得“{name}”和满地的废都。
+epic.great_migration=【大迁徙】{refugees} 名难民越过边境，这场“{name}”改变了大陆的人口版图。
+epic.great_migration=【大迁徙】饥荒与风暴把 {refugees} 人赶出家园；这场“{name}”让 {kingdoms} 个王国的边境重新洗牌。
+epic.tech_revolution=【技术革命】{kingdom} 的学院率先点亮 {tech} 级的灯火，{name} 从此改写大陆的生产方式。
+epic.tech_revolution=【技术革命】当 {kingdom} 的工匠造出新式机械，{name} 让旧行会一夜之间失去权威。
 
 # Z23: 条约实体化与背刺记忆。
 memory.betrayal=他仍记得【{event}】，如今背叛者的名字又添了一笔血债。

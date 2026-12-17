@@ -61,6 +61,18 @@
 林火
 地脉震怒
 
+[event_world_famine_suffix]
+饥年
+空仓之年
+饿殍之春
+荒仓纪
+
+[event_world_plague_suffix]
+黑色瘟疫
+无声之疫
+白喉之冬
+死寂之夏
+
 [event_extinction_suffix]
 亡国
 覆灭
@@ -69,6 +81,41 @@
 石厅沉寂
 林冠凋零
 荒原断旗
+
+[event_collapse_suffix]
+文明断层
+黑暗时代
+大崩坏
+断层之年
+
+[event_golden_age_suffix]
+黄金时代
+盛世
+复兴年代
+长昼
+丰饶之春
+炉火重燃
+
+[event_faith_suffix]
+信仰大一统
+圣城时代
+万神殿
+同一钟声
+万民同祷
+
+[event_migration_suffix]
+大迁徙
+流民潮
+离散时代
+无主之路
+远岸潮
+
+[event_tech_suffix]
+技术革命
+蒸汽前夜
+学院时代
+机械黎明
+星火纪元
 
 # ------------------------------------------------------------
 # 下游 RPG 可用的分族地名池

@@ -1109,6 +1109,11 @@ void write_chronicle_file(const std::vector<EventRecord>& events, const std::str
             ev.description.find("异端") != std::string::npos) {
             major = true;
         }
+        if (!major && (ev.description.find("【信仰大一统】") != std::string::npos ||
+                       ev.description.find("【大迁徙】") != std::string::npos ||
+                       ev.description.find("【技术革命】") != std::string::npos)) {
+            major = true;
+        }
         if (!major && ev.description.find("【商路被劫】") != std::string::npos) {
             major = true;
         }

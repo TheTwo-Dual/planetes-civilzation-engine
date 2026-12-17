@@ -88,8 +88,10 @@
   连接词池；`tpl.local_disaster` 等高频模板会按确定性 hash 在这些句式中抽取。
 - 可选事件增强：`CIV_DEDUP_COURT_REPORTS=1` 让宫廷战争报告每王国每 5 回合只输出
   一次；`CIV_EPIC_WAR_RECORDS=1` 记录最高死亡战役“绞肉机”和首次世界大战；
-  `CIV_AGGREGATE_WAR_DECLARATIONS=1` 把同一王国同回合的多个宣战合并成一句。
-  三者默认关闭，不影响原版 golden。
+  `CIV_EPIC_WORLD_RECORDS=1` 记录世界级饥荒、瘟疫、黄金时代、技术革命、信仰
+  大一统、文明断层与大迁徙；`CIV_AGGREGATE_WAR_DECLARATIONS=1` 把同一王国同回合
+  的多个宣战合并成一句。
+  四者默认关闭，不影响原版 golden。
 
 事件效果是**王国级/聚落级**的，不是“这个种族的人物获得 +3 体质”。例如
 `dwarf_runeforge_boom` 表示“境内矮人社区完成符文锻造”，给王国金币、稳定度和

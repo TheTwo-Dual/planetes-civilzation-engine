@@ -37,6 +37,52 @@
 #include "NameGenerator.h"
 #include "PersonSystem.h"
 
+namespace {
+
+constexpr int WORLD_FAMINE_DEATH_THRESHOLD = 50;
+constexpr int WORLD_PLAGUE_DEATH_THRESHOLD = 10;
+constexpr int WORLD_MIGRATION_THRESHOLD = 200;
+constexpr int GOLDEN_AGE_STREAK_YEARS = 1;
+constexpr double GOLDEN_AGE_STABILITY = 45.0;
+constexpr double GOLDEN_AGE_TECH = 1.0;
+constexpr double WORLD_RELIGION_SHARE = 0.55;
+constexpr int WORLD_RELIGION_MIN_TURN = 20;
+constexpr int MASS_EXTINCTION_DROP = 2;
+constexpr double WORLD_TECH_THRESHOLD = 2.0;
+
+std::string format_tech_level(double level) {
+    std::ostringstream out;
+    out << std::fixed << std::setprecision(1) << level;
+    return out.str();
+}
+
+std::string religion_label(ReligionType religion) {
+    switch (religion) {
+    case ReligionType::PAGAN: return "原始信仰";
+    case ReligionType::POLYTHEIST: return "多神教";
+    case ReligionType::MONOTHEIST: return "一神教";
+    case ReligionType::HUMANIST: return "人文主义";
+    }
+    return "未知信仰";
+}
+
+void emit_world_event(GameContext& ctx, EventType type, const std::string& name,
+                      const std::string& text, int turn,
+                      const std::vector<int>& involved) {
+    EventRecord event(turn, format_time(turn), type,
+                      involved.empty() ? -1 : involved.front(), text, true);
+    event.name = name;
+    event.involved_kingdom_ids = involved;
+    ctx.push_global_event(event);
+    std::cout << "[" << turn << "] " << event.description << std::endl;
+}
+
+std::string world_event_name(const char* type) {
+    return NameGenerator::generate_epic_event_name("", "", type);
+}
+
+}  // namespace
+
 static std::map<int, std::map<int, int>> event_cooldowns;
 
 
@@ -422,6 +468,7 @@ bool trigger_settlement_famine(GameContext& ctx, Kingdom& k, int turn,
     if (reduction <= 0) return false;
     s.population -= reduction;
     if (!s.age_groups.empty()) s.sync_age_groups_to_population(ctx);
+    record_world_famine_deaths(ctx, reduction);
     s.happiness = std::max(0.0, s.happiness - 8.0);
     k.politics.stability = std::max(MIN_STABILITY, k.politics.stability - 1.5);
     s.famine_cooldown_until = turn + Balance::SETTLEMENT_FAMINE_COOLDOWN;
@@ -465,6 +512,7 @@ bool trigger_settlement_plague(GameContext& ctx, Kingdom& k, Settlement& s, int 
     loss = std::max(0, loss);
     s.population -= loss;
     if (!s.age_groups.empty()) s.sync_age_groups_to_population(ctx);
+    record_world_plague_deaths(ctx, loss);
     s.happiness = std::max(0.0, s.happiness - 10.0);
     k.politics.stability = std::max(MIN_STABILITY, k.politics.stability - 2.0);
 
@@ -501,6 +549,7 @@ void progress_settlement_plague(GameContext& ctx, Kingdom& k, int turn) {
         loss = std::max(0, loss);
         s.population -= loss;
         if (!s.age_groups.empty()) s.sync_age_groups_to_population(ctx);
+        record_world_plague_deaths(ctx, loss);
         s.plague_timer--;
         max_timer = std::max(max_timer, s.plague_timer);
         if (s.plague_timer == 0) {
@@ -551,6 +600,213 @@ void apply_settlement_plague_wave(GameContext& ctx, std::vector<Kingdom>& kingdo
         trigger_settlement_plague(ctx, *candidates[i].kingdom,
                                   *candidates[i].settlement, turn);
     }
+}
+
+void record_world_famine_deaths(GameContext& ctx, int deaths) {
+    if (deaths <= 0 || !optional_feature_enabled("CIV_EPIC_WORLD_RECORDS")) return;
+    ctx.world_chronicle.famine_deaths_this_year += deaths;
+}
+
+void record_world_plague_deaths(GameContext& ctx, int deaths) {
+    if (deaths <= 0 || !optional_feature_enabled("CIV_EPIC_WORLD_RECORDS")) return;
+    ctx.world_chronicle.plague_deaths_this_year += deaths;
+}
+
+void record_world_refugees(GameContext& ctx, int refugees) {
+    if (refugees <= 0 || !optional_feature_enabled("CIV_EPIC_WORLD_RECORDS")) return;
+    ctx.world_chronicle.refugees_this_year += refugees;
+}
+
+void check_world_milestones(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn) {
+    if (!optional_feature_enabled("CIV_EPIC_WORLD_RECORDS")) return;
+
+    WorldChronicleState& wc = ctx.world_chronicle;
+    std::vector<int> alive_ids;
+    long long total_pop = 0;
+    double sum_stability = 0.0;
+    double sum_tech = 0.0;
+    double max_tech = 0.0;
+    std::string tech_kingdom;
+    std::map<ReligionType, double> religion_pop;
+    int plague_cities = 0;
+
+    for (size_t i = 0; i < kingdoms.size(); ++i) {
+        const Kingdom& k = kingdoms[i];
+        if (!k.alive) continue;
+        alive_ids.push_back(k.id);
+        total_pop += k.total_population();
+        sum_stability += k.politics.stability;
+        sum_tech += k.tech.level;
+        if (k.tech.level > max_tech) {
+            max_tech = k.tech.level;
+            tech_kingdom = k.name;
+        }
+        for (const Settlement& s : k.territory.settlements) {
+            if (s.plague_timer > 0) ++plague_cities;
+            double local_total = 0.0;
+            for (const auto& entry : s.local_religions) local_total += entry.second;
+            if (local_total <= 0.0) {
+                religion_pop[k.politics.religion_type] += s.population;
+            } else {
+                for (const auto& entry : s.local_religions) {
+                    religion_pop[entry.first] += s.population * entry.second / local_total;
+                }
+            }
+        }
+    }
+
+    const int alive = static_cast<int>(alive_ids.size());
+    const double avg_stability = alive > 0 ? sum_stability / alive : 0.0;
+    const double avg_tech = alive > 0 ? sum_tech / alive : 0.0;
+
+    if (!wc.world_famine_recorded &&
+        wc.famine_deaths_this_year >= WORLD_FAMINE_DEATH_THRESHOLD) {
+        const std::string name = world_event_name("world_famine");
+        std::string text = NarrativeTranslator::get_narrative_random(
+            "epic.world_famine", static_cast<std::uint64_t>(turn) * 131u + 1u,
+            {{"name", name},
+             {"dead", std::to_string(wc.famine_deaths_this_year)},
+             {"kingdoms", std::to_string(alive)},
+             {"turn", std::to_string(turn)}});
+        if (text == "An event happened.") {
+            text = "【大饥荒】" + name + " 席卷大陆，" +
+                   std::to_string(wc.famine_deaths_this_year) + " 人在一年内死去。";
+        }
+        emit_world_event(ctx, EventType::DISASTER, name, text, turn, alive_ids);
+        wc.world_famine_recorded = true;
+        // 饥荒幸存者离乡，形成可被大迁徙事件读取的难民流。
+        record_world_refugees(ctx, wc.famine_deaths_this_year * 4);
+    }
+
+    if (!wc.world_plague_recorded &&
+        (wc.plague_deaths_this_year >= WORLD_PLAGUE_DEATH_THRESHOLD ||
+         plague_cities >= 1)) {
+        const std::string name = world_event_name("world_plague");
+        std::string text = NarrativeTranslator::get_narrative_random(
+            "epic.world_plague", static_cast<std::uint64_t>(turn) * 131u + 2u,
+            {{"name", name},
+             {"dead", std::to_string(wc.plague_deaths_this_year)},
+             {"cities", std::to_string(plague_cities)},
+             {"kingdoms", std::to_string(alive)},
+             {"turn", std::to_string(turn)}});
+        if (text == "An event happened.") {
+            text = "【大瘟疫】" + name + " 在 " + std::to_string(plague_cities) +
+                   " 座城市爆发，" + std::to_string(wc.plague_deaths_this_year) +
+                   " 人没能活过这个冬天。";
+        }
+        emit_world_event(ctx, EventType::DISASTER, name, text, turn, alive_ids);
+        wc.world_plague_recorded = true;
+    }
+
+    if (alive >= 3 && avg_stability >= GOLDEN_AGE_STABILITY &&
+        avg_tech >= GOLDEN_AGE_TECH) {
+        ++wc.prosperity_streak;
+    } else {
+        wc.prosperity_streak = 0;
+    }
+    if (!wc.golden_age_recorded && wc.prosperity_streak >= GOLDEN_AGE_STREAK_YEARS) {
+        const std::string name = world_event_name("golden");
+        std::string text = NarrativeTranslator::get_narrative_random(
+            "epic.golden_age", static_cast<std::uint64_t>(turn) * 131u + 3u,
+            {{"name", name},
+             {"stability", std::to_string(static_cast<int>(avg_stability))},
+             {"tech", format_tech_level(avg_tech)},
+             {"kingdoms", std::to_string(alive)},
+             {"years", std::to_string(wc.prosperity_streak)}});
+        if (text == "An event happened.") {
+            text = "【黄金时代】" + name + " 降临大陆：" +
+                   std::to_string(alive) + " 个王国在长期动荡后迎来难得的繁荣。";
+        }
+        emit_world_event(ctx, EventType::CULTURAL, name, text, turn, alive_ids);
+        wc.golden_age_recorded = true;
+    }
+
+    if (!wc.tech_revolution_recorded && max_tech >= WORLD_TECH_THRESHOLD) {
+        const std::string name = world_event_name("tech");
+        const std::string tech = format_tech_level(max_tech);
+        std::string text = NarrativeTranslator::get_narrative_random(
+            "epic.tech_revolution", static_cast<std::uint64_t>(turn) * 131u + 7u,
+            {{"name", name},
+             {"kingdom", tech_kingdom},
+             {"tech", tech},
+             {"turn", std::to_string(turn)}});
+        if (text == "An event happened.") {
+            text = "【技术革命】" + tech_kingdom + " 的学院率先达到 " + tech +
+                   " 级技术，" + name + " 从此改写大陆的生产方式。";
+        }
+        emit_world_event(ctx, EventType::TECHNOLOGICAL, name, text, turn, alive_ids);
+        wc.tech_revolution_recorded = true;
+    }
+
+    if (!wc.world_religion_recorded && turn >= WORLD_RELIGION_MIN_TURN &&
+        alive >= 3 && total_pop >= 500 && !religion_pop.empty()) {
+        double best_pop = 0.0;
+        ReligionType best_religion = ReligionType::PAGAN;
+        for (const auto& entry : religion_pop) {
+            if (entry.second > best_pop) {
+                best_pop = entry.second;
+                best_religion = entry.first;
+            }
+        }
+        const double share = best_pop / static_cast<double>(total_pop);
+        if (share >= WORLD_RELIGION_SHARE) {
+            const std::string name = world_event_name("faith");
+            const std::string religion = religion_label(best_religion);
+            std::string text = NarrativeTranslator::get_narrative_random(
+                "epic.world_religion", static_cast<std::uint64_t>(turn) * 131u + 4u,
+                {{"name", name},
+                 {"religion", religion},
+                 {"share", std::to_string(static_cast<int>(share * 100.0))},
+                 {"kingdoms", std::to_string(alive)}});
+            if (text == "An event happened.") {
+                text = "【信仰大一统】" + religion + " 的信徒已占世界人口的 " +
+                       std::to_string(static_cast<int>(share * 100.0)) +
+                       "%，" + name + " 成为这个时代的共同信仰。";
+            }
+            emit_world_event(ctx, EventType::RELIGIOUS, name, text, turn, alive_ids);
+            wc.world_religion_recorded = true;
+        }
+    }
+
+    if (!wc.mass_extinction_recorded && wc.alive_kingdoms_last_year >= 5 &&
+        alive <= wc.alive_kingdoms_last_year - MASS_EXTINCTION_DROP) {
+        const int fallen = wc.alive_kingdoms_last_year - alive;
+        const std::string name = world_event_name("collapse");
+        std::string text = NarrativeTranslator::get_narrative_random(
+            "epic.mass_extinction", static_cast<std::uint64_t>(turn) * 131u + 5u,
+            {{"name", name},
+             {"fallen", std::to_string(fallen)},
+             {"alive", std::to_string(alive)},
+             {"turn", std::to_string(turn)}});
+        if (text == "An event happened.") {
+            text = "【文明断层】一年之内 " + std::to_string(fallen) +
+                   " 个王国灭亡，" + name + " 成为史官对这段黑暗岁月的称呼。";
+        }
+        emit_world_event(ctx, EventType::EXTINCTION, name, text, turn, alive_ids);
+        wc.mass_extinction_recorded = true;
+    }
+
+    if (!wc.great_migration_recorded &&
+        wc.refugees_this_year >= WORLD_MIGRATION_THRESHOLD) {
+        const std::string name = world_event_name("migration");
+        std::string text = NarrativeTranslator::get_narrative_random(
+            "epic.great_migration", static_cast<std::uint64_t>(turn) * 131u + 6u,
+            {{"name", name},
+             {"refugees", std::to_string(wc.refugees_this_year)},
+             {"kingdoms", std::to_string(alive)},
+             {"turn", std::to_string(turn)}});
+        if (text == "An event happened.") {
+            text = "【大迁徙】" + std::to_string(wc.refugees_this_year) +
+                   " 名气候难民越过边境，" + name + " 改变了大陆的人口版图。";
+        }
+        emit_world_event(ctx, EventType::MIGRATION, name, text, turn, alive_ids);
+        wc.great_migration_recorded = true;
+    }
+
+    wc.alive_kingdoms_last_year = alive;
+    wc.famine_deaths_this_year = 0;
+    wc.plague_deaths_this_year = 0;
+    wc.refugees_this_year = 0;
 }
 
 void apply_disasters(GameContext& ctx, Kingdom& k, const WorldData& world, int turn) {

@@ -253,6 +253,7 @@ static void process_climate_refugees(GameContext& ctx, std::vector<Kingdom>& kin
         if (refugees <= 0) continue;
         refugees = std::min(refugees, scity.population - Balance::MIN_SETTLEMENT_POP);
         if (refugees <= 0) continue;
+        record_world_refugees(ctx, refugees);
 
         if (scity.age_groups.empty()) {
             scity.population -= refugees;
@@ -702,6 +703,7 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
             check_global_events(ctx, kingdoms, world, turn);
             // Z21: 大瘟疫每年全图只掷一次骰子，命中后挑选卫生度最低的少数城市。
             apply_settlement_plague_wave(ctx, kingdoms, turn);
+            check_world_milestones(ctx, kingdoms, turn);
         }
 
         if (months_until_next_event <= 0) {

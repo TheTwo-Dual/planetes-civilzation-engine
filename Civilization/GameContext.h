@@ -52,6 +52,21 @@ struct PendingWarDeclaration {
     std::vector<std::string> target_names;
 };
 
+struct WorldChronicleState {
+    int famine_deaths_this_year = 0;
+    int plague_deaths_this_year = 0;
+    int refugees_this_year = 0;
+    int alive_kingdoms_last_year = -1;
+    int prosperity_streak = 0;
+    bool world_famine_recorded = false;
+    bool world_plague_recorded = false;
+    bool golden_age_recorded = false;
+    bool world_religion_recorded = false;
+    bool mass_extinction_recorded = false;
+    bool great_migration_recorded = false;
+    bool tech_revolution_recorded = false;
+};
+
 struct GameContext {
     std::vector<std::vector<int>> ownerMap;
     std::vector<std::vector<double>> controlMap;
@@ -72,6 +87,7 @@ struct GameContext {
     int deadliest_battle_deaths = 0;
     std::string deadliest_battle_name;
     std::vector<PendingWarDeclaration> pending_war_declarations;
+    WorldChronicleState world_chronicle;
 
     // Z23: 具体外交条约。矩阵是条约状态的投影，条约才是可追溯的实体。
     std::vector<Treaty> active_treaties;

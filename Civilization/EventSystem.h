@@ -118,4 +118,10 @@ bool trigger_settlement_plague(GameContext& ctx, Kingdom& k, Settlement& s, int 
 void progress_settlement_plague(GameContext& ctx, Kingdom& k, int turn);
 void apply_settlement_plague_wave(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn);
 
+// 可选的世界级里程碑：默认关闭，开启后只追加叙事事件，不改变底层数值。
+void record_world_famine_deaths(GameContext& ctx, int deaths);
+void record_world_plague_deaths(GameContext& ctx, int deaths);
+void record_world_refugees(GameContext& ctx, int refugees);
+void check_world_milestones(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn);
+
 #endif // CIVILIZATION_EVENTSYSTEM_H
