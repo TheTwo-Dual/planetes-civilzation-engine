@@ -58,6 +58,11 @@ struct WorldChronicleState {
     int refugees_this_year = 0;
     int alive_kingdoms_last_year = -1;
     int prosperity_streak = 0;
+    long long total_pop_last_year = -1;
+    double total_treasury_last_year = -1.0;
+    double max_tech_last_year = -1.0;
+    int tech_stagnation_streak = 0;
+    int climate_crisis_epoch = -1;
     bool world_famine_recorded = false;
     bool world_plague_recorded = false;
     bool golden_age_recorded = false;
@@ -65,6 +70,36 @@ struct WorldChronicleState {
     bool mass_extinction_recorded = false;
     bool great_migration_recorded = false;
     bool tech_revolution_recorded = false;
+    bool world_war_seen = false;
+    int world_war_peak = 0;
+    bool world_peace_recorded = false;
+    bool economic_boom_recorded = false;
+    bool depression_recorded = false;
+    bool renaissance_recorded = false;
+    bool schism_recorded = false;
+    bool unification_recorded = false;
+    bool warlord_age_recorded = false;
+    bool population_boom_recorded = false;
+    bool population_collapse_recorded = false;
+    bool urban_revolution_recorded = false;
+    bool tech_stagnation_recorded = false;
+    bool mercenary_age_recorded = false;
+    bool famine_recovery_recorded = false;
+    bool plague_recovery_recorded = false;
+    bool golden_twilight_recorded = false;
+    bool faith_schism_recorded = false;
+    bool war_aftermath_recorded = false;
+    bool tech_diffusion_recorded = false;
+    bool migration_settlement_recorded = false;
+    bool dark_age_recorded = false;
+    int last_world_famine_turn = -1;
+    int last_world_plague_turn = -1;
+    int last_golden_age_turn = -1;
+    int last_world_religion_turn = -1;
+    int last_mass_extinction_turn = -1;
+    int last_great_migration_turn = -1;
+    int last_tech_revolution_turn = -1;
+    int last_world_peace_turn = -1;
 };
 
 struct GameContext {

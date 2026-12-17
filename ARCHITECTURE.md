@@ -1,7 +1,7 @@
 # Planetes Civilization Engine — Architecture
 
 当前分支：`feature/micro-macro-integration`  
-当前版本：`3.1.0.0`（世界级事件层正式版）
+当前版本：`3.2.0.0`（宏观纪元事件层）
 模拟器入口：`Civilization/Simulation.cpp`  
 构建系统：`Civilization/Makefile`（C++14，无第三方库）
 

@@ -1,6 +1,6 @@
 # Mods 教程
 
-适用版本：`3.1.0.0`
+适用版本：`3.2.0.0`
 
 适用分支：`feature/micro-macro-integration`
 
@@ -879,7 +879,7 @@ Civilization/data/scripts/hooks/
 并备份原文件。建议 mod 的 `README.md` 写清楚：
 
 ```text
-目标版本：3.1.0.0
+目标版本：3.2.0.0
 替换文件：buildings.txt、events.txt
 是否改变 golden：是
 推荐运行：CIV_BUILDINGS_PATH=... CIV_EVENTS_PATH=... ./build/civsim 12345 500

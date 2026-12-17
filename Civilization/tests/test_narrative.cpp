@@ -206,7 +206,11 @@ TEST_CASE(narrative_z18_war_disaster_split_corpus_is_resolved) {
         {"event", "黑沼要塞大屠杀"}, {"name", "黑沼要塞大屠杀"},
         {"kingdoms", "5"}, {"cities", "3"}, {"stability", "52"}, {"tech", "1.2"},
         {"years", "3"}, {"religion", "一神教"}, {"share", "61"},
-        {"fallen", "3"}, {"alive", "8"}, {"refugees", "240"}};
+        {"fallen", "3"}, {"alive", "8"}, {"refugees", "240"},
+        {"routes", "12"}, {"treasury", "9000"}, {"works", "9"},
+        {"heresies", "2"}, {"vassals", "3"}, {"growth", "12"},
+        {"population", "1200"}, {"loss", "15"}, {"ratio", "31"},
+        {"climate", "小冰期"}, {"food", "400"}};
 
     for (int seed = 0; seed < 32; ++seed) {
         for (const char* key : {"grammar.war.attacker", "grammar.war.defender",
@@ -228,7 +232,17 @@ TEST_CASE(narrative_z18_war_disaster_split_corpus_is_resolved) {
                                 "epic.world_famine", "epic.world_plague",
                                 "epic.golden_age", "epic.world_religion",
                                 "epic.mass_extinction", "epic.great_migration",
-                                "epic.tech_revolution"}) {
+                                "epic.tech_revolution", "epic.world_peace",
+                                "epic.economic_boom", "epic.depression",
+                                "epic.renaissance", "epic.schism",
+                                "epic.unification", "epic.warlord_age",
+                                "epic.population_boom", "epic.population_collapse",
+                                "epic.urban_revolution", "epic.tech_stagnation",
+                                "epic.mercenary_age", "epic.climate_crisis",
+                                "epic.famine_recovery", "epic.plague_recovery",
+                                "epic.golden_twilight", "epic.faith_schism",
+                                "epic.war_aftermath", "epic.tech_diffusion",
+                                "epic.migration_settlement", "epic.dark_age"}) {
             const std::string text =
                 NarrativeTranslator::get_narrative_random(key, seed, args);
             CHECK(!text.empty());

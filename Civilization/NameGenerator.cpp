@@ -32,6 +32,20 @@ struct ToponymyData {
     std::vector<std::string> faith_suffixes;
     std::vector<std::string> migration_suffixes;
     std::vector<std::string> tech_suffixes;
+    std::vector<std::string> peace_suffixes;
+    std::vector<std::string> boom_suffixes;
+    std::vector<std::string> depression_suffixes;
+    std::vector<std::string> renaissance_suffixes;
+    std::vector<std::string> schism_suffixes;
+    std::vector<std::string> unification_suffixes;
+    std::vector<std::string> warlord_suffixes;
+    std::vector<std::string> population_boom_suffixes;
+    std::vector<std::string> population_collapse_suffixes;
+    std::vector<std::string> urban_suffixes;
+    std::vector<std::string> stagnation_suffixes;
+    std::vector<std::string> mercenary_suffixes;
+    std::vector<std::string> climate_suffixes;
+    std::vector<std::string> aftermath_suffixes;
 };
 
 ToponymyData g_data;
@@ -86,6 +100,20 @@ ToponymyData fallback_data() {
     data.faith_suffixes = {"信仰大一统", "圣城时代", "万神殿"};
     data.migration_suffixes = {"大迁徙", "流民潮", "离散时代"};
     data.tech_suffixes = {"技术革命", "蒸汽前夜", "学院时代"};
+    data.peace_suffixes = {"长和平", "停战年代", "刀剑入鞘"};
+    data.boom_suffixes = {"大繁荣", "黄金商路", "满载之年"};
+    data.depression_suffixes = {"大萧条", "空库之年", "铜臭寒冬"};
+    data.renaissance_suffixes = {"文化复兴", "群星年代", "手稿之春"};
+    data.schism_suffixes = {"信仰裂痕", "异端时代", "分裂的钟声"};
+    data.unification_suffixes = {"帝国统一", "一统之年", "单冠时代"};
+    data.warlord_suffixes = {"军阀时代", "群雄割据", "刀锋王座"};
+    data.population_boom_suffixes = {"人口爆炸", "婴儿潮", "人烟鼎盛"};
+    data.population_collapse_suffixes = {"人口崩溃", "空城时代", "十室九空"};
+    data.urban_suffixes = {"城市革命", "石墙时代", "万城之国"};
+    data.stagnation_suffixes = {"技术停滞", "长夜学院", "停滞年代"};
+    data.mercenary_suffixes = {"佣兵时代", "刀口讨薪", "战争商人"};
+    data.climate_suffixes = {"气候灾变", "长冬", "焦土之夏"};
+    data.aftermath_suffixes = {"余波", "重建年代", "灰烬之后"};
     return data;
 }
 
@@ -125,6 +153,20 @@ bool load_file(const std::string& path, ToponymyData& data) {
     assign("event_faith_suffix", data.faith_suffixes);
     assign("event_migration_suffix", data.migration_suffixes);
     assign("event_tech_suffix", data.tech_suffixes);
+    assign("event_peace_suffix", data.peace_suffixes);
+    assign("event_boom_suffix", data.boom_suffixes);
+    assign("event_depression_suffix", data.depression_suffixes);
+    assign("event_renaissance_suffix", data.renaissance_suffixes);
+    assign("event_schism_suffix", data.schism_suffixes);
+    assign("event_unification_suffix", data.unification_suffixes);
+    assign("event_warlord_suffix", data.warlord_suffixes);
+    assign("event_population_boom_suffix", data.population_boom_suffixes);
+    assign("event_population_collapse_suffix", data.population_collapse_suffixes);
+    assign("event_urban_suffix", data.urban_suffixes);
+    assign("event_stagnation_suffix", data.stagnation_suffixes);
+    assign("event_mercenary_suffix", data.mercenary_suffixes);
+    assign("event_climate_suffix", data.climate_suffixes);
+    assign("event_aftermath_suffix", data.aftermath_suffixes);
     return true;
 }
 
@@ -211,6 +253,34 @@ std::string NameGenerator::generate_epic_event_name(const std::string& attacker,
         suffixes = &g_data.migration_suffixes;
     } else if (type == "tech") {
         suffixes = &g_data.tech_suffixes;
+    } else if (type == "peace") {
+        suffixes = &g_data.peace_suffixes;
+    } else if (type == "boom") {
+        suffixes = &g_data.boom_suffixes;
+    } else if (type == "depression") {
+        suffixes = &g_data.depression_suffixes;
+    } else if (type == "renaissance") {
+        suffixes = &g_data.renaissance_suffixes;
+    } else if (type == "schism") {
+        suffixes = &g_data.schism_suffixes;
+    } else if (type == "unification") {
+        suffixes = &g_data.unification_suffixes;
+    } else if (type == "warlord") {
+        suffixes = &g_data.warlord_suffixes;
+    } else if (type == "population_boom") {
+        suffixes = &g_data.population_boom_suffixes;
+    } else if (type == "population_collapse") {
+        suffixes = &g_data.population_collapse_suffixes;
+    } else if (type == "urban") {
+        suffixes = &g_data.urban_suffixes;
+    } else if (type == "stagnation") {
+        suffixes = &g_data.stagnation_suffixes;
+    } else if (type == "mercenary") {
+        suffixes = &g_data.mercenary_suffixes;
+    } else if (type == "climate") {
+        suffixes = &g_data.climate_suffixes;
+    } else if (type == "aftermath") {
+        suffixes = &g_data.aftermath_suffixes;
     }
     const std::string& suffix = pick(*suffixes,
                                      stable_hash(attacker + "|" + settlement + "|" + type));

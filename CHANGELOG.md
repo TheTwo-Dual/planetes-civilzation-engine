@@ -2,6 +2,49 @@
 
 ## [Unreleased]
 
+## [3.2.0.0] - 2026-12-06
+
+### Added
+
+- 世界编年史从 7 类事件扩展到 28 类：在原有世界饥荒、世界瘟疫、黄金时代、
+  技术革命、信仰大一统、文明断层、大迁徙之外，新增长和平、商业繁荣、大萧条、
+  文化复兴、宗教分裂、帝国统一、军阀时代、人口爆炸、人口崩溃、城市革命、
+  技术停滞、佣兵时代、气候灾变 13 类年度纪元事件。
+- 8 条世界事件后续链：饥荒余波、瘟疫余波、黄金时代终结、信仰裂痕、战后重建、
+  技术扩散、移民定居、黑暗时代。每条链在母事件发生后按固定延迟与状态条件触发，
+  把“单次灾难/繁荣”扩展成可追溯的历史阶段。
+- `WorldChronicleState` 新增年度人口、国库、最高技术、战争峰值、技术停滞年数、
+  气候纪元与各事件最后触发回合等状态；新增 `check_world_eras()` 统一计算
+  世界人口、国库、军队、贸易路线、文化作品、附庸、异端、城市与战争对数。
+- `NameGenerator` 新增 14 组世界事件后缀池：`peace`、`boom`、`depression`、
+  `renaissance`、`schism`、`unification`、`warlord`、`population_boom`、
+  `population_collapse`、`urban`、`stagnation`、`mercenary`、`climate`、
+  `aftermath`；核心与 mod 的 `toponymy.txt` 同步补齐。
+- 核心与 mod 的 `narrative.txt` 新增 21 个 `epic.*` 叙事 key、每个 key 两条变体；
+  `chronicle.txt` 新增 24 个世界事件标签，确保第二条叙事变体也能进入重大事件流。
+
+### Changed
+
+- `CIV_EPIC_WORLD_RECORDS` 仍默认关闭，核心 golden 不受影响；开启后世界事件
+  从“一次性里程碑”升级为“里程碑 + 后续链 + 年度纪元”的宏观历史层。
+- 长和平按战争峰值回落判定：世界大战峰值达到 6 对交战国后，交战对数降到峰值
+  三分之一即记录“长和平”，避免必须等到全图零战争才触发。
+- 世界黄金时代增加兜底判定（平均稳定度 ≥45、平均技术 ≥0.9），避免原有
+  `avg_tech >= 1.0` 门槛导致黄金时代长期缺失。
+- 城市革命按“二级以上城市或人口 ≥20 的聚落”统计，兼容当前只升到一级/二级
+  城市的运行结果。
+- 版本号同步更新到 `3.2.0.0`：`VERSION`、`README.md`、`README.txt`、
+  `ARCHITECTURE.md`、mod 教程与 mod 清单；`legend_of_the_unnamed` 升到 `1.2.0`，
+  目标引擎同步为 `3.2.0.0`。
+
+### Verification
+
+- `make -C Civilization -j4 test`：`checks=13950 failures=0 failed_cases=0`
+- `Civilization/tools/baseline.sh check`：73 文件全部 SAME，
+  `turns=500 sim_seed=12345 map_seed=12345 files=73 hash=4170163f7ff0ed4b`
+- `mods/legend_of_the_unnamed/activate.sh 1 500`：新增 21 类世界事件全部出现；
+  气候灾变在两次气候纪元中各记录一次；世界事件后续链全部出现。
+
 ## [3.1.0.0] - 2026-12-06
 
 ### Added

@@ -1109,10 +1109,21 @@ void write_chronicle_file(const std::vector<EventRecord>& events, const std::str
             ev.description.find("异端") != std::string::npos) {
             major = true;
         }
-        if (!major && (ev.description.find("【信仰大一统】") != std::string::npos ||
-                       ev.description.find("【大迁徙】") != std::string::npos ||
-                       ev.description.find("【技术革命】") != std::string::npos)) {
-            major = true;
+        if (!major) {
+            static const char* world_tags[] = {
+                "【信仰大一统】", "【大迁徙】", "【技术革命】", "【长和平】",
+                "【商业繁荣】", "【大萧条】", "【文化复兴】", "【宗教分裂】",
+                "【帝国统一】", "【军阀时代】", "【人口爆炸】", "【人口崩溃】",
+                "【城市革命】", "【技术停滞】", "【佣兵时代】", "【气候灾变】",
+                "【饥荒余波】", "【瘟疫余波】", "【黄金时代终结】", "【信仰裂痕】",
+                "【战后重建】", "【技术扩散】", "【移民定居】", "【黑暗时代】"
+            };
+            for (const char* tag : world_tags) {
+                if (ev.description.find(tag) != std::string::npos) {
+                    major = true;
+                    break;
+                }
+            }
         }
         if (!major && ev.description.find("【商路被劫】") != std::string::npos) {
             major = true;

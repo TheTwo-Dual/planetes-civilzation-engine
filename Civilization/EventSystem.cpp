@@ -49,6 +49,18 @@ constexpr double WORLD_RELIGION_SHARE = 0.55;
 constexpr int WORLD_RELIGION_MIN_TURN = 20;
 constexpr int MASS_EXTINCTION_DROP = 2;
 constexpr double WORLD_TECH_THRESHOLD = 2.0;
+constexpr int WORLD_WAR_MIN_PAIRS = 6;
+constexpr int WORLD_BOOM_MIN_ROUTES = 10;
+constexpr int WORLD_RENAISSANCE_MIN_WORKS = 3;
+constexpr double WORLD_UNIFICATION_SHARE = 0.40;
+constexpr int WORLD_WARLORD_MIN_VASSALS = 2;
+constexpr double WORLD_POP_GROWTH_RATE = 0.08;
+constexpr double WORLD_POP_COLLAPSE_RATE = 0.12;
+constexpr int WORLD_URBAN_MIN_CITIES = 2;
+constexpr int WORLD_STAGNATION_YEARS = 15;
+constexpr double WORLD_MERCENARY_ARMY_RATIO = 0.25;
+constexpr int WORLD_CHAIN_DELAY = 8;
+constexpr int WORLD_DARK_AGE_DELAY = 5;
 
 std::string format_tech_level(double level) {
     std::ostringstream out;
@@ -79,6 +91,30 @@ void emit_world_event(GameContext& ctx, EventType type, const std::string& name,
 
 std::string world_event_name(const char* type) {
     return NameGenerator::generate_epic_event_name("", "", type);
+}
+
+std::string replace_token(std::string text, const std::string& token,
+                          const std::string& value) {
+    size_t pos = 0;
+    while ((pos = text.find(token, pos)) != std::string::npos) {
+        text.replace(pos, token.size(), value);
+        pos += value.size();
+    }
+    return text;
+}
+
+void emit_world_narrative(GameContext& ctx, EventType type, const char* name_type,
+                          const char* narrative_key, std::uint64_t seed,
+                          std::map<std::string, std::string> args,
+                          std::string fallback, int turn,
+                          const std::vector<int>& involved) {
+    const std::string name = world_event_name(name_type);
+    args["name"] = name;
+    std::string text = NarrativeTranslator::get_narrative_random(narrative_key, seed, args);
+    if (text == "An event happened.") {
+        text = replace_token(fallback, "{name}", name);
+    }
+    emit_world_event(ctx, type, name, text, turn, involved);
 }
 
 }  // namespace
@@ -617,6 +653,455 @@ void record_world_refugees(GameContext& ctx, int refugees) {
     ctx.world_chronicle.refugees_this_year += refugees;
 }
 
+struct WorldEraStats {
+    std::vector<int> alive_ids;
+    long long total_pop = 0;
+    double total_treasury = 0.0;
+    double total_army = 0.0;
+    double total_food = 0.0;
+    double avg_stability = 0.0;
+    double avg_tech = 0.0;
+    double max_tech = 0.0;
+    double max_pop_share = 0.0;
+    double army_ratio = 0.0;
+    double avg_treasury = 0.0;
+    double top_religion_share = 0.0;
+    std::string tech_kingdom;
+    std::string max_pop_kingdom;
+    ReligionType top_religion = ReligionType::PAGAN;
+    int alive = 0;
+    int plague_cities = 0;
+    int vassals = 0;
+    int heresies = 0;
+    int urban_cities = 0;
+    int active_war_pairs = 0;
+    int cultural_works = 0;
+    int active_routes = 0;
+};
+
+WorldEraStats collect_world_era_stats(GameContext& ctx,
+                                      const std::vector<Kingdom>& kingdoms) {
+    WorldEraStats stats;
+    long long max_pop = 0;
+    double sum_stability = 0.0;
+    double sum_tech = 0.0;
+    std::map<ReligionType, double> religion_pop;
+
+    for (const Kingdom& k : kingdoms) {
+        if (!k.alive) continue;
+        stats.alive_ids.push_back(k.id);
+        const int kingdom_pop = k.total_population();
+        stats.total_pop += kingdom_pop;
+        stats.total_treasury += k.economy.treasury;
+        stats.total_army += k.military.army();
+        stats.total_food += k.population.food;
+        sum_stability += k.politics.stability;
+        sum_tech += k.tech.level;
+        if (k.tech.level > stats.max_tech) {
+            stats.max_tech = k.tech.level;
+            stats.tech_kingdom = k.name;
+        }
+        if (kingdom_pop > max_pop) {
+            max_pop = kingdom_pop;
+            stats.max_pop_kingdom = k.name;
+        }
+        if (k.is_vassal) ++stats.vassals;
+        if (k.politics.has_heresy) ++stats.heresies;
+        for (const Settlement& s : k.territory.settlements) {
+            if (s.plague_timer > 0) ++stats.plague_cities;
+            if (s.tier >= 2 || s.population >= 20) ++stats.urban_cities;
+            double local_total = 0.0;
+            for (const auto& entry : s.local_religions) local_total += entry.second;
+            if (local_total <= 0.0) {
+                religion_pop[k.politics.religion_type] += s.population;
+            } else {
+                for (const auto& entry : s.local_religions) {
+                    religion_pop[entry.first] += s.population * entry.second / local_total;
+                }
+            }
+        }
+    }
+
+    for (size_t i = 0; i < stats.alive_ids.size(); ++i) {
+        const int a = stats.alive_ids[i];
+        if (a < 0 || static_cast<size_t>(a) >= ctx.warMatrix.size()) continue;
+        for (size_t j = i + 1; j < stats.alive_ids.size(); ++j) {
+            const int b = stats.alive_ids[j];
+            if (b < 0 || static_cast<size_t>(b) >= ctx.warMatrix[a].size()) continue;
+            if (ctx.warMatrix[a][b] > 0) ++stats.active_war_pairs;
+        }
+    }
+
+    stats.alive = static_cast<int>(stats.alive_ids.size());
+    stats.avg_stability = stats.alive > 0 ? sum_stability / stats.alive : 0.0;
+    stats.avg_tech = stats.alive > 0 ? sum_tech / stats.alive : 0.0;
+    stats.max_pop_share = stats.total_pop > 0
+        ? static_cast<double>(max_pop) / static_cast<double>(stats.total_pop) : 0.0;
+    stats.army_ratio = stats.total_pop > 0
+        ? stats.total_army / static_cast<double>(stats.total_pop) : 0.0;
+    stats.avg_treasury = stats.alive > 0 ? stats.total_treasury / stats.alive : 0.0;
+
+    for (const auto& entry : religion_pop) {
+        if (entry.second > stats.top_religion_share) {
+            stats.top_religion_share = entry.second;
+            stats.top_religion = entry.first;
+        }
+    }
+    if (stats.total_pop > 0) {
+        stats.top_religion_share /= static_cast<double>(stats.total_pop);
+    }
+    for (const CulturalWork& work : ctx.cultural_works) {
+        if (!work.is_destroyed) ++stats.cultural_works;
+    }
+    for (const TradeRoute& route : ctx.trade_routes) {
+        if (route.is_active) ++stats.active_routes;
+    }
+    return stats;
+}
+
+void check_world_eras(GameContext& ctx, const std::vector<Kingdom>& kingdoms, int turn) {
+    if (!optional_feature_enabled("CIV_EPIC_WORLD_RECORDS")) return;
+    WorldChronicleState& wc = ctx.world_chronicle;
+    const WorldEraStats s = collect_world_era_stats(ctx, kingdoms);
+    const std::vector<int>& alive_ids = s.alive_ids;
+
+    if (s.active_war_pairs > wc.world_war_peak) wc.world_war_peak = s.active_war_pairs;
+    if (s.active_war_pairs >= WORLD_WAR_MIN_PAIRS) wc.world_war_seen = true;
+    if (wc.world_war_seen && !wc.world_peace_recorded &&
+        wc.world_war_peak >= WORLD_WAR_MIN_PAIRS &&
+        s.active_war_pairs <= wc.world_war_peak / 3 && turn > 0) {
+        emit_world_narrative(
+            ctx, EventType::INTERNATIONAL, "peace", "epic.world_peace",
+            static_cast<std::uint64_t>(turn) * 131u + 8u,
+            {{"kingdoms", std::to_string(s.alive)},
+             {"turn", std::to_string(turn)}},
+            "【长和平】当最后一面战旗降下，" + std::to_string(s.alive) +
+                " 个王国迎来了没有大战的岁月；史官称之为“{name}”。",
+            turn, alive_ids);
+        wc.world_peace_recorded = true;
+        wc.last_world_peace_turn = turn;
+    }
+
+    if (!wc.economic_boom_recorded && turn >= 40 && s.alive >= 3 &&
+        s.active_routes >= WORLD_BOOM_MIN_ROUTES &&
+        wc.total_treasury_last_year > 0.0 &&
+        s.total_treasury > wc.total_treasury_last_year * 1.10) {
+        emit_world_narrative(
+            ctx, EventType::ECONOMIC, "boom", "epic.economic_boom",
+            static_cast<std::uint64_t>(turn) * 131u + 9u,
+            {{"routes", std::to_string(s.active_routes)},
+             {"treasury", std::to_string(static_cast<long long>(s.total_treasury))},
+             {"kingdoms", std::to_string(s.alive)}},
+            "【商业繁荣】" + std::to_string(s.active_routes) +
+                " 条商路同时满载，国库在一年内膨胀；后世把这段岁月叫作“{name}”。",
+            turn, alive_ids);
+        wc.economic_boom_recorded = true;
+    }
+
+    if (!wc.depression_recorded && turn >= 40 && s.alive >= 3 &&
+        wc.total_treasury_last_year > 0.0 &&
+        s.total_treasury < wc.total_treasury_last_year * 0.70) {
+        emit_world_narrative(
+            ctx, EventType::ECONOMIC, "depression", "epic.depression",
+            static_cast<std::uint64_t>(turn) * 131u + 10u,
+            {{"treasury", std::to_string(static_cast<long long>(s.total_treasury))},
+             {"kingdoms", std::to_string(s.alive)}},
+            "【大萧条】国库在一年内缩水三成，商队停摆、税吏失声；史官称这一年为“{name}”。",
+            turn, alive_ids);
+        wc.depression_recorded = true;
+    }
+
+    if (!wc.renaissance_recorded && turn >= 50 && s.alive >= 3 &&
+        s.cultural_works >= WORLD_RENAISSANCE_MIN_WORKS) {
+        emit_world_narrative(
+            ctx, EventType::CULTURAL, "renaissance", "epic.renaissance",
+            static_cast<std::uint64_t>(turn) * 131u + 11u,
+            {{"works", std::to_string(s.cultural_works)},
+             {"kingdoms", std::to_string(s.alive)}},
+            "【文化复兴】" + std::to_string(s.cultural_works) +
+                " 部作品在同一代人手中流传，学院与剧院重新点亮长夜；人们把这段岁月称为“{name}”。",
+            turn, alive_ids);
+        wc.renaissance_recorded = true;
+    }
+
+    if (!wc.schism_recorded && turn >= 60 && s.alive >= 3 &&
+        (s.heresies >= 2 ||
+         (s.top_religion_share > 0.0 && s.top_religion_share < 0.35))) {
+        emit_world_narrative(
+            ctx, EventType::RELIGIOUS, "schism", "epic.schism",
+            static_cast<std::uint64_t>(turn) * 131u + 12u,
+            {{"heresies", std::to_string(s.heresies)},
+             {"share", std::to_string(static_cast<int>(s.top_religion_share * 100.0))},
+             {"kingdoms", std::to_string(s.alive)}},
+            "【宗教分裂】异端与旧祭坛同时存在，" + std::to_string(s.heresies) +
+                " 个王国陷入教义争执；史官把这场裂痕记作“{name}”。",
+            turn, alive_ids);
+        wc.schism_recorded = true;
+    }
+
+    if (!wc.unification_recorded && s.alive >= 4 && s.total_pop > 0 &&
+        s.max_pop_share >= WORLD_UNIFICATION_SHARE) {
+        emit_world_narrative(
+            ctx, EventType::POLITICAL, "unification", "epic.unification",
+            static_cast<std::uint64_t>(turn) * 131u + 13u,
+            {{"kingdom", s.max_pop_kingdom},
+             {"share", std::to_string(static_cast<int>(s.max_pop_share * 100.0))},
+             {"kingdoms", std::to_string(s.alive)}},
+            "【帝国统一】" + s.max_pop_kingdom + " 已掌握世界 " +
+                std::to_string(static_cast<int>(s.max_pop_share * 100.0)) +
+                "% 的人口，{name} 的旗帜第一次遮住整片大陆。",
+            turn, alive_ids);
+        wc.unification_recorded = true;
+    }
+
+    if (!wc.warlord_age_recorded && turn >= 40 && s.alive >= 4 &&
+        s.vassals >= WORLD_WARLORD_MIN_VASSALS) {
+        emit_world_narrative(
+            ctx, EventType::WAR, "warlord", "epic.warlord_age",
+            static_cast<std::uint64_t>(turn) * 131u + 14u,
+            {{"vassals", std::to_string(s.vassals)},
+             {"kingdoms", std::to_string(s.alive)}},
+            "【军阀时代】" + std::to_string(s.vassals) +
+                " 个附庸国同时举起自己的旗帜，王座之下再没有真正的统一；史官称之为“{name}”。",
+            turn, alive_ids);
+        wc.warlord_age_recorded = true;
+    }
+
+    if (!wc.population_boom_recorded && turn >= 30 &&
+        wc.total_pop_last_year >= 200 && s.total_pop > 0 &&
+        s.total_pop >= static_cast<long long>(
+            wc.total_pop_last_year * (1.0 + WORLD_POP_GROWTH_RATE))) {
+        emit_world_narrative(
+            ctx, EventType::SOCIAL, "population_boom", "epic.population_boom",
+            static_cast<std::uint64_t>(turn) * 131u + 15u,
+            {{"population", std::to_string(s.total_pop)},
+             {"growth", std::to_string(static_cast<int>(WORLD_POP_GROWTH_RATE * 100.0))},
+             {"kingdoms", std::to_string(s.alive)}},
+            "【人口爆炸】世界人口在一年内增长超过 " +
+                std::to_string(static_cast<int>(WORLD_POP_GROWTH_RATE * 100.0)) +
+                "%，城镇与田地一起向外扩张；人们称这段岁月为“{name}”。",
+            turn, alive_ids);
+        wc.population_boom_recorded = true;
+    }
+
+    if (!wc.population_collapse_recorded && turn >= 30 &&
+        wc.total_pop_last_year >= 200 && s.total_pop > 0 &&
+        s.total_pop <= static_cast<long long>(
+            wc.total_pop_last_year * (1.0 - WORLD_POP_COLLAPSE_RATE))) {
+        emit_world_narrative(
+            ctx, EventType::SOCIAL, "population_collapse", "epic.population_collapse",
+            static_cast<std::uint64_t>(turn) * 131u + 16u,
+            {{"population", std::to_string(s.total_pop)},
+             {"loss", std::to_string(static_cast<int>(WORLD_POP_COLLAPSE_RATE * 100.0))},
+             {"kingdoms", std::to_string(s.alive)}},
+            "【人口崩溃】世界人口在一年内减少超过 " +
+                std::to_string(static_cast<int>(WORLD_POP_COLLAPSE_RATE * 100.0)) +
+                "%，空屋与弃田沿着商路蔓延；史官把这一年记作“{name}”。",
+            turn, alive_ids);
+        wc.population_collapse_recorded = true;
+    }
+
+    if (!wc.urban_revolution_recorded && turn >= 50 &&
+        s.urban_cities >= WORLD_URBAN_MIN_CITIES) {
+        emit_world_narrative(
+            ctx, EventType::SOCIAL, "urban", "epic.urban_revolution",
+            static_cast<std::uint64_t>(turn) * 131u + 17u,
+            {{"cities", std::to_string(s.urban_cities)},
+             {"kingdoms", std::to_string(s.alive)}},
+            "【城市革命】" + std::to_string(s.urban_cities) +
+                " 座城市同时越过城墙的旧边界，行会与市政厅开始取代城堡；史官称之为“{name}”。",
+            turn, alive_ids);
+        wc.urban_revolution_recorded = true;
+    }
+
+    if (wc.max_tech_last_year >= 0.0 &&
+        s.max_tech <= wc.max_tech_last_year + 0.01) {
+        ++wc.tech_stagnation_streak;
+    } else {
+        wc.tech_stagnation_streak = 0;
+    }
+    if (!wc.tech_stagnation_recorded && turn >= 80 &&
+        wc.tech_stagnation_streak >= WORLD_STAGNATION_YEARS) {
+        emit_world_narrative(
+            ctx, EventType::TECHNOLOGICAL, "stagnation", "epic.tech_stagnation",
+            static_cast<std::uint64_t>(turn) * 131u + 18u,
+            {{"years", std::to_string(wc.tech_stagnation_streak)},
+             {"tech", format_tech_level(s.max_tech)},
+             {"kingdoms", std::to_string(s.alive)}},
+            "【技术停滞】最高技术已在 " + format_tech_level(s.max_tech) +
+                " 级停留 " + std::to_string(wc.tech_stagnation_streak) +
+                " 年，学院仍在争论旧问题；人们把这段岁月称为“{name}”。",
+            turn, alive_ids);
+        wc.tech_stagnation_recorded = true;
+    }
+
+    if (!wc.mercenary_age_recorded && turn >= 50 && s.total_pop > 0 &&
+        s.army_ratio >= WORLD_MERCENARY_ARMY_RATIO && s.avg_treasury < 1000.0) {
+        emit_world_narrative(
+            ctx, EventType::WAR, "mercenary", "epic.mercenary_age",
+            static_cast<std::uint64_t>(turn) * 131u + 19u,
+            {{"ratio", std::to_string(static_cast<int>(s.army_ratio * 100.0))},
+             {"treasury", std::to_string(static_cast<long long>(s.avg_treasury))},
+             {"kingdoms", std::to_string(s.alive)}},
+            "【佣兵时代】军队已占世界人口的 " +
+                std::to_string(static_cast<int>(s.army_ratio * 100.0)) +
+                "%，国库却养不起他们；刀剑开始自己寻找雇主，史官称之为“{name}”。",
+            turn, alive_ids);
+        wc.mercenary_age_recorded = true;
+    }
+
+    if (ctx.climate_epoch != ClimateEpoch::NORMAL &&
+        wc.climate_crisis_epoch != static_cast<int>(ctx.climate_epoch) &&
+        turn >= 40 &&
+        (wc.famine_deaths_this_year >= 10 || wc.plague_deaths_this_year >= 5 ||
+         wc.refugees_this_year >= 100)) {
+        const std::string climate =
+            ctx.climate_epoch == ClimateEpoch::LITTLE_ICE_AGE ? "小冰期" : "大暖期";
+        emit_world_narrative(
+            ctx, EventType::DISASTER, "climate", "epic.climate_crisis",
+            static_cast<std::uint64_t>(turn) * 131u + 20u,
+            {{"climate", climate},
+             {"dead", std::to_string(wc.famine_deaths_this_year +
+                                     wc.plague_deaths_this_year)},
+             {"refugees", std::to_string(wc.refugees_this_year)}},
+            "【气候灾变】" + climate + " 笼罩大陆，" +
+                std::to_string(wc.famine_deaths_this_year +
+                               wc.plague_deaths_this_year) +
+                " 人死去、" + std::to_string(wc.refugees_this_year) +
+                " 人离乡；史官把这段天时记作“{name}”。",
+            turn, alive_ids);
+        wc.climate_crisis_epoch = static_cast<int>(ctx.climate_epoch);
+    }
+
+    if (!wc.golden_age_recorded && s.alive >= 3 &&
+        s.avg_stability >= GOLDEN_AGE_STABILITY && s.avg_tech >= 0.9) {
+        emit_world_narrative(
+            ctx, EventType::CULTURAL, "golden", "epic.golden_age",
+            static_cast<std::uint64_t>(turn) * 131u + 3u,
+            {{"stability", std::to_string(static_cast<int>(s.avg_stability))},
+             {"tech", format_tech_level(s.avg_tech)},
+             {"kingdoms", std::to_string(s.alive)},
+             {"years", std::to_string(wc.prosperity_streak)}},
+            "【黄金时代】{name} 降临大陆：" + std::to_string(s.alive) +
+                " 个王国在长期动荡后迎来难得的繁荣。",
+            turn, alive_ids);
+        wc.golden_age_recorded = true;
+        wc.last_golden_age_turn = turn;
+    }
+
+    if (wc.world_famine_recorded && !wc.famine_recovery_recorded &&
+        wc.last_world_famine_turn >= 0 &&
+        turn >= wc.last_world_famine_turn + WORLD_CHAIN_DELAY &&
+        wc.famine_deaths_this_year < 10 && s.alive >= 3) {
+        emit_world_narrative(
+            ctx, EventType::ECONOMIC, "aftermath", "epic.famine_recovery",
+            static_cast<std::uint64_t>(turn) * 131u + 21u,
+            {{"food", std::to_string(static_cast<long long>(s.total_food))},
+             {"kingdoms", std::to_string(s.alive)}},
+            "【饥荒余波】新垦的田地和重新开张的粮市让大陆缓过一口气；史官把这段复苏称为“{name}”。",
+            turn, alive_ids);
+        wc.famine_recovery_recorded = true;
+    }
+
+    if (wc.world_plague_recorded && !wc.plague_recovery_recorded &&
+        wc.last_world_plague_turn >= 0 &&
+        turn >= wc.last_world_plague_turn + WORLD_CHAIN_DELAY &&
+        s.plague_cities == 0 && s.alive >= 3) {
+        emit_world_narrative(
+            ctx, EventType::SOCIAL, "aftermath", "epic.plague_recovery",
+            static_cast<std::uint64_t>(turn) * 131u + 22u,
+            {{"kingdoms", std::to_string(s.alive)},
+             {"turn", std::to_string(turn)}},
+            "【瘟疫余波】最后一座疫城解除封锁，活下来的人重新分配空屋与无主田地；这段日子后来被称为“{name}”。",
+            turn, alive_ids);
+        wc.plague_recovery_recorded = true;
+    }
+
+    if (wc.golden_age_recorded && !wc.golden_twilight_recorded &&
+        wc.last_golden_age_turn >= 0 &&
+        turn >= wc.last_golden_age_turn + 10 &&
+        (wc.prosperity_streak == 0 || s.avg_stability < GOLDEN_AGE_STABILITY)) {
+        emit_world_narrative(
+            ctx, EventType::CULTURAL, "aftermath", "epic.golden_twilight",
+            static_cast<std::uint64_t>(turn) * 131u + 23u,
+            {{"stability", std::to_string(static_cast<int>(s.avg_stability))},
+             {"kingdoms", std::to_string(s.alive)}},
+            "【黄金时代终结】繁荣的钟声逐渐停下，旧日的学院与商队开始为下一场危机让路；史官称这段余晖为“{name}”。",
+            turn, alive_ids);
+        wc.golden_twilight_recorded = true;
+    }
+
+    if (wc.world_religion_recorded && !wc.faith_schism_recorded &&
+        wc.last_world_religion_turn >= 0 &&
+        turn >= wc.last_world_religion_turn + WORLD_CHAIN_DELAY &&
+        (s.heresies >= 1 || s.top_religion_share < 0.45)) {
+        emit_world_narrative(
+            ctx, EventType::RELIGIOUS, "aftermath", "epic.faith_schism",
+            static_cast<std::uint64_t>(turn) * 131u + 24u,
+            {{"heresies", std::to_string(s.heresies)},
+             {"kingdoms", std::to_string(s.alive)}},
+            "【信仰裂痕】共同信仰之下，异端与旧祭坛重新抬头；史官把这场分裂记作“{name}”。",
+            turn, alive_ids);
+        wc.faith_schism_recorded = true;
+    }
+
+    if (wc.world_peace_recorded && !wc.war_aftermath_recorded &&
+        wc.last_world_peace_turn >= 0 &&
+        turn >= wc.last_world_peace_turn + 5) {
+        emit_world_narrative(
+            ctx, EventType::SOCIAL, "aftermath", "epic.war_aftermath",
+            static_cast<std::uint64_t>(turn) * 131u + 25u,
+            {{"kingdoms", std::to_string(s.alive)},
+             {"population", std::to_string(s.total_pop)}},
+            "【战后重建】寡妇、归乡士兵与无主田地在废墟上重新排列；史官把这段缓慢的修复称为“{name}”。",
+            turn, alive_ids);
+        wc.war_aftermath_recorded = true;
+    }
+
+    if (wc.tech_revolution_recorded && !wc.tech_diffusion_recorded &&
+        wc.last_tech_revolution_turn >= 0 &&
+        turn >= wc.last_tech_revolution_turn + WORLD_CHAIN_DELAY) {
+        emit_world_narrative(
+            ctx, EventType::TECHNOLOGICAL, "aftermath", "epic.tech_diffusion",
+            static_cast<std::uint64_t>(turn) * 131u + 26u,
+            {{"tech", format_tech_level(s.avg_tech)},
+             {"kingdoms", std::to_string(s.alive)}},
+            "【技术扩散】新机械从首座学院流向行会、军队与田庄，旧行会的垄断被一点点撬开；人们称这段变化为“{name}”。",
+            turn, alive_ids);
+        wc.tech_diffusion_recorded = true;
+    }
+
+    if (wc.great_migration_recorded && !wc.migration_settlement_recorded &&
+        wc.last_great_migration_turn >= 0 &&
+        turn >= wc.last_great_migration_turn + WORLD_CHAIN_DELAY && s.total_pop > 0) {
+        emit_world_narrative(
+            ctx, EventType::MIGRATION, "aftermath", "epic.migration_settlement",
+            static_cast<std::uint64_t>(turn) * 131u + 27u,
+            {{"population", std::to_string(s.total_pop)},
+             {"kingdoms", std::to_string(s.alive)}},
+            "【移民定居】流民在边境扎下新的村落，旧地图上的空白被重新填满；这段安顿下来的岁月被称为“{name}”。",
+            turn, alive_ids);
+        wc.migration_settlement_recorded = true;
+    }
+
+    if (wc.mass_extinction_recorded && !wc.dark_age_recorded &&
+        wc.last_mass_extinction_turn >= 0 &&
+        turn >= wc.last_mass_extinction_turn + WORLD_DARK_AGE_DELAY) {
+        emit_world_narrative(
+            ctx, EventType::EXTINCTION, "aftermath", "epic.dark_age",
+            static_cast<std::uint64_t>(turn) * 131u + 28u,
+            {{"kingdoms", std::to_string(s.alive)},
+             {"population", std::to_string(s.total_pop)}},
+            "【黑暗时代】王国覆灭后的废墟上，幸存者用旧王冠熔成农具；史官把这段漫长低谷称为“{name}”。",
+            turn, alive_ids);
+        wc.dark_age_recorded = true;
+    }
+
+    wc.total_pop_last_year = s.total_pop;
+    wc.total_treasury_last_year = s.total_treasury;
+    wc.max_tech_last_year = s.max_tech;
+}
+
 void check_world_milestones(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn) {
     if (!optional_feature_enabled("CIV_EPIC_WORLD_RECORDS")) return;
 
@@ -674,6 +1159,7 @@ void check_world_milestones(GameContext& ctx, std::vector<Kingdom>& kingdoms, in
         }
         emit_world_event(ctx, EventType::DISASTER, name, text, turn, alive_ids);
         wc.world_famine_recorded = true;
+        wc.last_world_famine_turn = turn;
         // 饥荒幸存者离乡，形成可被大迁徙事件读取的难民流。
         record_world_refugees(ctx, wc.famine_deaths_this_year * 4);
     }
@@ -696,6 +1182,7 @@ void check_world_milestones(GameContext& ctx, std::vector<Kingdom>& kingdoms, in
         }
         emit_world_event(ctx, EventType::DISASTER, name, text, turn, alive_ids);
         wc.world_plague_recorded = true;
+        wc.last_world_plague_turn = turn;
     }
 
     if (alive >= 3 && avg_stability >= GOLDEN_AGE_STABILITY &&
@@ -719,6 +1206,7 @@ void check_world_milestones(GameContext& ctx, std::vector<Kingdom>& kingdoms, in
         }
         emit_world_event(ctx, EventType::CULTURAL, name, text, turn, alive_ids);
         wc.golden_age_recorded = true;
+        wc.last_golden_age_turn = turn;
     }
 
     if (!wc.tech_revolution_recorded && max_tech >= WORLD_TECH_THRESHOLD) {
@@ -736,6 +1224,7 @@ void check_world_milestones(GameContext& ctx, std::vector<Kingdom>& kingdoms, in
         }
         emit_world_event(ctx, EventType::TECHNOLOGICAL, name, text, turn, alive_ids);
         wc.tech_revolution_recorded = true;
+        wc.last_tech_revolution_turn = turn;
     }
 
     if (!wc.world_religion_recorded && turn >= WORLD_RELIGION_MIN_TURN &&
@@ -765,6 +1254,7 @@ void check_world_milestones(GameContext& ctx, std::vector<Kingdom>& kingdoms, in
             }
             emit_world_event(ctx, EventType::RELIGIOUS, name, text, turn, alive_ids);
             wc.world_religion_recorded = true;
+            wc.last_world_religion_turn = turn;
         }
     }
 
@@ -784,6 +1274,7 @@ void check_world_milestones(GameContext& ctx, std::vector<Kingdom>& kingdoms, in
         }
         emit_world_event(ctx, EventType::EXTINCTION, name, text, turn, alive_ids);
         wc.mass_extinction_recorded = true;
+        wc.last_mass_extinction_turn = turn;
     }
 
     if (!wc.great_migration_recorded &&
@@ -801,7 +1292,10 @@ void check_world_milestones(GameContext& ctx, std::vector<Kingdom>& kingdoms, in
         }
         emit_world_event(ctx, EventType::MIGRATION, name, text, turn, alive_ids);
         wc.great_migration_recorded = true;
+        wc.last_great_migration_turn = turn;
     }
+
+    check_world_eras(ctx, kingdoms, turn);
 
     wc.alive_kingdoms_last_year = alive;
     wc.famine_deaths_this_year = 0;
