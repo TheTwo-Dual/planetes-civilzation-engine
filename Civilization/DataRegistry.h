@@ -19,6 +19,12 @@ extern std::vector<TechNode> globalTechPool;
 extern std::vector<EventTemplate> globalEventTemplates;
 extern std::vector<GlobalEvent> globalGlobalEvents;
 
+// FR-4: load content tables from data/*.txt. An empty path searches
+// CIV_*_PATH, data/, ../data/, and paths next to the executable.
+bool load_buildings_from_txt(const std::string& path, std::vector<BuildingData>& out);
+bool load_techs_from_txt(const std::string& path, std::vector<TechNode>& out);
+bool load_event_templates_from_txt(const std::string& path, std::vector<EventTemplate>& out);
+
 // 名字矩阵：阶级池 + 头衔池。HUMAN_NAMES 保留为贵族池的兼容别名。
 extern std::vector<std::string> HUMAN_NAMES;
 extern std::vector<std::string> NOBLE_NAMES;

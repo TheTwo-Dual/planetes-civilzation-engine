@@ -1,0 +1,450 @@
+[building]
+id = FARM
+name = 农场
+category = agriculture
+cost = 30.0
+maintenance = 0.2
+max_per_settlement = 3
+effect = stat=FOOD, value=4.0, duration=0, target=self, chance=1.0, tag=
+
+[building]
+id = GRANARY
+name = 谷仓
+category = agriculture
+cost = 40.0
+maintenance = 0.3
+max_per_settlement = 1
+effect = stat=FOOD, value=3.0, duration=0, target=self, chance=1.0, tag=
+effect = stat=FOOD_MOD, value=0.05, duration=0, target=self, chance=1.0, tag=
+
+[building]
+id = IRRIGATION_DITCH
+name = 灌溉渠
+category = agriculture
+cost = 50.0
+maintenance = 0.4
+max_per_settlement = 1
+effect = stat=FOOD_MOD, value=0.15, duration=0, target=self, chance=1.0, tag=
+
+[building]
+id = WINDMILL
+name = 风车磨坊
+category = agriculture
+cost = 60.0
+maintenance = 0.5
+max_per_settlement = 1
+effect = stat=FOOD, value=4.0, duration=0, target=self, chance=1.0, tag=
+effect = stat=FOOD_MOD, value=0.05, duration=0, target=self, chance=1.0, tag=
+
+[building]
+id = GREENHOUSE
+name = 温室
+category = agriculture
+cost = 70.0
+maintenance = 0.6
+max_per_settlement = 1
+effect = stat=FOOD, value=5.0, duration=0, target=self, chance=1.0, tag=
+effect = stat=FOOD_MOD, value=0.05, duration=0, target=self, chance=1.0, tag=
+effect = stat=STABILITY, value=1.0, duration=0, target=self, chance=1.0, tag=
+
+[building]
+id = MARKET
+name = 市场
+category = economy
+cost = 35.0
+maintenance = 0.3
+max_per_settlement = 2
+effect = stat=GOLD, value=3.0, duration=0, target=self, chance=1.0, tag=
+
+[building]
+id = MARKET_SQUARE
+name = 市场广场
+category = economy
+cost = 50.0
+maintenance = 0.5
+max_per_settlement = 1
+effect = stat=GOLD, value=5.0, duration=0, target=self, chance=1.0, tag=
+effect = stat=TRADE_MOD, value=0.05, duration=0, target=self, chance=1.0, tag=
+
+[building]
+id = TRADING_POST
+name = 商栈
+category = economy
+cost = 45.0
+maintenance = 0.4
+max_per_settlement = 1
+effect = stat=GOLD, value=3.0, duration=0, target=self, chance=1.0, tag=
+effect = stat=TRADE_MOD, value=0.1, duration=0, target=self, chance=1.0, tag=
+
+[building]
+id = MINT
+name = 铸币厂
+category = economy
+cost = 60.0
+maintenance = 0.6
+max_per_settlement = 1
+effect = stat=GOLD, value=3.0, duration=0, target=self, chance=1.0, tag=
+effect = stat=TAX_MOD, value=0.1, duration=0, target=self, chance=1.0, tag=
+required_flag = banking
+
+[building]
+id = GUILD_HALL
+name = 商会
+category = economy
+cost = 80.0
+maintenance = 0.8
+max_per_settlement = 1
+effect = stat=GOLD, value=5.0, duration=0, target=self, chance=1.0, tag=
+effect = stat=TRADE_MOD, value=0.15, duration=0, target=self, chance=1.0, tag=
+effect = stat=STABILITY, value=1.0, duration=0, target=self, chance=1.0, tag=
+required_flag = banking
+
+[building]
+id = WAREHOUSE
+name = 仓库
+category = economy
+cost = 30.0
+maintenance = 0.2
+max_per_settlement = 2
+effect = stat=FOOD, value=2.0, duration=0, target=self, chance=1.0, tag=
+effect = stat=GOLD, value=1.0, duration=0, target=self, chance=1.0, tag=
+
+[building]
+id = TAVERN
+name = 酒馆
+category = economy
+cost = 25.0
+maintenance = 0.2
+max_per_settlement = 2
+effect = stat=GOLD, value=3.0, duration=0, target=self, chance=1.0, tag=
+effect = stat=STABILITY, value=1.0, duration=0, target=self, chance=1.0, tag=
+
+[building]
+id = BARRACKS
+name = 兵营
+category = military
+cost = 40.0
+maintenance = 0.4
+max_per_settlement = 2
+effect = stat=MILITARY_POWER_MOD, value=0.05, duration=0, target=self, chance=1.0, tag=
+effect = stat=ARMY_MAINTENANCE_MOD, value=-0.05, duration=0, target=self, chance=1.0, tag=
+
+[building]
+id = TRAINING_GROUND
+name = 训练场
+category = military
+cost = 50.0
+maintenance = 0.5
+max_per_settlement = 1
+effect = stat=MILITARY_POWER_MOD, value=0.08, duration=0, target=self, chance=1.0, tag=
+
+[building]
+id = ARCHERY_RANGE
+name = 靶场
+category = military
+cost = 45.0
+maintenance = 0.4
+max_per_settlement = 1
+effect = stat=MILITARY_POWER_MOD, value=0.05, duration=0, target=self, chance=1.0, tag=
+effect = stat=ATTACK_BONUS, value=0.1, duration=0, target=self, chance=1.0, tag=
+
+[building]
+id = STABLE
+name = 马厩
+category = military
+cost = 55.0
+maintenance = 0.5
+max_per_settlement = 1
+effect = stat=MILITARY_POWER_MOD, value=0.05, duration=0, target=self, chance=1.0, tag=
+effect = stat=ROAD_SPEED_MOD, value=0.1, duration=0, target=self, chance=1.0, tag=
+
+[building]
+id = SIEGE_WORKSHOP
+name = 攻城工坊
+category = military
+cost = 70.0
+maintenance = 0.7
+max_per_settlement = 1
+effect = stat=MILITARY_POWER_MOD, value=0.1, duration=0, target=self, chance=1.0, tag=
+effect = stat=ATTACK_BONUS, value=0.15, duration=0, target=self, chance=1.0, tag=
+required_flag = gunpowder
+
+[building]
+id = WALL
+name = 城墙
+category = defense
+cost = 50.0
+maintenance = 0.5
+max_per_settlement = 1
+effect = stat=DEFENSE_BONUS, value=0.5, duration=0, target=self, chance=1.0, tag=
+
+[building]
+id = FORTRESS
+name = 要塞
+category = defense
+cost = 80.0
+maintenance = 0.8
+max_per_settlement = 1
+effect = stat=DEFENSE_BONUS, value=1.0, duration=0, target=self, chance=1.0, tag=
+effect = stat=STABILITY, value=2.0, duration=0, target=self, chance=1.0, tag=
+
+[building]
+id = WATCHTOWER
+name = 瞭望塔
+category = defense
+cost = 20.0
+maintenance = 0.2
+max_per_settlement = 3
+effect = stat=DEFENSE_BONUS, value=0.2, duration=0, target=self, chance=1.0, tag=
+
+[building]
+id = MOAT
+name = 护城河
+category = defense
+cost = 60.0
+maintenance = 0.6
+max_per_settlement = 1
+effect = stat=DEFENSE_BONUS, value=0.4, duration=0, target=self, chance=1.0, tag=
+effect = stat=STABILITY, value=1.0, duration=0, target=self, chance=1.0, tag=
+
+[building]
+id = ACADEMY
+name = 学院
+category = tech
+cost = 60.0
+maintenance = 0.6
+max_per_settlement = 2
+effect = stat=RESEARCH_POINTS, value=0.02, duration=0, target=self, chance=1.0, tag=
+
+[building]
+id = LIBRARY
+name = 图书馆
+category = tech
+cost = 50.0
+maintenance = 0.5
+max_per_settlement = 2
+effect = stat=RESEARCH_POINTS, value=0.03, duration=0, target=self, chance=1.0, tag=
+
+[building]
+id = UNIVERSITY
+name = 大学
+category = tech
+cost = 100.0
+maintenance = 1.0
+max_per_settlement = 1
+effect = stat=RESEARCH_POINTS, value=0.05, duration=0, target=self, chance=1.0, tag=
+effect = stat=STABILITY, value=2.0, duration=0, target=self, chance=1.0, tag=
+required_flag = printing
+
+[building]
+id = OBSERVATORY
+name = 天文台
+category = tech
+cost = 80.0
+maintenance = 0.8
+max_per_settlement = 1
+effect = stat=RESEARCH_POINTS, value=0.03, duration=0, target=self, chance=1.0, tag=
+required_flag = astronomy
+
+[building]
+id = SAGE_HALL
+name = 贤者厅
+category = tech
+cost = 90.0
+maintenance = 0.9
+max_per_settlement = 1
+effect = stat=RESEARCH_POINTS, value=0.03, duration=0, target=self, chance=1.0, tag=
+effect = stat=STABILITY, value=3.0, duration=0, target=self, chance=1.0, tag=
+
+[building]
+id = TEMPLE
+name = 神庙
+category = culture
+cost = 40.0
+maintenance = 0.4
+max_per_settlement = 3
+effect = stat=STABILITY, value=3.0, duration=0, target=self, chance=1.0, tag=
+
+[building]
+id = CATHEDRAL
+name = 大教堂
+category = culture
+cost = 80.0
+maintenance = 0.8
+max_per_settlement = 1
+effect = stat=STABILITY, value=5.0, duration=0, target=self, chance=1.0, tag=
+effect = stat=CULTURE_CHANGE_MOD, value=0.05, duration=0, target=self, chance=1.0, tag=
+
+[building]
+id = THEATER
+name = 剧院
+category = culture
+cost = 70.0
+maintenance = 0.7
+max_per_settlement = 1
+effect = stat=STABILITY, value=4.0, duration=0, target=self, chance=1.0, tag=
+effect = stat=CULTURE_CHANGE_MOD, value=0.03, duration=0, target=self, chance=1.0, tag=
+
+[building]
+id = ARENA
+name = 竞技场
+category = culture
+cost = 65.0
+maintenance = 0.6
+max_per_settlement = 1
+effect = stat=STABILITY, value=3.0, duration=0, target=self, chance=1.0, tag=
+effect = stat=GOLD, value=5.0, duration=0, target=self, chance=1.0, tag=
+
+[building]
+id = MONUMENT
+name = 纪念碑
+category = culture
+cost = 55.0
+maintenance = 0.5
+max_per_settlement = 2
+effect = stat=STABILITY, value=2.0, duration=0, target=self, chance=1.0, tag=
+effect = stat=CULTURE_CHANGE_MOD, value=0.02, duration=0, target=self, chance=1.0, tag=
+
+[building]
+id = HOSPITAL
+name = 医院
+category = welfare
+cost = 70.0
+maintenance = 0.7
+max_per_settlement = 1
+effect = stat=GROWTH_MOD, value=0.1, duration=0, target=self, chance=1.0, tag=
+effect = stat=STABILITY, value=2.0, duration=0, target=self, chance=1.0, tag=
+
+[building]
+id = ORPHANAGE
+name = 孤儿院
+category = welfare
+cost = 40.0
+maintenance = 0.4
+max_per_settlement = 1
+effect = stat=STABILITY, value=2.0, duration=0, target=self, chance=1.0, tag=
+effect = stat=GROWTH_MOD, value=0.05, duration=0, target=self, chance=1.0, tag=
+
+[building]
+id = BATHHOUSE
+name = 浴场
+category = welfare
+cost = 45.0
+maintenance = 0.4
+max_per_settlement = 1
+effect = stat=STABILITY, value=2.0, duration=0, target=self, chance=1.0, tag=
+effect = stat=GOLD, value=3.0, duration=0, target=self, chance=1.0, tag=
+
+[building]
+id = AQUEDUCT
+name = 水渠
+category = welfare
+cost = 60.0
+maintenance = 0.6
+max_per_settlement = 1
+effect = stat=FOOD_MOD, value=0.05, duration=0, target=self, chance=1.0, tag=
+effect = stat=GROWTH_MOD, value=0.05, duration=0, target=self, chance=1.0, tag=
+required_flag = sanitation
+
+[building]
+id = WELL
+name = 水井
+category = welfare
+cost = 15.0
+maintenance = 0.1
+max_per_settlement = 5
+effect = stat=FOOD_MOD, value=0.02, duration=0, target=self, chance=1.0, tag=
+effect = stat=GROWTH_MOD, value=0.02, duration=0, target=self, chance=1.0, tag=
+
+[building]
+id = HARBOR
+name = 港口
+category = naval
+cost = 55.0
+maintenance = 0.5
+max_per_settlement = 1
+effect = stat=GOLD, value=10.0, duration=0, target=self, chance=1.0, tag=
+effect = stat=TRADE_MOD, value=0.05, duration=0, target=self, chance=1.0, tag=
+
+[building]
+id = SHIPYARD
+name = 船坞
+category = naval
+cost = 60.0
+maintenance = 0.6
+max_per_settlement = 1
+effect = stat=GOLD, value=5.0, duration=0, target=self, chance=1.0, tag=
+effect = stat=TRADE_MOD, value=0.1, duration=0, target=self, chance=1.0, tag=
+effect = stat=ROAD_SPEED_MOD, value=0.05, duration=0, target=self, chance=1.0, tag=
+
+[building]
+id = LIGHTHOUSE
+name = 灯塔
+category = naval
+cost = 50.0
+maintenance = 0.5
+max_per_settlement = 1
+effect = stat=GOLD, value=4.0, duration=0, target=self, chance=1.0, tag=
+effect = stat=STABILITY, value=1.0, duration=0, target=self, chance=1.0, tag=
+
+[building]
+id = FISHERY
+name = 渔场
+category = naval
+cost = 30.0
+maintenance = 0.3
+max_per_settlement = 2
+effect = stat=FOOD, value=6.0, duration=0, target=self, chance=1.0, tag=
+
+[building]
+id = MINE
+name = 矿场
+category = economy
+cost = 40.0
+maintenance = 0.5
+max_per_settlement = 1
+effect = stat=GOLD, value=5.0, duration=0, target=self, chance=1.0, tag=
+
+[building]
+id = GREAT_PYRAMID
+name = 大金字塔
+category = wonder
+cost = 12000.0
+maintenance = 0.0
+max_per_settlement = 1
+effect = stat=STABILITY, value=20.0, duration=0, target=self, chance=1.0, tag=
+required_flag = geometry
+is_wonder = true
+
+[building]
+id = GRAND_LIBRARY
+name = 大图书馆
+category = wonder
+cost = 10000.0
+maintenance = 0.0
+max_per_settlement = 1
+effect = stat=RESEARCH_RATE_MOD, value=0.5, duration=0, target=self, chance=1.0, tag=
+required_flag = literate
+is_wonder = true
+
+[building]
+id = COLOSSUS
+name = 巨像
+category = wonder
+cost = 9000.0
+maintenance = 0.0
+max_per_settlement = 1
+effect = stat=GOLD, value=10.0, duration=0, target=self, chance=1.0, tag=
+required_flag = lateen_sail
+is_wonder = true
+
+[building]
+id = GREAT_WALL
+name = 长城
+category = wonder
+cost = 11000.0
+maintenance = 0.0
+max_per_settlement = 1
+effect = stat=DEFENSE_BONUS, value=1.0, duration=0, target=self, chance=1.0, tag=
+required_flag = fortified
+is_wonder = true

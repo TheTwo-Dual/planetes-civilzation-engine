@@ -10,6 +10,9 @@
 #include "EventLoader.h"
 #include <random>
 #include <cmath>
+#include <map>
+#include <cerrno>
+#include <climits>
 #include <algorithm>
 #include <sstream>
 #include <iomanip>
@@ -23,8 +26,612 @@ std::vector<TechNode> globalTechPool;
 std::vector<EventTemplate> globalEventTemplates;
 std::vector<GlobalEvent> globalGlobalEvents;
 
+// FR-4: external content data. These maps are initialized by
+// init_enum_name_maps() before any txt loader runs.
+std::map<std::string, BuildingType> g_building_name_to_enum;
+std::map<std::string, TechID> g_tech_name_to_enum;
+std::map<std::string, TechEra> g_era_name_to_enum;
+std::map<std::string, EventType> g_event_type_to_enum;
+std::map<std::string, EffectStat> g_effect_stat_to_enum;
+std::map<std::string, ConditionStat> g_condition_stat_to_enum;
+
+namespace {
+
+const std::pair<const char*, BuildingType> kBuildingEnumNames[] = {
+    {"FARM", BuildingType::FARM},
+    {"GRANARY", BuildingType::GRANARY},
+    {"IRRIGATION_DITCH", BuildingType::IRRIGATION_DITCH},
+    {"WINDMILL", BuildingType::WINDMILL},
+    {"GREENHOUSE", BuildingType::GREENHOUSE},
+    {"MARKET", BuildingType::MARKET},
+    {"MARKET_SQUARE", BuildingType::MARKET_SQUARE},
+    {"TRADING_POST", BuildingType::TRADING_POST},
+    {"MINT", BuildingType::MINT},
+    {"GUILD_HALL", BuildingType::GUILD_HALL},
+    {"WAREHOUSE", BuildingType::WAREHOUSE},
+    {"TAVERN", BuildingType::TAVERN},
+    {"BARRACKS", BuildingType::BARRACKS},
+    {"TRAINING_GROUND", BuildingType::TRAINING_GROUND},
+    {"ARCHERY_RANGE", BuildingType::ARCHERY_RANGE},
+    {"STABLE", BuildingType::STABLE},
+    {"SIEGE_WORKSHOP", BuildingType::SIEGE_WORKSHOP},
+    {"WALL", BuildingType::WALL},
+    {"FORTRESS", BuildingType::FORTRESS},
+    {"WATCHTOWER", BuildingType::WATCHTOWER},
+    {"MOAT", BuildingType::MOAT},
+    {"ACADEMY", BuildingType::ACADEMY},
+    {"LIBRARY", BuildingType::LIBRARY},
+    {"UNIVERSITY", BuildingType::UNIVERSITY},
+    {"OBSERVATORY", BuildingType::OBSERVATORY},
+    {"SAGE_HALL", BuildingType::SAGE_HALL},
+    {"TEMPLE", BuildingType::TEMPLE},
+    {"CATHEDRAL", BuildingType::CATHEDRAL},
+    {"THEATER", BuildingType::THEATER},
+    {"ARENA", BuildingType::ARENA},
+    {"MONUMENT", BuildingType::MONUMENT},
+    {"HOSPITAL", BuildingType::HOSPITAL},
+    {"ORPHANAGE", BuildingType::ORPHANAGE},
+    {"BATHHOUSE", BuildingType::BATHHOUSE},
+    {"AQUEDUCT", BuildingType::AQUEDUCT},
+    {"WELL", BuildingType::WELL},
+    {"HARBOR", BuildingType::HARBOR},
+    {"SHIPYARD", BuildingType::SHIPYARD},
+    {"LIGHTHOUSE", BuildingType::LIGHTHOUSE},
+    {"FISHERY", BuildingType::FISHERY},
+    {"MINE", BuildingType::MINE},
+    {"GREAT_PYRAMID", BuildingType::GREAT_PYRAMID},
+    {"GRAND_LIBRARY", BuildingType::GRAND_LIBRARY},
+    {"COLOSSUS", BuildingType::COLOSSUS},
+    {"GREAT_WALL", BuildingType::GREAT_WALL},
+};
+
+const std::pair<const char*, TechEra> kTechEraNames[] = {
+    {"ANCIENT", TechEra::ANCIENT},
+    {"CLASSICAL", TechEra::CLASSICAL},
+    {"MEDIEVAL", TechEra::MEDIEVAL},
+    {"RENAISSANCE", TechEra::RENAISSANCE},
+};
+
+const std::pair<const char*, TechID> kTechIdNames[] = {
+    {"ORAL_TRADITION", TechID::ORAL_TRADITION},
+    {"PRIMITIVE_COUNTING", TechID::PRIMITIVE_COUNTING},
+    {"WRITING", TechID::WRITING},
+    {"MATHEMATICS", TechID::MATHEMATICS},
+    {"PHILOSOPHY", TechID::PHILOSOPHY},
+    {"LOGIC", TechID::LOGIC},
+    {"RHETORIC", TechID::RHETORIC},
+    {"EDUCATION", TechID::EDUCATION},
+    {"SLASH_BURN", TechID::SLASH_BURN},
+    {"PLOUGH_AND_DRAUGHT", TechID::PLOUGH_AND_DRAUGHT},
+    {"TERRACE_FARMING", TechID::TERRACE_FARMING},
+    {"THREE_FIELD_SYSTEM", TechID::THREE_FIELD_SYSTEM},
+    {"FERTILIZER_APPLICATION", TechID::FERTILIZER_APPLICATION},
+    {"AGRICULTURAL_REVOLUTION", TechID::AGRICULTURAL_REVOLUTION},
+    {"VINEYARD_CULTIVATION", TechID::VINEYARD_CULTIVATION},
+    {"OLIVE_CULTIVATION", TechID::OLIVE_CULTIVATION},
+    {"STONEWORKING", TechID::STONEWORKING},
+    {"ARCH_STRUCTURE", TechID::ARCH_STRUCTURE},
+    {"WATER_MILL", TechID::WATER_MILL},
+    {"BLAST_FURNACE", TechID::BLAST_FURNACE},
+    {"PRECISION_CLOCKWORK", TechID::PRECISION_CLOCKWORK},
+    {"MINING_TECHNIQUES", TechID::MINING_TECHNIQUES},
+    {"METALLURGY", TechID::METALLURGY},
+    {"MACHINERY", TechID::MACHINERY},
+    {"TRIBAL_WARRIORS", TechID::TRIBAL_WARRIORS},
+    {"BRONZE_WEAPONS", TechID::BRONZE_WEAPONS},
+    {"MILITARY_DRILL", TechID::MILITARY_DRILL},
+    {"IRON_WEAPONS", TechID::IRON_WEAPONS},
+    {"CAVALRY_TAMING", TechID::CAVALRY_TAMING},
+    {"SIEGE_ENGINEERING", TechID::SIEGE_ENGINEERING},
+    {"GUNPOWDER", TechID::GUNPOWDER},
+    {"PROFESSIONAL_ARMY", TechID::PROFESSIONAL_ARMY},
+    {"FORTIFICATION_TECHNIQUE", TechID::FORTIFICATION_TECHNIQUE},
+    {"NAVAL_WARFARE", TechID::NAVAL_WARFARE},
+    {"CANOE", TechID::CANOE},
+    {"LATEEN_SAIL", TechID::LATEEN_SAIL},
+    {"ASTRONOMICAL_NAVIGATION", TechID::ASTRONOMICAL_NAVIGATION},
+    {"CARAVEL", TechID::CARAVEL},
+    {"PORT_HARBOR_TECH", TechID::PORT_HARBOR_TECH},
+    {"DEEP_SEA_FISHING", TechID::DEEP_SEA_FISHING},
+    {"COMPASS", TechID::COMPASS},
+    {"BARTER", TechID::BARTER},
+    {"WEIGHTED_CURRENCY", TechID::WEIGHTED_CURRENCY},
+    {"COINAGE", TechID::COINAGE},
+    {"EARLY_BANKING", TechID::EARLY_BANKING},
+    {"GUILD_SYSTEM", TechID::GUILD_SYSTEM},
+    {"CHARTER_COMPANY", TechID::CHARTER_COMPANY},
+    {"MERCANTILISM", TechID::MERCANTILISM},
+    {"FREE_TRADE", TechID::FREE_TRADE},
+    {"ACCOUNTING", TechID::ACCOUNTING},
+    {"TOTEMISM", TechID::TOTEMISM},
+    {"POLYTHEISM", TechID::POLYTHEISM},
+    {"MONOTHEISM", TechID::MONOTHEISM},
+    {"SCRIPTURE", TechID::SCRIPTURE},
+    {"RENAISSANCE_HUMANISM", TechID::RENAISSANCE_HUMANISM},
+    {"ART_PATRONAGE", TechID::ART_PATRONAGE},
+    {"EPIC_POETRY", TechID::EPIC_POETRY},
+    {"TRIBAL_COUNCIL", TechID::TRIBAL_COUNCIL},
+    {"CUSTOMARY_LAW", TechID::CUSTOMARY_LAW},
+    {"STATUTORY_LAW", TechID::STATUTORY_LAW},
+    {"BUREAUCRACY", TechID::BUREAUCRACY},
+    {"CENTRALIZATION", TechID::CENTRALIZATION},
+    {"FEUDALISM", TechID::FEUDALISM},
+    {"REPUBLICANISM", TechID::REPUBLICANISM},
+    {"ABSOLUTISM", TechID::ABSOLUTISM},
+    {"NATIONALISM", TechID::NATIONALISM},
+    {"CONSTITUTIONALISM", TechID::CONSTITUTIONALISM},
+    {"DEMOCRACY", TechID::DEMOCRACY},
+    {"IMPERIAL_ADMINISTRATION", TechID::IMPERIAL_ADMINISTRATION},
+    {"HERBALISM", TechID::HERBALISM},
+    {"PUBLIC_SANITATION", TechID::PUBLIC_SANITATION},
+    {"ANATOMY", TechID::ANATOMY},
+    {"SURGERY", TechID::SURGERY},
+    {"EPIDEMIOLOGY", TechID::EPIDEMIOLOGY},
+    {"PHARMACOPOEIA", TechID::PHARMACOPOEIA},
+    {"ALCHEMY", TechID::ALCHEMY},
+    {"PRINTING_PRESS", TechID::PRINTING_PRESS},
+};
+
+const std::pair<const char*, EventType> kEventTypeNames[] = {
+    {"POLITICAL", EventType::POLITICAL},
+    {"ECONOMIC", EventType::ECONOMIC},
+    {"SOCIAL", EventType::SOCIAL},
+    {"DISASTER", EventType::DISASTER},
+    {"INTERNATIONAL", EventType::INTERNATIONAL},
+    {"WAR", EventType::WAR},
+    {"FOUNDATION", EventType::FOUNDATION},
+    {"EXTINCTION", EventType::EXTINCTION},
+    {"ROAD", EventType::ROAD},
+    {"CULTURAL", EventType::CULTURAL},
+    {"TECHNOLOGICAL", EventType::TECHNOLOGICAL},
+    {"RELIGIOUS", EventType::RELIGIOUS},
+    {"MIGRATION", EventType::MIGRATION},
+};
+
+const std::pair<const char*, EffectStat> kEffectStatNames[] = {
+    {"FOOD", EffectStat::FOOD},
+    {"GOLD", EffectStat::GOLD},
+    {"STABILITY", EffectStat::STABILITY},
+    {"POPULATION", EffectStat::POPULATION},
+    {"ARMY", EffectStat::ARMY},
+    {"RESEARCH_POINTS", EffectStat::RESEARCH_POINTS},
+    {"FOOD_MOD", EffectStat::FOOD_MOD},
+    {"GOLD_MOD", EffectStat::GOLD_MOD},
+    {"MILITARY_POWER_MOD", EffectStat::MILITARY_POWER_MOD},
+    {"DEFENSE_BONUS", EffectStat::DEFENSE_BONUS},
+    {"ATTACK_BONUS", EffectStat::ATTACK_BONUS},
+    {"TECH_MOD", EffectStat::TECH_MOD},
+    {"GROWTH_MOD", EffectStat::GROWTH_MOD},
+    {"TAX_MOD", EffectStat::TAX_MOD},
+    {"BUILDING_COST_MOD", EffectStat::BUILDING_COST_MOD},
+    {"ROAD_SPEED_MOD", EffectStat::ROAD_SPEED_MOD},
+    {"REBELLION_RISK_MOD", EffectStat::REBELLION_RISK_MOD},
+    {"WAR_EXHAUSTION_MOD", EffectStat::WAR_EXHAUSTION_MOD},
+    {"CULTURE_CHANGE_MOD", EffectStat::CULTURE_CHANGE_MOD},
+    {"TRADE_MOD", EffectStat::TRADE_MOD},
+    {"WAR_LOOT_MOD", EffectStat::WAR_LOOT_MOD},
+    {"MAINTENANCE_MOD", EffectStat::MAINTENANCE_MOD},
+    {"POPULATION_CAP_MOD", EffectStat::POPULATION_CAP_MOD},
+    {"ARMY_MAINTENANCE_MOD", EffectStat::ARMY_MAINTENANCE_MOD},
+    {"STABILITY_REGEN_MOD", EffectStat::STABILITY_REGEN_MOD},
+    {"RESEARCH_RATE_MOD", EffectStat::RESEARCH_RATE_MOD},
+    {"EXPANSION_COST_MOD", EffectStat::EXPANSION_COST_MOD},
+    {"SETTLEMENT_COST_MOD", EffectStat::SETTLEMENT_COST_MOD},
+    {"UNLOCK_FLAG", EffectStat::UNLOCK_FLAG},
+    {"TRIGGER_EVENT", EffectStat::TRIGGER_EVENT},
+    {"DIPLOMACY", EffectStat::DIPLOMACY},
+    {"SOIL_DEGRADE_PROB", EffectStat::SOIL_DEGRADE_PROB},
+    {"MORTALITY_MOD", EffectStat::MORTALITY_MOD},
+};
+
+const std::pair<const char*, ConditionStat> kConditionStatNames[] = {
+    {"FOOD", ConditionStat::FOOD},
+    {"GOLD", ConditionStat::GOLD},
+    {"POPULATION", ConditionStat::POPULATION},
+    {"ARMY", ConditionStat::ARMY},
+    {"STABILITY", ConditionStat::STABILITY},
+    {"TECH_LEVEL", ConditionStat::TECH_LEVEL},
+    {"FOOD_PER_POP", ConditionStat::FOOD_PER_POP},
+    {"AT_PEACE", ConditionStat::AT_PEACE},
+    {"AT_WAR", ConditionStat::AT_WAR},
+    {"HAS_BUILDING", ConditionStat::HAS_BUILDING},
+    {"HAS_TECH", ConditionStat::HAS_TECH},
+    {"CULTURE_SIMILARITY", ConditionStat::CULTURE_SIMILARITY},
+    {"CIVILIZATION_LEVEL", ConditionStat::CIVILIZATION_LEVEL},
+    {"TURN", ConditionStat::TURN},
+    {"TAX_RATE", ConditionStat::TAX_RATE},
+    {"HAS_FLAG", ConditionStat::HAS_FLAG},
+};
+
+
+
+std::string data_trim(const std::string& text) {
+    const std::string whitespace = " \t\r\n";
+    const size_t first = text.find_first_not_of(whitespace);
+    if (first == std::string::npos) return "";
+    const size_t last = text.find_last_not_of(whitespace);
+    return text.substr(first, last - first + 1);
+}
+
+std::string data_lower(std::string text) {
+    for (char& c : text) {
+        if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+    }
+    return text;
+}
+
+std::string data_upper(std::string text) {
+    for (char& c : text) {
+        if (c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 'A');
+    }
+    return text;
+}
+
+bool data_parse_double(const std::string& text, double& value) {
+    if (text.empty()) return false;
+    char* end = nullptr;
+    errno = 0;
+    const double parsed = std::strtod(text.c_str(), &end);
+    if (end == text.c_str() || errno == ERANGE || !std::isfinite(parsed)) return false;
+    while (*end != '\0' && (*end == ' ' || *end == '\t' || *end == '\r' || *end == '\n')) ++end;
+    if (*end != '\0') return false;
+    value = parsed;
+    return true;
+}
+
+bool data_parse_int(const std::string& text, int& value) {
+    if (text.empty()) return false;
+    char* end = nullptr;
+    errno = 0;
+    const long parsed = std::strtol(text.c_str(), &end, 10);
+    if (end == text.c_str() || errno == ERANGE || parsed < INT_MIN || parsed > INT_MAX) return false;
+    while (*end != '\0' && (*end == ' ' || *end == '\t' || *end == '\r' || *end == '\n')) ++end;
+    if (*end != '\0') return false;
+    value = static_cast<int>(parsed);
+    return true;
+}
+
+bool data_parse_bool(const std::string& text, bool& value) {
+    const std::string t = data_lower(data_trim(text));
+    if (t == "true" || t == "1" || t == "yes" || t == "on") { value = true; return true; }
+    if (t == "false" || t == "0" || t == "no" || t == "off") { value = false; return true; }
+    return false;
+}
+
+std::string data_executable_directory() {
+    char buffer[4096];
+    const ssize_t length = readlink("/proc/self/exe", buffer, sizeof(buffer) - 1);
+    if (length <= 0) return "";
+    buffer[length] = '\0';
+    const std::string path(buffer);
+    const size_t slash = path.find_last_of('/');
+    return slash == std::string::npos ? "" : path.substr(0, slash);
+}
+
+struct DataTextLine {
+    int line_no = 0;
+    std::string key;
+    std::string value;
+};
+
+struct DataTextBlock {
+    std::string section;
+    int start_line = 0;
+    std::vector<DataTextLine> lines;
+};
+
+bool data_read_blocks(const std::string& path, std::vector<DataTextBlock>& blocks) {
+    std::ifstream input(path.c_str());
+    if (!input.is_open()) return false;
+
+    blocks.clear();
+    DataTextBlock current;
+    bool in_block = false;
+    std::string line;
+    bool first_line = true;
+    int line_no = 0;
+    while (std::getline(input, line)) {
+        ++line_no;
+        if (first_line) {
+            first_line = false;
+            if (line.size() >= 3 &&
+                static_cast<unsigned char>(line[0]) == 0xEF &&
+                static_cast<unsigned char>(line[1]) == 0xBB &&
+                static_cast<unsigned char>(line[2]) == 0xBF) {
+                line.erase(0, 3);
+            }
+        }
+        line = data_trim(line);
+        if (line.empty() || line[0] == '#' || line[0] == ';') continue;
+
+        if (line.front() == '[' && line.back() == ']') {
+            if (in_block) blocks.push_back(current);
+            current = DataTextBlock();
+            current.section = data_lower(data_trim(line.substr(1, line.size() - 2)));
+            current.start_line = line_no;
+            in_block = true;
+            continue;
+        }
+        if (!in_block) {
+            std::cerr << "[DataRegistry] " << path << ":" << line_no
+                      << ": key outside a section ignored" << std::endl;
+            continue;
+        }
+        const size_t equals = line.find('=');
+        if (equals == std::string::npos) {
+            std::cerr << "[DataRegistry] " << path << ":" << line_no
+                      << ": missing '='; line ignored" << std::endl;
+            continue;
+        }
+        DataTextLine entry;
+        entry.line_no = line_no;
+        entry.key = data_lower(data_trim(line.substr(0, equals)));
+        entry.value = data_trim(line.substr(equals + 1));
+        current.lines.push_back(entry);
+    }
+    if (in_block) blocks.push_back(current);
+    return !blocks.empty();
+}
+
+std::vector<std::string> data_candidate_paths(const char* env_name, const char* filename) {
+    std::vector<std::string> paths;
+    const char* env_path = std::getenv(env_name);
+    if (env_path != nullptr && env_path[0] != '\0') paths.push_back(env_path);
+    paths.push_back(std::string("data/") + filename);
+    paths.push_back(std::string("../data/") + filename);
+    const std::string exe_dir = data_executable_directory();
+    if (!exe_dir.empty()) {
+        paths.push_back(exe_dir + "/data/" + filename);
+        paths.push_back(exe_dir + "/../data/" + filename);
+    }
+    return paths;
+}
+
+bool data_load_blocks(const std::string& path, const char* env_name, const char* filename,
+                      std::vector<DataTextBlock>& blocks, std::string& used_path) {
+    if (!path.empty()) {
+        if (data_read_blocks(path, blocks)) {
+            used_path = path;
+            return true;
+        }
+        return false;
+    }
+    for (const std::string& candidate : data_candidate_paths(env_name, filename)) {
+        if (data_read_blocks(candidate, blocks)) {
+            used_path = candidate;
+            return true;
+        }
+    }
+    return false;
+}
+
+template <typename Enum>
+bool data_lookup_enum(const std::map<std::string, Enum>& map, const std::string& text, Enum& out) {
+    const std::string key = data_upper(data_trim(text));
+    typename std::map<std::string, Enum>::const_iterator it = map.find(key);
+    if (it == map.end()) return false;
+    out = it->second;
+    return true;
+}
+
+bool data_split_fields(const std::string& text, std::map<std::string, std::string>& fields) {
+    fields.clear();
+    size_t start = 0;
+    while (start <= text.size()) {
+        const size_t comma = text.find(',', start);
+        const std::string token = data_trim(
+            comma == std::string::npos ? text.substr(start) : text.substr(start, comma - start));
+        if (!token.empty()) {
+            const size_t equals = token.find('=');
+            if (equals == std::string::npos) return false;
+            const std::string key = data_lower(data_trim(token.substr(0, equals)));
+            if (key.empty()) return false;
+            fields[key] = data_trim(token.substr(equals + 1));
+        }
+        if (comma == std::string::npos) break;
+        start = comma + 1;
+    }
+    return true;
+}
+
+bool data_parse_effect(const std::string& text, Effect& out) {
+    std::map<std::string, std::string> fields;
+    if (!data_split_fields(text, fields)) return false;
+
+    EffectStat stat;
+    std::map<std::string, std::string>::const_iterator stat_it = fields.find("stat");
+    if (stat_it == fields.end() || !data_lookup_enum(g_effect_stat_to_enum, stat_it->second, stat)) {
+        return false;
+    }
+
+    double value = 0.0;
+    std::map<std::string, std::string>::const_iterator it = fields.find("value");
+    if (it != fields.end() && !data_parse_double(it->second, value)) return false;
+
+    int duration = 0;
+    it = fields.find("duration");
+    if (it != fields.end() && !data_parse_int(it->second, duration)) return false;
+
+    std::string target = "self";
+    it = fields.find("target");
+    if (it != fields.end()) target = it->second;
+
+    double chance = 1.0;
+    it = fields.find("chance");
+    if (it != fields.end() && !data_parse_double(it->second, chance)) return false;
+
+    std::string tag;
+    it = fields.find("tag");
+    if (it != fields.end()) tag = it->second;
+
+    out = Effect(stat, value, duration, target, chance, tag);
+    return true;
+}
+
+bool data_parse_condition(const std::string& text, Condition& out) {
+    std::map<std::string, std::string> fields;
+    if (!data_split_fields(text, fields)) return false;
+
+    ConditionStat stat;
+    std::map<std::string, std::string>::const_iterator stat_it = fields.find("stat");
+    if (stat_it == fields.end() || !data_lookup_enum(g_condition_stat_to_enum, stat_it->second, stat)) {
+        return false;
+    }
+    std::map<std::string, std::string>::const_iterator op_it = fields.find("op");
+    if (op_it == fields.end()) return false;
+    const std::string op = data_trim(op_it->second);
+    if (op != ">" && op != "<" && op != ">=" && op != "<=" && op != "==" && op != "!=") {
+        return false;
+    }
+
+    std::map<std::string, std::string>::const_iterator it = fields.find("value_num");
+    if (it != fields.end()) {
+        double value = 0.0;
+        if (!data_parse_double(it->second, value)) return false;
+        out = Condition(stat, op, value);
+        return true;
+    }
+    it = fields.find("value_bool");
+    if (it != fields.end()) {
+        bool value = false;
+        if (!data_parse_bool(it->second, value)) return false;
+        out = Condition(stat, op, value);
+        return true;
+    }
+    it = fields.find("value_str");
+    if (it != fields.end()) {
+        out = Condition(stat, op, it->second);
+        return true;
+    }
+    return false;
+}
+
+} // namespace
+
+static void init_enum_name_maps() {
+    g_building_name_to_enum.clear();
+    g_tech_name_to_enum.clear();
+    g_era_name_to_enum.clear();
+    g_event_type_to_enum.clear();
+    g_effect_stat_to_enum.clear();
+    g_condition_stat_to_enum.clear();
+
+    for (const auto& entry : kBuildingEnumNames) g_building_name_to_enum[entry.first] = entry.second;
+    for (const auto& entry : kTechEraNames) g_era_name_to_enum[entry.first] = entry.second;
+    for (const auto& entry : kTechIdNames) g_tech_name_to_enum[entry.first] = entry.second;
+    for (const auto& entry : kEventTypeNames) g_event_type_to_enum[entry.first] = entry.second;
+    for (const auto& entry : kEffectStatNames) g_effect_stat_to_enum[entry.first] = entry.second;
+    for (const auto& entry : kConditionStatNames) g_condition_stat_to_enum[entry.first] = entry.second;
+}
+
+static void ensure_enum_name_maps() {
+    if (g_building_name_to_enum.empty()) init_enum_name_maps();
+}
+
+bool load_buildings_from_txt(const std::string& path, std::vector<BuildingData>& out) {
+    ensure_enum_name_maps();
+    std::vector<DataTextBlock> blocks;
+    std::string used_path;
+    if (!data_load_blocks(path, "CIV_BUILDINGS_PATH", "buildings.txt", blocks, used_path)) {
+        std::cerr << "[DataRegistry] buildings.txt not found; falling back to built-in table" << std::endl;
+        return false;
+    }
+
+    std::vector<BuildingData> loaded;
+    for (const DataTextBlock& block : blocks) {
+        if (block.section != "building") continue;
+
+        BuildingData bd;
+        bd.cost = 0.0;
+        bd.maintenance = 0.0;
+        bd.max_per_settlement = 1;
+        bd.is_wonder = false;
+        std::vector<Effect> effects;
+        std::vector<std::string> required_flags;
+        bool has_id = false;
+        bool has_name = false;
+        bool valid = true;
+
+        for (const DataTextLine& entry : block.lines) {
+            if (entry.key == "id") {
+                if (!data_lookup_enum(g_building_name_to_enum, entry.value, bd.type)) {
+                    std::cerr << "[DataRegistry] " << used_path << ":" << entry.line_no
+                              << ": unknown building id '" << entry.value << "'; entry skipped" << std::endl;
+                    valid = false;
+                } else {
+                    has_id = true;
+                }
+            } else if (entry.key == "name") {
+                bd.name = entry.value;
+                has_name = !bd.name.empty();
+            } else if (entry.key == "category") {
+                bd.category = entry.value;
+            } else if (entry.key == "cost") {
+                if (!data_parse_double(entry.value, bd.cost)) {
+                    std::cerr << "[DataRegistry] " << used_path << ":" << entry.line_no
+                              << ": invalid building cost '" << entry.value << "'" << std::endl;
+                    valid = false;
+                }
+            } else if (entry.key == "maintenance") {
+                if (!data_parse_double(entry.value, bd.maintenance)) {
+                    std::cerr << "[DataRegistry] " << used_path << ":" << entry.line_no
+                              << ": invalid building maintenance '" << entry.value << "'" << std::endl;
+                    valid = false;
+                }
+            } else if (entry.key == "max_per_settlement") {
+                if (!data_parse_int(entry.value, bd.max_per_settlement)) {
+                    std::cerr << "[DataRegistry] " << used_path << ":" << entry.line_no
+                              << ": invalid max_per_settlement '" << entry.value << "'" << std::endl;
+                    valid = false;
+                }
+            } else if (entry.key == "effect") {
+                Effect effect;
+                if (!data_parse_effect(entry.value, effect)) {
+                    std::cerr << "[DataRegistry] " << used_path << ":" << entry.line_no
+                              << ": invalid building effect '" << entry.value << "'" << std::endl;
+                    valid = false;
+                } else {
+                    effects.push_back(effect);
+                }
+            } else if (entry.key == "required_flag") {
+                if (!entry.value.empty()) required_flags.push_back(entry.value);
+            } else if (entry.key == "is_wonder") {
+                if (!data_parse_bool(entry.value, bd.is_wonder)) {
+                    std::cerr << "[DataRegistry] " << used_path << ":" << entry.line_no
+                              << ": invalid is_wonder '" << entry.value << "'" << std::endl;
+                    valid = false;
+                }
+            } else {
+                std::cerr << "[DataRegistry] " << used_path << ":" << entry.line_no
+                          << ": unknown building key '" << entry.key << "' ignored" << std::endl;
+            }
+        }
+
+        if (!valid || !has_id || !has_name) {
+            std::cerr << "[DataRegistry] " << used_path << ":" << block.start_line
+                      << ": invalid building entry skipped" << std::endl;
+            continue;
+        }
+        bd.effects = effects;
+        bd.required_flags = required_flags;
+        loaded.push_back(bd);
+    }
+
+    if (loaded.empty()) {
+        std::cerr << "[DataRegistry] '" << used_path
+                  << "' contains no valid [building] entries; falling back to built-in table" << std::endl;
+        return false;
+    }
+    out.swap(loaded);
+    std::cout << "[DataRegistry] loaded " << out.size()
+              << " building(s) from " << used_path << std::endl;
+    return true;
+}
+
+
 static std::vector<BuildingData> create_building_data() {
     std::vector<BuildingData> data;
+    if (load_buildings_from_txt("", data)) return data;
     auto add_common = [&](BuildingType type, const std::string& name, const std::string& cat,
                           double cost, double maint, int max_per_sett,
     std::vector<Effect> effects, std::vector<std::string> required_flags = {}) {
@@ -1243,6 +1850,7 @@ void load_name_registry(const std::string& path) {
 }
 
 void init_data_registry() {
+    init_enum_name_maps();
     globalBuildingData = create_building_data();
     init_tech_pool();
     init_event_templates();
