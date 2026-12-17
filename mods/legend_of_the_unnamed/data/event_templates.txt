@@ -1,0 +1,549 @@
+[event_template]
+id = 1
+name = 贵族内斗
+type = POLITICAL
+probability = 0.008
+scope = domestic
+cooldown = 0
+record = true
+is_international = false
+message = {kingdom} 爆发贵族内斗，朝堂陷入混乱。
+effect = stat=STABILITY, value=-8.0, duration=0, target=self, chance=1.0, tag=
+effect = stat=GOLD, value=-30.0, duration=0, target=self, chance=1.0, tag=
+
+[event_template]
+id = 2
+name = 国王改革
+type = POLITICAL
+probability = 0.005
+scope = domestic
+cooldown = 0
+record = true
+is_international = false
+message = {kingdom} 的国王推行改革，国力有所增强。
+condition = stat=STABILITY, op=>, value_num=60.0
+effect = stat=STABILITY, value=5.0, duration=0, target=self, chance=1.0, tag=
+effect = stat=TAX_MOD, value=0.05, duration=0, target=self, chance=1.0, tag=
+
+[event_template]
+id = 3
+name = 宫廷政变
+type = POLITICAL
+probability = 0.003
+scope = domestic
+cooldown = 0
+record = true
+is_international = false
+message = {kingdom} 发生宫廷政变，王位易主。
+condition = stat=STABILITY, op=<, value_num=40.0
+effect = stat=STABILITY, value=-15.0, duration=0, target=self, chance=1.0, tag=
+effect = stat=ARMY, value=-10.0, duration=0, target=self, chance=1.0, tag=
+
+[event_template]
+id = 4
+name = 地方自治
+type = POLITICAL
+probability = 0.006
+scope = domestic
+cooldown = 0
+record = true
+is_international = false
+message = {kingdom} 的地方贵族要求更多自治权。
+condition = stat=STABILITY, op=<, value_num=50.0
+effect = stat=STABILITY, value=-5.0, duration=0, target=self, chance=1.0, tag=
+effect = stat=REBELLION_RISK_MOD, value=0.1, duration=0, target=self, chance=1.0, tag=
+
+[event_template]
+id = 5
+name = 贸易繁荣
+type = ECONOMIC
+probability = 0.01
+scope = domestic
+cooldown = 0
+record = true
+is_international = false
+message = {kingdom} 贸易繁荣，国库充盈。
+condition = stat=GOLD, op=>, value_num=100.0
+effect = stat=GOLD, value=80.0, duration=0, target=self, chance=1.0, tag=
+
+[event_template]
+id = 6
+name = 商人捐献
+type = ECONOMIC
+probability = 0.008
+scope = domestic
+cooldown = 0
+record = true
+is_international = false
+message = {kingdom} 的商人向王国捐献巨款。
+effect = stat=GOLD, value=40.0, duration=0, target=self, chance=1.0, tag=
+effect = stat=STABILITY, value=2.0, duration=0, target=self, chance=1.0, tag=
+
+[event_template]
+id = 7
+name = 虫害
+type = ECONOMIC
+probability = 0.006
+scope = domestic
+cooldown = 0
+record = true
+is_international = false
+message = {kingdom} 遭遇大规模虫害，粮食歉收。
+condition = stat=FOOD_PER_POP, op=<, value_num=1.2
+effect = stat=FOOD, value=-60.0, duration=0, target=self, chance=1.0, tag=
+
+[event_template]
+id = 8
+name = 经济危机
+type = ECONOMIC
+probability = 0.004
+scope = domestic
+cooldown = 0
+record = true
+is_international = false
+message = {kingdom} 陷入经济危机，民生凋敝。
+condition = stat=GOLD, op=<, value_num=200.0
+effect = stat=GOLD, value=-100.0, duration=0, target=self, chance=1.0, tag=
+effect = stat=STABILITY, value=-10.0, duration=0, target=self, chance=1.0, tag=
+
+[event_template]
+id = 9
+name = 大丰收
+type = ECONOMIC
+probability = 0.012
+scope = domestic
+cooldown = 0
+record = true
+is_international = false
+message = {kingdom} 迎来前所未有的大丰收。
+effect = stat=FOOD, value=100.0, duration=0, target=self, chance=1.0, tag=
+effect = stat=STABILITY, value=5.0, duration=0, target=self, chance=1.0, tag=
+
+[event_template]
+id = 10
+name = 农民请愿
+type = SOCIAL
+probability = 0.01
+scope = domestic
+cooldown = 0
+record = true
+is_international = false
+message = {kingdom} 农民请愿减税，否则将暴动。
+condition = stat=TAX_RATE, op=>, value_num=0.3
+effect = stat=STABILITY, value=-5.0, duration=0, target=self, chance=1.0, tag=
+
+[event_template]
+id = 11
+name = 商人请愿减税
+type = SOCIAL
+probability = 0.008
+scope = domestic
+cooldown = 0
+record = true
+is_international = false
+message = {kingdom} 商人团体请求降低税率。
+condition = stat=TAX_RATE, op=>, value_num=0.25
+effect = stat=STABILITY, value=-3.0, duration=0, target=self, chance=1.0, tag=
+
+[event_template]
+id = 12
+name = 民间建神庙
+type = SOCIAL
+probability = 0.006
+scope = domestic
+cooldown = 0
+record = true
+is_international = false
+message = {kingdom} 民间自发修建神庙，信仰更加虔诚。
+condition = stat=STABILITY, op=>, value_num=50.0
+effect = stat=STABILITY, value=3.0, duration=0, target=self, chance=1.0, tag=
+
+[event_template]
+id = 13
+name = 医院救治
+type = SOCIAL
+probability = 0.005
+scope = domestic
+cooldown = 0
+record = true
+is_international = false
+message = {kingdom} 医院救治了许多病患，人口增长。
+condition = stat=POPULATION, op=>, value_num=500.0
+effect = stat=POPULATION, value=0.01, duration=0, target=self, chance=1.0, tag=
+effect = stat=STABILITY, value=2.0, duration=0, target=self, chance=1.0, tag=
+
+[event_template]
+id = 100
+name = 土壤自然改良
+type = ECONOMIC
+probability = 0.02
+scope = hidden
+cooldown = 0
+record = false
+is_international = false
+message = 
+effect = stat=FOOD_MOD, value=0.02, duration=0, target=self, chance=1.0, tag=
+
+[event_template]
+id = 101
+name = 秘密灌溉
+type = ECONOMIC
+probability = 0.015
+scope = hidden
+cooldown = 0
+record = false
+is_international = false
+message = 
+effect = stat=FOOD_MOD, value=0.05, duration=0, target=self, chance=1.0, tag=
+
+[event_template]
+id = 102
+name = 猎人丰收
+type = ECONOMIC
+probability = 0.02
+scope = hidden
+cooldown = 0
+record = false
+is_international = false
+message = 
+effect = stat=FOOD, value=20.0, duration=0, target=self, chance=1.0, tag=
+
+[event_template]
+id = 103
+name = 作物病害
+type = ECONOMIC
+probability = 0.01
+scope = hidden
+cooldown = 0
+record = false
+is_international = false
+message = 
+effect = stat=FOOD, value=-30.0, duration=0, target=self, chance=1.0, tag=
+
+[event_template]
+id = 104
+name = 黑市交易
+type = ECONOMIC
+probability = 0.02
+scope = hidden
+cooldown = 0
+record = false
+is_international = false
+message = 
+effect = stat=GOLD, value=15.0, duration=0, target=self, chance=1.0, tag=
+effect = stat=STABILITY, value=-2.0, duration=0, target=self, chance=1.0, tag=
+
+[event_template]
+id = 105
+name = 资源浪费
+type = ECONOMIC
+probability = 0.015
+scope = hidden
+cooldown = 0
+record = false
+is_international = false
+message = 
+effect = stat=GOLD, value=-20.0, duration=0, target=self, chance=1.0, tag=
+
+[event_template]
+id = 106
+name = 税收调整
+type = ECONOMIC
+probability = 0.02
+scope = hidden
+cooldown = 0
+record = false
+is_international = false
+message = 
+effect = stat=TAX_MOD, value=0.02, duration=0, target=self, chance=1.0, tag=
+
+[event_template]
+id = 107
+name = 边境巡逻加强
+type = WAR
+probability = 0.02
+scope = hidden
+cooldown = 0
+record = false
+is_international = false
+message = 
+effect = stat=DEFENSE_BONUS, value=0.05, duration=0, target=self, chance=1.0, tag=
+
+[event_template]
+id = 108
+name = 士兵逃役
+type = WAR
+probability = 0.015
+scope = hidden
+cooldown = 0
+record = false
+is_international = false
+message = 
+effect = stat=ARMY, value=-5.0, duration=0, target=self, chance=1.0, tag=
+
+[event_template]
+id = 109
+name = 武器改进
+type = WAR
+probability = 0.01
+scope = hidden
+cooldown = 0
+record = false
+is_international = false
+message = 
+effect = stat=MILITARY_POWER_MOD, value=0.03, duration=0, target=self, chance=1.0, tag=
+
+[event_template]
+id = 110
+name = 意外发现
+type = TECHNOLOGICAL
+probability = 0.02
+scope = hidden
+cooldown = 0
+record = false
+is_international = false
+message = 
+effect = stat=RESEARCH_POINTS, value=0.02, duration=0, target=self, chance=1.0, tag=
+
+[event_template]
+id = 111
+name = 学者争论
+type = TECHNOLOGICAL
+probability = 0.015
+scope = hidden
+cooldown = 0
+record = false
+is_international = false
+message = 
+effect = stat=RESEARCH_POINTS, value=-0.01, duration=0, target=self, chance=1.0, tag=
+
+[event_template]
+id = 112
+name = 民间艺术繁荣
+type = CULTURAL
+probability = 0.02
+scope = hidden
+cooldown = 0
+record = false
+is_international = false
+message = 
+effect = stat=STABILITY, value=2.0, duration=0, target=self, chance=1.0, tag=
+
+[event_template]
+id = 113
+name = 传统节日
+type = CULTURAL
+probability = 0.03
+scope = hidden
+cooldown = 0
+record = false
+is_international = false
+message = 
+effect = stat=STABILITY, value=3.0, duration=0, target=self, chance=1.0, tag=
+
+[event_template]
+id = 114
+name = 婴儿潮
+type = SOCIAL
+probability = 0.02
+scope = hidden
+cooldown = 0
+record = false
+is_international = false
+message = 
+effect = stat=POPULATION, value=0.03, duration=0, target=self, chance=1.0, tag=
+
+[event_template]
+id = 115
+name = 瘟疫苗头
+type = SOCIAL
+probability = 0.01
+scope = hidden
+cooldown = 0
+record = false
+is_international = false
+message = 
+effect = stat=POPULATION, value=-0.02, duration=0, target=self, chance=1.0, tag=
+
+[event_template]
+id = 116
+name = 河流改道
+type = DISASTER
+probability = 0.005
+scope = hidden
+cooldown = 0
+record = false
+is_international = false
+message = 
+effect = stat=FOOD, value=-20.0, duration=0, target=self, chance=1.0, tag=
+
+[event_template]
+id = 117
+name = 森林恢复
+type = DISASTER
+probability = 0.01
+scope = hidden
+cooldown = 0
+record = false
+is_international = false
+message = 
+effect = stat=FOOD_MOD, value=0.02, duration=0, target=self, chance=1.0, tag=
+
+[event_template]
+id = 200
+name = 火山爆发
+type = DISASTER
+probability = 0.001
+scope = domestic
+cooldown = 40
+record = true
+is_international = false
+message = {kingdom} 发生火山爆发，造成巨大灾难！
+effect = stat=STABILITY, value=-20.0, duration=0, target=self, chance=1.0, tag=
+effect = stat=ARMY, value=-15.0, duration=0, target=self, chance=1.0, tag=
+effect = stat=POPULATION, value=-0.1, duration=0, target=self, chance=1.0, tag=
+effect = stat=GOLD, value=-100.0, duration=0, target=self, chance=1.0, tag=
+
+[event_template]
+id = 201
+name = 地震
+type = DISASTER
+probability = 0.002
+scope = domestic
+cooldown = 50
+record = true
+is_international = false
+message = {kingdom} 遭遇强烈地震，房屋倒塌。
+effect = stat=STABILITY, value=-15.0, duration=0, target=self, chance=1.0, tag=
+effect = stat=GOLD, value=-80.0, duration=0, target=self, chance=1.0, tag=
+effect = stat=POPULATION, value=-0.05, duration=0, target=self, chance=1.0, tag=
+
+[event_template]
+id = 202
+name = 洪水
+type = DISASTER
+probability = 0.003
+scope = domestic
+cooldown = 30
+record = true
+is_international = false
+message = {kingdom} 洪水泛滥，农田被淹。
+effect = stat=FOOD, value=-50.0, duration=0, target=self, chance=1.0, tag=
+effect = stat=STABILITY, value=-10.0, duration=0, target=self, chance=1.0, tag=
+effect = stat=POPULATION, value=-0.03, duration=0, target=self, chance=1.0, tag=
+
+[event_template]
+id = 203
+name = 干旱
+type = DISASTER
+probability = 0.004
+scope = domestic
+cooldown = 40
+record = true
+is_international = false
+message = {kingdom} 长期干旱，庄稼枯死。
+effect = stat=FOOD, value=-80.0, duration=0, target=self, chance=1.0, tag=
+effect = stat=STABILITY, value=-12.0, duration=0, target=self, chance=1.0, tag=
+
+[event_template]
+id = 204
+name = 瘟疫
+type = DISASTER
+probability = 0.002
+scope = domestic
+cooldown = 120
+record = true
+is_international = false
+message = {kingdom} 爆发瘟疫，人口锐减。
+effect = stat=POPULATION, value=-0.15, duration=0, target=self, chance=1.0, tag=
+effect = stat=STABILITY, value=-15.0, duration=0, target=self, chance=1.0, tag=
+
+[event_template]
+id = 205
+name = 暴风雪
+type = DISASTER
+probability = 0.002
+scope = domestic
+cooldown = 30
+record = true
+is_international = false
+message = {kingdom} 遭遇罕见暴风雪，交通中断。
+effect = stat=FOOD, value=-30.0, duration=0, target=self, chance=1.0, tag=
+effect = stat=STABILITY, value=-8.0, duration=0, target=self, chance=1.0, tag=
+
+# ============================================================
+# 《无名者传说》常见族群事件（mod 专用 ID：9001-9005）
+# 这些事件是文化氛围层；RPG 属性/技能规则不在这里结算。
+# ============================================================
+
+[event_template]
+id = 9001
+name = 人类开拓者
+type = MIGRATION
+probability = 0.002
+scope = domestic
+cooldown = 80
+record = true
+is_international = false
+message = {kingdom} 的人类开拓者越过边境，在新的河谷建立起定居点。
+condition = stat=STABILITY, op=>=, value_num=45.0
+effect = stat=POPULATION, value=0.02, duration=0, target=self, chance=1.0, tag=
+effect = stat=FOOD, value=20.0, duration=0, target=self, chance=1.0, tag=
+
+[event_template]
+id = 9002
+name = 矮人符文锻造
+type = TECHNOLOGICAL
+probability = 0.002
+scope = domestic
+cooldown = 90
+record = true
+is_international = false
+message = {kingdom} 的石厅工匠完成了一批符文器具，锻炉彻夜不熄。
+condition = stat=GOLD, op=>=, value_num=300.0
+effect = stat=GOLD, value=25.0, duration=0, target=self, chance=1.0, tag=
+effect = stat=STABILITY, value=2.0, duration=0, target=self, chance=1.0, tag=
+effect = stat=RESEARCH_POINTS, value=3.0, duration=0, target=self, chance=1.0, tag=
+
+[event_template]
+id = 9003
+name = 灰精灵古歌
+type = CULTURAL
+probability = 0.002
+scope = domestic
+cooldown = 90
+record = true
+is_international = false
+message = {kingdom} 的林间传来灰精灵的古歌，长者们在星光下重述大衰减前的知识。
+condition = stat=TECH_LEVEL, op=>=, value_num=1.0
+effect = stat=RESEARCH_POINTS, value=4.0, duration=0, target=self, chance=1.0, tag=
+effect = stat=STABILITY, value=2.0, duration=0, target=self, chance=1.0, tag=
+
+[event_template]
+id = 9004
+name = 兽人战团
+type = WAR
+probability = 0.002
+scope = domestic
+cooldown = 60
+record = true
+is_international = false
+message = {kingdom} 境内，一支兽人战团在荒原上通过试炼，首领的旗帜下聚起更多战士。
+condition = stat=ARMY, op=>=, value_num=80.0
+effect = stat=ARMY, value=12.0, duration=0, target=self, chance=1.0, tag=
+effect = stat=STABILITY, value=1.0, duration=0, target=self, chance=1.0, tag=
+
+[event_template]
+id = 9005
+name = 半身人幸运商队
+type = ECONOMIC
+probability = 0.003
+scope = domestic
+cooldown = 70
+record = true
+is_international = false
+message = {kingdom} 的半身人商队带来一车意外的好货，连账本都显得格外好看。
+condition = stat=GOLD, op=>=, value_num=300.0
+effect = stat=GOLD, value=30.0, duration=0, target=self, chance=1.0, tag=
+effect = stat=FOOD, value=10.0, duration=0, target=self, chance=1.0, tag=
+

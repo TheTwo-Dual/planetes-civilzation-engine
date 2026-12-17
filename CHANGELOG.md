@@ -1,5 +1,20 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- `mods/legend_of_the_unnamed/`：《无名者传说》五族内容包。引擎层提供五族混合
+  名字池、地名词根、五条剧情事件与五条常见事件；RPG 层提供 `races.txt` 六属性/
+  天赋规则与 `tools/race_calc.py` 角色计算器。
+- `mods/README.md`：独立 mod 目录索引与编写约定。
+- 不修改核心 C++、不改变 `3.0.0.0` golden 基线；mod 通过 `CIV_*_PATH` 数据路径激活。
+
+### Changed
+
+- `README.md` / `README.txt` 增加 mods 索引与示例 mod 入口；`docs/workspace-layout.md`
+  增加 `mods/` 分类与激活说明。
+
 ## [3.0.0.0] - 2026-12-06
 
 ### Added

@@ -36,6 +36,8 @@
 ├── VERSION                      # 当前版本
 ├── docs/
 │   └── rebellion-redesign.md    # 6.8 叛乱建国重设计分析（未实施）
+├── mods/
+│   └── legend_of_the_unnamed/   # 《无名者传说》五族内容包与 RPG 规则
 └── Civilization/
     ├── Simulation.cpp           # 主循环与系统编排
     ├── GameContext.{h,cpp}      # 全局状态、RNG、地图、事件、人物

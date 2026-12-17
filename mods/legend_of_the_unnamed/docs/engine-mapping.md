@@ -1,0 +1,89 @@
+# 引擎层 / RPG 层映射
+
+本 mod 刻意分成两层，避免把 RPG 角色规则硬塞进历史引擎。
+
+## 两层分工
+
+| 层 | 消费内容 | 负责什么 |
+|---|---|---|
+| civsim 历史引擎 | `data/names.txt`、`data/toponymy.txt`、`data/events.txt`、`data/event_templates.txt` | 生成五族混合的名字、地名、历史事件与文化氛围 |
+| 下游 RPG / 角色系统 | `races.txt`、`tools/race_calc.py` | 六属性修正、自由点、天赋、寿命、出生点、初始好感 |
+
+`civsim` 的 `Person` 结构没有 `strength` / `dexterity` / `constitution` /
+`intelligence` / `perception` / `charisma`，也没有技能槽、装备、暴击、闪避、
+中毒、疾病、魔力等字段。项目在 `ARCHITECTURE.md` 中明确把“奇幻/魔法内容”列为
+非目标；因此本 mod 不修改核心 C++，也不改变原版 golden 基线。
+
+## 逐族映射
+
+### 人类
+
+| 设定 | 引擎层 | RPG 层 |
+|---|---|---|
+| 全属性 +1 | 不适用 | `attribute_* = 1` |
+| 2 点自由属性 | 不适用 | `free_attribute_points = 2` |
+| 多才多艺 | 不适用 | `trait_extra_skill_slots`、`trait_skill_gain_multiplier` |
+| 随机人类城镇 | 不适用 | `homeland = random_human_town` |
+| 各城镇中立 | 不适用 | `initial_affinity = neutral` |
+| 适应力/野心 | 边境迁徙、贸易、开拓事件 | `engine_tags` |
+
+### 山地矮人
+
+| 设定 | 引擎层 | RPG 层 |
+|---|---|---|
+| 体质 +3、力量 +2、感知 +1、智力 -1、敏捷 -1 | 不适用 | `attribute_*` |
+| 符文血脉 | 符文锻造事件 | `trait_forging_*`、`trait_equipment_*`、`trait_carry_*` |
+| 石厅城市 | 山地/石厅地名与事件 | `homeland = dwarf_hall_or_hold` |
+| 矮人城镇友善 | 不适用 | `initial_affinity` |
+
+### 灰精灵
+
+| 设定 | 引擎层 | RPG 层 |
+|---|---|---|
+| 智力 +3、感知 +2、敏捷 +1、力量 -2、体质 -2 | 不适用 | `attribute_*` |
+| 古老记忆 | 古歌/记忆事件与研究增长 | `trait_intelligence_skill_gain_bonus`、`trait_rest_mana_regen_bonus`、`trait_start_random_magic_level` |
+| 森林聚落 | 森林/林冠地名与事件 | `homeland = elf_forest_enclave` |
+| 对人类略冷淡 | 不适用 | `initial_affinity` |
+
+### 北方兽人
+
+| 设定 | 引擎层 | RPG 层 |
+|---|---|---|
+| 力量 +3、体质 +2、敏捷 +1、智力 -2、感知 -1 | 不适用 | `attribute_*` |
+| 战斗韧性 | 战团/试炼事件与军队增长 | `trait_low_health_*`、`trait_poison_resistance`、`trait_disease_resistance`、`trait_start_physical_attack_bonus` |
+| 荒原部落 | 荒原/战鼓地名与事件 | `homeland = orc_tribe_or_warcamp` |
+| 以实力评判 | 不适用 | `initial_affinity` |
+
+### 半身人
+
+| 设定 | 引擎层 | RPG 层 |
+|---|---|---|
+| 敏捷 +3、感知 +2、智力 +1、力量 -2、体质 -1 | 不适用 | `attribute_*` |
+| 幸运眷顾 | 幸运商队事件 | `trait_crit_chance_bonus`、`trait_dodge_chance_bonus`、`trait_extra_loot_chance` |
+| 散居城镇 | 商队/社区事件 | `homeland = random_town_halfling_community` |
+| 中立偏友善 | 不适用 | `initial_affinity` |
+
+## 为什么不做 per-person 种族字段
+
+要做真正的 per-person 种族，需要：
+
+1. 给 `Person` 增加 `race_id` 或 `race_name`。
+2. 在 `PersonSystem` 的贵族/平民/学者/新生儿创建路径统一分配种族。
+3. 在 `contracts/StateSerializers.h` 中序列化/反序列化该字段，并提升快照 schema。
+4. 修改输出、测试与 golden 基线。
+5. 定义种族出生点、城市种族构成、跨族婚姻、好感等规则。
+
+这不是一个纯数据 mod，会改变核心行为与确定性基线。当前内容包选择不这么做，而是
+把角色规则交给 RPG 层。未来若核心提供 `RaceSystem`，`races.txt` 可以直接作为
+数据输入复用。
+
+## 引擎层实际生效的内容
+
+- 名字池：`data/names.txt`
+- 地名词根：`data/toponymy.txt`
+- 剧情事件：`data/events.txt`
+- 常见事件：`data/event_templates.txt`
+
+事件效果是**王国级/聚落级**的，不是“这个种族的人物获得 +3 体质”。例如
+`dwarf_runeforge_boom` 表示“境内矮人社区完成符文锻造”，给王国金币、稳定度和
+研究点，而不是给某个矮人角色加锻造技能。

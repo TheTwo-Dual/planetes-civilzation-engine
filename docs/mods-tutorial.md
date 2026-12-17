@@ -8,6 +8,9 @@
 建筑、科技、事件、叙事、名字、地名、脚本 Hook 和动作组合。没有 DLL/so 插件，
 也没有正式的 mod 清单、加载顺序或冲突合并机制。
 
+完整示例见 `mods/legend_of_the_unnamed/`：它同时演示了名字/地名/事件替换、
+`CIV_*_PATH` 激活脚本，以及如何把 RPG 属性规则留在下游层而不改动 C++ 核心。
+
 先记住三条规则：
 
 1. **整表替换**：`buildings.txt`、`techs.txt`、`event_templates.txt` 只要成功

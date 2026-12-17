@@ -1,0 +1,162 @@
+# ============================================================
+# 《无名者传说》种族规则表
+# ============================================================
+# 供下游 RPG 与 tools/race_calc.py 使用；civsim 本身不加载本文件。
+# 语法：分节 [race] + key = value；# 或 ; 开头为注释。
+# 编码：UTF-8 无 BOM，LF。
+#
+# 六属性：strength / dexterity / constitution / intelligence /
+#         perception / charisma
+# 原设定未提及魅力时按 0 处理；人类“全属性 +1”覆盖魅力。
+# 种族修正只是起点；自由属性点、职业与选择可以覆盖种族倾向。
+
+[race]
+id = human
+name = 人类
+plural = 人类
+lifespan_years = 80
+adulthood_years = 16
+homeland = random_human_town
+initial_affinity = neutral
+attribute_strength = 1
+attribute_dexterity = 1
+attribute_constitution = 1
+attribute_intelligence = 1
+attribute_perception = 1
+attribute_charisma = 1
+free_attribute_points = 2
+trait_id = versatile
+trait_name = 多才多艺
+trait_extra_skill_slots = 1
+trait_skill_gain_multiplier = 1.10
+trait_summary = 额外一个技能槽；所有技能熟练度获取速度 +10%。
+personality = 进取、多变、难以预测；不满足于单一身份。
+relations = 立场最分化，没有统一的人类立场；既可能与矮人结盟，也可能与兽人敌对。
+magic = 没有突出魔法天赋，但适应力强，能在魔法稀薄之地发展不依赖魔法的器械。
+engine_tags = adaptable,ambitious,cosmopolitan
+engine_name_pool = human
+engine_place_pool = human
+engine_event_theme = frontier, trade, migration
+design_note = 人类的核心不是数值优势，而是选择空间：多一个技能槽、多一点自由属性，允许玩家把人类推向任何方向。
+
+[race]
+id = mountain_dwarf
+name = 山地矮人
+plural = 矮人
+lifespan_years = 300
+adulthood_years = 40
+homeland = dwarf_hall_or_hold
+initial_affinity = dwarf_towns_friendly_others_neutral
+attribute_strength = 2
+attribute_dexterity = -1
+attribute_constitution = 3
+attribute_intelligence = -1
+attribute_perception = 1
+attribute_charisma = 0
+free_attribute_points = 0
+trait_id = rune_blood
+trait_name = 符文血脉
+trait_forging_success_bonus = 0.15
+trait_equipment_enhance_cap_bonus = 1
+trait_carry_capacity_bonus = 15
+trait_summary = 锻造成功率 +15%；装备强化等级上限 +1；负重上限额外 +15。
+personality = 沉稳、固执、言出必践；不急于决定，一旦决定便极少更改。
+relations = 对外族持审慎尊重；你如何待他们，他们便如何待你；不主动结交，也不无故树敌。
+magic = 魔法天赋普遍偏低，但把魔法融入锻造的技艺登峰造极；符文盔甲与附魔武器多出自矮人之手。
+engine_tags = craft,contract,clan_honor,mountain
+engine_name_pool = dwarf
+engine_place_pool = dwarf
+engine_event_theme = forge, oath, mountain hold
+design_note = 矮人的强项是长期积累与可靠产出；代价是移动、适应与临场变通较弱。
+
+[race]
+id = grey_elf
+name = 灰精灵
+plural = 灰精灵
+lifespan_years = 500
+adulthood_years = 100
+homeland = elf_forest_enclave
+initial_affinity = elf_enclaves_friendly_human_towns_cool
+attribute_strength = -2
+attribute_dexterity = 1
+attribute_constitution = -2
+attribute_intelligence = 3
+attribute_perception = 2
+attribute_charisma = 0
+free_attribute_points = 0
+trait_id = ancient_memory
+trait_name = 古老记忆
+trait_intelligence_skill_gain_bonus = 0.15
+trait_rest_mana_regen_bonus = 0.20
+trait_start_random_magic_level = 1
+trait_summary = 智力相关技能熟练度 +15%；休息时魔力恢复 +20%；初始获得一个随机 1 级魔法技能。
+personality = 克制、内敛、看重长远；情感深沉但不轻易外露。
+relations = 对短寿种族有隐秘的傲慢，但极少当面表露；年轻一代开始质疑祖辈的保守。
+magic = 诸族中最强的魔法亲和，尤其擅长与自然元素共鸣；数百年箭术足以弥补力量不足。
+engine_tags = ancient,knowledge,forest,long_view
+engine_name_pool = elf
+engine_place_pool = elf
+engine_event_theme = memory, forest, ancient knowledge
+design_note = 灰精灵的强项是知识、感知与长期规划；代价是体质与力量脆弱，且容易被“过去的辉煌”束缚。
+
+[race]
+id = northern_orc
+name = 北方兽人
+plural = 兽人
+lifespan_years = 80
+adulthood_years = 14
+homeland = orc_tribe_or_warcamp
+initial_affinity = orc_tribes_friendly_strength_judgement
+attribute_strength = 3
+attribute_dexterity = 1
+attribute_constitution = 2
+attribute_intelligence = -2
+attribute_perception = -1
+attribute_charisma = 0
+free_attribute_points = 0
+trait_id = battle_hardiness
+trait_name = 战斗韧性
+trait_low_health_threshold = 0.30
+trait_low_health_attack_bonus = 0.20
+trait_poison_resistance = 0.25
+trait_disease_resistance = 0.25
+trait_start_physical_attack_bonus = 2
+trait_summary = 生命低于 30% 时攻击力 +20%；中毒与疾病抵抗 +25%；初始物理攻击力额外 +2。
+personality = 直率、务实、看重当下；能用行动说明的，不必浪费言语。
+relations = 以实力与战绩评判他人；尊重直接相待的人，不信任过度依赖魔法者，但尊重萨满传统。
+magic = 魔法天赋偏低；传统上不信任纯魔法操控，但承认萨满是与祖先和大地沟通的技艺。
+engine_tags = strength, endurance, warband, pragmatism
+engine_name_pool = orc
+engine_place_pool = orc
+engine_event_theme = trial, warband, wasteland
+design_note = 兽人的强项是正面战斗与耐受；代价是抽象思辨、精细操作与社交委婉。
+
+[race]
+id = halfling
+name = 半身人
+plural = 半身人
+lifespan_years = 120
+adulthood_years = 20
+homeland = random_town_halfling_community
+initial_affinity = neutral_leaning_friendly
+attribute_strength = -2
+attribute_dexterity = 3
+attribute_constitution = -1
+attribute_intelligence = 1
+attribute_perception = 2
+attribute_charisma = 0
+free_attribute_points = 0
+trait_id = lucky_favor
+trait_name = 幸运眷顾
+trait_crit_chance_bonus = 0.03
+trait_dodge_chance_bonus = 0.03
+trait_extra_loot_chance = 0.10
+trait_summary = 暴击率永久 +3%；闪避率永久 +3%；战利品和开箱有 10% 概率获得额外物品。
+personality = 乐天、好奇、重视日常；关心一顿好饭胜过关乎世界命运的宏大议题。
+relations = 几乎不被视为威胁；散居各族城镇，擅长与任何人相处，被触怒时会用投石、陷阱和计谋反击。
+magic = 魔法天赋中等偏下；拥有难以解释的“运气”，概率似乎总微微偏向有利的一面。
+engine_tags = lucky, agile, community, trade
+engine_name_pool = halfling
+engine_place_pool = halfling
+engine_event_theme = caravan, luck, small community
+design_note = 半身人的强项是敏捷、洞察与概率优势；代价是正面力量与耐久，且不擅长建立传统国家。

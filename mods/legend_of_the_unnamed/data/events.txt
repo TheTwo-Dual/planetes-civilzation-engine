@@ -1,0 +1,92 @@
+# 外置历史剧本事件表（key=value，UTF-8）
+# 修改本文件后无需重新编译，下一次运行即生效。
+# 条件：condition_<stat>_<gt|ge|lt|le|eq|ne>=<数值>
+# 效果：effect_<key>=<数值>
+# 叙事：narrative_key 直接引用 narrative.txt 的模板键；旧 narrative= 文本仍兼容。
+# 条件：condition_person_pressure_gt=80 可检查本国是否存在高压力微观人物。
+# 人口密度与城市化会压低卫生度；大城市更容易跌到 40 以下。
+
+[event]
+id=black_death
+type=disaster
+min_turn=50
+cooldown=400
+condition_population_gt=2000
+condition_sanitation_lt=40
+effect_population_pct=-0.2
+effect_pressure_bonus=15.0
+narrative_key=tpl.disaster
+
+[event]
+id=golden_age
+type=cultural
+min_turn=100
+cooldown=9999
+condition_gold_gt=5000
+condition_stability_gt=80
+effect_research_pct=0.5
+effect_sat_wealth_bonus=8.0
+narrative_key=grammar.disaster.golden
+
+# ============================================================
+# 《无名者传说》种族文化事件
+# 说明：引擎没有 per-person 种族字段，以下事件以“境内族群社区”为叙事单位；
+#       真正的属性/技能/装备规则见 ../races.txt 与 ../tools/race_calc.py。
+# ============================================================
+
+[event]
+id=human_frontier_expansion
+type=migration
+min_turn=30
+cooldown=150
+condition_population_gt=30
+condition_stability_gt=40
+effect_population_pct=0.02
+effect_food=25
+narrative=人类开拓者在 {kingdom} 的边境点燃篝火。他们丈量河谷、修筑道路，把“明天会更好”当成一种近乎固执的信仰。
+
+[event]
+id=dwarf_runeforge_boom
+type=technological
+min_turn=40
+cooldown=200
+condition_gold_gt=300
+condition_population_gt=20
+effect_research_pct=0.10
+effect_gold_pct=-0.05
+effect_stability=3
+narrative={kingdom} 境内的石厅里，矮人工匠把最后一道符文刻进剑脊。炉火映着契约石板，也映着家族徽记；这一炉器具将被世代使用。
+
+[event]
+id=elf_ancient_memory
+type=cultural
+min_turn=60
+cooldown=250
+condition_tech_level_gt=1.0
+condition_stability_gt=40
+effect_research_pct=0.20
+effect_pressure_bonus=-5
+narrative=灰精灵长者在 {kingdom} 境内的林间重述大衰减前的星图。年轻一代第一次意识到，记忆不是装饰，而是一种缓慢而沉重的力量。
+
+[event]
+id=orc_warband_muster
+type=war
+min_turn=25
+cooldown=120
+condition_army_gt=80
+condition_stability_gt=30
+effect_army=20
+effect_pressure_bonus=3
+narrative={kingdom} 境内，一支兽人战团在荒原上完成试炼。首领没有世袭的冠冕，只有被实战反复证明过的名字；战士们用武器敲击盾牌，承认了它。
+
+[event]
+id=halfling_lucky_caravan
+type=economic
+min_turn=20
+cooldown=100
+condition_gold_gt=200
+condition_population_gt=20
+effect_gold_pct=0.10
+effect_food=20
+narrative={kingdom} 境内的半身人商队带来一车“本来不该这么顺利”的好货。领队说这是运气，账房先生则坚持说这是计算；不管怎样，今晚的锅是满的。
+

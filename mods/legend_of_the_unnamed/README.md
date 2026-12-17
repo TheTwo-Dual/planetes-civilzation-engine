@@ -1,0 +1,156 @@
+# 《无名者传说》种族设定
+
+目标引擎：`3.0.0.0`  
+类型：内容包 + 下游 RPG 规则包  
+目录：`mods/legend_of_the_unnamed/`
+
+这是一个**五族共存的奇幻内容包**：人类、山地矮人、灰精灵、北方兽人、半身人。
+它同时服务两层：
+
+1. **civsim 历史引擎**：替换名字池、地名词根、剧情事件与常见事件，让生成的历史
+   带上五族文化质感。
+2. **下游 RPG / 角色系统**：`races.txt` 提供属性修正、天赋、寿命、出生点与初始
+   好感规则；`tools/race_calc.py` 可直接计算角色属性。
+
+> 重要边界：civsim 的 `Person` 没有 RPG 六属性、技能槽、装备、暴击/闪避等字段。
+> 因此 `races.txt` **不会**被 `civsim` 自动加载；属性/天赋由 RPG 层消费。引擎层
+> 实际生效的是 `data/` 下的名字、地名和事件。详细映射见
+> `docs/engine-mapping.md`。
+
+---
+
+## 快速开始
+
+先编译引擎：
+
+```bash
+cd /path/to/planetes-civilzation-engine
+make -C Civilization -j4 app
+```
+
+运行内容包：
+
+```bash
+mods/legend_of_the_unnamed/activate.sh 12345 500
+```
+
+`activate.sh` 会设置：
+
+```text
+CIV_EVENTS_PATH
+CIV_EVENT_TEMPLATES_PATH
+CIV_NAMES_PATH
+CIV_TOPONYMY_PATH
+```
+
+并进入 `Civilization/` 运行 `build/civsim`。脚本会自动创建 `output/`，并在缺少
+`worldmap.bin` 时调用 `Civilization/tools/gen_worldmap.sh` 生成地图。
+
+手动激活：
+
+```bash
+cd Civilization
+CIV_EVENTS_PATH=../mods/legend_of_the_unnamed/data/events.txt \
+CIV_EVENT_TEMPLATES_PATH=../mods/legend_of_the_unnamed/data/event_templates.txt \
+CIV_NAMES_PATH=../mods/legend_of_the_unnamed/data/names.txt \
+CIV_TOPONYMY_PATH=../mods/legend_of_the_unnamed/data/toponymy.txt \
+./build/civsim 12345 500
+```
+
+RPG 规则校验与角色计算：
+
+```bash
+python3 mods/legend_of_the_unnamed/tools/race_calc.py --validate
+python3 mods/legend_of_the_unnamed/tools/race_calc.py --list
+python3 mods/legend_of_the_unnamed/tools/race_calc.py --race mountain_dwarf
+python3 mods/legend_of_the_unnamed/tools/race_calc.py --race grey_elf \
+  --base str=8,dex=12,con=8,int=15,per=13,cha=10
+```
+
+---
+
+## 目录
+
+```text
+mods/legend_of_the_unnamed/
+├── README.md                 # 本文件
+├── mod.json                  # 内容包清单
+├── races.txt                 # 五族规则表（RPG 层）
+├── activate.sh               # 引擎内容包启动脚本
+├── data/
+│   ├── names.txt             # 五族混合名字池 + RPG 分族名字池
+│   ├── toponymy.txt          # 五族地名词根
+│   ├── events.txt            # 原剧情事件 + 五条种族文化事件
+│   └── event_templates.txt   # 原事件模板 + 五条族群事件（ID 9001-9005）
+├── tools/
+│   └── race_calc.py          # 标准库角色属性计算器
+└── docs/
+    ├── races.md              # 五族完整设定与设计原则
+    ├── race-schema.md        # races.txt 字段说明
+    ├── engine-mapping.md     # 引擎层/RPG 层边界与映射
+    └── examples.md           # 五个示例角色
+```
+
+---
+
+## 五族一览
+
+| 种族 | 属性修正（力量/敏捷/体质/智力/感知/魅力） | 天赋 | 引擎层气质 |
+|---|---|---|---|
+| 人类 | +1/+1/+1/+1/+1/+1，额外 2 自由点 | 多才多艺：+1 技能槽，技能熟练度获取 +10% | 边境开拓、贸易、迁徙 |
+| 山地矮人 | +2/-1/+3/-1/+1/0 | 符文血脉：锻造 +15%，强化上限 +1，负重 +15 | 石厅、契约、符文锻造 |
+| 灰精灵 | -2/+1/-2/+3/+2/0 | 古老记忆：智力技能 +15%，休息回魔 +20%，随机 1 级魔法 | 森林、古歌、大衰减记忆 |
+| 北方兽人 | +3/+1/+2/-2/-1/0 | 战斗韧性：低血攻击 +20%，毒/病抗 +25%，物攻 +2 | 荒原、战团、试炼 |
+| 半身人 | -2/+3/-1/+1/+2/0 | 幸运眷顾：暴击 +3%，闪避 +3%，额外战利品 10% | 商队、社区、运气 |
+
+完整设定见 `docs/races.md`，字段解释见 `docs/race-schema.md`。
+
+---
+
+## 设计原则
+
+- 种族提供**倾向**，不是限制。兽人可以点智力成为法师，精灵可以穿重甲上前线。
+- 个体差异大于种族共性；自由属性点、职业、经历与选择优先。
+- 引擎层只负责生成“历史事实与文化氛围”，不负责角色卡结算。
+- 不修改核心 C++、不改变原版 golden 基线；所有内容通过数据文件激活。
+- 所有文件使用 UTF-8 无 BOM + LF。
+
+---
+
+## 兼容性与限制
+
+- 目标引擎：`3.0.0.0`；如果核心数据表结构变化，需要重新核对本 mod 的完整表副本。
+- `data/event_templates.txt` 是**完整表复制**后追加，不能只保留 9001-9005；
+  否则内置事件会被整表替换掉。
+- `data/events.txt` 同理，保留原有 `black_death` / `golden_age` 后再追加。
+- 不包含 `buildings.txt` / `techs.txt` / `narrative.txt` 覆盖，默认使用引擎原版。
+- 不包含脚本 Hook：引擎的 Hook 触发点是固定的，且没有 per-person 种族字段；
+  强行写通用 Hook 会把种族效果错误地施加给所有人物。
+- 当前没有“种族出生点分配”机制；`homeland` 与 `initial_affinity` 是 RPG 层字段，
+  引擎层不会按种族分配城市。
+
+---
+
+## 验证
+
+```bash
+python3 mods/legend_of_the_unnamed/tools/race_calc.py --validate
+python3 mods/legend_of_the_unnamed/tools/race_calc.py --table
+
+# 引擎 smoke test：加载 45 建筑、77 科技、42 事件模板、7 剧情事件
+make -C Civilization -j4 app
+Civilization/tools/gen_worldmap.sh Civilization/worldmap.bin
+cd Civilization
+CIV_EVENTS_PATH=../mods/legend_of_the_unnamed/data/events.txt \
+CIV_EVENT_TEMPLATES_PATH=../mods/legend_of_the_unnamed/data/event_templates.txt \
+CIV_NAMES_PATH=../mods/legend_of_the_unnamed/data/names.txt \
+CIV_TOPONYMY_PATH=../mods/legend_of_the_unnamed/data/toponymy.txt \
+./build/civsim 12345 1
+```
+
+预期日志：
+
+```text
+[DataRegistry] loaded 42 event template(s) from .../event_templates.txt
+[EventLoader] loaded 7 story event(s) from .../events.txt
+```

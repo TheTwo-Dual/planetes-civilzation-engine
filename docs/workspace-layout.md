@@ -11,6 +11,7 @@
 | 路径 | 分类 | 是否入库 | 说明 |
 |------|------|----------|------|
 | `Civilization/` | 主工程 | 是 | C++14 模拟器、数据、测试、工具 |
+| `mods/` | 独立 mod | 是 | 内容包、RPG 规则、mod 专属数据与工具 |
 | `docs/` | 文档 | 是 | 设计说明、历史分析、验证报告 |
 | `.github/` | CI | 是 | GitHub Actions 配置 |
 | `.monkeycode/` | 项目记忆/规格 | 是 | 长期约束、迁移日志与需求 |
@@ -89,7 +90,18 @@
 数据 mod 的完整写法见 `docs/mods-tutorial.md`，包括建筑、科技、事件模板、
 剧情事件、叙事、名字、地名、脚本 Hook 与动作组合。
 
-## 7. 整理规则
+## 7. Mods 目录
+
+| 路径 | 说明 |
+|------|------|
+| `mods/README.md` | 独立 mod 索引与约定 |
+| `mods/legend_of_the_unnamed/` | 《无名者传说》五族内容包：数据、RPG 规则、计算器与文档 |
+
+每个 mod 使用独立子目录，不直接改 `Civilization/data/`。需要整表替换的文件必须
+复制完整表后再修改；`mods/legend_of_the_unnamed/activate.sh` 演示了如何用
+`CIV_*_PATH` 环境变量激活。
+
+## 8. 整理规则
 
 1. 源码、测试、数据、golden 基线是事实源，不随运行输出一起删除。
 2. 运行产物统一放 `Civilization/output/`；不要把二进制快照或分析图提交到 Git。
