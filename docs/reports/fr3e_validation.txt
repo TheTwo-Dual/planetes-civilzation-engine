@@ -1,0 +1,13 @@
+FR-3E validation
+================
+500 turns (seed 12345): elapsed_sec=270.600 peak_rss_mb=282.2 rc=0
+500 turns last snapshot (t=490): alive_kingdoms=64
+1000 turns (seed 12345): elapsed_sec=2243.752 peak_rss_mb=552.6 rc=0
+1000 turns last snapshot (t=990): alive_kingdoms=57
+baseline: turns=500 sim_seed=12345 map_seed=12345 files=73 hash=4170163f7ff0ed4b
+
+2000-turn long run
+==================
+turns=2000 seed=12345 elapsed_sec=17520.184 peak_rss_mb=1285.6 rc=0
+last snapshot t=1990: alive_kingdoms=48
+final kingdom files=46 output_files=57 output_size=460M

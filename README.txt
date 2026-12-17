@@ -163,5 +163,7 @@ CI 固定 `ubuntu-24.04`。golden baseline 依赖 libstdc++ 的 `<random>` 实�
 | `CHANGELOG.md` | 版本变更 |
 | `README.txt` | 本快速开始 |
 | `README.md` | 仓库简介 |
+| `docs/workspace-layout.md` | 工作区布局、文件分类、生成物与归档报告 |
+| `docs/reports/` | 历史验证与性能报告 |
 
 `Hello1.txt`、`PLEASE_README.txt`、`Hello2.txt`、`struct.txt` 已不再作为当前事实源；旧文档已删除或不再引用。

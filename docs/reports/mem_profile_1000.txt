@@ -1,0 +1,10 @@
+[turn=100] RSS=90 MB | eventLog=12833 | eventIndex=5404 | persons=1123 | historySnapshots=100 | treaties=141 | artifacts=193 | culturalWorks=23 | tradeRoutes=80
+[turn=200] RSS=133 MB | eventLog=40699 | eventIndex=17363 | persons=3047 | historySnapshots=200 | treaties=355 | artifacts=350 | culturalWorks=187 | tradeRoutes=80
+[turn=300] RSS=200 MB | eventLog=70095 | eventIndex=29038 | persons=5083 | historySnapshots=300 | treaties=243 | artifacts=450 | culturalWorks=339 | tradeRoutes=80
+[turn=400] RSS=326 MB | eventLog=100050 | eventIndex=40864 | persons=7260 | historySnapshots=400 | treaties=213 | artifacts=566 | culturalWorks=541 | tradeRoutes=80
+[turn=500] RSS=527 MB | eventLog=131332 | eventIndex=52634 | persons=9507 | historySnapshots=500 | treaties=167 | artifacts=676 | culturalWorks=694 | tradeRoutes=80
+[turn=600] RSS=876 MB | eventLog=158582 | eventIndex=61989 | persons=11271 | historySnapshots=600 | treaties=108 | artifacts=763 | culturalWorks=823 | tradeRoutes=80
+[turn=700] RSS=1224 MB | eventLog=181889 | eventIndex=72126 | persons=13042 | historySnapshots=700 | treaties=182 | artifacts=893 | culturalWorks=965 | tradeRoutes=80
+[turn=800] RSS=1675 MB | eventLog=214813 | eventIndex=87527 | persons=15275 | historySnapshots=800 | treaties=146 | artifacts=1005 | culturalWorks=1152 | tradeRoutes=80
+[turn=900] RSS=2135 MB | eventLog=255260 | eventIndex=102043 | persons=17655 | historySnapshots=900 | treaties=222 | artifacts=1152 | culturalWorks=1336 | tradeRoutes=80
+[turn=1000] RSS=2633 MB | eventLog=289187 | eventIndex=115315 | persons=19732 | historySnapshots=1000 | treaties=195 | artifacts=1272 | culturalWorks=1546 | tradeRoutes=80

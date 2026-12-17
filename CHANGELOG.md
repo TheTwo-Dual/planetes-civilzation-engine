@@ -30,6 +30,12 @@
   `globalEventTemplates` 的内置事件模板，两套语义不混淆。
 - 新增文档说明：改内容不需要重新编译 C++；更新 `README.txt`、`README.md`、
   `ARCHITECTURE.md`、`VERSION`。
+- 工作区整理：移除 GBK 字节目录 `所需的其他文件` 及其重复的
+  `Weather-Terrain.cpp`；地图生成器只保留 `Civilization/tools/worldgen/` 一份源码。
+  删除可再生的 `build/`、`output/`、`worldmap*.bin` 与空 `output_diag/`，
+  把 FR-3E 验证与内存剖析文本归档到 `docs/reports/`。
+- 新增 `docs/workspace-layout.md`，记录源码、数据、测试、工具、生成物与归档报告的
+  分类边界。
 - 版本号更新到 `2.29.0.0`。
 
 ### Verification

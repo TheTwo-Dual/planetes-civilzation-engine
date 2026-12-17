@@ -3,3 +3,4 @@ build/
 worldmap.bin
 worldmap_rivers.bin
 output/
+output_diag/

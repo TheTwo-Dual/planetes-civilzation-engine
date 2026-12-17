@@ -47,7 +47,7 @@ Entries discovered by the Agent during task execution should follow this format:
 - Category: Environment Configuration
 - Instructions:
   - （历史，2026-12 已废止）源码当时为 GBK，需 iconv 转码后只读；现全部源码为 UTF-8（无 BOM）+ LF，详见文末 2026-12-06 条目。
-  - `所需的其他文件` 目录名在磁盘上是 GBK 字节，脚本中用 glob `../*/Weather-Terrain.cpp` 引用，避免直接写 UTF-8 中文路径。
+  - 历史遗留的 GBK 目录 `所需的其他文件` 已移除；唯一生成器源码是 `Civilization/tools/worldgen/Weather-Terrain.cpp`。
   - 模拟器运行契约：`worldmap.bin` 必须与可执行文件同运行目录，且同目录需存在 `output/`；运行方式 `cd <run_dir> && build/civsim <sim_seed> <max_turns> [--no-log]`。
   - 世界尺寸约定：模拟器要求地图 600x600、`BUFFER_SIZE=0`（`Constants.h`）；生成器原始参数为 1200/BUFFER=150，两者不匹配，需以模拟器为准适配生成器。
 
