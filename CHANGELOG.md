@@ -36,6 +36,8 @@
   把 FR-3E 验证与内存剖析文本归档到 `docs/reports/`。
 - 新增 `docs/workspace-layout.md`，记录源码、数据、测试、工具、生成物与归档报告的
   分类边界。
+- 新增 `docs/mods-tutorial.md`，说明建筑、科技、事件模板、剧情事件、叙事、名字、
+  地名、脚本 Hook 与动作组合的数据 mod 写法、加载路径、调试方法和确定性注意事项。
 - 版本号更新到 `2.29.0.0`。
 
 ### Verification
