@@ -1,7 +1,7 @@
 # Planetes Civilization Engine — Architecture
 
 当前分支：`feature/micro-macro-integration`  
-当前版本：`2.28.0.0`（FR-3D 占领语义、建国同步与王国上限守卫）
+当前版本：`2.29.0.0`（FR-4 内容数据外置）
 模拟器入口：`Civilization/Simulation.cpp`  
 构建系统：`Civilization/Makefile`（C++14，无第三方库）
 
@@ -46,7 +46,7 @@
     ├── Script*.{h,cpp}          # Z25 微脚本词法/语法/求值/属性解析
     ├── contracts/               # Query / Command / Serialization 契约
     ├── war/                     # 纯函数战斗计算
-    ├── data/                    # 事件、叙事、脚本 Hook 数据
+    ├── data/                    # 内容表、事件、叙事、脚本 Hook 数据
     ├── tests/                   # 42+ 个测试文件
     └── tools/
         ├── baseline.sh          # golden capture/check
@@ -101,7 +101,46 @@
 - 写入：`contracts/IGameCommand` / `GameCommandAdapter`
 - 纯函数：`SystemCalc`、`war/`、`AIDecision`
 - 事件：`EventRecord` + `GameContext::eventQueue`
-- 数据表：`DataRegistry`、`data/narrative.txt`、`data/scripts/hooks/*`
+- 数据表：`DataRegistry`、`data/*.txt`、`data/scripts/hooks/*`
+
+### 3.1 内容数据外置（FR-4）
+
+内容层与物理法则分离。建筑、科技树、内置事件模板不再写死在 `DataRegistry.cpp`，
+而是放在 `Civilization/data/` 下：
+
+| 文件 | 段名 | 内容 |
+|------|------|------|
+| `data/buildings.txt` | `[building]` | 建筑类型、成本、维护、上限、效果、科技门槛 |
+| `data/techs.txt` | `[tech]` | 科技 ID、时代、权重、前置、互斥、标签门槛、效果 |
+| `data/event_templates.txt` | `[event_template]` | 事件类型、概率、范围、冷却、条件、效果、文本 |
+
+统一语法为分块 `key = value`，支持 `#` / `;` 注释、空行和 BOM 跳过。重复键
+`effect`、`condition`、`prerequisite`、`conflict`、`required_flag` 按文件顺序追加。
+`effect` 的内联字段为 `stat=..., value=..., duration=..., target=..., chance=...,
+tag=...`；`condition` 为 `stat=..., op=..., value_num|value_bool|value_str=...`。
+
+加载路径与顺序：
+
+```text
+init_data_registry()
+  init_enum_name_maps()
+  globalBuildingData = create_building_data()
+  init_tech_pool()
+  init_event_templates()
+```
+
+- `buildings → techs → event_templates` 的顺序不能调整；`init_tech_pool()` 依赖
+  已经加载的建筑表。
+- 枚举字符串映射（`BuildingType`、`TechID`、`TechEra`、`EventType`、`EffectStat`、
+  `ConditionStat`）在加载前初始化；未知字符串 warning 并跳过该条目。
+- 文件缺失、无法打开或没有任何有效条目时，回退到 `DataRegistry.cpp` 内的硬编码
+  表，保证系统不崩溃。
+- `globally_discovered`、`first_discovered_kingdom`、`last_triggered_turn` 是运行时
+  状态，不写入 txt；初始化为 `false` / `-1`。
+- 外部文件查找顺序：`CIV_BUILDINGS_PATH` / `CIV_TECHS_PATH` /
+  `CIV_EVENT_TEMPLATES_PATH`、`data/`、`../data/`、可执行文件旁 `data/`。
+
+FR-4 只搬移内容，不改变加载顺序和数值，因此 golden 基线保持不变。
 
 ---
 
@@ -659,6 +698,22 @@ FR-3D 的 500 回合期末存活政权为 49 个。占领相关字段：
 `Settlement.occupied_until_turn`、`former_owner_kingdom_id`、`occupation_resistance`；
 每回合由 `WarSystem::process_occupations()` 在围城结算后处理，60 回合后消化。
 快照 schema 为 38。
+
+FR-3E 修复 `RulerState::memories` 继承追加问题，改为替换继承，并给国王/将领
+记忆加硬上限（128 / 64 条）；1000 回合峰值 RSS 从 2663 MB 降到 552.6 MB。
+500 回合重新捕获为：
+
+```text
+checks=8510 failures=0 failed_cases=0
+turns=500 sim_seed=12345 map_seed=12345
+files=73 hash=4170163f7ff0ed4b
+Baseline OK: all output files match golden
+```
+
+FR-3E 的 500 回合期末存活政权为 64 个。FR-4 把建筑、科技树、事件模板外置到
+`data/buildings.txt`、`data/techs.txt`、`data/event_templates.txt`；因为加载顺序和
+数值与硬编码完全一致，golden 保持 `files=73 hash=4170163f7ff0ed4b` 不变。
+当前测试数为 `12079 checks / 0 failures / 0 failed cases`。
 
 6.8 的“城市直接改旗易帜”新路径没有接入主循环：完整接入后 500 回合存活政权降到
 5 个，低于 20 的安全下限。逐项二分显示，问题不是占领经济，而是叛乱路径改变后

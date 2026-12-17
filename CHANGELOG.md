@@ -1,5 +1,45 @@
 # Changelog
 
+## [2.29.0.0] - 2026-12-06
+
+### Added
+
+- FR-4A：新增 `Civilization/data/buildings.txt` 与 `load_buildings_from_txt()`；
+  建筑类型、名称、分类、成本、维护、上限、效果、科技门槛全部外置，顺序与
+  `create_building_data()` 的硬编码顺序一致。
+- FR-4B：新增 `Civilization/data/techs.txt` 与 `load_techs_from_txt()`；科技 ID、
+  名称、领域、时代、权重、前置、互斥、标签门槛、效果全部外置。`globally_discovered`
+  与 `first_discovered_kingdom` 仍由 C++ 初始化为 `false` / `-1`。
+- FR-4C：新增 `Civilization/data/event_templates.txt` 与
+  `load_event_templates_from_txt()`；事件类型、概率、范围、冷却、条件、效果、文本
+  全部外置。`last_triggered_turn` 仍由 C++ 初始化为 `-1`。
+- 通用文本解析框架：分块 `key = value`、`#` / `;` 注释、BOM 跳过、重复键追加、
+  `effect` / `condition` 内联字段解析，以及 `BuildingType`、`TechID`、`TechEra`、
+  `EventType`、`EffectStat`、`ConditionStat` 的完整字符串映射。
+- 新增 `tests/test_building_table_loaded_from_txt.cpp`、
+  `tests/test_tech_pool_loaded_from_txt.cpp`、
+  `tests/test_event_templates_loaded_from_txt.cpp`。
+
+### Changed
+
+- `init_data_registry()` 先调用 `init_enum_name_maps()`，再按
+  `buildings → techs → event_templates` 顺序加载；该顺序保持不变。
+- 外部 txt 缺失、无法打开或没有有效条目时，自动回退到 `DataRegistry.cpp` 内的
+  硬编码表；未知枚举字符串 warning 并跳过该条目，不影响其他条目。
+- `data/events.txt` 继续表示剧情事件；`data/event_templates.txt` 表示
+  `globalEventTemplates` 的内置事件模板，两套语义不混淆。
+- 新增文档说明：改内容不需要重新编译 C++；更新 `README.txt`、`README.md`、
+  `ARCHITECTURE.md`、`VERSION`。
+- 版本号更新到 `2.29.0.0`。
+
+### Verification
+
+- `make -j4 test`：`checks=12079 failures=0 failed_cases=0`
+- `make -j4 test-asan`：`checks=12079 failures=0 failed_cases=0`
+- `tools/baseline.sh check`：73 文件全部 SAME，
+  `turns=500 sim_seed=12345 map_seed=12345 files=73 hash=4170163f7ff0ed4b`
+- FR-4A 提交：`e62e399`；FR-4B 提交：`5beae71`；FR-4C 提交：`ff0b5ea`。
+
 ## [2.28.0.0] - 2026-12-15
 
 ### Added

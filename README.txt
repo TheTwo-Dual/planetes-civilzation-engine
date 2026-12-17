@@ -1,6 +1,6 @@
 # Planetes Civilization Engine — Quick Start
 
-当前版本：v2.28.0.0（2026-12-15，FR-3D 占领语义、建国同步与王国上限守卫）
+当前版本：v2.29.0.0（2026-12-06，FR-4 内容数据外置）
 当前分支：`feature/micro-macro-integration`
 
 C++14 程序化文明模拟器，为文字 RPG「Planetes」提供世界史引擎。
@@ -51,6 +51,48 @@ cd <run_dir>
 
 第一个参数是仿真种子，第二个是回合数。运行目录需要 `worldmap.bin` 和 `output/`。
 
+## 内容数据（FR-4）
+
+内容层已经外置到 `Civilization/data/*.txt`。修改建筑属性、科技效果、事件概率或
+新增条目后，**不需要重新编译 C++**，重启 `civsim` 即可生效。
+
+| 文件 | 内容 |
+|------|------|
+| `data/buildings.txt` | 建筑表：`[building]`，含 `effect` / `required_flag` |
+| `data/techs.txt` | 科技树：`[tech]`，含 `prerequisite` / `conflict` / `required_flag` / `effect` |
+| `data/event_templates.txt` | 内置事件模板：`[event_template]`，含 `condition` / `effect` |
+| `data/events.txt` | 剧情事件（与 `event_templates.txt` 是两套系统） |
+| `data/narrative.txt` | 叙事语料 |
+| `data/names.txt` | 名字池 |
+| `data/toponymy.txt` | 地名词根 |
+
+统一语法是分块 `key = value`，支持 `#` / `;` 注释、BOM 跳过、空行。重复键
+`effect`、`condition`、`prerequisite`、`conflict`、`required_flag` 按文件顺序
+追加，加载顺序与旧硬编码顺序一致。
+
+```ini
+[building]
+id = FARM
+name = 农场
+category = agriculture
+cost = 30.0
+maintenance = 0.2
+max_per_settlement = 3
+effect = stat=FOOD, value=4.0
+```
+
+加载规则：
+
+- `init_data_registry()` 先初始化枚举字符串映射，再按
+  `buildings → techs → event_templates` 的顺序加载；该顺序不能调整。
+- 文件缺失、无法打开或没有任何有效条目时，自动回退到 `DataRegistry.cpp`
+  内的硬编码表，不会崩溃。
+- 未知枚举字符串会 warning 并跳过该条目，不影响其他条目。
+- 科技/事件的运行时字段（`globally_discovered`、`first_discovered_kingdom`、
+  `last_triggered_turn`）不写入 txt，初始化为 `false` / `-1`。
+- 路径查找顺序：`CIV_BUILDINGS_PATH` / `CIV_TECHS_PATH` /
+  `CIV_EVENT_TEMPLATES_PATH`、`data/`、`../data/`、可执行文件旁 `data/`。
+
 ## 性能基准
 
 ```bash
@@ -78,17 +120,14 @@ FR-2 前同一环境的 1000 回合约为 `40.2s`；500 回合约 `6.4s`，优�
 
 ## 当前状态
 
-- 测试：7718 checks / 0 failures / 0 failed cases
-- 金标准：60 文件（`timeline.csv` / `legends.txt` / 49 个 `kingdom_*.bin` 等），指纹
-  `turns=500 sim_seed=12345 map_seed=12345 files=60 hash=5c606a5448996097`
-- FR-3D 重新捕获基线：
-  - 投降割地时定居点转移给胜者，不再直接清除；占领期 60 回合，含产出折扣、
-    抵抗度、暴动事件与创伤/压力。
-  - `create_kingdom()` 建立首都后立即同步国王/贵族/指挥官的 `settlement_id`。
-  - 王国数量上限按**存活王国数**判断，避免已灭亡王国占满 64 个槽位后阻断新国家。
-  - 6.8 新叛乱建国路径（城市直接改旗易帜）因 500 回合存活政权跌到 5 个，
-    已回滚到旧路径；分析与三个候选方案见 `docs/rebellion-redesign.md`。
-  - 500 回合期末存活 49 个政权。
+- 测试：12079 checks / 0 failures / 0 failed cases
+- 金标准：73 文件（`timeline.csv` / `legends.txt` / 46+ 个 `kingdom_*.bin` 等），指纹
+  `turns=500 sim_seed=12345 map_seed=12345 files=73 hash=4170163f7ff0ed4b`
+- 500 回合期末存活 64 个政权。
+- FR-3E 给国王/将领记忆加硬上限（128 / 64 条），并把继承改为替换；1000 回合
+  峰值 RSS 从 2663 MB 降到 552.6 MB。
+- FR-4 把建筑、科技树、事件模板外置到 `data/buildings.txt`、`data/techs.txt`、
+  `data/event_templates.txt`；加载顺序与旧硬编码一致，golden 未变化。
 - FR-3B 基线为 `files=58 hash=8a32427983e9215a`；FR-1 前的 MA4 基线为
   `4855 / 26 / 4883e56d641acf59`，均仅作为历史记录保留。
 
