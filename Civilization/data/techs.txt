@@ -1,0 +1,824 @@
+[tech]
+id = ORAL_TRADITION
+name = 口头传统
+domain = General
+era = ANCIENT
+weight = 1.2
+effect = stat=STABILITY, value=2.0, duration=0, target=self, chance=1.0, tag=
+effect = stat=UNLOCK_FLAG, value=0.0, duration=0, target=self, chance=1.0, tag=oral_tradition
+
+[tech]
+id = PRIMITIVE_COUNTING
+name = 原始计数
+domain = General
+era = ANCIENT
+weight = 1.1
+effect = stat=TAX_MOD, value=0.02, duration=0, target=self, chance=1.0, tag=
+effect = stat=UNLOCK_FLAG, value=0.0, duration=0, target=self, chance=1.0, tag=counting
+
+[tech]
+id = WRITING
+name = 文字
+domain = General
+era = CLASSICAL
+weight = 1.5
+prerequisite = PRIMITIVE_COUNTING
+effect = stat=RESEARCH_RATE_MOD, value=0.1, duration=0, target=self, chance=1.0, tag=
+effect = stat=UNLOCK_FLAG, value=0.0, duration=0, target=self, chance=1.0, tag=literate
+
+[tech]
+id = MATHEMATICS
+name = 数学
+domain = General
+era = CLASSICAL
+weight = 1.3
+prerequisite = WRITING
+effect = stat=BUILDING_COST_MOD, value=-0.05, duration=0, target=self, chance=1.0, tag=
+effect = stat=UNLOCK_FLAG, value=0.0, duration=0, target=self, chance=1.0, tag=geometry
+
+[tech]
+id = PHILOSOPHY
+name = 哲学
+domain = General
+era = CLASSICAL
+weight = 1.4
+prerequisite = WRITING
+effect = stat=RESEARCH_RATE_MOD, value=0.08, duration=0, target=self, chance=1.0, tag=
+effect = stat=STABILITY, value=3.0, duration=0, target=self, chance=1.0, tag=
+
+[tech]
+id = LOGIC
+name = 逻辑学
+domain = General
+era = MEDIEVAL
+weight = 1.2
+prerequisite = MATHEMATICS
+prerequisite = PHILOSOPHY
+effect = stat=RESEARCH_RATE_MOD, value=0.05, duration=0, target=self, chance=1.0, tag=
+effect = stat=UNLOCK_FLAG, value=0.0, duration=0, target=self, chance=1.0, tag=logical_reasoning
+
+[tech]
+id = RHETORIC
+name = 修辞学
+domain = General
+era = CLASSICAL
+weight = 1.0
+prerequisite = WRITING
+effect = stat=DIPLOMACY, value=0.1, duration=0, target=self, chance=1.0, tag=
+effect = stat=STABILITY, value=2.0, duration=0, target=self, chance=1.0, tag=
+
+[tech]
+id = EDUCATION
+name = 教育体系
+domain = General
+era = MEDIEVAL
+weight = 1.3
+prerequisite = WRITING
+prerequisite = PHILOSOPHY
+effect = stat=RESEARCH_RATE_MOD, value=0.15, duration=0, target=self, chance=1.0, tag=
+effect = stat=GROWTH_MOD, value=0.05, duration=0, target=self, chance=1.0, tag=
+
+[tech]
+id = SLASH_BURN
+name = 刀耕火种
+domain = Agriculture
+era = ANCIENT
+weight = 1.2
+effect = stat=FOOD, value=2.0, duration=0, target=self, chance=1.0, tag=
+
+[tech]
+id = PLOUGH_AND_DRAUGHT
+name = 犁与畜力
+domain = Agriculture
+era = CLASSICAL
+weight = 1.4
+prerequisite = SLASH_BURN
+effect = stat=FOOD_MOD, value=0.15, duration=0, target=self, chance=1.0, tag=
+effect = stat=UNLOCK_FLAG, value=0.0, duration=0, target=self, chance=1.0, tag=heavy_plow
+
+[tech]
+id = TERRACE_FARMING
+name = 梯田
+domain = Agriculture
+era = CLASSICAL
+weight = 1.2
+prerequisite = PLOUGH_AND_DRAUGHT
+effect = stat=FOOD_MOD, value=0.08, duration=0, target=self, chance=1.0, tag=
+effect = stat=UNLOCK_FLAG, value=0.0, duration=0, target=self, chance=1.0, tag=terrace_farming
+
+[tech]
+id = THREE_FIELD_SYSTEM
+name = 三圃轮作
+domain = Agriculture
+era = MEDIEVAL
+weight = 1.5
+prerequisite = TERRACE_FARMING
+effect = stat=FOOD_MOD, value=0.2, duration=0, target=self, chance=1.0, tag=
+effect = stat=UNLOCK_FLAG, value=0.0, duration=0, target=self, chance=1.0, tag=crop_rotation
+
+[tech]
+id = FERTILIZER_APPLICATION
+name = 肥料应用
+domain = Agriculture
+era = RENAISSANCE
+weight = 1.3
+prerequisite = THREE_FIELD_SYSTEM
+effect = stat=FOOD_MOD, value=0.15, duration=0, target=self, chance=1.0, tag=
+effect = stat=SOIL_DEGRADE_PROB, value=-0.5, duration=0, target=self, chance=1.0, tag=
+
+[tech]
+id = AGRICULTURAL_REVOLUTION
+name = 农业革命
+domain = Agriculture
+era = RENAISSANCE
+weight = 1.6
+prerequisite = FERTILIZER_APPLICATION
+prerequisite = WATER_MILL
+required_flag = crop_rotation
+effect = stat=FOOD_MOD, value=0.25, duration=0, target=self, chance=1.0, tag=
+effect = stat=POPULATION_CAP_MOD, value=0.3, duration=0, target=self, chance=1.0, tag=
+effect = stat=UNLOCK_FLAG, value=0.0, duration=0, target=self, chance=1.0, tag=agrarian
+
+[tech]
+id = VINEYARD_CULTIVATION
+name = 葡萄栽培
+domain = Agriculture
+era = CLASSICAL
+weight = 0.9
+prerequisite = PLOUGH_AND_DRAUGHT
+effect = stat=FOOD, value=3.0, duration=0, target=self, chance=1.0, tag=
+effect = stat=GOLD, value=2.0, duration=0, target=self, chance=1.0, tag=
+
+[tech]
+id = OLIVE_CULTIVATION
+name = 橄榄栽培
+domain = Agriculture
+era = CLASSICAL
+weight = 0.9
+prerequisite = PLOUGH_AND_DRAUGHT
+effect = stat=FOOD, value=2.0, duration=0, target=self, chance=1.0, tag=
+effect = stat=GOLD, value=3.0, duration=0, target=self, chance=1.0, tag=
+
+[tech]
+id = STONEWORKING
+name = 石工技术
+domain = Industry
+era = CLASSICAL
+weight = 1.2
+effect = stat=BUILDING_COST_MOD, value=-0.05, duration=0, target=self, chance=1.0, tag=
+
+[tech]
+id = ARCH_STRUCTURE
+name = 拱券结构
+domain = Industry
+era = CLASSICAL
+weight = 1.3
+prerequisite = STONEWORKING
+effect = stat=UNLOCK_FLAG, value=0.0, duration=0, target=self, chance=1.0, tag=arches
+
+[tech]
+id = WATER_MILL
+name = 水力机械
+domain = Industry
+era = MEDIEVAL
+weight = 1.4
+prerequisite = ARCH_STRUCTURE
+prerequisite = MATHEMATICS
+effect = stat=FOOD_MOD, value=0.1, duration=0, target=self, chance=1.0, tag=
+effect = stat=UNLOCK_FLAG, value=0.0, duration=0, target=self, chance=1.0, tag=water_mill
+
+[tech]
+id = BLAST_FURNACE
+name = 冶铁高炉
+domain = Industry
+era = MEDIEVAL
+weight = 1.5
+prerequisite = IRON_WEAPONS
+prerequisite = ARCH_STRUCTURE
+effect = stat=GOLD_MOD, value=0.08, duration=0, target=self, chance=1.0, tag=
+effect = stat=UNLOCK_FLAG, value=0.0, duration=0, target=self, chance=1.0, tag=bloomery
+
+[tech]
+id = PRECISION_CLOCKWORK
+name = 精密钟表
+domain = Industry
+era = RENAISSANCE
+weight = 1.3
+prerequisite = MACHINERY
+prerequisite = MATHEMATICS
+effect = stat=UNLOCK_FLAG, value=0.0, duration=0, target=self, chance=1.0, tag=precision
+
+[tech]
+id = MINING_TECHNIQUES
+name = 采矿技术
+domain = Industry
+era = CLASSICAL
+weight = 1.1
+prerequisite = STONEWORKING
+effect = stat=GOLD_MOD, value=0.05, duration=0, target=self, chance=1.0, tag=
+
+[tech]
+id = METALLURGY
+name = 冶金术
+domain = Industry
+era = CLASSICAL
+weight = 1.3
+prerequisite = MINING_TECHNIQUES
+prerequisite = BRONZE_WEAPONS
+effect = stat=GOLD_MOD, value=0.05, duration=0, target=self, chance=1.0, tag=
+effect = stat=MILITARY_POWER_MOD, value=0.05, duration=0, target=self, chance=1.0, tag=
+
+[tech]
+id = MACHINERY
+name = 机械
+domain = Industry
+era = MEDIEVAL
+weight = 1.4
+prerequisite = METALLURGY
+prerequisite = MATHEMATICS
+effect = stat=BUILDING_COST_MOD, value=-0.08, duration=0, target=self, chance=1.0, tag=
+effect = stat=FOOD_MOD, value=0.03, duration=0, target=self, chance=1.0, tag=
+
+[tech]
+id = TRIBAL_WARRIORS
+name = 部落勇士
+domain = Military
+era = ANCIENT
+weight = 1.3
+effect = stat=ARMY, value=5.0, duration=0, target=self, chance=1.0, tag=
+
+[tech]
+id = BRONZE_WEAPONS
+name = 青铜兵器
+domain = Military
+era = CLASSICAL
+weight = 1.4
+prerequisite = MINING_TECHNIQUES
+effect = stat=ATTACK_BONUS, value=0.1, duration=0, target=self, chance=1.0, tag=
+
+[tech]
+id = MILITARY_DRILL
+name = 军事训练
+domain = Military
+era = CLASSICAL
+weight = 1.3
+prerequisite = BRONZE_WEAPONS
+effect = stat=UNLOCK_FLAG, value=0.0, duration=0, target=self, chance=1.0, tag=drilled
+
+[tech]
+id = IRON_WEAPONS
+name = 铁器兵器
+domain = Military
+era = CLASSICAL
+weight = 1.5
+prerequisite = BRONZE_WEAPONS
+prerequisite = METALLURGY
+effect = stat=ATTACK_BONUS, value=0.15, duration=0, target=self, chance=1.0, tag=
+effect = stat=DEFENSE_BONUS, value=0.05, duration=0, target=self, chance=1.0, tag=
+
+[tech]
+id = CAVALRY_TAMING
+name = 骑兵驯化
+domain = Military
+era = CLASSICAL
+weight = 1.4
+prerequisite = PLOUGH_AND_DRAUGHT
+prerequisite = MILITARY_DRILL
+effect = stat=UNLOCK_FLAG, value=0.0, duration=0, target=self, chance=1.0, tag=cavalry
+
+[tech]
+id = SIEGE_ENGINEERING
+name = 攻城工程
+domain = Military
+era = MEDIEVAL
+weight = 1.5
+prerequisite = MATHEMATICS
+prerequisite = IRON_WEAPONS
+effect = stat=ATTACK_BONUS, value=0.1, duration=0, target=self, chance=1.0, tag=
+effect = stat=UNLOCK_FLAG, value=0.0, duration=0, target=self, chance=1.0, tag=siege_engineering
+
+[tech]
+id = GUNPOWDER
+name = 火药
+domain = Military
+era = RENAISSANCE
+weight = 1.8
+prerequisite = ALCHEMY
+prerequisite = BLAST_FURNACE
+required_flag = alchemy
+effect = stat=ATTACK_BONUS, value=0.25, duration=0, target=self, chance=1.0, tag=
+effect = stat=UNLOCK_FLAG, value=0.0, duration=0, target=self, chance=1.0, tag=gunpowder
+
+[tech]
+id = PROFESSIONAL_ARMY
+name = 军事职业化
+domain = Military
+era = RENAISSANCE
+weight = 1.6
+prerequisite = GUNPOWDER
+prerequisite = CENTRALIZATION
+conflict = FEUDALISM
+required_flag = drilled
+effect = stat=MILITARY_POWER_MOD, value=0.3, duration=0, target=self, chance=1.0, tag=
+effect = stat=ARMY_MAINTENANCE_MOD, value=0.2, duration=0, target=self, chance=1.0, tag=
+effect = stat=UNLOCK_FLAG, value=0.0, duration=0, target=self, chance=1.0, tag=professional_army
+
+[tech]
+id = FORTIFICATION_TECHNIQUE
+name = 防御工事技术
+domain = Military
+era = MEDIEVAL
+weight = 1.2
+prerequisite = ARCH_STRUCTURE
+effect = stat=DEFENSE_BONUS, value=0.15, duration=0, target=self, chance=1.0, tag=
+effect = stat=UNLOCK_FLAG, value=0.0, duration=0, target=self, chance=1.0, tag=fortified
+
+[tech]
+id = NAVAL_WARFARE
+name = 海战战术
+domain = Military
+era = CLASSICAL
+weight = 1.2
+prerequisite = LATEEN_SAIL
+prerequisite = BRONZE_WEAPONS
+effect = stat=ATTACK_BONUS, value=0.05, duration=0, target=self, chance=1.0, tag=
+effect = stat=UNLOCK_FLAG, value=0.0, duration=0, target=self, chance=1.0, tag=naval_warfare
+
+[tech]
+id = CANOE
+name = 独木舟
+domain = Naval
+era = ANCIENT
+weight = 1.1
+effect = stat=UNLOCK_FLAG, value=0.0, duration=0, target=self, chance=1.0, tag=canoe
+
+[tech]
+id = LATEEN_SAIL
+name = 三角帆
+domain = Naval
+era = CLASSICAL
+weight = 1.3
+prerequisite = CANOE
+effect = stat=TRADE_MOD, value=0.05, duration=0, target=self, chance=1.0, tag=
+effect = stat=UNLOCK_FLAG, value=0.0, duration=0, target=self, chance=1.0, tag=lateen_sail
+
+[tech]
+id = ASTRONOMICAL_NAVIGATION
+name = 天文导航
+domain = Naval
+era = MEDIEVAL
+weight = 1.5
+prerequisite = LATEEN_SAIL
+prerequisite = MATHEMATICS
+required_flag = lateen_sail
+effect = stat=UNLOCK_FLAG, value=0.0, duration=0, target=self, chance=1.0, tag=astronomy
+
+[tech]
+id = CARAVEL
+name = 远洋大帆船
+domain = Naval
+era = RENAISSANCE
+weight = 1.6
+prerequisite = ASTRONOMICAL_NAVIGATION
+prerequisite = PORT_HARBOR_TECH
+effect = stat=TRADE_MOD, value=0.15, duration=0, target=self, chance=1.0, tag=
+effect = stat=UNLOCK_FLAG, value=0.0, duration=0, target=self, chance=1.0, tag=caravel
+
+[tech]
+id = PORT_HARBOR_TECH
+name = 港口技术
+domain = Naval
+era = CLASSICAL
+weight = 1.2
+prerequisite = LATEEN_SAIL
+effect = stat=GOLD_MOD, value=0.05, duration=0, target=self, chance=1.0, tag=
+effect = stat=UNLOCK_FLAG, value=0.0, duration=0, target=self, chance=1.0, tag=harbor_tech
+
+[tech]
+id = DEEP_SEA_FISHING
+name = 远洋渔业
+domain = Naval
+era = RENAISSANCE
+weight = 1.1
+prerequisite = CARAVEL
+required_flag = caravel
+effect = stat=FOOD_MOD, value=0.1, duration=0, target=self, chance=1.0, tag=
+
+[tech]
+id = COMPASS
+name = 指南针
+domain = Naval
+era = MEDIEVAL
+weight = 1.3
+prerequisite = ASTRONOMICAL_NAVIGATION
+effect = stat=UNLOCK_FLAG, value=0.0, duration=0, target=self, chance=1.0, tag=compass
+
+[tech]
+id = BARTER
+name = 物物交换
+domain = Economy
+era = ANCIENT
+weight = 1.0
+effect = stat=TRADE_MOD, value=0.02, duration=0, target=self, chance=1.0, tag=
+
+[tech]
+id = WEIGHTED_CURRENCY
+name = 称量货币
+domain = Economy
+era = CLASSICAL
+weight = 1.2
+prerequisite = PRIMITIVE_COUNTING
+effect = stat=TAX_MOD, value=0.05, duration=0, target=self, chance=1.0, tag=
+
+[tech]
+id = COINAGE
+name = 铸币
+domain = Economy
+era = CLASSICAL
+weight = 1.4
+prerequisite = WEIGHTED_CURRENCY
+prerequisite = METALLURGY
+effect = stat=TAX_MOD, value=0.05, duration=0, target=self, chance=1.0, tag=
+effect = stat=UNLOCK_FLAG, value=0.0, duration=0, target=self, chance=1.0, tag=coinage
+
+[tech]
+id = EARLY_BANKING
+name = 早期银行业
+domain = Economy
+era = MEDIEVAL
+weight = 1.5
+prerequisite = COINAGE
+prerequisite = WRITING
+effect = stat=GOLD_MOD, value=0.05, duration=0, target=self, chance=1.0, tag=
+effect = stat=UNLOCK_FLAG, value=0.0, duration=0, target=self, chance=1.0, tag=banking
+
+[tech]
+id = GUILD_SYSTEM
+name = 行会制度
+domain = Economy
+era = MEDIEVAL
+weight = 1.3
+prerequisite = COINAGE
+conflict = MERCANTILISM
+effect = stat=BUILDING_COST_MOD, value=-0.05, duration=0, target=self, chance=1.0, tag=
+effect = stat=UNLOCK_FLAG, value=0.0, duration=0, target=self, chance=1.0, tag=guilds
+
+[tech]
+id = CHARTER_COMPANY
+name = 公司特许状
+domain = Economy
+era = RENAISSANCE
+weight = 1.6
+prerequisite = GUILD_SYSTEM
+prerequisite = CARAVEL
+conflict = MERCANTILISM
+required_flag = banking
+effect = stat=TRADE_MOD, value=0.2, duration=0, target=self, chance=1.0, tag=
+effect = stat=UNLOCK_FLAG, value=0.0, duration=0, target=self, chance=1.0, tag=capitalism
+
+[tech]
+id = MERCANTILISM
+name = 重商主义
+domain = Economy
+era = RENAISSANCE
+weight = 1.5
+prerequisite = CARAVEL
+prerequisite = COINAGE
+conflict = CHARTER_COMPANY
+conflict = FREE_TRADE
+conflict = GUILD_SYSTEM
+effect = stat=TRADE_MOD, value=0.1, duration=0, target=self, chance=1.0, tag=
+effect = stat=UNLOCK_FLAG, value=0.0, duration=0, target=self, chance=1.0, tag=mercantilism
+
+[tech]
+id = FREE_TRADE
+name = 自由贸易
+domain = Economy
+era = RENAISSANCE
+weight = 1.5
+prerequisite = CHARTER_COMPANY
+conflict = MERCANTILISM
+required_flag = banking
+effect = stat=TRADE_MOD, value=0.25, duration=0, target=self, chance=1.0, tag=
+effect = stat=UNLOCK_FLAG, value=0.0, duration=0, target=self, chance=1.0, tag=free_trade
+
+[tech]
+id = ACCOUNTING
+name = 会计学
+domain = Economy
+era = MEDIEVAL
+weight = 1.2
+prerequisite = WRITING
+prerequisite = MATHEMATICS
+effect = stat=TAX_MOD, value=0.05, duration=0, target=self, chance=1.0, tag=
+effect = stat=GOLD_MOD, value=0.03, duration=0, target=self, chance=1.0, tag=
+
+[tech]
+id = TOTEMISM
+name = 图腾崇拜
+domain = Culture
+era = ANCIENT
+weight = 1.1
+effect = stat=STABILITY, value=2.0, duration=0, target=self, chance=1.0, tag=
+effect = stat=CULTURE_CHANGE_MOD, value=0.02, duration=0, target=self, chance=1.0, tag=
+
+[tech]
+id = POLYTHEISM
+name = 多神教
+domain = Culture
+era = CLASSICAL
+weight = 1.3
+prerequisite = PHILOSOPHY
+effect = stat=CULTURE_CHANGE_MOD, value=0.05, duration=0, target=self, chance=1.0, tag=
+effect = stat=STABILITY, value=2.0, duration=0, target=self, chance=1.0, tag=
+
+[tech]
+id = MONOTHEISM
+name = 一神教
+domain = Culture
+era = CLASSICAL
+weight = 1.4
+prerequisite = POLYTHEISM
+effect = stat=STABILITY, value=5.0, duration=0, target=self, chance=1.0, tag=
+effect = stat=UNLOCK_FLAG, value=0.0, duration=0, target=self, chance=1.0, tag=organized_religion
+
+[tech]
+id = SCRIPTURE
+name = 宗教经典
+domain = Culture
+era = MEDIEVAL
+weight = 1.3
+prerequisite = MONOTHEISM
+prerequisite = WRITING
+conflict = RENAISSANCE_HUMANISM
+effect = stat=CULTURE_CHANGE_MOD, value=0.05, duration=0, target=self, chance=1.0, tag=
+effect = stat=UNLOCK_FLAG, value=0.0, duration=0, target=self, chance=1.0, tag=scripture
+
+[tech]
+id = RENAISSANCE_HUMANISM
+name = 文艺复兴人文主义
+domain = Culture
+era = RENAISSANCE
+weight = 1.7
+prerequisite = PHILOSOPHY
+prerequisite = ART_PATRONAGE
+conflict = SCRIPTURE
+effect = stat=RESEARCH_RATE_MOD, value=0.2, duration=0, target=self, chance=1.0, tag=
+effect = stat=STABILITY, value=5.0, duration=0, target=self, chance=1.0, tag=
+effect = stat=UNLOCK_FLAG, value=0.0, duration=0, target=self, chance=1.0, tag=humanism
+
+[tech]
+id = ART_PATRONAGE
+name = 艺术赞助
+domain = Culture
+era = MEDIEVAL
+weight = 1.2
+prerequisite = COINAGE
+prerequisite = EPIC_POETRY
+effect = stat=STABILITY, value=3.0, duration=0, target=self, chance=1.0, tag=
+effect = stat=CULTURE_CHANGE_MOD, value=0.03, duration=0, target=self, chance=1.0, tag=
+
+[tech]
+id = EPIC_POETRY
+name = 史诗诗歌
+domain = Culture
+era = CLASSICAL
+weight = 1.1
+prerequisite = ORAL_TRADITION
+prerequisite = WRITING
+effect = stat=STABILITY, value=2.0, duration=0, target=self, chance=1.0, tag=
+effect = stat=CULTURE_CHANGE_MOD, value=0.02, duration=0, target=self, chance=1.0, tag=
+
+[tech]
+id = TRIBAL_COUNCIL
+name = 部落议事
+domain = Politics
+era = ANCIENT
+weight = 1.1
+effect = stat=STABILITY, value=2.0, duration=0, target=self, chance=1.0, tag=
+
+[tech]
+id = CUSTOMARY_LAW
+name = 习惯法
+domain = Politics
+era = CLASSICAL
+weight = 1.2
+prerequisite = ORAL_TRADITION
+effect = stat=STABILITY, value=3.0, duration=0, target=self, chance=1.0, tag=
+
+[tech]
+id = STATUTORY_LAW
+name = 成文法
+domain = Politics
+era = CLASSICAL
+weight = 1.4
+prerequisite = CUSTOMARY_LAW
+prerequisite = WRITING
+effect = stat=STABILITY, value=5.0, duration=0, target=self, chance=1.0, tag=
+effect = stat=REBELLION_RISK_MOD, value=-0.05, duration=0, target=self, chance=1.0, tag=
+
+[tech]
+id = BUREAUCRACY
+name = 官僚制
+domain = Politics
+era = MEDIEVAL
+weight = 1.5
+prerequisite = STATUTORY_LAW
+prerequisite = EDUCATION
+conflict = FEUDALISM
+effect = stat=TAX_MOD, value=0.05, duration=0, target=self, chance=1.0, tag=
+effect = stat=UNLOCK_FLAG, value=0.0, duration=0, target=self, chance=1.0, tag=bureaucracy
+
+[tech]
+id = CENTRALIZATION
+name = 中央集权
+domain = Politics
+era = MEDIEVAL
+weight = 1.6
+prerequisite = BUREAUCRACY
+conflict = FEUDALISM
+effect = stat=TAX_MOD, value=0.1, duration=0, target=self, chance=1.0, tag=
+effect = stat=REBELLION_RISK_MOD, value=-0.05, duration=0, target=self, chance=1.0, tag=
+effect = stat=UNLOCK_FLAG, value=0.0, duration=0, target=self, chance=1.0, tag=centralized
+
+[tech]
+id = FEUDALISM
+name = 封建制
+domain = Politics
+era = MEDIEVAL
+weight = 1.5
+prerequisite = CAVALRY_TAMING
+prerequisite = CUSTOMARY_LAW
+conflict = CENTRALIZATION
+conflict = PROFESSIONAL_ARMY
+conflict = BUREAUCRACY
+conflict = IMPERIAL_ADMINISTRATION
+effect = stat=ARMY_MAINTENANCE_MOD, value=-0.2, duration=0, target=self, chance=1.0, tag=
+effect = stat=UNLOCK_FLAG, value=0.0, duration=0, target=self, chance=1.0, tag=feudal
+
+[tech]
+id = REPUBLICANISM
+name = 共和主义
+domain = Politics
+era = RENAISSANCE
+weight = 1.6
+prerequisite = PHILOSOPHY
+prerequisite = STATUTORY_LAW
+conflict = ABSOLUTISM
+conflict = IMPERIAL_ADMINISTRATION
+effect = stat=RESEARCH_RATE_MOD, value=0.15, duration=0, target=self, chance=1.0, tag=
+effect = stat=UNLOCK_FLAG, value=0.0, duration=0, target=self, chance=1.0, tag=republic
+
+[tech]
+id = ABSOLUTISM
+name = 君主专制
+domain = Politics
+era = RENAISSANCE
+weight = 1.5
+prerequisite = CENTRALIZATION
+conflict = REPUBLICANISM
+conflict = CONSTITUTIONALISM
+conflict = DEMOCRACY
+effect = stat=STABILITY, value=5.0, duration=0, target=self, chance=1.0, tag=
+effect = stat=MILITARY_POWER_MOD, value=0.1, duration=0, target=self, chance=1.0, tag=
+effect = stat=UNLOCK_FLAG, value=0.0, duration=0, target=self, chance=1.0, tag=absolutism
+
+[tech]
+id = NATIONALISM
+name = 民族主义
+domain = Politics
+era = RENAISSANCE
+weight = 1.7
+prerequisite = EPIC_POETRY
+prerequisite = STATUTORY_LAW
+required_flag = literate
+effect = stat=STABILITY, value=5.0, duration=0, target=self, chance=1.0, tag=
+effect = stat=UNLOCK_FLAG, value=0.0, duration=0, target=self, chance=1.0, tag=nationalism
+
+[tech]
+id = CONSTITUTIONALISM
+name = 宪政主义
+domain = Politics
+era = RENAISSANCE
+weight = 1.6
+prerequisite = STATUTORY_LAW
+prerequisite = PHILOSOPHY
+conflict = ABSOLUTISM
+effect = stat=REBELLION_RISK_MOD, value=-0.1, duration=0, target=self, chance=1.0, tag=
+effect = stat=STABILITY_REGEN_MOD, value=0.2, duration=0, target=self, chance=1.0, tag=
+effect = stat=UNLOCK_FLAG, value=0.0, duration=0, target=self, chance=1.0, tag=constitutional
+
+[tech]
+id = DEMOCRACY
+name = 民主制度
+domain = Politics
+era = RENAISSANCE
+weight = 1.8
+prerequisite = CONSTITUTIONALISM
+prerequisite = REPUBLICANISM
+conflict = ABSOLUTISM
+required_flag = humanism
+effect = stat=STABILITY_REGEN_MOD, value=0.3, duration=0, target=self, chance=1.0, tag=
+effect = stat=REBELLION_RISK_MOD, value=-0.15, duration=0, target=self, chance=1.0, tag=
+effect = stat=UNLOCK_FLAG, value=0.0, duration=0, target=self, chance=1.0, tag=democracy
+
+[tech]
+id = IMPERIAL_ADMINISTRATION
+name = 帝国行政
+domain = Politics
+era = RENAISSANCE
+weight = 1.5
+prerequisite = CENTRALIZATION
+prerequisite = BUREAUCRACY
+conflict = REPUBLICANISM
+conflict = FEUDALISM
+required_flag = centralized
+effect = stat=TAX_MOD, value=0.08, duration=0, target=self, chance=1.0, tag=
+effect = stat=EXPANSION_COST_MOD, value=-0.15, duration=0, target=self, chance=1.0, tag=
+effect = stat=UNLOCK_FLAG, value=0.0, duration=0, target=self, chance=1.0, tag=imperial
+
+[tech]
+id = HERBALISM
+name = 草药学
+domain = Medicine
+era = CLASSICAL
+weight = 1.2
+effect = stat=GROWTH_MOD, value=0.03, duration=0, target=self, chance=1.0, tag=
+effect = stat=STABILITY, value=1.0, duration=0, target=self, chance=1.0, tag=
+
+[tech]
+id = PUBLIC_SANITATION
+name = 公共卫生
+domain = Medicine
+era = MEDIEVAL
+weight = 1.4
+prerequisite = HERBALISM
+prerequisite = ARCH_STRUCTURE
+effect = stat=GROWTH_MOD, value=0.08, duration=0, target=self, chance=1.0, tag=
+effect = stat=UNLOCK_FLAG, value=0.0, duration=0, target=self, chance=1.0, tag=sanitation
+
+[tech]
+id = ANATOMY
+name = 解剖学
+domain = Medicine
+era = RENAISSANCE
+weight = 1.5
+prerequisite = HERBALISM
+prerequisite = RENAISSANCE_HUMANISM
+required_flag = sanitation
+effect = stat=GROWTH_MOD, value=0.1, duration=0, target=self, chance=1.0, tag=
+effect = stat=UNLOCK_FLAG, value=0.0, duration=0, target=self, chance=1.0, tag=anatomy
+
+[tech]
+id = SURGERY
+name = 外科手术
+domain = Medicine
+era = RENAISSANCE
+weight = 1.4
+prerequisite = ANATOMY
+effect = stat=GROWTH_MOD, value=0.05, duration=0, target=self, chance=1.0, tag=
+effect = stat=UNLOCK_FLAG, value=0.0, duration=0, target=self, chance=1.0, tag=surgery
+
+[tech]
+id = EPIDEMIOLOGY
+name = 流行病学
+domain = Medicine
+era = RENAISSANCE
+weight = 1.3
+prerequisite = PUBLIC_SANITATION
+effect = stat=GROWTH_MOD, value=0.05, duration=0, target=self, chance=1.0, tag=
+effect = stat=UNLOCK_FLAG, value=0.0, duration=0, target=self, chance=1.0, tag=epidemiology
+
+[tech]
+id = PHARMACOPOEIA
+name = 药典
+domain = Medicine
+era = MEDIEVAL
+weight = 1.2
+prerequisite = HERBALISM
+prerequisite = WRITING
+effect = stat=STABILITY, value=2.0, duration=0, target=self, chance=1.0, tag=
+effect = stat=GROWTH_MOD, value=0.03, duration=0, target=self, chance=1.0, tag=
+
+[tech]
+id = ALCHEMY
+name = 炼金术
+domain = Industry
+era = MEDIEVAL
+weight = 1.3
+prerequisite = METALLURGY
+prerequisite = PHILOSOPHY
+effect = stat=RESEARCH_RATE_MOD, value=0.03, duration=0, target=self, chance=1.0, tag=
+effect = stat=UNLOCK_FLAG, value=0.0, duration=0, target=self, chance=1.0, tag=alchemy
+
+[tech]
+id = PRINTING_PRESS
+name = 印刷术
+domain = Culture
+era = RENAISSANCE
+weight = 1.6
+prerequisite = WRITING
+prerequisite = MACHINERY
+required_flag = logical_reasoning
+effect = stat=RESEARCH_RATE_MOD, value=0.2, duration=0, target=self, chance=1.0, tag=
+effect = stat=UNLOCK_FLAG, value=0.0, duration=0, target=self, chance=1.0, tag=printing

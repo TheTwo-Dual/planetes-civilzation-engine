@@ -629,6 +629,117 @@ bool load_buildings_from_txt(const std::string& path, std::vector<BuildingData>&
 }
 
 
+bool load_techs_from_txt(const std::string& path, std::vector<TechNode>& out) {
+    ensure_enum_name_maps();
+    std::vector<DataTextBlock> blocks;
+    std::string used_path;
+    if (!data_load_blocks(path, "CIV_TECHS_PATH", "techs.txt", blocks, used_path)) {
+        std::cerr << "[DataRegistry] techs.txt not found; falling back to built-in tech tree" << std::endl;
+        return false;
+    }
+
+    std::vector<TechNode> loaded;
+    for (const DataTextBlock& block : blocks) {
+        if (block.section != "tech") continue;
+
+        TechID id = TechID::ORAL_TRADITION;
+        std::string name;
+        std::string domain = "General";
+        TechEra era = TechEra::ANCIENT;
+        double weight = 1.0;
+        std::vector<TechID> prerequisites;
+        std::vector<TechID> conflicts;
+        std::vector<std::string> required_flags;
+        std::vector<Effect> effects;
+        bool has_id = false;
+        bool has_name = false;
+        bool valid = true;
+
+        for (const DataTextLine& entry : block.lines) {
+            if (entry.key == "id") {
+                if (!data_lookup_enum(g_tech_name_to_enum, entry.value, id)) {
+                    std::cerr << "[DataRegistry] " << used_path << ":" << entry.line_no
+                              << ": unknown tech id '" << entry.value << "'; entry skipped" << std::endl;
+                    valid = false;
+                } else {
+                    has_id = true;
+                }
+            } else if (entry.key == "name") {
+                name = entry.value;
+                has_name = !name.empty();
+            } else if (entry.key == "domain") {
+                domain = entry.value;
+            } else if (entry.key == "era") {
+                if (!data_lookup_enum(g_era_name_to_enum, entry.value, era)) {
+                    std::cerr << "[DataRegistry] " << used_path << ":" << entry.line_no
+                              << ": unknown tech era '" << entry.value << "'; entry skipped" << std::endl;
+                    valid = false;
+                }
+            } else if (entry.key == "weight") {
+                if (!data_parse_double(entry.value, weight)) {
+                    std::cerr << "[DataRegistry] " << used_path << ":" << entry.line_no
+                              << ": invalid tech weight '" << entry.value << "'; entry skipped" << std::endl;
+                    valid = false;
+                }
+            } else if (entry.key == "prerequisite") {
+                TechID prerequisite;
+                if (!data_lookup_enum(g_tech_name_to_enum, entry.value, prerequisite)) {
+                    std::cerr << "[DataRegistry] " << used_path << ":" << entry.line_no
+                              << ": unknown prerequisite '" << entry.value << "'; entry skipped" << std::endl;
+                    valid = false;
+                } else {
+                    prerequisites.push_back(prerequisite);
+                }
+            } else if (entry.key == "conflict") {
+                TechID conflict;
+                if (!data_lookup_enum(g_tech_name_to_enum, entry.value, conflict)) {
+                    std::cerr << "[DataRegistry] " << used_path << ":" << entry.line_no
+                              << ": unknown conflict '" << entry.value << "'; entry skipped" << std::endl;
+                    valid = false;
+                } else {
+                    conflicts.push_back(conflict);
+                }
+            } else if (entry.key == "required_flag") {
+                if (!entry.value.empty()) required_flags.push_back(entry.value);
+            } else if (entry.key == "effect") {
+                Effect effect;
+                if (!data_parse_effect(entry.value, effect)) {
+                    std::cerr << "[DataRegistry] " << used_path << ":" << entry.line_no
+                              << ": invalid tech effect '" << entry.value << "'; entry skipped" << std::endl;
+                    valid = false;
+                } else {
+                    effects.push_back(effect);
+                }
+            } else if (entry.key == "globally_discovered" || entry.key == "first_discovered_kingdom") {
+                std::cerr << "[DataRegistry] " << used_path << ":" << entry.line_no
+                          << ": runtime tech field '" << entry.key << "' ignored" << std::endl;
+            } else {
+                std::cerr << "[DataRegistry] " << used_path << ":" << entry.line_no
+                          << ": unknown tech key '" << entry.key << "' ignored" << std::endl;
+            }
+        }
+
+        if (!valid || !has_id || !has_name) {
+            std::cerr << "[DataRegistry] " << used_path << ":" << block.start_line
+                      << ": invalid tech entry skipped" << std::endl;
+            continue;
+        }
+        loaded.emplace_back(id, name, domain, prerequisites, era, weight, effects,
+                            conflicts, false, -1, required_flags);
+    }
+
+    if (loaded.empty()) {
+        std::cerr << "[DataRegistry] '" << used_path
+                  << "' contains no valid [tech] entries; falling back to built-in tech tree" << std::endl;
+        return false;
+    }
+    out.swap(loaded);
+    std::cout << "[DataRegistry] loaded " << out.size()
+              << " tech(s) from " << used_path << std::endl;
+    return true;
+}
+
+
 static std::vector<BuildingData> create_building_data() {
     std::vector<BuildingData> data;
     if (load_buildings_from_txt("", data)) return data;
@@ -805,6 +916,7 @@ static std::vector<BuildingData> create_building_data() {
 
 static void init_tech_pool() {
     globalTechPool.clear();
+    if (load_techs_from_txt("", globalTechPool)) return;
 
     // ========================================================================
     // 通用基础 (General)
