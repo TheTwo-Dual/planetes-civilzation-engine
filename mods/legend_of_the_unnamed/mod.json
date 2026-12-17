@@ -15,7 +15,8 @@
     "data/names.txt",
     "data/toponymy.txt",
     "data/events.txt",
-    "data/event_templates.txt"
+    "data/event_templates.txt",
+    "data/narrative.txt"
   ],
   "docs": [
     "README.md",
@@ -27,6 +28,7 @@
   "notes": [
     "civsim 不读取 races.txt；RPG 属性/技能/装备规则由下游 RPG 或 tools/race_calc.py 使用。",
     "event_templates.txt 是完整表复制后追加 9001-9005；不要只保留追加部分。",
-    "events.txt 是完整表复制后追加五条剧情事件。"
+    "events.txt 是完整表复制后追加五条剧情事件。",
+    "narrative.txt 是完整表复制后改造；连接词池必须与全部原叙事 key 一起保留。"
   ]
 }

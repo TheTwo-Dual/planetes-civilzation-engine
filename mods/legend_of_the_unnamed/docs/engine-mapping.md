@@ -6,7 +6,7 @@
 
 | 层 | 消费内容 | 负责什么 |
 |---|---|---|
-| civsim 历史引擎 | `data/names.txt`、`data/toponymy.txt`、`data/events.txt`、`data/event_templates.txt` | 生成五族混合的名字、地名、历史事件与文化氛围 |
+| civsim 历史引擎 | `data/names.txt`、`data/toponymy.txt`、`data/events.txt`、`data/event_templates.txt`、`data/narrative.txt` | 生成五族混合的名字、地名、历史事件与文化氛围；叙事表提供因果/并列/递进/转折/结果连接词池 |
 | 下游 RPG / 角色系统 | `races.txt`、`tools/race_calc.py` | 六属性修正、自由点、天赋、寿命、出生点、初始好感 |
 
 `civsim` 的 `Person` 结构没有 `strength` / `dexterity` / `constitution` /
@@ -83,6 +83,9 @@
 - 地名词根：`data/toponymy.txt`
 - 剧情事件：`data/events.txt`
 - 常见事件：`data/event_templates.txt`
+- 叙事模板：`data/narrative.txt`。其中 `grammar.conj.cause`、`grammar.conj.parallel`、
+  `grammar.conj.progress`、`grammar.conj.contrast`、`grammar.conj.result` 是五类
+  连接词池；`tpl.local_disaster` 等高频模板会按确定性 hash 在这些句式中抽取。
 
 事件效果是**王国级/聚落级**的，不是“这个种族的人物获得 +3 体质”。例如
 `dwarf_runeforge_boom` 表示“境内矮人社区完成符文锻造”，给王国金币、稳定度和

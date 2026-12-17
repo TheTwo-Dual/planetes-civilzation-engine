@@ -41,6 +41,7 @@ CIV_EVENTS_PATH
 CIV_EVENT_TEMPLATES_PATH
 CIV_NAMES_PATH
 CIV_TOPONYMY_PATH
+CIV_NARRATIVE_PATH
 ```
 
 并进入 `Civilization/` 运行 `build/civsim`。脚本会自动创建 `output/`，并在缺少
@@ -54,6 +55,7 @@ CIV_EVENTS_PATH=../mods/legend_of_the_unnamed/data/events.txt \
 CIV_EVENT_TEMPLATES_PATH=../mods/legend_of_the_unnamed/data/event_templates.txt \
 CIV_NAMES_PATH=../mods/legend_of_the_unnamed/data/names.txt \
 CIV_TOPONYMY_PATH=../mods/legend_of_the_unnamed/data/toponymy.txt \
+CIV_NARRATIVE_PATH=../mods/legend_of_the_unnamed/data/narrative.txt \
 ./build/civsim 12345 500
 ```
 
@@ -81,7 +83,8 @@ mods/legend_of_the_unnamed/
 │   ├── names.txt             # 五族混合名字池 + RPG 分族名字池
 │   ├── toponymy.txt          # 五族地名词根
 │   ├── events.txt            # 原剧情事件 + 五条种族文化事件
-│   └── event_templates.txt   # 原事件模板 + 五条族群事件（ID 9001-9005）
+│   ├── event_templates.txt   # 原事件模板 + 五条族群事件（ID 9001-9005）
+│   └── narrative.txt         # 完整叙事表 + 因果/并列/递进/转折/结果连接词池
 ├── tools/
 │   └── race_calc.py          # 标准库角色属性计算器
 └── docs/
@@ -123,7 +126,10 @@ mods/legend_of_the_unnamed/
 - `data/event_templates.txt` 是**完整表复制**后追加，不能只保留 9001-9005；
   否则内置事件会被整表替换掉。
 - `data/events.txt` 同理，保留原有 `black_death` / `golden_age` 后再追加。
-- 不包含 `buildings.txt` / `techs.txt` / `narrative.txt` 覆盖，默认使用引擎原版。
+- `data/narrative.txt` 是**完整表复制**后改造；它新增了因果/并列/递进/转折/结果连接词池，
+  并改造了高频的灾害、阶级冲突、冬季战役、宗教战争等模板。只保留新增部分会导致
+  其他叙事 key 丢失。
+- 不包含 `buildings.txt` / `techs.txt` 覆盖，默认使用引擎原版。
 - 不包含脚本 Hook：引擎的 Hook 触发点是固定的，且没有 per-person 种族字段；
   强行写通用 Hook 会把种族效果错误地施加给所有人物。
 - 当前没有“种族出生点分配”机制；`homeland` 与 `initial_affinity` 是 RPG 层字段，
@@ -145,6 +151,7 @@ CIV_EVENTS_PATH=../mods/legend_of_the_unnamed/data/events.txt \
 CIV_EVENT_TEMPLATES_PATH=../mods/legend_of_the_unnamed/data/event_templates.txt \
 CIV_NAMES_PATH=../mods/legend_of_the_unnamed/data/names.txt \
 CIV_TOPONYMY_PATH=../mods/legend_of_the_unnamed/data/toponymy.txt \
+CIV_NARRATIVE_PATH=../mods/legend_of_the_unnamed/data/narrative.txt \
 ./build/civsim 12345 1
 ```
 

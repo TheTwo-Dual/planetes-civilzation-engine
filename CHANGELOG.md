@@ -8,6 +8,9 @@
   名字池、地名词根、五条剧情事件与五条常见事件；RPG 层提供 `races.txt` 六属性/
   天赋规则与 `tools/race_calc.py` 角色计算器。
 - `mods/README.md`：独立 mod 目录索引与编写约定。
+- `mods/legend_of_the_unnamed/data/narrative.txt`：完整叙事表覆盖，新增因果、并列、
+  递进、转折、结果五类连接词池，并改造高频灾害/战争/阶级冲突模板，减少固定
+  “紧接着”句式。
 - 不修改核心 C++、不改变 `3.0.0.0` golden 基线；mod 通过 `CIV_*_PATH` 数据路径激活。
 
 ### Changed

@@ -27,5 +27,6 @@ export CIV_EVENTS_PATH="$MOD_DIR/data/events.txt"
 export CIV_EVENT_TEMPLATES_PATH="$MOD_DIR/data/event_templates.txt"
 export CIV_NAMES_PATH="$MOD_DIR/data/names.txt"
 export CIV_TOPONYMY_PATH="$MOD_DIR/data/toponymy.txt"
+export CIV_NARRATIVE_PATH="$MOD_DIR/data/narrative.txt"
 
 exec "$APP" "$SEED" "$TURNS"
