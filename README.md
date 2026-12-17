@@ -7,5 +7,5 @@ A deterministic procedural civilization simulator for the text-based RPG "Planet
 - Changelog: [CHANGELOG.md](CHANGELOG.md)
 - Mods tutorial: [docs/mods-tutorial.md](docs/mods-tutorial.md)
 
-Current version: `2.29.0.0`
+Current version: `3.0.0.0`
 Branch: `feature/micro-macro-integration`

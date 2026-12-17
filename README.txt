@@ -1,6 +1,6 @@
 # Planetes Civilization Engine — Quick Start
 
-当前版本：v2.29.0.0（2026-12-06，FR-4 内容数据外置）
+当前版本：v3.0.0.0（2026-12-06，FR-4 内容数据外置正式版）
 当前分支：`feature/micro-macro-integration`
 
 C++14 程序化文明模拟器，为文字 RPG「Planetes」提供世界史引擎。

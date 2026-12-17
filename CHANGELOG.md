@@ -1,5 +1,42 @@
 # Changelog
 
+## [3.0.0.0] - 2026-12-06
+
+### Added
+
+- `docs/mods-tutorial.md`：完整的数据 mod 教程，覆盖建筑、科技、事件模板、剧情事件、
+  叙事、名字、地名、脚本 Hook、动作组合、加载路径、调试方法与确定性约束。
+
+### Changed
+
+- 将 FR-4 内容数据外置定为 3.0.0.0 稳定数据接口：`buildings.txt`、`techs.txt`、
+  `event_templates.txt`、`events.txt`、`narrative.txt`、`names.txt`、`toponymy.txt`
+  与脚本文件均可在不重新编译 C++ 的情况下替换。
+- 版本号同步更新到 `3.0.0.0`：`VERSION`、`README.md`、`README.txt`、
+  `ARCHITECTURE.md` 与 mod 教程。
+- `README.md` / `README.txt` 增加 mods 教程入口；`docs/workspace-layout.md`
+  增加 mod 教程交叉引用。
+- 工作区整理：移除重复的 GBK 字节目录与 `Weather-Terrain.cpp` 副本；地图生成器
+  只保留 `Civilization/tools/worldgen/` 一份源码；删除可再生的 `build/`、`output/`、
+  `worldmap*.bin` 与空 `output_diag/`，把 FR-3E 验证与内存剖析文本归档到
+  `docs/reports/`。
+
+### Compatibility
+
+- 相对 `2.29.0.0`，仿真逻辑、内容表数值与 golden 基线不变；本版本是发布定版、
+  文档补全与工作区整理。
+- 数据文件继续要求 UTF-8 无 BOM + LF；无第三方库，C++14 构建。
+- 新增建筑/科技/动作仍需要改 C++ 枚举与逻辑；纯数据 mod 只能调整已有 ID。
+
+### Verification
+
+- `make -j4 test`：`checks=12079 failures=0 failed_cases=0`
+- `make -j4 test-asan`：`checks=12079 failures=0 failed_cases=0`
+- `tools/baseline.sh check`：73 文件全部 SAME，
+  `turns=500 sim_seed=12345 map_seed=12345 files=73 hash=4170163f7ff0ed4b`
+- 自定义事件模板与剧情事件的 1 回合 smoke test：加载 45 建筑、77 科技、
+  1 事件模板、1 剧情事件，退出码 0。
+
 ## [2.29.0.0] - 2026-12-06
 
 ### Added
