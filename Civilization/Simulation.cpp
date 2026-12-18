@@ -54,6 +54,7 @@
 #include "CultureWeight.h"
 #include "CulturalWorkSystem.h"
 #include "OutputSystem.h"
+#include "ReligionTrace.h"
 #include "ActionSystem.h"
 #include "Simulation.h"
 #include "Logger.h"
@@ -397,6 +398,7 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
     bool event_this_cycle = false;
     std::unordered_map<int, int> climate_refugee_cooldown;
     int global_events_this_year = 0;
+    int last_turn_executed = -1;
 
     auto get_season = [&](int month) -> int {
         if (month >= 11 || month <= 1) return 0;
@@ -407,7 +409,12 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
 
     for (int turn = 0; turn < max_turns; ++turn) {
         ctx.current_turn = turn;
+        last_turn_executed = turn;
         ctx.current_season = static_cast<Season>(turn % 4);
+        // A1: pure read-only trace; disabled by default and never touches RNG/state.
+        if (turn % 10 == 0) {
+            ReligionTrace::write_sample(kingdoms, output_dir, turn);
+        }
         advance_pending_reforms(ctx, kingdoms, turn);
         // 每 20 回合评估政策法规
         if (turn % 20 == 0) {
@@ -724,6 +731,12 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
         }
         HistoryExporter::capture_turn(ctx, kingdoms, turn);
     } // end for turn
+
+    // A1: capture the boundary after a complete run, so max_turns=20 yields
+    // turn 0 / 10 / 20 samples. This is output-only and does not touch state.
+    if (last_turn_executed == max_turns - 1 && max_turns > 0 && max_turns % 10 == 0) {
+        ReligionTrace::write_sample(kingdoms, output_dir, max_turns);
+    }
 
     ctx.ensure_event_ids();
     std::cout << "\n模拟结束，开始输出文件...\n";
