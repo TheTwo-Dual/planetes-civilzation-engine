@@ -31,6 +31,22 @@
 > 注意：当前代码已有文化传播、年度回归和命名文化覆盖，但没有“语义漂移”。
 > 本文件定义的是后续 `CultureDriftSystem` 的契约，不是对现状的描述。
 
+### 0.1 冻结与校准政策
+
+本次冻结的是：
+
+- **语义**：文化 4 维的定义、方向和边界。
+- **初值**：`0.005 / 年` 回归、`±0.003 / tick` 单规则、`±0.009 / tick` 单维上限、地理/科技基线等。
+
+A2 统计脚本跑完后，如果发现初值不合理（例如 coverage 只有 20%），**允许调整**，但必须：
+
+- 调整记录在 A2 报告中；
+- 说明调整理由和影响范围；
+- 重新跑 3 seed 验收；
+- 不得在代码里静默改常量。
+
+A2 调整后的值才是“最终冻结值”。本次冻结的初值作为 **baseline 对照**，用于判断 A2 的调整是否真的必要。
+
 ---
 
 ## 1. 维度定义
@@ -130,7 +146,7 @@
 | C1 | 长期战争 | `Kingdom.war.timer >= 3` 或 `ctx.warStateMatrix` 中处于战争且持续 `>= 20` 回合 | `martial +0.003`、`community +0.001`、`authority +0.001`、`openness -0.001` | `Kingdom.war`、`ctx.warMatrix`、`ctx.warStateMatrix`、`WarSystem` | `CultureDriftSystem::apply_war_pressure()` 读取 `Kingdom.war.timer` 与 `WarQueryAdapter::is_at_war()`；在 `Simulation.cpp` 每 10 回合调用 |
 | C2 | 商路繁荣 | 王国境内至少有 1 条 `TradeRoute.is_active`，且总 `wealth` 超过 `max(50, 人口 * 0.02)` | `openness +0.003`、`martial -0.002`、`authority -0.001` | `ctx.trade_routes`、`TradeSystem::update_trade()` | `CultureDriftSystem::apply_trade_pressure()` 遍历 `ctx.trade_routes`，按两端城市归属聚合到王国；由 `Simulation.cpp` 在主循环 `update_trade()` 之后的下一个 drift tick 读取 |
 | C3 | 饥荒 / 瘟疫 | `Kingdom.population.food < 需求`，或任一城市 `plague_timer > 0`，或最近 20 回合有 `EventType::DISASTER` | `community +0.002`、`authority +0.002`、`openness -0.002` | `Kingdom.population`、`PopulationState.plague_timer`、`EventSystem::apply_disasters()`、`EventSystem::apply_settlement_plague_wave()` | `CultureDriftSystem::apply_disaster_pressure()` 读取人口/卫生/瘟疫字段与 `ctx.globalEventLog` 最近灾难事件；灾难本身仍由 `EventSystem.cpp` 处理 |
-| C4 | 扩张 / 边疆 | 最近 20 回合领土格数增长超过 `max(5, 当前格数 * 0.05)` | `martial +0.003`、`openness +0.001`、`community -0.001` | `Kingdom.turn_start_tiles`、`Kingdom.territory.tiles`、`TerritorySystem::expand_territory()` | `CultureDriftSystem::apply_expansion_pressure()` 用 `turn_start_tiles` 与 `territory.tiles.size()` 的差值；需要 20 回合环形缓存，放在 `Kingdom` 的 drift 状态里 |
+| C4 | 扩张 / 边疆 | `turn >= 20` 且 `history_samples >= 20`；最近 20 回合领土格数增长超过 `max(5, 当前格数 * 0.05)` | `martial +0.003`、`openness +0.001`、`community -0.001` | `Kingdom.turn_start_tiles`、`Kingdom.territory.tiles`、`TerritorySystem::expand_territory()` | `CultureDriftSystem::apply_expansion_pressure()` 用 `tile_count_history` 与当前 `territory.tiles.size()` 的差值；`turn < 20` 或 `history_samples < 20` 时不启用 C4 |
 | C5 | 外来文化接触 | 边境格 `ctx.cultureMap` 与本国 `culture.values` 的 L1 距离 `> 0.15`，或最近 20 回合有 `EventType::CULTURAL` 的跨国事件 | `openness +0.002`、`authority -0.001` | `ctx.cultureMap`、`CultureSystem::spread_culture()`、`EventType::CULTURAL` | `CultureDriftSystem::apply_foreign_contact()` 读取 `ctx.cultureMap` 边境差值与 `ctx.globalEventLog`；文化传播仍由 `CultureSystem.cpp` 执行 |
 | C6 | 文化作品 | 最近 20 回合内有新建或传播的 `CulturalWork`，且 `cultural_weight >= 30` | `openness +0.002`、`community +0.001`、`authority -0.001` | `ctx.cultural_works`、`CulturalWorkSystem::process_turn()` | `CultureDriftSystem::apply_cultural_work_pressure()` 遍历 `ctx.cultural_works`，按 `origin_kingdom_id` / `owner_kingdom_id` 归属；作品系统仍由 `CulturalWorkSystem.cpp` 维护 |
 | C7a | 政体 | 政体为 `DEMOCRACY` / `REPUBLICAN`，或 `ABSOLUTISM` / `FEUDAL` | 民主/共和：`authority -0.002`、`openness +0.001`；专制/封建：`authority +0.002` | `PoliticsState.gov_type`、`PoliticsSystem::update_government()` | `CultureDriftSystem::apply_government_pressure()` 读取 `Kingdom.politics.gov_type`；政体仍由 `PoliticsSystem.cpp` 更新 |
@@ -141,7 +157,7 @@ C7 已拆成 C7a（政体）和 C7b（科技）。表中因此有 9 行，但概
 
 补充规则：
 
-- 同一 tick 中，同一维度最多累加 3 条规则；超过 3 条按绝对值从大到小取前 3 条，避免“事件越多越极端”。
+- 同一 tick 中，同一维度最多累加 4 条规则；超过 4 条按绝对值从大到小取前 4 条，避免“事件越多越极端”。放宽到 4 条是因为 C7a（政体）和 C7b（科技）拆分后可能同时占用同一维度的 2 条预算，3 条上限只剩 1 条给其他规则，容易误伤战争/灾难等更强信号。
 - 每条规则都必须是**幂等**的：同一 tick 重复调用不会重复累加；用 `(kingdom_id, turn, rule_id)` 去重。
 - 规则不得消耗 `global_rng`；如需随机抖动，使用 `CultureRng`（见第 7 节）。
 
@@ -160,7 +176,7 @@ C7 已拆成 C7a（政体）和 C7b（科技）。表中因此有 9 行，但概
 | 项目 | 数值 | 理由 |
 |---|---|---|
 | 单规则单维 | `±0.003 / tick` | 50 次 tick 最大 0.15；单一长期因素能改变社会，但不会一代人内翻转 |
-| 单维单 tick 上限 | `±0.009` | 最多 3 条规则叠加；防止灾难+战争+宗教同时把维度打穿 |
+| 单维单 tick 上限 | `±0.009` | 最多 4 条规则叠加；防止灾难+战争+宗教同时把维度打穿 |
 | 文化范围 | `[0.1, 0.9]` | 避免永远极端化，也给后续事件留空间 |
 | 年度回归 | `0.005 / 年` | 500 回合 = 125 年；对 0.4 的极端偏差累计回归约 0.19（约 0.2）；既保留传统，又防止永久锁死 |
 
@@ -248,6 +264,7 @@ value[c] = clamp(value[c], 0.1, 0.9)
 struct CultureDriftState {
     std::array<int, 20> tile_count_history{};  // 20 回合领土格数环形缓存
     int history_head = 0;
+    int history_samples = 0;  // 已写入的有效样本数，0..20
     int last_drift_turn = -1;
     int last_war_turn = -1;
 };
@@ -257,6 +274,9 @@ struct CultureDriftState {
 
 - `tile_count_history` 每回合写入当前 `territory.tiles.size()`，用于 C4 的“最近 20 回合扩张”判定。
 - `history_head` 指向下一个写入位置，环形覆盖。
+- `history_samples` 记录已写入的有效样本数；C4 只有在 `history_samples >= 20` 时才启用。
+- **`turn < 20` 时不启用 C4**：此时 `tile_count_history` 尚未填满 20 回合，计算扩张压力会产生假信号。
+- **新王国 / 旧快照**：创建或加载时把 `tile_count_history` 全部填成当前 `territory.tiles.size()`，`history_samples = 20`，`last_drift_turn = -1`，`last_war_turn = -1`。这样不会把“建国时已有的领土”误判为 20 回合扩张；之后的实际增长才会被 C4 读取。
 - `last_drift_turn` 防止同一 tick 重复执行。
 - `last_war_turn` 记录最近一次战争回合，供 C1 的“长期战争”判定使用。
 - 该结构加入 `Kingdom`，并必须序列化到快照；旧快照读取时使用默认值。
