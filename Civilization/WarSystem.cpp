@@ -37,6 +37,7 @@
 #include "Common.h"
 #include "SystemCalc.h"
 #include "PoliticsSystem.h"
+#include "ReligionSystem.h"
 #include "PersonSystem.h"
 #include "PersonDecisionSystem.h"
 #include "ScriptHooks.h"
@@ -910,7 +911,13 @@ void process_occupations(GameContext& ctx, std::vector<Kingdom>& kingdoms, int t
 
             const double culture_gap = 1.0 - occupation_culture_similarity(city, owner);
             double religion_gap = 0.0;
-            if (!city.local_religions.empty()) {
+            if (ReligionSystem::war_enabled() &&
+                city.dominant_religion_id >= 0 &&
+                owner.official_religion_id >= 0) {
+                religion_gap = ReligionSystem::same_faith(
+                    ctx, city.dominant_religion_id,
+                    owner.official_religion_id) ? 0.0 : 1.0;
+            } else if (!city.local_religions.empty()) {
                 religion_gap =
                     CultureWeightSystem::dominant_local_religion(
                         city, owner.politics.religion_type) ==
@@ -1101,13 +1108,40 @@ WarType classify_war_type(const GameContext& ctx, const Kingdom& aggressor,
     if (is_weak_kingdom(target, aggressor) || is_weak_kingdom(aggressor, target)) {
         return WarType::EXTINCTION;
     }
-    const bool different_religion =
-        aggressor.politics.religion_type != target.politics.religion_type;
-    if (different_religion &&
-        (aggressor.politics.has_heresy || target.politics.has_heresy ||
-         aggressor.politics.clergy_power >= 45.0 ||
-         target.politics.clergy_power >= 45.0)) {
-        return WarType::RELIGIOUS;
+    const bool identity_religion =
+        ReligionSystem::war_enabled() &&
+        aggressor.official_religion_id >= 0 &&
+        target.official_religion_id >= 0;
+    bool same_faith = false;
+    bool same_family = false;
+    if (identity_religion) {
+        same_faith = ReligionSystem::same_faith(
+            ctx, aggressor.official_religion_id,
+            target.official_religion_id);
+        same_family = ReligionSystem::same_family(
+            ctx, aggressor.official_religion_id,
+            target.official_religion_id);
+        if (!same_faith) {
+            const double gap = ReligionSystem::doctrine_distance(
+                ctx, aggressor.official_religion_id,
+                target.official_religion_id);
+            const double orth = ReligionSystem::orthodoxy(
+                ctx, aggressor.official_religion_id,
+                target.official_religion_id);
+            // "Heresy is worse than heathenry": same family, different id
+            // is always a religious war when the identity layer is active.
+            if (same_family) return WarType::RELIGIOUS;
+            if (gap >= 0.10 && orth >= 0.45) return WarType::RELIGIOUS;
+        }
+    } else {
+        const bool different_religion =
+            aggressor.politics.religion_type != target.politics.religion_type;
+        if (different_religion &&
+            (aggressor.politics.has_heresy || target.politics.has_heresy ||
+             aggressor.politics.clergy_power >= 45.0 ||
+             target.politics.clergy_power >= 45.0)) {
+            return WarType::RELIGIOUS;
+        }
     }
     if (active_trade_route_count(ctx) >= 5 &&
         aggressor.politics.merchant_power >= 30.0 &&
@@ -1115,7 +1149,10 @@ WarType classify_war_type(const GameContext& ctx, const Kingdom& aggressor,
         (aggressor.economy.treasury >= 300.0 || target.economy.treasury >= 300.0)) {
         return WarType::TRADE;
     }
-    if (aggressor.politics.religion_type == target.politics.religion_type &&
+    const bool same_religion_for_unification = identity_religion
+        ? same_faith
+        : aggressor.politics.religion_type == target.politics.religion_type;
+    if (same_religion_for_unification &&
         cosine_similarity(aggressor.culture.values, target.culture.values) >= 0.85 &&
         (aggressor.territory.settlements.size() <= 2 ||
          target.territory.settlements.size() <= 2)) {
@@ -1190,8 +1227,12 @@ bool declare_war(GameContext& ctx, Kingdom& aggressor, Kingdom& target, int turn
     PersonSystem::WarLeader leader = PersonSystem::prepare_war(
         ctx, aggressor, target, turn);
     const WarType type = classify_war_type(ctx, aggressor, target);
-    const std::string text = PersonSystem::war_declaration_text(
+    std::string text = PersonSystem::war_declaration_text(
         aggressor, target, leader, type);
+    if (type == WarType::RELIGIOUS && ReligionSystem::war_enabled()) {
+        text = ReligionSystem::religious_war_text(
+            ctx, aggressor, target, leader.name);
+    }
     EventRecord event(turn, format_time(turn), EventType::WAR, aggressor.id, text, true);
     event.parent_event_id = parent_event_id;
     event.involved_kingdom_ids = {aggressor.id, target.id};
@@ -1605,7 +1646,18 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                             for (auto& nk : kingdoms) {
                                 if (!nk.alive) continue;
                                 if (nk.id == defender.id || nk.id == attacker.id) continue;
-                                if (nk.politics.religion_type != defender.politics.religion_type) continue;
+                                if (ReligionSystem::war_enabled() &&
+                                    defender.official_religion_id >= 0 &&
+                                    nk.official_religion_id >= 0) {
+                                    if (!ReligionSystem::same_faith(
+                                            ctx, nk.official_religion_id,
+                                            defender.official_religion_id)) {
+                                        continue;
+                                    }
+                                } else if (nk.politics.religion_type !=
+                                           defender.politics.religion_type) {
+                                    continue;
+                                }
                                 if (SystemCalc::at_war(ctx, defender, nk)) continue;
                                 if (!SystemCalc::kingdoms_share_border(ctx, defender, nk)) continue;
                                 refuge_target = &nk;
@@ -1687,7 +1739,18 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                             }
                         }
 
-                        if (attacker.politics.religion_type != defender.politics.religion_type) {
+                        bool different_faith = false;
+                        if (ReligionSystem::war_enabled() &&
+                            attacker.official_religion_id >= 0 &&
+                            defender.official_religion_id >= 0) {
+                            different_faith = !ReligionSystem::same_faith(
+                                ctx, attacker.official_religion_id,
+                                defender.official_religion_id);
+                        } else {
+                            different_faith = attacker.politics.religion_type !=
+                                              defender.politics.religion_type;
+                        }
+                        if (different_faith) {
                             attacker.politics.stability = std::max(MIN_STABILITY, attacker.politics.stability - 5.0);
                             const std::string religion_text =
                                 NarrativeTranslator::get_narrative_random(
@@ -1696,7 +1759,11 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                                                    static_cast<int>(EventType::POLITICAL), 11),
                                     {{"attacker", attacker.name},
                                      {"settlement", captured_settlement},
-                                     {"religion", religion_display_name(attacker.politics.religion_type)}});
+                                     {"religion", ReligionSystem::war_enabled()
+                                          ? ReligionSystem::display_name(
+                                                ctx, attacker.official_religion_id,
+                                                attacker.politics.religion_type)
+                                          : religion_display_name(attacker.politics.religion_type)}});
                             EventRecord pev(turn, format_time(turn), EventType::POLITICAL,
                                             attacker.id, religion_text, true);
                             pev.involved_kingdom_ids = {attacker.id, defender.id};
@@ -2364,12 +2431,26 @@ void ally_join_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn) 
             if (war.is_at_war(ally_id, attacker_id)) continue;
 
             std::uniform_real_distribution<double> prob(0.0, 1.0);
-            bool attacker_diff_ideology = (kingdoms[attacker_id].politics.religion_type !=
-                                           kingdoms[defender_id].politics.religion_type);
-            bool ally_same_ideology = (kingdoms[ally_id].politics.religion_type ==
-                                       kingdoms[defender_id].politics.religion_type) &&
-                                      (kingdoms[ally_id].politics.religion_type == ReligionType::MONOTHEIST ||
-                                       kingdoms[ally_id].politics.religion_type == ReligionType::HUMANIST);
+            bool attacker_diff_ideology = false;
+            bool ally_same_ideology = false;
+            if (ReligionSystem::war_enabled() &&
+                kingdoms[attacker_id].official_religion_id >= 0 &&
+                kingdoms[defender_id].official_religion_id >= 0 &&
+                kingdoms[ally_id].official_religion_id >= 0) {
+                attacker_diff_ideology = !ReligionSystem::same_faith(
+                    ctx, kingdoms[attacker_id].official_religion_id,
+                    kingdoms[defender_id].official_religion_id);
+                ally_same_ideology = ReligionSystem::same_faith(
+                    ctx, kingdoms[ally_id].official_religion_id,
+                    kingdoms[defender_id].official_religion_id);
+            } else {
+                attacker_diff_ideology = (kingdoms[attacker_id].politics.religion_type !=
+                                          kingdoms[defender_id].politics.religion_type);
+                ally_same_ideology = (kingdoms[ally_id].politics.religion_type ==
+                                      kingdoms[defender_id].politics.religion_type) &&
+                                     (kingdoms[ally_id].politics.religion_type == ReligionType::MONOTHEIST ||
+                                      kingdoms[ally_id].politics.religion_type == ReligionType::HUMANIST);
+            }
             if (attacker_diff_ideology && ally_same_ideology) {
                 double bonus_prob = kingdom_has_wonder(kingdoms[defender_id])
                     ? 1.0 : Balance::IDEOLOGY_ALLY_WAR_BONUS_PROB;

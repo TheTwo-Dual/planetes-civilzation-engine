@@ -6,6 +6,7 @@
 #include <vector>
 
 struct Kingdom;
+struct GameContext;
 
 namespace ReligionTrace {
 
@@ -29,7 +30,11 @@ struct Row {
 
 bool enabled();
 std::array<Row, kReligionTypeCount> collect_rows(const std::vector<Kingdom>& kingdoms);
+std::vector<Row> collect_instance_rows(const GameContext& ctx,
+                                       const std::vector<Kingdom>& kingdoms);
 bool write_sample(const std::vector<Kingdom>& kingdoms,
+                  const std::string& output_dir, int turn);
+bool write_sample(const GameContext& ctx, const std::vector<Kingdom>& kingdoms,
                   const std::string& output_dir, int turn);
 
 }  // namespace ReligionTrace

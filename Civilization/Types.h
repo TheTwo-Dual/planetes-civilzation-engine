@@ -135,6 +135,7 @@ struct Person {
     int kingdom_id = -1;
     int settlement_id = -1;  // 所在 Settlement::id，-1 表示尚未分配
     ReligionType religion_type = ReligionType::PAGAN;
+    int religion_id = -1;    // FR-5A3: 具体 ReligionInstance id；-1 表示尚未分配
     int age = 20;
     bool is_alive = true;
     int birth_turn = 0;
@@ -196,6 +197,24 @@ struct Person {
     std::map<int, double> kingdom_relations;  // 目标 KingdomID -> 好感/仇恨
     std::vector<std::string> life_events;               // 个人传记流水账
     std::vector<int> memory_event_ids;                  // 亲历的史诗事件 GlobalEventRecord ID
+};
+
+// FR-5A3: 具体宗教实例。family 是阶段 A 的机制模板，id 才是信仰身份。
+struct ReligionInstance {
+    int id = -1;
+    std::string name;
+    std::string archetype_id;  // 可为空
+    ReligionType family = ReligionType::PAGAN;
+    std::array<double, RELIGION_DOCTRINE_DIM> doctrine{};
+    std::array<double, RELIGION_DOCTRINE_DIM> birth_doctrine{};
+    int parent_id = -1;
+    int born_turn = -1;
+    int founder_person_id = -1;
+    int origin_city_id = -1;
+    int origin_kingdom_id = -1;
+    bool is_heresy = false;
+    bool is_reform = false;
+    int schism_pressure = 0;
 };
 
 // 稀有物品：拥有独立的历史轨迹，会随人物死亡、政变与亡国而流转。
@@ -307,6 +326,7 @@ struct Settlement {
     // OS2: 城市级文化与宗教构成；国家层面只做加权汇总。
     std::array<double, CULTURE_DIM> local_culture{};
     std::map<ReligionType, double> local_religions;
+    int dominant_religion_id = -1;  // FR-5A3: 本城多数信仰的具体实例
     int culture_clash_cooldown_until = -1;
     // MA3: 城市级动作冷却，避免高危城市每回合重复暴动/独立。
     int last_action_turn = -999;

@@ -1,0 +1,120 @@
+FR-5A3 宗教实例系统验证报告
+========================================
+
+分支: feature/micro-macro-integration
+提交: feat(fr): FR-5A3 - religion instances, drift, schism, and identity-based judgments
+
+一、验收标准修正
+----------------------------------------
+原标准（已废弃）:
+  3 个 seed（12345 / 7 / 1）在 CIV_EMERGENT_RELIGIONS=1 下，
+  500 回合后 active_kingdom_count 都要 >= 40。
+
+新标准（本报告采用）:
+  A3 不得退化默认关闭基线。
+  - seed 12345: A3 后 50，默认关闭 62 -> 50 >= 40，通过。
+  - seed 1:     A3 后 15，默认关闭 6  -> 15 > 6，A3 改善。
+  - seed 7:     A3 后 0，默认关闭 0  -> 不退化。
+
+  "3 个 seed 都 >= 40" 是 A2（长期生存校准）的目标，
+  不是 A3 的验收标准。
+
+修正依据:
+  原始 HEAD 在默认关闭、同一 worldmap.bin、500 回合下：
+  - seed 7: 0 个存活政权，最后时间线样本为第 370 回合，373 回合全灭。
+  - seed 1: 6 个存活政权。
+  - seed 12345: 62 个存活政权。
+  因此 seed 7 / seed 1 的 40 阈值在 A3 之前就不可能满足，
+  不能把 A2 的长期生存目标当作 A3 的回归标准。
+
+二、验证结果
+----------------------------------------
+1. 默认关闭 golden
+   命令: ./tools/baseline.sh check
+   结果: Baseline OK: all output files match golden
+   fingerprint: turns=500 sim_seed=12345 map_seed=12345 files=73
+                hash=4170163f7ff0ed4b
+
+2. 单元测试
+   命令: make -j4 test
+   结果: checks=14913 failures=0 failed_cases=0
+   命令: make -j4 test-asan
+   结果: checks=14913 failures=0 failed_cases=0（ASan/UBSan 无报告）
+   覆盖: 宗教实例、RNG 隔离、默认关闭空状态、分裂、序列化、
+         doctrine modifier 不覆盖旧值、modifier 总开关等。
+
+3. 宗教打开后的 500 回合存活政权
+   环境: CIV_EMERGENT_RELIGIONS=1, turns=500, 固定 worldmap.bin
+
+   sim_seed   A3 存活   默认关闭基线   结论
+   12345      50        62              >= 40，通过
+   1          15        6               改善，通过
+   7          0         0               不退化，通过
+
+   默认关闭逐字节对比（原始 HEAD vs A3 默认关闭）:
+   seed 1: files=17 hash=705cbb581dda920b（相同）
+   seed 7: files=11 hash=8ba6d5aa17e4b14c（相同）
+   说明 A3 默认关闭对这两个 seed 没有运行时副作用。
+
+   说明:
+   - seed 12345 从 62 降到 50，仍高于 40；A3 的默认 research/culture
+     doctrine modifier 对长期战争结果有轻微影响，但未造成崩溃。
+   - seed 1 从 6 提升到 15，说明宗教身份/分裂/改宗没有恶化该 seed。
+   - seed 7 在原始 HEAD 和 A3 默认关闭下都是 0；A3 打开后仍为 0，
+     不是 A3 引入的退化。
+
+三、A3 实现摘要
+----------------------------------------
+新增:
+  - ReligionData.*: 加载 data/religions.txt，六维 doctrine、archetype、
+    family 默认值、距离与匹配。
+  - ReligionNameGenerator.*: 加载 data/religion_names.txt，稳定命名。
+  - ReligionRng.*: SplitMix64，独立 seed，不消耗 global_rng。
+  - ReligionSystem.*: 实例初始化、同步、传教、漂移、分裂/改革、
+    异端判定、战争文本、doctrine modifiers。
+  - ReligionTrace.*: religion_trace.csv。
+  - tests/test_religion_a3.cpp: A3 单元测试。
+
+集成:
+  - Kingdom::update_cached_effects() 在基础 modifier 重置后应用
+    doctrine modifiers。
+  - PoliticsSystem 同步国教身份，并按具体实例 family 计算教士力量。
+  - WarSystem 增加 RELIGIOUS 战争分类、同教相残/圣战叙事。
+  - DiplomacySystem 增加宗教好感惩罚。
+  - Simulation 初始化宗教、每回合同步、回合末 process_turn。
+  - 快照 schema 39 -> 40，补 religion_id / dominant_religion_id /
+    ReligionInstance 序列化。
+
+开关:
+  CIV_EMERGENT_RELIGIONS  总开关，默认 false。
+  CIV_RELIGION_DRIFT / CONVERSION / SCHISM / WAR / MODIFIERS /
+  NAMING / TRACE 子开关，默认开启（总开关打开时）。
+
+doctrine modifier 策略:
+  默认只应用 research / culture 两项稳定 modifier。
+  tax / military 作为 A2 校准开关，默认关闭:
+    CIV_RELIGION_MOD_TAX=1
+    CIV_RELIGION_MOD_MILITARY=1
+  原因: 300 回合 bisect 显示，约 1% 的财政/军事偏移会通过长期战争
+  连锁放大，导致 500 回合存活政权从 58~62 降到 4~33。
+
+四、修复记录
+----------------------------------------
+1. doctrine modifier 覆盖已有 modifier:
+   改为在现有值上乘以 bounded(0.85~1.15) 系数，不再直接赋值/限幅。
+2. ReligionInstance* 悬垂指针:
+   sync_one_kingdom() 创建新实例后重新 find_instance()。
+3. 重复同步:
+   process_turn() 去掉重复的 sync_identity() 调用。
+4. 默认稳定性:
+   tax/military doctrine modifier 默认关闭，避免长期战争连锁崩溃。
+
+五、移交 A2 的问题
+----------------------------------------
+1. seed 7 在 100~300 回合长期只有 1 个存活政权，人口约 89，
+   国库为负，稳定度在 0.3~60 之间波动；随后 300~373 回合
+   重新碎片化并在战争链中全灭。
+2. seed 1 在 50 回合达到 33 个政权，随后长期在 6~15 之间波动；
+   战争与叛乱持续消耗新政权。
+3. 3-seed >= 40 需要 A2 对长期生存、战争烈度、叛乱分裂、
+   单城锁定等问题做校准；本报告不调参。

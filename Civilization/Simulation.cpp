@@ -54,6 +54,7 @@
 #include "CultureWeight.h"
 #include "CulturalWorkSystem.h"
 #include "OutputSystem.h"
+#include "ReligionSystem.h"
 #include "ReligionTrace.h"
 #include "ActionSystem.h"
 #include "Simulation.h"
@@ -391,6 +392,7 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
     kingdoms.reserve(MAX_KINGDOM_COUNT);
     initialize_first_kingdom(ctx, world, kingdoms);
     generate_ruins(ctx, world, 20);
+    ReligionSystem::initialize(ctx, kingdoms, 0);
 
     std::uniform_real_distribution<double> prob(0.0, 1.0);
 
@@ -411,9 +413,9 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
         ctx.current_turn = turn;
         last_turn_executed = turn;
         ctx.current_season = static_cast<Season>(turn % 4);
-        // A1: pure read-only trace; disabled by default and never touches RNG/state.
+        // A1/A3: pure read-only trace; disabled by default and never touches RNG/state.
         if (turn % 10 == 0) {
-            ReligionTrace::write_sample(kingdoms, output_dir, turn);
+            ReligionTrace::write_sample(ctx, kingdoms, output_dir, turn);
         }
         advance_pending_reforms(ctx, kingdoms, turn);
         // 每 20 回合评估政策法规
@@ -667,6 +669,9 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
             }
         }
 
+        if (ReligionSystem::enabled()) {
+            ReligionSystem::sync_identity(ctx, kingdoms, turn);
+        }
         update_diplomacy(ctx, kingdoms, world, turn);
         update_espionage(ctx, kingdoms, turn);
         update_diplomacy_values(ctx, kingdoms, turn);
@@ -729,13 +734,14 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
                 std::cout << "[" << format_time(turn) << "] 和平的年代……" << std::endl;
             }
         }
+        ReligionSystem::process_turn(ctx, kingdoms, turn);
         HistoryExporter::capture_turn(ctx, kingdoms, turn);
     } // end for turn
 
     // A1: capture the boundary after a complete run, so max_turns=20 yields
     // turn 0 / 10 / 20 samples. This is output-only and does not touch state.
     if (last_turn_executed == max_turns - 1 && max_turns > 0 && max_turns % 10 == 0) {
-        ReligionTrace::write_sample(kingdoms, output_dir, max_turns);
+        ReligionTrace::write_sample(ctx, kingdoms, output_dir, max_turns);
     }
 
     ctx.ensure_event_ids();
@@ -786,6 +792,7 @@ int main(int argc, char** argv) {
     unsigned int sim_seed = SIMULATION_RANDOM_SEED;
     if (positional.size() > 0) sim_seed = static_cast<unsigned int>(std::stoul(positional[0]));
     ctx.global_rng.seed(sim_seed);
+    ctx.simulation_seed = sim_seed;
     std::string world_file = "worldmap.bin";
     int max_turns = MAX_TURNS;
     if (positional.size() > 1) max_turns = std::max(1, std::stoi(positional[1]));

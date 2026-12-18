@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
+
+#include "ReligionSystem.h"
 #include <cstdint>
 #include <vector>
 
@@ -96,6 +98,13 @@ double CultureWeightSystem::heresy_rate(const Settlement& settlement,
     if (settlement.local_religions.empty()) return 0.0;
     const double share = religion_share(settlement, official);
     return std::max(0.0, std::min(1.0, 1.0 - share));
+}
+
+double CultureWeightSystem::heresy_rate(const GameContext& ctx,
+                                        const Settlement& settlement,
+                                        int official_religion_id) {
+    return ReligionSystem::settlement_heresy_rate(
+        ctx, settlement, official_religion_id);
 }
 
 double CultureWeightSystem::culture_difference(

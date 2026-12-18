@@ -28,6 +28,7 @@
 #include "TechData.h"
 #include "BuildingData.h"
 #include "GlobalState.h"
+#include "ReligionSystem.h"
 #include "CultureData.h"
 #include "DataRegistry.h"
 
@@ -240,6 +241,9 @@ void Kingdom::update_cached_effects(GameContext& ctx) {
     if (story_research_mod != 0.0) {
         mods.research_mod *= (1.0 + story_research_mod);
     }
+
+    // FR-5A3: doctrine modifiers must be applied after the base modifier reset.
+    ReligionSystem::apply_doctrine_modifiers(ctx, *this);
 
     // 同步标签：遍历所有已拥有科技，将 UNLOCK_FLAG 效果中的 tag 加入集合（集合自动去重）
     for (TechID tid : tech.owned) {

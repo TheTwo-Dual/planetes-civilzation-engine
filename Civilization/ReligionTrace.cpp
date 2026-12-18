@@ -4,10 +4,16 @@
 #include <cstdlib>
 #include <fstream>
 #include <iomanip>
+#include <map>
 #include <string>
 
+#include <algorithm>
+
 #include "CultureWeight.h"
+#include "GameContext.h"
 #include "Kingdom.h"
+#include "ReligionData.h"
+#include "ReligionSystem.h"
 
 namespace ReligionTrace {
 namespace {
@@ -104,8 +110,41 @@ std::array<Row, kReligionTypeCount> collect_rows(const std::vector<Kingdom>& kin
     return rows;
 }
 
-bool write_sample(const std::vector<Kingdom>& kingdoms,
-                  const std::string& output_dir, int turn) {
+std::vector<Row> collect_instance_rows(const GameContext& ctx,
+                                       const std::vector<Kingdom>& kingdoms) {
+    std::vector<Row> rows;
+    const std::map<int, ReligionStats> stats =
+        ReligionSystem::collect_stats(ctx, kingdoms);
+    rows.reserve(ctx.religion_instances.size());
+    for (const ReligionInstance& instance : ctx.religion_instances) {
+        Row row;
+        row.religion_id = instance.id;
+        row.name = instance.name;
+        row.archetype_id = instance.archetype_id;
+        row.family = ReligionData::family_name(instance.family);
+        row.parent_id = instance.parent_id;
+        row.born_turn = instance.born_turn;
+        row.founder_id = instance.founder_person_id;
+        row.origin_city_id = instance.origin_city_id;
+        const auto it = stats.find(instance.id);
+        if (it != stats.end()) {
+            row.followers = static_cast<long long>(it->second.followers);
+            row.cities = it->second.cities;
+            row.kingdoms = it->second.kingdoms;
+        }
+        row.doctrine = instance.doctrine;
+        rows.push_back(row);
+    }
+    std::sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) {
+        return a.religion_id < b.religion_id;
+    });
+    return rows;
+}
+
+namespace {
+
+bool write_rows(const std::vector<Row>& rows, const std::string& output_dir,
+                int turn) {
     if (!enabled()) return false;
 
     const std::string path = output_dir + "/religion_trace.csv";
@@ -118,7 +157,6 @@ bool write_sample(const std::vector<Kingdom>& kingdoms,
         out << kCsvHeader << "\n";
     }
 
-    const std::array<Row, kReligionTypeCount> rows = collect_rows(kingdoms);
     for (const Row& row : rows) {
         out << turn << ','
             << row.religion_id << ','
@@ -139,6 +177,29 @@ bool write_sample(const std::vector<Kingdom>& kingdoms,
     }
     out.flush();
     return out.good();
+}
+
+}  // namespace
+
+bool write_sample(const std::vector<Kingdom>& kingdoms,
+                  const std::string& output_dir, int turn) {
+    if (!enabled()) return false;
+    const std::array<Row, kReligionTypeCount> placeholders =
+        collect_rows(kingdoms);
+    return write_rows(std::vector<Row>(placeholders.begin(), placeholders.end()),
+                      output_dir, turn);
+}
+
+bool write_sample(const GameContext& ctx, const std::vector<Kingdom>& kingdoms,
+                  const std::string& output_dir, int turn) {
+    if (!enabled()) return false;
+    if (!ctx.religion_instances.empty()) {
+        return write_rows(collect_instance_rows(ctx, kingdoms), output_dir, turn);
+    }
+    const std::array<Row, kReligionTypeCount> placeholders =
+        collect_rows(kingdoms);
+    return write_rows(std::vector<Row>(placeholders.begin(), placeholders.end()),
+                      output_dir, turn);
 }
 
 }  // namespace ReligionTrace

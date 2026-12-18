@@ -162,6 +162,7 @@ struct WarDomainState {
 struct Kingdom {
     int id = -1;
     std::string name;
+    int official_religion_id = -1;  // FR-5A3: 国教的具体 ReligionInstance id
     CultureState culture;
 
     TerritoryState territory;

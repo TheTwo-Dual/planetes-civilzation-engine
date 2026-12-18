@@ -313,6 +313,8 @@ inline void write_person(SnapshotWriter& out, const Person& p) {
     out.write_double(p.revanchism);
     out.write_double(p.prestige);
     out.write_u32(p.is_commoner ? 1u : 0u);
+    // FR-5A3: concrete religion identity appended after the legacy payload.
+    out.write_i64(p.religion_id);
 }
 
 inline Person read_person(SnapshotReader& in) {
@@ -371,7 +373,45 @@ inline Person read_person(SnapshotReader& in) {
     p.revanchism = in.read_double();
     p.prestige = in.read_double();
     p.is_commoner = in.read_u32() != 0;
+    p.religion_id = static_cast<int>(in.read_i64());
     return p;
+}
+
+inline void write_religion_instance(SnapshotWriter& out,
+                                    const ReligionInstance& instance) {
+    out.write_i64(instance.id);
+    out.write_string(instance.name);
+    out.write_string(instance.archetype_id);
+    out.write_u32(static_cast<uint32_t>(instance.family));
+    for (double value : instance.doctrine) out.write_double(value);
+    for (double value : instance.birth_doctrine) out.write_double(value);
+    out.write_i64(instance.parent_id);
+    out.write_i64(instance.born_turn);
+    out.write_i64(instance.founder_person_id);
+    out.write_i64(instance.origin_city_id);
+    out.write_i64(instance.origin_kingdom_id);
+    out.write_u32(instance.is_heresy ? 1u : 0u);
+    out.write_u32(instance.is_reform ? 1u : 0u);
+    out.write_i64(instance.schism_pressure);
+}
+
+inline ReligionInstance read_religion_instance(SnapshotReader& in) {
+    ReligionInstance instance;
+    instance.id = static_cast<int>(in.read_i64());
+    instance.name = in.read_string();
+    instance.archetype_id = in.read_string();
+    instance.family = static_cast<ReligionType>(in.read_u32());
+    for (double& value : instance.doctrine) value = in.read_double();
+    for (double& value : instance.birth_doctrine) value = in.read_double();
+    instance.parent_id = static_cast<int>(in.read_i64());
+    instance.born_turn = static_cast<int>(in.read_i64());
+    instance.founder_person_id = static_cast<int>(in.read_i64());
+    instance.origin_city_id = static_cast<int>(in.read_i64());
+    instance.origin_kingdom_id = static_cast<int>(in.read_i64());
+    instance.is_heresy = in.read_u32() != 0;
+    instance.is_reform = in.read_u32() != 0;
+    instance.schism_pressure = static_cast<int>(in.read_i64());
+    return instance;
 }
 
 inline void write_artifact(SnapshotWriter& out, const Artifact& artifact) {
@@ -501,6 +541,7 @@ inline void write_settlement(SnapshotWriter& out, const Settlement& s) {
     out.write_i64(s.occupied_until_turn);
     out.write_i64(s.former_owner_kingdom_id);
     out.write_double(s.occupation_resistance);
+    out.write_i64(s.dominant_religion_id);
 }
 
 inline Settlement read_settlement(SnapshotReader& in) {
@@ -558,6 +599,7 @@ inline Settlement read_settlement(SnapshotReader& in) {
     s.occupied_until_turn = static_cast<int>(in.read_i64());
     s.former_owner_kingdom_id = static_cast<int>(in.read_i64());
     s.occupation_resistance = in.read_double();
+    s.dominant_religion_id = static_cast<int>(in.read_i64());
     return s;
 }
 
@@ -729,6 +771,24 @@ public:
 
 private:
     PoliticsState& state_;
+};
+
+class KingdomReligionStateSerializer : public ISerializable {
+public:
+    explicit KingdomReligionStateSerializer(Kingdom& state) : state_(state) {}
+
+    uint32_t schema_version() const override { return kSnapshotSchemaVersion; }
+
+    void serialize_into(SnapshotWriter& out) const override {
+        out.write_i64(state_.official_religion_id);
+    }
+
+    void deserialize_from(SnapshotReader& in) override {
+        state_.official_religion_id = static_cast<int>(in.read_i64());
+    }
+
+private:
+    Kingdom& state_;
 };
 
 class WarDomainStateSerializer : public ISerializable {
@@ -912,6 +972,79 @@ public:
 
 private:
     std::vector<Person>& state_;
+};
+
+class ReligionInstanceSerializer : public ISerializable {
+public:
+    explicit ReligionInstanceSerializer(ReligionInstance& state) : state_(state) {}
+
+    uint32_t schema_version() const override { return kSnapshotSchemaVersion; }
+
+    void serialize_into(SnapshotWriter& out) const override {
+        snapshot_detail::write_religion_instance(out, state_);
+    }
+
+    void deserialize_from(SnapshotReader& in) override {
+        state_ = snapshot_detail::read_religion_instance(in);
+    }
+
+private:
+    ReligionInstance& state_;
+};
+
+class ReligionInstanceRegistrySerializer : public ISerializable {
+public:
+    explicit ReligionInstanceRegistrySerializer(
+        std::vector<ReligionInstance>& state)
+        : state_(state) {}
+
+    uint32_t schema_version() const override { return kSnapshotSchemaVersion; }
+
+    void serialize_into(SnapshotWriter& out) const override {
+        out.write_u32(static_cast<uint32_t>(state_.size()));
+        for (const ReligionInstance& instance : state_) {
+            snapshot_detail::write_religion_instance(out, instance);
+        }
+    }
+
+    void deserialize_from(SnapshotReader& in) override {
+        state_.clear();
+        uint32_t count = in.read_u32();
+        for (uint32_t i = 0; i < count; ++i) {
+            state_.push_back(snapshot_detail::read_religion_instance(in));
+        }
+    }
+
+private:
+    std::vector<ReligionInstance>& state_;
+};
+
+class ReligionContextSerializer : public ISerializable {
+public:
+    explicit ReligionContextSerializer(GameContext& state) : state_(state) {}
+
+    uint32_t schema_version() const override { return kSnapshotSchemaVersion; }
+
+    void serialize_into(SnapshotWriter& out) const override {
+        out.write_i64(state_.next_religion_id);
+        out.write_u32(static_cast<uint32_t>(state_.religion_instances.size()));
+        for (const ReligionInstance& instance : state_.religion_instances) {
+            snapshot_detail::write_religion_instance(out, instance);
+        }
+    }
+
+    void deserialize_from(SnapshotReader& in) override {
+        state_.next_religion_id = static_cast<int>(in.read_i64());
+        state_.religion_instances.clear();
+        uint32_t count = in.read_u32();
+        for (uint32_t i = 0; i < count; ++i) {
+            state_.religion_instances.push_back(
+                snapshot_detail::read_religion_instance(in));
+        }
+    }
+
+private:
+    GameContext& state_;
 };
 
 class ArtifactSerializer : public ISerializable {

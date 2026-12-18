@@ -1,0 +1,39 @@
+# FR-5A3 religion archetypes.
+# Format: [religion:id], then name/family/values/match_radius/traits.
+# values are six doctrine dimensions in 0..1:
+# transcendence,exclusivity,hierarchy,militancy,asceticism,proselytism
+
+[religion:dawnfire]
+name=晨曦火教
+family=MONOTHEIST
+values=0.88,0.82,0.55,0.72,0.45,0.85
+match_radius=0.16
+traits=唯一神,火葬,末世论,传教
+
+[religion:voidwalkers]
+name=虚空行者
+family=PAGAN
+values=0.78,0.25,0.20,0.15,0.85,0.20
+match_radius=0.16
+traits=虚空冥想,苦修,静默,祖先
+
+[religion:old_oak]
+name=古橡教团
+family=PAGAN
+values=0.22,0.20,0.25,0.15,0.35,0.15
+match_radius=0.16
+traits=古树,自然节律,地方祭坛,血缘
+
+[religion:reason_seekers]
+name=求真会
+family=HUMANIST
+values=0.18,0.35,0.30,0.12,0.30,0.65
+match_radius=0.16
+traits=理性,辩论,教育,怀疑
+
+[religion:eternal_flame]
+name=永恒之火
+family=POLYTHEIST
+values=0.65,0.55,0.70,0.60,0.50,0.55
+match_radius=0.16
+traits=火祭,祭司等级,护教,多神

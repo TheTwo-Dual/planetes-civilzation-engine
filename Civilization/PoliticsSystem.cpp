@@ -29,6 +29,7 @@
 #include "MemoryUtils.h"
 #include "PoliticsSystem.h"
 #include "CultureWeight.h"
+#include "ReligionSystem.h"
 #include "PersonSystem.h"
 #include "ScriptHooks.h"
 #include "PersonDecisionSystem.h"
@@ -634,6 +635,7 @@ void update_religion(GameContext& ctx, Kingdom& k, int turn) {
         k.politics.religion_type = next;
         if (next == ReligionType::HUMANIST) {
             k.politics.has_heresy = false;
+            ReligionSystem::sync_kingdom_identity(ctx, k, turn);
             return;
         }
         if (k.politics.religion_type == ReligionType::MONOTHEIST && !k.politics.has_heresy) {
@@ -647,6 +649,7 @@ void update_religion(GameContext& ctx, Kingdom& k, int turn) {
                 ctx.globalEventLog.push_back(event);
             }
         }
+        ReligionSystem::sync_kingdom_identity(ctx, k, turn);
         return;
     }
 
@@ -666,6 +669,7 @@ void update_religion(GameContext& ctx, Kingdom& k, int turn) {
     if (k.politics.religion_type == ReligionType::HUMANIST) {
         k.politics.has_heresy = false;
     }
+    ReligionSystem::sync_kingdom_identity(ctx, k, turn);
 }
 
 void process_garrison_mutiny(GameContext& ctx, Kingdom& k, int turn) {
@@ -758,7 +762,13 @@ void update_classes(GameContext& ctx, Kingdom& k, int turn) {
         break;
     }
 
-    switch (k.politics.religion_type) {
+    ReligionType clergy_family = k.politics.religion_type;
+    if (ReligionSystem::modifiers_enabled()) {
+        const ReligionInstance* official = ReligionSystem::find_instance(
+            ctx, k.official_religion_id);
+        if (official != nullptr) clergy_family = official->family;
+    }
+    switch (clergy_family) {
     case ReligionType::MONOTHEIST:
         k.politics.clergy_power += 0.5;
         break;

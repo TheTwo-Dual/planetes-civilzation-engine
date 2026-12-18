@@ -164,6 +164,11 @@ struct GameContext {
     std::vector<Person> persons;
     // ID -> persons 下标。只做查找，不参与遍历；避免动作检索反复 O(N) 扫描。
     mutable std::map<int, size_t> person_index;
+
+    // FR-5A3: 具体宗教实例库。id 单调递增，兼容实例占 1..4，新实例从 5 起。
+    std::vector<ReligionInstance> religion_instances;
+    int next_religion_id = 1;
+    std::uint64_t simulation_seed = SIMULATION_RANDOM_SEED;
     // 城市 -> (存活人物压力合计, 人数)，供城市压力查询复用。
     mutable std::map<int, std::pair<double, int>> person_pressure_by_city;
     mutable bool person_pressure_cache_valid = false;

@@ -28,6 +28,7 @@
 #include "MemoryUtils.h"
 #include "DiplomacySystem.h"
 #include "CultureWeight.h"
+#include "ReligionSystem.h"
 #include "PersonSystem.h"
 #include "PersonDecisionSystem.h"
 #include "NameGenerator.h"
@@ -218,6 +219,12 @@ double compute_treaty_trust(const GameContext& ctx, const Kingdom& a, const King
     // 双方国王/将领的旧仇恨会压低条约信任。
     trust += AIDecision::king_memory_hatred(a, b.id) * 0.15;
     trust += AIDecision::king_memory_hatred(b, a.id) * 0.15;
+
+    if (ReligionSystem::enabled() &&
+        a.official_religion_id >= 0 && b.official_religion_id >= 0) {
+        trust += ReligionSystem::opinion_penalty(
+            ctx, a.official_religion_id, b.official_religion_id);
+    }
 
     // Z22 记忆联动：找出双方 NPC 共同记住的高烈度战役。
     std::set<int> a_memories;
