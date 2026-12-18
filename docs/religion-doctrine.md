@@ -24,11 +24,13 @@
 - **漂移 tick**：每 10 回合一次，`RELIGION_DRIFT_INTERVAL = 10`。
 - **单规则强度**：每个触发规则每 tick 对单维施加 `±0.002`。
 - **单维预算**：每个 tick 单维总变化限制在 `±0.006`，宗教教义比文化更“粘”。
-- **回归中值**：每年向 `0.5` 回归 `0.001`。
+- **回归中值**：每年向 `0.5` 回归 `0.003`；年判定为 `turn % 4 == 0`，等价于现有 `Simulation.cpp` 的 `current_month == 0`。
 - **范围限制**：初始化、漂移、分裂、改革、合并后都 clamp 到 `[0.1, 0.9]`。
 - **特性开关**：`CIV_EMERGENT_RELIGIONS=1`；默认关闭，关闭时保持现有 4 教与 golden。
 - **身份原则**：`religion_id` 是身份，`family` 只是阶段 A 的机制模板，`doctrine` 是真正的教义。
 
+> 年判定说明：现有 `Simulation.cpp` 使用 `int total_months = turn * 3; int current_month = total_months % 12; if (current_month == 0)`，即 1 回合 = 3 个月、4 回合 = 1 年。等价写法是 `turn % 4 == 0`。旧文档误写成 12 回合取模，本次已修正；现有代码没有年判定偏差。
+>
 > 本文件定义的是后续 `ReligionSystem` / `ReligionData` / `ReligionInstance` 的契约。
 > 当前代码只有 `ReligionType` 四枚举和城市份额，没有教义向量、没有宗教实例、没有原型匹配。
 
@@ -217,7 +219,7 @@ distance(a, b) = Σ w[i] * |a[i] - b[i]| / Σ w[i]
 | 单规则单维 | `±0.002 / tick` | 50 次 tick 最大 0.10；单一因素不会瞬间改造宗教 |
 | 单维单 tick 上限 | `±0.006` | 最多 3 条规则叠加；避免灾难+战争+经文同时打穿 |
 | 宗教范围 | `[0.1, 0.9]` | 避免永远极端化，也给分裂/改革留空间 |
-| 年度回归 | `0.001 / 年` | 500 回合约 41 年，累计回归约 0.04；教义比文化更稳定 |
+| 年度回归 | `0.003 / 年` | 500 回合 = 125 年；对 0.4 的极端偏差累计回归约 0.12；比 Culture 慢，但仍能有效回归 |
 
 ### 4.3 公式
 
@@ -230,9 +232,11 @@ value[c] = clamp(value[c] + delta[c], 0.1, 0.9)
 年度回归：
 
 ```text
-value[c] += (0.5 - value[c]) * 0.001
+value[c] += (0.5 - value[c]) * 0.003
 value[c] = clamp(value[c], 0.1, 0.9)
 ```
+
+系数从 `0.001` 提高到 `0.003` 的理由：系数偏小会让极端宗教永久锁定，违背“极端需要持续事件支撑”的设计意图；`0.003` 在 125 年内对 0.4 偏差产生约 0.12 的回归，比 Culture 的 `0.005` 慢，但仍能有效回落。
 
 ---
 
@@ -245,6 +249,12 @@ value[c] = clamp(value[c], 0.1, 0.9)
 | 独立诞生 | 世界生成、边疆孤立、商路混合、先知事件 | 从本地文化 + 地理 + 事件种子生成，不直接复制原型 | 匹配原型则用原型名，否则生成新名 |
 | 分裂 / 异端 | 偏离母宗教出生教义超过 `schism_radius` | 继承母宗教当前教义 + 每维 `±0.05` 偏移 | `母名·副名` |
 | 宗教改革 | 偏离超过 `reform_radius`，或重大政治/技术事件 | 继承母宗教 + 3 个维度 `±0.10` 偏移，允许重置 `hierarchy` | `母名·改革宗` 或新名 |
+
+`archetype_id` 固定性约定：
+
+- **主宗教**的 `archetype_id` 一旦匹配就固定；主宗教的 `name` 和 `archetype_id` 在非分裂/改革事件中不因漂移而改变。
+- **分裂/改革产生的子宗教**不继承 `archetype_id`；子宗教在出生时重新匹配，可能匹配到同一原型、新原型，也可能不匹配。
+- 子宗教的名称仍使用 `母名·副名`；副名取法见 8.3。
 
 ### 5.2 独立诞生初始化
 
@@ -300,11 +310,12 @@ clamp [0.1, 0.9]
 
 ## 6. 分裂阈值
 
-### 6.1 三个半径
+### 6.1 四个半径
 
 | 半径 | 初值 | 含义 |
 |---|---|---|
 | `match_radius` | `0.16` | 出生时与原型匹配、获得原型名的半径 |
+| `archetype_drift_radius` | `0.24` | 已匹配原型的宗教偏离原型超过此值时，不立即改名；只在分裂/改革时重新评估 |
 | `schism_radius` | `0.22` | 与母宗教**出生教义**的加权 L1 距离达到此值，进入分裂检查 |
 | `reform_radius` | `0.30` | 与母宗教出生教义距离达到此值，允许重大改革 |
 
@@ -325,8 +336,9 @@ if schism_pressure >= SCHISM_SUSTAIN_TICKS (20 ticks = 200 回合):
 补充：
 
 - `schism_radius` 是“偏离母宗教出生教义”，不是“偏离用户原型”。
-- 如果宗教实例已经匹配到原型，它偏离原型超过 `archetype_drift_radius = 0.24` 时，不立即改名；只在分裂/改革时重新评估名称。
-- 分裂出的子宗教继承 `parent_id`，但**不自动继承**原型的 `archetype_id`；子宗教可以在出生时重新匹配原型，也可以生成新名。
+- 主宗教的 `archetype_id` 一旦匹配就固定；偏离原型超过 `archetype_drift_radius = 0.24` 时，不立即改名，只在分裂/改革时重新评估。
+- 主宗教的 `name` 和 `archetype_id` 在非分裂/改革事件中不因漂移而改变。
+- 分裂/改革产生的子宗教继承 `parent_id`，但**不继承** `archetype_id`；子宗教在出生时重新匹配，可能匹配到同一原型、新原型，也可能不匹配。
 
 ---
 
@@ -431,6 +443,14 @@ name = epithet + root + suffix
 3. 教义标签：`晨曦火教·末世派`
 4. 确定性序号：`晨曦火教·第二支`
 
+副名的“发源地”取法：
+
+```text
+1. origin_city_id >= 0 且有 city.name → 用 city.name
+2. 否则 origin_kingdom_id >= 0 → 用 kingdom.name
+3. 否则 → "第 N 支"（N = 该原型下已有实例数 + 1）
+```
+
 原则：**名字一旦生成就固定**，不因后续教义漂移自动改名。  
 改名只发生在分裂/改革/合并事件，并写入世界史。
 
@@ -518,6 +538,30 @@ seed = SplitMix64(
 - 理由：SplitMix64 雪崩效果好、实现简单、无第三方依赖，适合从少量种子派生大量独立流；FNV-1a 更适合字符串短哈希，不适合作为序列 RNG。
 - 如果需要对 `archetype_id` 字符串做哈希，可以先用 FNV-1a 得到 64 位，再喂给 SplitMix64。
 - `ReligionRng` **不得消耗 `ctx.global_rng`**，否则开关一开就会扰动整个世界轨迹，bisect 会失真。
+
+### 9.5 Schema 影响
+
+当前 `kSnapshotSchemaVersion = 39`（`Civilization/contracts/ISerializable.h:18`）。
+
+本方案新增：
+
+- `ReligionInstance` 表（`religion_id`、`name`、`archetype_id`、`family`、`doctrine`、`birth_doctrine`、`parent_id`、`born_turn`、`founder_person_id`、`origin_city_id`、`origin_kingdom_id`、`is_heresy`、`is_reform`）
+- `ctx.next_religion_id`
+- `Kingdom.official_religion_id`
+- `Settlement.dominant_religion_id`
+- `Person.religion_id`
+
+因此 Religion 文档自身需要 **schema +1 或 +2**：
+
+- 如果 `ReligionInstance` 表与身份字段一次性落地：从 39 到 **40**。
+- 如果拆成“实例表”和“身份字段/索引”两次迁移：从 39 到 **41**。
+- 如果先落 Culture（39 → 40），再落 Religion：Religion 至少到 **41**。
+
+旧快照读取时：
+
+- 没有 `ReligionInstance` 表 → 按旧 `ReligionType` 生成 4 个兼容实例。
+- 没有 `official_religion_id` / `dominant_religion_id` / `person.religion_id` → 用旧 `religion_type` 映射到兼容实例。
+- `next_religion_id` 从已加载实例的最大 id + 1 继续。
 
 ---
 
@@ -644,10 +688,11 @@ else if !same_family && !same_faith:
 
 ```text
 CIV_EMERGENT_RELIGIONS=1
-sim_seed=12345
 map_seed=12345
 turns=500
-assert active_kingdom_count >= 40
+
+for sim_seed in [12345, 7, 1]:
+    assert active_kingdom_count >= 40
 ```
 
 要求：
@@ -655,9 +700,37 @@ assert active_kingdom_count >= 40
 - 用固定 `worldmap.bin`
 - 用临时输出目录
 - 子进程隔离环境变量
+- 3 个 seed（`12345 / 7 / 1`）都要通过 `active_kingdom_count >= 40`
+- 单 seed 可能碰运气；3 个 seed 都要通过才算真正稳定
 - 同 seed 两次运行输出一致
-- 如果低于 40，按 `CIV_RELIGION_DRIFT / CONVERSION / SCHISM / WAR / MODIFIERS` 逐项 bisect
+- 如果某个 seed 低于 40，按 `CIV_RELIGION_DRIFT / CONVERSION / SCHISM / WAR / MODIFIERS` 逐项 bisect
 - 不允许为了通过测试而下调 40
+
+### 12.3 完整 CIV_RELIGION_* 开关
+
+```text
+CIV_EMERGENT_RELIGIONS=1       # 总开关：关闭时保持现有 4 教与 golden
+CIV_RELIGION_DRIFT=0/1         # 教义漂移：控制 process_doctrine_drift 与教义向量变化
+CIV_RELIGION_CONVERSION=0/1    # 改宗/传教：控制城市/王国份额迁移与传教压力
+CIV_RELIGION_SCHISM=0/1        # 分裂：控制 schism 判定、子宗教创建与分裂事件
+CIV_RELIGION_WAR=0/1           # 宗教战争/同教相残：控制战争分类、外交惩罚与圣战叙事
+CIV_RELIGION_MODIFIERS=0/1     # 教义修正：控制 doctrine -> 国家/城市修正
+CIV_RELIGION_NAMING=0/1        # 原型命名：控制 match_radius 匹配、原型名与副名生成
+CIV_RELIGION_TRACE=0/1         # 输出统计 CSV：写 religion_instances.csv，供统计脚本校准
+```
+
+说明：
+
+- 所有 `CIV_RELIGION_*` 子开关只在 `CIV_EMERGENT_RELIGIONS=1` 时有意义。
+- 关闭某个子开关时，其他子系统仍可运行；用于 500 回合崩盘时的逐项 bisect。
+- `CIV_RELIGION_NAMING=0` 时宗教实例仍有 `name`，但不使用原型名，全部走生成名。
+- `CIV_RELIGION_TRACE=1` 只写统计文件，不改变模拟状态。
+
+### 12.4 冻结决策
+
+- **宗教 6 维语义冻结**：按本文档第 1 节执行；`eschatology` 留到阶段 B。
+- **race 字段不引入核心**：核心 `civsim` 没有 race；`races.txt` 继续只由 mod 使用。
+- **阶段 A 保留双轨制**：`family` 作为机制模板，`religion_id` 作为身份；阶段 B 再把 `ReligionType` 退化为 tradition / tendency 标签。
 
 ---
 
@@ -665,7 +738,5 @@ assert active_kingdom_count >= 40
 
 1. `schism_radius = 0.22` 和 `reform_radius = 0.30` 是否接受？还是先由统计脚本校准后再冻结？
 2. `match_radius` 初值 `0.16` 是否所有原型统一？还是按原型单独配置？
-3. 同原型多实例的副名，优先用“发源地”还是“教义标签”？
-4. `ReligionType` 在阶段 B 是否重命名为 `ReligionTradition`，还是保留名字只改注释？
-5. 独立诞生的宗教，初始种子是否允许直接偏向某个原型，还是必须完全从本地文化/事件生成？
-6. 是否允许一个宗教实例在分裂/改革后重新匹配到另一个原型？还是 `archetype_id` 一旦设定就固定？
+3. `ReligionType` 在阶段 B 是否重命名为 `ReligionTradition`，还是保留名字只改注释？
+4. 独立诞生的宗教，初始种子是否允许直接偏向某个原型，还是必须完全从本地文化/事件生成？
