@@ -2,6 +2,40 @@
 
 ## [Unreleased]
 
+### Added
+
+- 新增 `docs/acceptance-criteria.md`：FR-5A2a 起采用“单基线 + 多样性”验收标准。
+  主基线 seed 12345 在 `CIV_EMERGENT_RELIGIONS=0/1` 下都必须 >= 30 存活；
+  多样性 seed 7 / seed 1 默认关闭 >= 1，打开不得低于关闭值。
+- 新增 `docs/reports/fr5a2a_validation.txt`：记录 3 seed x 2 开关的完整 500 回合
+  验收表、golden 指纹、测试结果和 seed 1 的 A3 bisect。
+
+### Changed
+
+- FR-5A2a 三修复后的权威 golden 重新捕获为 50 文件，
+  `turns=500 sim_seed=12345 map_seed=12345 files=50 hash=c2b6a9e3721f49da`。
+- 明确不再要求“3 个 seed 都 >= 40”，也不要求不同 seed 的存活数或历史路径接近；
+  理由和“明确不做要求”清单写入 `docs/acceptance-criteria.md`。
+- `docs/reports/fr5a2a_post_fix_state.txt` 从 GBK 转为 UTF-8。该文件是人工报告，
+  不是脚本或程序输出；仓库源文件和所有新报告统一使用 UTF-8。
+- `README.txt`、`README.md`、`ARCHITECTURE.md` 同步当前基线、测试数、验收标准和
+  报告入口。
+
+### Verification
+
+- `make -C Civilization -j4 test`：`checks=14942 failures=0 failed_cases=0`。
+- `make -C Civilization -j4 test-asan`：`checks=14942 failures=0 failed_cases=0`，
+  无 ASan/UBSan 报告。
+- `Civilization/tools/baseline.sh capture` + `check`：50 文件，`hash=c2b6a9e3721f49da`，
+  `Baseline OK: all output files match golden`。
+- 六次 500 回合运行：
+  - seed 12345：关闭 39 / 8506，打开 33 / 6325；均 >= 30，通过。
+  - seed 7：关闭 3 / 238，打开 3 / 238；通过。
+  - seed 1：关闭 17 / 2426，打开 14 / 4059；打开低于关闭，未通过。
+- seed 1 的 A3 bisect：`CIV_RELIGION_CONVERSION=0` 恢复到 17 存活；关闭 DRIFT /
+  SCHISM / WAR / MODIFIERS 分别为 4 / 14 / 4 / 8。元凶定位到 conversion 路径；
+  本次不修改阈值或参数，留待后续代码修复。
+
 ## [3.4.0.0] - 2026-12-06
 
 ### Added

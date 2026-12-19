@@ -120,14 +120,19 @@ FR-2 前同一环境的 1000 回合约为 `40.2s`；500 回合约 `6.4s`，优�
 
 ## 当前状态
 
-- 测试：12079 checks / 0 failures / 0 failed cases
-- 金标准：73 文件（`timeline.csv` / `legends.txt` / 46+ 个 `kingdom_*.bin` 等），指纹
-  `turns=500 sim_seed=12345 map_seed=12345 files=73 hash=4170163f7ff0ed4b`
-- 500 回合期末存活 64 个政权。
+- 测试：14942 checks / 0 failures / 0 failed cases。
+- 金标准：50 文件（`timeline.csv` / `legends.txt` / `kingdom_*.bin` 等），指纹
+  `turns=500 sim_seed=12345 map_seed=12345 files=50 hash=c2b6a9e3721f49da`。
+- FR-5A2a 三修复后的 500 回合主基线：seed 12345 默认关闭 39 个存活政权，
+  打开 `CIV_EMERGENT_RELIGIONS=1` 为 33 个，均满足新验收标准。
+- 当前验收标准见 `docs/acceptance-criteria.md`：主基线 seed 12345 关闭/打开均
+  >= 30；多样性 seed 7 / seed 1 关闭 >= 1，打开不得低于关闭值。
+- 最新六次运行与 A3 bisect 见 `docs/reports/fr5a2a_validation.txt`。seed 7
+  关闭/打开均为 3；seed 1 关闭 17、打开 14，A3 的 conversion 路径仍待后续修复。
 - FR-3E 给国王/将领记忆加硬上限（128 / 64 条），并把继承改为替换；1000 回合
   峰值 RSS 从 2663 MB 降到 552.6 MB。
 - FR-4 把建筑、科技树、事件模板外置到 `data/buildings.txt`、`data/techs.txt`、
-  `data/event_templates.txt`；加载顺序与旧硬编码一致，golden 未变化。
+  `data/event_templates.txt`；加载顺序与旧硬编码一致。
 - FR-3B 基线为 `files=58 hash=8a32427983e9215a`；FR-1 前的 MA4 基线为
   `4855 / 26 / 4883e56d641acf59`，均仅作为历史记录保留。
 
@@ -163,6 +168,8 @@ CI 固定 `ubuntu-24.04`。golden baseline 依赖 libstdc++ 的 `<random>` 实�
 | `CHANGELOG.md` | 版本变更 |
 | `README.txt` | 本快速开始 |
 | `README.md` | 仓库简介 |
+| `docs/acceptance-criteria.md` | 当前验收标准：单基线 + 多样性 |
+| `docs/reports/fr5a2a_validation.txt` | FR-5A2a 六次验收、golden 与 A3 bisect |
 | `docs/workspace-layout.md` | 工作区布局、文件分类、生成物与归档报告 |
 | `docs/mods-tutorial.md` | 数据 mod 教程：建筑、科技、事件、叙事、脚本与动作组合 |
 | `mods/README.md` | 独立 mod 索引与约定 |

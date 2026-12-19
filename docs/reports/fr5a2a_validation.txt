@@ -1,0 +1,178 @@
+FR-5A2a 验收报告：单基线 + 多样性
+========================================
+
+报告日期：2026-12-06
+分支：feature/micro-macro-integration
+代码提交：aaa4970（FR-5A2a 三修复）
+golden 提交：336e4b5（本次重新 capture 后指纹不变）
+对照基线：f81a923（A3 验收点）
+验收标准：docs/acceptance-criteria.md
+编码：UTF-8
+
+本报告按新验收标准重测 3 个 seed x 2 个宗教开关，共 6 次 500 回合运行。
+运行使用同一 worldmap.bin（map seed 12345）、同一二进制、同一工具链。
+所有运行都显式设置 CIV_EMERGENT_RELIGIONS=0 或 1；A3 子开关保持默认，
+只有 seed 1 的 bisect 诊断显式关闭单个子开关。
+
+一、验收标准摘要
+----------------------------------------
+
+主基线（seed 12345）：
+  - CIV_EMERGENT_RELIGIONS=0：期末存活政权 >= 30
+  - CIV_EMERGENT_RELIGIONS=1：期末存活政权 >= 30
+  - 两条都必须满足
+
+多样性对照（seed 7 / seed 1）：
+  - 默认关闭：期末存活政权 >= 1（无全灭）
+  - 打开：期末存活政权 >= 默认关闭值（不退化）
+  - 能跑完 500 回合，进程退出码 0
+
+明确不做要求：
+  - 不要求 3 个 seed 都 >= 40
+  - 不要求 3 个 seed 存活数接近
+  - 不要求 3 个 seed 历史分叉相同
+
+二、六次 500 回合运行
+----------------------------------------
+
+命令模板：
+
+  cd <run_dir>
+  CIV_EMERGENT_RELIGIONS=<0|1> \
+    <repo>/Civilization/build/civsim <seed> 500 --no-log
+
+每个 run_dir 都有同一份 worldmap.bin 和 output/ 子目录。
+期末数据取自 output/world_history.txt 最后一条“期末存活政权”统计。
+timeline.csv 的最后一行是第 490 回合，不是回合结束处理后的最终统计；
+本报告以 world_history.txt 为准。
+
+模式   seed    宗教  存活  人口   政权样本  平均卫生度  输出文件  耗时(s)  退出码  结果
+---------------------------------------------------------------------------------------------
+off    12345   0     39    8506   793       98.8        50        283      0       PASS
+on     12345   1     33    6325   700       100.0       44        270      0       PASS
+off    7       0      3     238    60       100.0       14         11      0       PASS
+on     7       1      3     238    60       100.0       14         11      0       PASS
+off    1       0     17    2426   336       100.0       28         86      0       PASS
+on     1       1     14    4059   239        91.6       25         57      0       FAIL
+
+结果判定：
+  seed 12345 关闭：39 >= 30，PASS。
+  seed 12345 打开：33 >= 30，PASS。
+  seed 7 关闭：3 >= 1，PASS。
+  seed 7 打开：3 >= 3，不退化，PASS。
+  seed 1 关闭：17 >= 1，PASS。
+  seed 1 打开：14 < 17，退化，FAIL。
+
+三、A3 是否通过新标准
+----------------------------------------
+
+结论：A3 在新标准下整体不通过，原因是 seed 1 打开后从 17 退化到 14。
+
+  - 主基线 seed 12345：通过。关闭 39，打开 33，均 >= 30。
+  - 多样性 seed 7：通过。关闭 3，打开 3，不退化。
+  - 多样性 seed 1：不通过。关闭 17，打开 14，打开低于关闭。
+  - 六次运行全部退出码 0，均完成 500 回合。
+
+这不是 seed 7 的问题，也不是主基线阈值的问题。A3 的 conversion 路径
+在 seed 1 上改变了历史分叉，导致最终存活政权减少 3 个。
+
+四、seed 1 A3 子开关 bisect
+----------------------------------------
+
+为定位 seed 1 的退化来源，保持 CIV_EMERGENT_RELIGIONS=1，每次只关闭
+一个 A3 子开关。没有修改任何阈值，也没有修改任何代码或默认值。
+
+配置                       存活  人口   政权样本  平均卫生度  耗时(s)  退出码
+---------------------------------------------------------------------------
+A3 默认（全部子开关开）      14    4059   239       91.6        57       0
+CIV_RELIGION_DRIFT=0          4    1145    80      100.0        70       0
+CIV_RELIGION_CONVERSION=0    17    1644   399      100.0       103       0
+CIV_RELIGION_SCHISM=0        14    4059   239       91.6        84       0
+CIV_RELIGION_WAR=0            4     609    77      100.0        55       0
+CIV_RELIGION_MODIFIERS=0      8     904   153      100.0        74       0
+A3 关闭（对照）              17    2426   336      100.0        86       0
+
+判定：
+  - 只有 CIV_RELIGION_CONVERSION=0 把存活恢复到 17，与 A3 关闭一致。
+  - CIV_RELIGION_SCHISM=0 与默认相同（14），说明 schism 不是这次退化的
+    直接开关。
+  - DRIFT=0、WAR=0、MODIFIERS=0 分别降到 4、4、8，说明关闭这些路径会
+    让结果更差，不是元凶。
+  - 因此元凶定位到 conversion 子系统。
+
+代码位置：
+  - ReligionSystem::apply_conversion()，ReligionSystem.cpp 第 263 行附近；
+  - 每 5 回合执行一次，要求 official religion 的 zeal > 0.55；
+  - 对每个城市按最多 0.02 的比例把 local_religions 拉向官方 family，
+    然后调用 CultureWeightSystem::recompute_official(kingdom)。
+  - process_turn() 在 sync_identity() 之前调用 apply_conversion()。
+
+这说明 conversion 不是单纯的显示层：它会改变城市/王国的官方宗教身份，
+进而影响宗教好感、战争分类、doctrine modifier 和后续历史。seed 1 的
+退化应在这个路径内做事件级 trace，而不是通过降低阈值或调参掩盖。
+
+本轮按指令只定义标准、capture、重测和 bisect，不修改参数，也不修改
+conversion 代码。后续修复应单独提交，并重新跑本报告六次验收。
+
+五、golden capture 与 check
+----------------------------------------
+
+命令：
+
+  CIV_EMERGENT_RELIGIONS=0 Civilization/tools/baseline.sh capture
+  CIV_EMERGENT_RELIGIONS=0 Civilization/tools/baseline.sh check
+
+结果：
+
+  capture：成功，50 个输出文件。
+  check  ：Baseline OK: all output files match golden
+  fingerprint:
+    turns=500 sim_seed=12345 map_seed=12345 files=50
+    hash=c2b6a9e3721f49da
+
+本次 capture 与 336e4b5 提交的 golden 指纹一致，说明三修复后的
+主基线可重复；没有出现新的 golden 漂移。
+
+六、测试
+----------------------------------------
+
+命令：
+
+  make -C Civilization -j4 test
+  make -C Civilization -j4 test-asan
+
+结果：
+
+  test      ：checks=14942 failures=0 failed_cases=0
+  test-asan ：checks=14942 failures=0 failed_cases=0，无 ASan/UBSan 报告
+
+测试数 >= 14942，满足本次验收要求。
+
+七、编码说明
+----------------------------------------
+
+docs/reports/fr5a2a_post_fix_state.txt 原为 GBK。原因是上一条指令明确
+要求“编码为 GBK”，该文件是人工编写的报告，不是脚本生成，也不是程序
+输出。按本仓库 UTF-8 约定，本次已将其转换为 UTF-8，并在文件末尾保留
+编码说明。
+
+本报告和 docs/acceptance-criteria.md 均为 UTF-8。所有未来报告默认
+UTF-8；若下游需要 GBK，应在导出边界转码，不要写回仓库。
+
+八、验收结论
+----------------------------------------
+
+  [x] make -j4 test 全绿（14942 checks）
+  [x] make -j4 test-asan 全绿（14942 checks）
+  [x] baseline.sh check OK（新 golden，50 文件，hash=c2b6a9e3721f49da）
+  [x] 新验收标准已写入 docs/acceptance-criteria.md
+  [x] 6 次 500 回合运行数据完整
+  [ ] A3 在新标准下通过：不通过，seed 1 打开 14 < 关闭 17
+  [x] 已完成 seed 1 的 A3 子开关 bisect，元凶定位到 conversion
+
+因此本次交付状态是：
+
+  - FR-5A2a 三修复和主基线：通过。
+  - seed 7 多样性：通过。
+  - seed 1 多样性：未通过；A3 conversion 路径待后续修复。
+  - 未修改任何阈值、参数或 conversion 代码。

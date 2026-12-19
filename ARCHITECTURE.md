@@ -734,8 +734,29 @@ Baseline OK: all output files match golden
 
 FR-3E 的 500 回合期末存活政权为 64 个。FR-4 把建筑、科技树、事件模板外置到
 `data/buildings.txt`、`data/techs.txt`、`data/event_templates.txt`；因为加载顺序和
-数值与硬编码完全一致，golden 保持 `files=73 hash=4170163f7ff0ed4b` 不变。
-当前测试数为 `12079 checks / 0 failures / 0 failed cases`。
+数值与硬编码完全一致，FR-4 时 golden 保持 `files=73 hash=4170163f7ff0ed4b` 不变。
+当前测试数为 `14942 checks / 0 failures / 0 failed cases`。
+
+FR-5A2a 修复三个 P0 灭绝问题（单城共振夺走最后首都、屠城废墟被当作废弃村落删除、
+首都丢失后未重新指定首都）。三修复改变了历史分支，当前权威基线为：
+
+```text
+checks=14942 failures=0 failed_cases=0
+turns=500 sim_seed=12345 map_seed=12345
+files=50 hash=c2b6a9e3721f49da
+Baseline OK: all output files match golden
+```
+
+FR-5A2a 的 500 回合主基线期末存活 39 个政权（`CIV_EMERGENT_RELIGIONS=0`）。
+验收标准已改为“单基线 + 多样性”，见 `docs/acceptance-criteria.md`：
+
+- 主基线 seed 12345：关闭和打开 A3 都必须 >= 30 存活；
+- 多样性 seed 7 / seed 1：关闭 >= 1，打开不得低于关闭值；
+- 不要求 3 个 seed 都 >= 40，也不要求不同 seed 的存活数或历史路径接近。
+
+FR-5A2a 六次运行、A3 打开后的 seed 1 退化（17 -> 14）及
+`CIV_RELIGION_CONVERSION=0` 的 bisect 结果见
+`docs/reports/fr5a2a_validation.txt`。本次不通过修改阈值或调参来拍平 seed 差异。
 
 6.8 的“城市直接改旗易帜”新路径没有接入主循环：完整接入后 500 回合存活政权降到
 5 个，低于 20 的安全下限。逐项二分显示，问题不是占领经济，而是叛乱路径改变后
