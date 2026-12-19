@@ -85,6 +85,16 @@ void apply_resonance_rebellion(GameContext& ctx, std::vector<Kingdom>& kingdoms,
     Kingdom& mother = kingdoms[mother_index];
     if (!mother.alive || mother.territory.settlements.empty()) return;
 
+    // FR-5A2a: a rebellion must secede with a non-capital city. Taking the
+    // mother's last capital would extinguish it, which is not what a
+    // secession is. This mirrors handle_rebellion()'s non-capital guard.
+    if (mother.territory.settlements.size() <= 1) {
+        PersonSystem::push_local_issue(
+            mother.territory.settlements.front(),
+            "【共振流产】无可用非首都城市");
+        return;
+    }
+
     std::map<int, int> city_votes;
     for (int id : members) {
         const Person* person = ctx.find_person(id);
@@ -96,6 +106,7 @@ void apply_resonance_rebellion(GameContext& ctx, std::vector<Kingdom>& kingdoms,
     int best_votes = -1;
     for (size_t i = 0; i < mother.territory.settlements.size(); ++i) {
         const Settlement& settlement = mother.territory.settlements[i];
+        if (settlement.is_capital) continue;
         auto it = city_votes.find(settlement.id);
         const int votes = it == city_votes.end() ? 0 : it->second;
         if (votes > best_votes ||
@@ -105,7 +116,17 @@ void apply_resonance_rebellion(GameContext& ctx, std::vector<Kingdom>& kingdoms,
             city_id = settlement.id;
         }
     }
-    if (city_idx < 0) return;
+    if (city_idx < 0) {
+        Settlement* seat = &mother.territory.settlements.front();
+        for (Settlement& settlement : mother.territory.settlements) {
+            if (settlement.is_capital) {
+                seat = &settlement;
+                break;
+            }
+        }
+        PersonSystem::push_local_issue(*seat, "【共振流产】无可用非首都城市");
+        return;
+    }
 
     const Settlement& city = mother.territory.settlements[city_idx];
     const Position city_pos = city.pos;

@@ -271,8 +271,36 @@ void update_army_morale(GameContext& ctx, Kingdom& kingdom, int turn) {
         100.0, kingdom.military.morale + recovery);
 }
 
+void ensure_capital_after_loss(GameContext& ctx, Kingdom& loser,
+                               std::vector<Kingdom>* kingdoms, int turn) {
+    if (loser.territory.settlements.empty()) {
+        if (kingdoms != nullptr) {
+            WorldData world(WORLD_WIDTH, WORLD_HEIGHT);
+            check_extinction(ctx, loser, *kingdoms, world, turn);
+        } else {
+            loser.death_reason = "领土丧失殆尽";
+        }
+        return;
+    }
+    Settlement* best = nullptr;
+    for (Settlement& settlement : loser.territory.settlements) {
+        if (settlement.is_capital) return;
+        if (settlement.ruined) continue;
+        if (best == nullptr || settlement.population > best->population) {
+            best = &settlement;
+        }
+    }
+    if (best == nullptr) {
+        // All remaining settlements are ruins; keep a seat so the kingdom is
+        // not left without a capital until check_extinction evaluates it.
+        best = &loser.territory.settlements.front();
+    }
+    best->is_capital = true;
+}
+
 static void capture_city_by_rout(GameContext& ctx, Kingdom& owner,
-                                 Kingdom& winner, Settlement& city, int turn) {
+                                 Kingdom& winner, Settlement& city, int turn,
+                                 std::vector<Kingdom>* kingdoms) {
     const int city_id = city.id;
     const Position pos = city.pos;
     const int parent_event_id = city.siege_parent_event_id;
@@ -297,6 +325,7 @@ static void capture_city_by_rout(GameContext& ctx, Kingdom& owner,
         ctx.controlMap[pos.y][pos.x] = 0.5;
         ctx.cultureMap[pos.y][pos.x] = winner.culture.values;
     }
+    ensure_capital_after_loss(ctx, owner, kingdoms, turn);
     owner.update_cached_effects(ctx);
     winner.update_cached_effects(ctx);
     CultureWeightSystem::recompute_official(owner);
@@ -702,23 +731,6 @@ static bool is_loser_commander(const Kingdom& loser, int person_id) {
     return false;
 }
 
-static void ensure_capital_after_loss(GameContext& ctx, Kingdom& loser,
-                                      std::vector<Kingdom>* kingdoms, int turn) {
-    if (loser.territory.settlements.empty()) {
-        if (kingdoms != nullptr) {
-            WorldData world(WORLD_WIDTH, WORLD_HEIGHT);
-            check_extinction(ctx, loser, *kingdoms, world, turn);
-        } else {
-            loser.death_reason = "领土丧失殆尽";
-        }
-        return;
-    }
-    for (const Settlement& s : loser.territory.settlements) {
-        if (s.is_capital) return;
-    }
-    loser.territory.settlements.front().is_capital = true;
-}
-
 static void transfer_settlement_to_winner(GameContext& ctx, Kingdom& loser,
                                           Kingdom& winner, Settlement& city,
                                           std::vector<Kingdom>* kingdoms, int turn) {
@@ -817,6 +829,9 @@ void apply_surrender(GameContext& ctx, Kingdom& loser, Kingdom& winner, int turn
                 }
             }
         }
+    }
+    if (loser.alive) {
+        ensure_capital_after_loss(ctx, loser, kingdoms, turn);
     }
     double transfer_gold = std::min(100.0, loser.economy.treasury);
     loser.economy.treasury -= transfer_gold;
@@ -1778,6 +1793,7 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                         lift_siege(transferred_city);
                         attacker.territory.settlements.push_back(transferred_city);
                         defender.territory.settlements.erase(defender.territory.settlements.begin() + settlement_idx);
+                        ensure_capital_after_loss(ctx, defender, &kingdoms, turn);
                         target_captured = true;
                         CultureWeightSystem::recompute_official(attacker);
                         CultureWeightSystem::recompute_official(defender);
@@ -2090,7 +2106,7 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
                         find_city(defender, target_settlement_id);
                     if (routed_city != nullptr) {
                         capture_city_by_rout(ctx, defender, attacker,
-                                             *routed_city, turn);
+                                             *routed_city, turn, &kingdoms);
                         target_captured = true;
                     }
                 }
@@ -2170,7 +2186,7 @@ void process_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, const WorldD
 }
 static bool transfer_city_to_besieger(GameContext& ctx, Kingdom& owner,
                                        Kingdom& besieger, Settlement& city,
-                                       int turn) {
+                                       int turn, std::vector<Kingdom>* kingdoms) {
     int city_id = city.id;
     Position city_pos = city.pos;
     auto it = std::find_if(owner.territory.settlements.begin(),
@@ -2197,6 +2213,7 @@ static bool transfer_city_to_besieger(GameContext& ctx, Kingdom& owner,
         ctx.controlMap[city_pos.y][city_pos.x] = 0.5;
         ctx.cultureMap[city_pos.y][city_pos.x] = besieger.culture.values;
     }
+    ensure_capital_after_loss(ctx, owner, kingdoms, turn);
     owner.update_cached_effects(ctx);
     besieger.update_cached_effects(ctx);
     CultureWeightSystem::recompute_official(owner);
@@ -2231,13 +2248,13 @@ static void trigger_siege_crisis(GameContext& ctx, std::vector<Kingdom>& kingdom
         (city.siege_initial_population > 0 &&
          city.population * 3 <= city.siege_initial_population);
     if (collapsed) {
-        transfer_city_to_besieger(ctx, owner, besieger, city, turn);
+        transfer_city_to_besieger(ctx, owner, besieger, city, turn, &kingdoms);
         return;
     }
     if (heresy > 0.5 && starving) {
         std::uniform_real_distribution<double> roll(0.0, 1.0);
         if (roll(ctx.global_rng) < 0.55) {
-            transfer_city_to_besieger(ctx, owner, besieger, city, turn);
+            transfer_city_to_besieger(ctx, owner, besieger, city, turn, &kingdoms);
             return;
         }
 

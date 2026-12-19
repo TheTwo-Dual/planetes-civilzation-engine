@@ -332,7 +332,10 @@ void grow_population(GameContext& ctx, Kingdom& k, int turn) {
 void remove_deserted_settlements(GameContext& ctx, Kingdom& k) {
     std::vector<Settlement> surviving;
     for (auto& s : k.territory.settlements) {
-        if (!s.is_capital && s.population <= kBalanceCounts.at(BalanceCountKey::DESERTED_POP_THRESHOLD)) {
+        // FR-5A2a: a massacred city is a physical ruin, not a deserted village.
+        // Keep it on the map so it can be rebuilt, occupied, or remembered.
+        if (!s.ruined && !s.is_capital &&
+            s.population <= kBalanceCounts.at(BalanceCountKey::DESERTED_POP_THRESHOLD)) {
             int idx = linear_index(s.pos.x, s.pos.y, WORLD_WIDTH);
             if (idx >= 0 && idx < WORLD_WIDTH * WORLD_HEIGHT) {
                 ctx.ownerMap[s.pos.y][s.pos.x] = -1;

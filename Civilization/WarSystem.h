@@ -11,6 +11,10 @@
 #include "GameContext.h"
 
 std::vector<int> get_enemy_border_tiles(GameContext& ctx, const Kingdom& attacker, const Kingdom& defender);
+// FR-5A2a: after a capital is lost, keep the kingdom alive by promoting its
+// largest remaining settlement. If none remain, run the normal extinction path.
+void ensure_capital_after_loss(GameContext& ctx, Kingdom& loser,
+                               std::vector<Kingdom>* kingdoms, int turn);
 // 按参战双方的政治、宗教、贸易与领土状态给出战争类型；只读，不消耗 RNG。
 WarType classify_war_type(const GameContext& ctx, const Kingdom& aggressor,
                           const Kingdom& target);

@@ -1322,6 +1322,12 @@ ActionResult ActionExecutor::execute_massacre(
     PersonSystem::push_local_issue(
         city, "屠城：城市被攻破后遭到洗劫与焚毁，重建至少需要 " +
                   std::to_string(static_cast<int>(rebuild_cost + 0.5)) + " 金。");
+    EventRecord ruin_event(
+        turn, format_time(turn), EventType::WAR, enemy->id,
+        "【城市废弃】" + city.name + " 被屠城后化为废墟，人口归零。",
+        true, city.pos.x, city.pos.y);
+    ruin_event.involved_kingdom_ids = {enemy->id, actor.id};
+    ctx.push_global_event(ruin_event);
     auto trade_record = ctx.trade.records.find(city.id);
     if (trade_record != ctx.trade.records.end()) {
         trade_record->second.ruined = true;
