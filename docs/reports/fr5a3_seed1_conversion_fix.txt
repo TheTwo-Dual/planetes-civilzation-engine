@@ -1,0 +1,118 @@
+FR-5A3 seed 1 conversion regression fix
+========================================
+
+报告日期：2026-12-06
+分支：feature/micro-macro-integration
+代码修改：Civilization/PoliticsSystem.cpp
+验收标准：docs/acceptance-criteria.md（未修改）
+FR-5A0 文档：未修改
+
+一、结论
+----------------------------------------
+
+seed 1 的 conversion 退化已修复。
+
+最终 6 次 500 回合运行全部通过新验收标准：
+
+  模式   seed    存活  人口   政权样本  平均卫生度  退出码  结果
+  ---------------------------------------------------------------
+  off    12345   39    8506   793       98.8        0       PASS
+  on     12345   44    5887   912       100.0       0       PASS
+  off    7       3     238    60        100.0       0       PASS
+  on     7       3     238    60        100.0       0       PASS
+  off    1       17    2426   336       100.0       0       PASS
+  on     1       18    2427   318       100.0       0       PASS
+
+  - seed 12345：off 39 >= 30；on 44 >= 30。
+  - seed 7：off 3 >= 1；on 3 >= off。
+  - seed 1：off 17 >= 1；on 18 >= off。
+
+二、根因
+----------------------------------------
+
+根因不是 conversion 的份额迁移公式，而是 conversion 通过
+CultureWeightSystem::recompute_official() 产生的副作用：
+
+1. PoliticsSystem::update_religion() 先按科技/政体计算 next。next 是
+   当前文明可达到的国教，并且带有单调保护：
+       if (next < current) next = current;
+   因此国教不应因地方信仰变化而倒退。
+
+2. 当存在 local_religions 时，update_religion() 在推动首都/重镇改宗后调用
+   recompute_official()。recompute_official() 会用城市权重汇总结果直接覆盖
+   politics.religion_type。
+
+3. ReligionSystem::apply_conversion() 每 5 回合改变城市 local_religions
+   份额，然后再次调用 recompute_official()。这会让地方多数反过来改写国教，
+   甚至把国教从较高阶段降回较低阶段。
+
+   调试 trace 中可直接观察到这种倒退，例如：
+       official=4 (HUMANIST)  fam=3 -> 0 (PAGAN)
+   即国家正在向 HUMANIST 改宗，recompute 却把国教改回 PAGAN。
+
+4. 国教一旦被改写，WarSystem 的宗教战争分类、DiplomacySystem 的
+   同/异教判断、doctrine modifier、后续城市身份同步都会跟着改变。
+   conversion 因此不再只是“迁移地方份额”，而是重写了国家宗教身份，
+   改变了 seed 1 的历史分叉，最终使存活政权从 17 降到 14。
+
+三、修复
+----------------------------------------
+
+文件：Civilization/PoliticsSystem.cpp
+位置：update_religion() 的 local_religions 分支
+
+修改：
+
+    CultureWeightSystem::recompute_official(k);
+    if (ReligionSystem::enabled()) {
+        // 改宗只迁移地方份额；国教由科技/政体进度决定，不能被地方多数反向改写。
+        k.politics.religion_type = next;
+    }
+
+理由：
+
+  - recompute_official() 仍然更新官方文化、城市权重和异端相关状态。
+  - 但国教 family 固定为 update_religion() 已计算出的 next，conversion
+    不能再把国教降级或改写成地方多数。
+  - 条件 ReligionSystem::enabled() 保证 A3 关闭时完全保留原有行为，
+    off 基线、golden 和既有测试不受影响。
+  - conversion 仍默认开启，仍每 5 回合运行，仍修改城市 local_religions
+    和城市 dominant_religion_id；没有关闭 conversion，没有降低频率，
+    没有修改阈值、速率或验收标准。
+
+四、六次运行命令
+----------------------------------------
+
+每个 run_dir 使用同一份 worldmap.bin（map seed 12345）和 output/ 子目录：
+
+  cd <run_dir>
+  CIV_EMERGENT_RELIGIONS=<0|1> \
+    /workspace/project/planetes-civilzation-engine/Civilization/build/civsim \
+    <seed> 500 --no-log
+
+A3 子开关保持默认；未显式设置任何 CIV_RELIGION_* 子开关。
+
+五、测试与 golden
+----------------------------------------
+
+  make -C Civilization -j4 test
+    checks=14942 failures=0 failed_cases=0
+
+  make -C Civilization -j4 test-asan
+    checks=14942 failures=0 failed_cases=0
+    无 ASan/UBSan 报告
+
+  CIV_EMERGENT_RELIGIONS=0 Civilization/tools/baseline.sh capture
+    成功，50 个输出文件
+    fingerprint: turns=500 sim_seed=12345 map_seed=12345 files=50
+                 hash=c2b6a9e3721f49da
+
+  CIV_EMERGENT_RELIGIONS=0 Civilization/tools/baseline.sh check
+    Baseline OK: all output files match golden
+    指纹与既有 golden 一致，未产生 golden 漂移。
+
+六、编码说明
+----------------------------------------
+
+仓库文本统一为 UTF-8。本报告按仓库约定使用 UTF-8；若下游需要 GBK，
+应在导出边界转码，不要写回仓库。

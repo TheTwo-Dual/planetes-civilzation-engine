@@ -666,6 +666,10 @@ void update_religion(GameContext& ctx, Kingdom& k, int turn) {
         }
     }
     CultureWeightSystem::recompute_official(k);
+    if (ReligionSystem::enabled()) {
+        // 改宗只迁移地方份额；国教由科技/政体进度决定，不能被地方多数反向改写。
+        k.politics.religion_type = next;
+    }
     if (k.politics.religion_type == ReligionType::HUMANIST) {
         k.politics.has_heresy = false;
     }

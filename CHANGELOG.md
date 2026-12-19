@@ -9,6 +9,15 @@
   多样性 seed 7 / seed 1 默认关闭 >= 1，打开不得低于关闭值。
 - 新增 `docs/reports/fr5a2a_validation.txt`：记录 3 seed x 2 开关的完整 500 回合
   验收表、golden 指纹、测试结果和 seed 1 的 A3 bisect。
+- 新增 `docs/reports/fr5a3_seed1_conversion_fix.txt`：记录 seed 1 conversion
+  退化根因、修复和修复后六次验收结果。
+
+### Fixed
+
+- 修复 FR-5A3 conversion 通过 `recompute_official()` 反向改写国教的问题：
+  `PoliticsSystem::update_religion()` 在 A3 开启时重新固定科技/政体推导出的
+  `next`，conversion 只迁移城市地方份额，不能再把国教降级或改写。
+  seed 1 打开宗教后的存活从 14 恢复到 18，六次验收全部通过。
 
 ### Changed
 
@@ -28,13 +37,13 @@
   无 ASan/UBSan 报告。
 - `Civilization/tools/baseline.sh capture` + `check`：50 文件，`hash=c2b6a9e3721f49da`，
   `Baseline OK: all output files match golden`。
-- 六次 500 回合运行：
-  - seed 12345：关闭 39 / 8506，打开 33 / 6325；均 >= 30，通过。
+- 六次 500 回合运行（conversion 修复后）：
+  - seed 12345：关闭 39 / 8506，打开 44 / 5887；均 >= 30，通过。
   - seed 7：关闭 3 / 238，打开 3 / 238；通过。
-  - seed 1：关闭 17 / 2426，打开 14 / 4059；打开低于关闭，未通过。
+  - seed 1：关闭 17 / 2426，打开 18 / 2427；打开不低于关闭，通过。
 - seed 1 的 A3 bisect：`CIV_RELIGION_CONVERSION=0` 恢复到 17 存活；关闭 DRIFT /
   SCHISM / WAR / MODIFIERS 分别为 4 / 14 / 4 / 8。元凶定位到 conversion 路径；
-  本次不修改阈值或参数，留待后续代码修复。
+  修复后不修改阈值或参数，conversion 仍默认开启。
 
 ## [3.4.0.0] - 2026-12-06
 
