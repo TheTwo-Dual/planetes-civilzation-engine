@@ -57,7 +57,7 @@
 | 路径 | 分类 | 说明 |
 |------|------|------|
 | `Civilization/tools/baseline.sh` | 工具 | golden 基线 capture / check |
-| `Civilization/tools/baseline/golden/` | 权威基线 | 73 个 golden 输出，必须保留 |
+| `Civilization/tools/baseline/golden/` | 权威基线 | 50 个 golden 输出，必须保留 |
 | `Civilization/tools/gen_worldmap.sh` | 工具 | 生成 `worldmap.bin` 与 `worldmap_rivers.bin` |
 | `Civilization/tools/worldgen/Weather-Terrain.cpp` | 源码 | 唯一地图生成器源码 |
 | `Civilization/tools/benchmark.sh` | 工具 | 性能基准 |
@@ -82,6 +82,9 @@
 | 路径 | 来源 |
 |------|------|
 | `docs/reports/fr3e_validation.txt` | FR-3E 500/1000/2000 回合验证 |
+| `docs/reports/fr5a2a_post_fix_state.txt` | FR-5A2a 修复后状态与 2^3 消融 |
+| `docs/reports/fr5a2a_validation.txt` | FR-5A2a 六次验收与 A3 bisect |
+| `docs/reports/fr5a3_validation.txt` | FR-5A3 历史验证（后续状态见新报告） |
 | `docs/reports/mem_profile_1000.txt` | 1000 回合内存摘要 |
 | `docs/reports/mem_profile_1000_detail.txt` | 1000 回合内存明细 |
 
