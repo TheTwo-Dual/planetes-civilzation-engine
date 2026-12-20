@@ -56,6 +56,7 @@
 #include "OutputSystem.h"
 #include "ReligionSystem.h"
 #include "ReligionTrace.h"
+#include "FactionSystem.h"
 #include "ActionSystem.h"
 #include "Simulation.h"
 #include "Logger.h"
@@ -393,6 +394,8 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
     initialize_first_kingdom(ctx, world, kingdoms);
     generate_ruins(ctx, world, 20);
     ReligionSystem::initialize(ctx, kingdoms, 0);
+    // FR-6A0 A1: trace header only. No faction formation or simulation effect.
+    FactionSystem::write_trace_header(output_dir);
 
     std::uniform_real_distribution<double> prob(0.0, 1.0);
 

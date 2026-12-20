@@ -414,6 +414,108 @@ inline ReligionInstance read_religion_instance(SnapshotReader& in) {
     return instance;
 }
 
+inline void write_faction_member(SnapshotWriter& out,
+                                 const FactionMember& member) {
+    out.write_i64(member.kingdom_id);
+    out.write_u32(static_cast<uint32_t>(member.role));
+    out.write_i64(member.joined_turn);
+    out.write_double(member.loyalty);
+    out.write_double(member.contribution);
+    out.write_i64(member.last_vote_turn);
+    out.write_i64(member.exit_cooldown_until);
+}
+
+inline FactionMember read_faction_member(SnapshotReader& in) {
+    FactionMember member;
+    member.kingdom_id = static_cast<int>(in.read_i64());
+    member.role = static_cast<FactionRole>(in.read_u32());
+    member.joined_turn = static_cast<int>(in.read_i64());
+    member.loyalty = in.read_double();
+    member.contribution = in.read_double();
+    member.last_vote_turn = static_cast<int>(in.read_i64());
+    member.exit_cooldown_until = static_cast<int>(in.read_i64());
+    return member;
+}
+
+inline void write_faction(SnapshotWriter& out, const Faction& faction) {
+    out.write_i64(faction.id);
+    out.write_string(faction.name);
+    out.write_u32(static_cast<uint32_t>(faction.charter));
+    out.write_u32(static_cast<uint32_t>(faction.status));
+    out.write_i64(faction.founded_turn);
+    out.write_i64(faction.dissolved_turn);
+    out.write_i64(faction.leader_kingdom_id);
+    out.write_u32(static_cast<uint32_t>(faction.members.size()));
+    for (const FactionMember& member : faction.members) {
+        write_faction_member(out, member);
+    }
+    for (double value : faction.culture_centroid) out.write_double(value);
+    write_int_double_map(out, faction.religion_profile);
+    out.write_double(faction.cohesion);
+    out.write_double(faction.legitimacy);
+    out.write_i64(faction.last_eval_turn);
+    out.write_i64(faction.last_action_turn);
+    out.write_i64(faction.active_action_id);
+    out.write_string(faction.dissolution_reason);
+}
+
+inline Faction read_faction(SnapshotReader& in) {
+    Faction faction;
+    faction.id = static_cast<int>(in.read_i64());
+    faction.name = in.read_string();
+    faction.charter = static_cast<FactionCharter>(in.read_u32());
+    faction.status = static_cast<FactionStatus>(in.read_u32());
+    faction.founded_turn = static_cast<int>(in.read_i64());
+    faction.dissolved_turn = static_cast<int>(in.read_i64());
+    faction.leader_kingdom_id = static_cast<int>(in.read_i64());
+    const uint32_t member_count = in.read_u32();
+    faction.members.clear();
+    faction.members.reserve(member_count);
+    for (uint32_t i = 0; i < member_count; ++i) {
+        faction.members.push_back(read_faction_member(in));
+    }
+    for (double& value : faction.culture_centroid) value = in.read_double();
+    read_int_double_map(in, faction.religion_profile);
+    faction.cohesion = in.read_double();
+    faction.legitimacy = in.read_double();
+    faction.last_eval_turn = static_cast<int>(in.read_i64());
+    faction.last_action_turn = static_cast<int>(in.read_i64());
+    faction.active_action_id = static_cast<int>(in.read_i64());
+    faction.dissolution_reason = in.read_string();
+    return faction;
+}
+
+inline void write_faction_action(SnapshotWriter& out,
+                                 const FactionCommonAction& action) {
+    out.write_i64(action.id);
+    out.write_i64(action.faction_id);
+    out.write_u32(static_cast<uint32_t>(action.type));
+    out.write_u32(static_cast<uint32_t>(action.status));
+    out.write_i64(action.proposer_kingdom_id);
+    out.write_i64(action.target_kingdom_id);
+    out.write_i64(action.start_turn);
+    out.write_i64(action.expire_turn);
+    out.write_double(action.support);
+    out.write_double(action.cost);
+    out.write_string(action.outcome);
+}
+
+inline FactionCommonAction read_faction_action(SnapshotReader& in) {
+    FactionCommonAction action;
+    action.id = static_cast<int>(in.read_i64());
+    action.faction_id = static_cast<int>(in.read_i64());
+    action.type = static_cast<FactionActionType>(in.read_u32());
+    action.status = static_cast<FactionActionStatus>(in.read_u32());
+    action.proposer_kingdom_id = static_cast<int>(in.read_i64());
+    action.target_kingdom_id = static_cast<int>(in.read_i64());
+    action.start_turn = static_cast<int>(in.read_i64());
+    action.expire_turn = static_cast<int>(in.read_i64());
+    action.support = in.read_double();
+    action.cost = in.read_double();
+    action.outcome = in.read_string();
+    return action;
+}
+
 inline void write_artifact(SnapshotWriter& out, const Artifact& artifact) {
     out.write_i64(artifact.id);
     out.write_string(artifact.name);
@@ -1040,6 +1142,58 @@ public:
         for (uint32_t i = 0; i < count; ++i) {
             state_.religion_instances.push_back(
                 snapshot_detail::read_religion_instance(in));
+        }
+    }
+
+private:
+    GameContext& state_;
+};
+
+class FactionContextSerializer : public ISerializable {
+public:
+    explicit FactionContextSerializer(GameContext& state) : state_(state) {}
+
+    uint32_t schema_version() const override { return kSnapshotSchemaVersion; }
+
+    void serialize_into(SnapshotWriter& out) const override {
+        out.write_i64(state_.next_faction_id);
+        out.write_u32(static_cast<uint32_t>(state_.factions.size()));
+        for (const Faction& faction : state_.factions) {
+            snapshot_detail::write_faction(out, faction);
+        }
+        out.write_i64(state_.next_faction_action_id);
+        out.write_u32(static_cast<uint32_t>(state_.faction_actions.size()));
+        for (const FactionCommonAction& action : state_.faction_actions) {
+            snapshot_detail::write_faction_action(out, action);
+        }
+    }
+
+    void deserialize_from(SnapshotReader& in) override {
+        deserialize_from_version(in, kSnapshotSchemaVersion);
+    }
+
+    // Schema 40 has no faction payload. Reading an old snapshot yields an
+    // empty faction context instead of trying to consume bytes that are absent.
+    void deserialize_from_version(SnapshotReader& in, uint32_t version) {
+        if (version < 41u) {
+            state_.factions.clear();
+            state_.next_faction_id = 1;
+            state_.faction_actions.clear();
+            state_.next_faction_action_id = 1;
+            return;
+        }
+        state_.next_faction_id = static_cast<int>(in.read_i64());
+        state_.factions.clear();
+        uint32_t faction_count = in.read_u32();
+        for (uint32_t i = 0; i < faction_count; ++i) {
+            state_.factions.push_back(snapshot_detail::read_faction(in));
+        }
+        state_.next_faction_action_id = static_cast<int>(in.read_i64());
+        state_.faction_actions.clear();
+        uint32_t action_count = in.read_u32();
+        for (uint32_t i = 0; i < action_count; ++i) {
+            state_.faction_actions.push_back(
+                snapshot_detail::read_faction_action(in));
         }
     }
 

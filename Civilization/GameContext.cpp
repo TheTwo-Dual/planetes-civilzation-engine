@@ -301,6 +301,11 @@ void GameContext::init_maps(int width, int height) {
     active_caravans.clear();
     next_caravan_id = 0;
 
+    factions.clear();
+    next_faction_id = 1;
+    faction_actions.clear();
+    next_faction_action_id = 1;
+
     persons.clear();
     person_index.clear();
     person_pressure_by_city.clear();

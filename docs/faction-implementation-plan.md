@@ -1,6 +1,6 @@
 # 阵营系统实施计划（FR-6A0）
 
-状态：**设计配套计划，等待用户审阅；本文件不实现代码**
+状态：**冻结（2026-12-06，G0 已通过）；A1 完成，等待 G1 审阅**
 适用版本：`3.4.0.0+`
 依赖：`docs/faction-system.md`（FR-6A0 设计）
 编码：UTF-8。
@@ -18,8 +18,8 @@
 
 | 步骤 | 内容 | 是否改变模拟行为 | 默认开关 |
 |---|---|---|---|
-| A0 | 本文档 + `docs/faction-system.md` 审阅 | 否 | — |
-| A1 | 数据模型、独立 RNG、trace 骨架 | 否 | `CIV_FACTIONS=0` |
+| A0 | 本文档 + `docs/faction-system.md` 冻结 | 否 | — |
+| A1 | 数据模型、独立 RNG、trace 骨架、schema 40→41 | 否 | `CIV_FACTIONS=0` |
 | A2 | 形成 / 盟主 / 成员 / 解散 | 只增加阵营状态和叙事 | `CIV_FACTIONS=0` |
 | A3 | 经济协作：贸易、护航、救济 | 是，但仅经济路径 | 主开关开启后默认开 |
 | A4 | 制裁 / 调停 | 是，但有界外交修正 | 主开关开启后默认开 |
@@ -40,6 +40,18 @@
 - 阵营不创建/修改宗教、不改国教、不触发改宗；
 - 阶段 A 不自动宣战；
 - 所有数值标为“初值，待校准”。
+
+### 0.1 验收节奏（冻结）
+
+| 阶段 | 500 回合验收 | 说明 |
+|---|---|---|
+| A1 | **只跑 `baseline.sh check`** | 不形成阵营、不跑 8/12 次；确认 golden 不变 |
+| A2–A6 | 每阶段 **8 次** | 3 seed × 阵营开/关（6 次）+ seed 12345 宗教关/开（2 次） |
+| A6 完成后 | **完整 12 次** | 3 seed × 阵营开/关 × 宗教开/关 |
+
+- A2–A6 的 8 次是阶段性门槛，不替代 A6 后的完整 12 次。
+- 任何阶段失败都先按子开关 bisect，不允许调阈值掩盖。
+- 单元测试、ASan/UBSan 仍按阶段执行；A1 只额外跑 `baseline.sh check` 作为 500 回合门槛。
 
 ---
 
@@ -151,18 +163,18 @@ if (!FactionSystem::enabled()) return;
 
 - `CIV_FACTIONS=0` 时没有新状态、没有新事件、没有新输出；
 - golden 不变；
-- 原有 6 次验收结果不变。
+- 原有验收结果不变。
 
 ---
 
 ## 4. 分阶段实施
 
-### A0：设计冻结（当前步骤）
+### A0：设计冻结（G0 已通过）
 
 #### 目标
 
 - 完成 `docs/faction-system.md` 和本文档；
-- 等待用户审阅；
+- 冻结 8 项决策；
 - 不写代码、不改 golden、不改验收标准。
 
 #### 交付
@@ -172,55 +184,65 @@ if (!FactionSystem::enabled()) return;
 
 #### 验收
 
-- 用户确认以下决策：3–5 目标带、阶段 A 不自动宣战、阵营不替换 Treaty、阶段 A 宗教/文化只读、附庸作为 client。
-- 如果用户要求调整，先改文档再进入 A1。
+- 8 项决策已按推荐方案冻结。
+- 细节修正：`FactionStatus` 不设 `FORMING`，成立当回合即 `ACTIVE`。
+- G0 已通过，进入 A1。
 
 #### 停止点
 
-**必须停下等审阅；不得直接进入 A1。**
+A0 已结束；A1 完成后停在 G1。
 
 ---
 
-### A1：数据模型、独立 RNG、trace 骨架
+### A1：数据模型、独立 RNG、trace 骨架、schema 41
 
 #### 目标
 
-建立阵营状态和可观测性，但不改变模拟行为。
+建立阵营状态、序列化和可观测性，但不形成阵营、不写事件、不改变模拟行为。
 
 #### 交付
 
-- `Faction.h`：`Faction`、`FactionMember`、`FactionCommonAction`、枚举。
-- `Faction.cpp`：构造、校验、成员查找、序列化辅助。
-- `FactionRng.h/.cpp`：SplitMix64；seed 由 `turn`、`faction_id`、`purpose` 混合，不读 `global_rng`。
-- `GameContext`：`factions`、`faction_actions`、`next_faction_id`、`next_faction_action_id`。
+- `Faction.h`：`Faction`、`FactionMember`、`FactionCommonAction`、枚举；`FactionStatus` 无 `FORMING`，默认 `ACTIVE`。
+- `Faction.cpp`：构造、校验、成员查找、枚举名称。
+- `FactionRng.h/.cpp`：SplitMix64；seed 由 `sim_seed`、`turn`、`faction_id`、`purpose` 混合，不读 `global_rng`。
+- `GameContext`：`factions`、`faction_actions`、`next_faction_id`、`next_faction_action_id`；`init_maps()` 清零。
 - `FactionSystem::enabled()`：读 `CIV_FACTIONS`，默认 false。
-- `FactionSystem::trace_enabled()`：读 `CIV_FACTION_TRACE`，默认 false。
-- trace 骨架：空文件/表头；不写状态。
+- `FactionSystem::trace_enabled()`：读 `CIV_FACTION_TRACE`，默认 false；主开关关闭时永远 false。
+- trace 骨架：`faction_trace.csv` 表头、空输出；不写状态。
+- `FactionContextSerializer`：schema 41；序列化阵营/成员/行动/计数器；`deserialize_from_version(reader, 40)` 清空并迁移为空阵营。
+- `kSnapshotSchemaVersion`：`40 → 41`。
+- `Simulation`：仅调用 `FactionSystem::write_trace_header(output_dir)`，不调用任何形成/行动逻辑。
 
 #### 行为
 
 - 默认关闭：完全无操作。
 - `CIV_FACTIONS=1, CIV_FACTION_TRACE=1`：只输出表头，不形成阵营、不写事件、不改状态。
+- `CIV_FACTIONS=1` 但 trace 关闭：无输出、无状态变化。
 - 不调用 `global_rng`。
 
 #### 测试
 
 - 开关关闭时 `factions.empty()`、无输出。
-- 开关打开时 trace 表头正确。
-- `FactionRng` 同 seed 同序列；不同 purpose 不同序列。
-- `Faction` 成员查找/重复检测。
+- 开关打开时 trace 表头正确；无数据行。
+- `FactionRng` 同 seed 同序列；不同 purpose 不同序列；不消耗 `global_rng`。
+- `Faction` 成员查找/重复检测/校验。
+- `FactionContextSerializer` roundtrip：阵营、成员、行动、计数器。
+- schema 40 迁移：清空阵营/行动，计数器复位。
+- `kSnapshotSchemaVersion == 41`。
 - 空阵营/空成员不崩溃。
 
 #### 验收
 
 - `make test` 全绿。
 - `make test-asan` 全绿。
-- golden 不变。
+- `baseline.sh check` 通过；默认关闭时 golden 逐字节不变。
+- **A1 不跑 8/12 次 500 回合验收**。
 - 无新增 warning。
 
 #### 回滚
 
-- 删除调用点即可；数据字段不影响旧快照（如果尚未持久化）。
+- 删除 `FactionSystem::write_trace_header` 调用点即可恢复无输出。
+- schema 41 回滚需同时回退 serializer 与 schema 常量；旧 schema 40 数据仍可读为空阵营。
 
 ---
 
@@ -327,7 +349,7 @@ A2 结束后做一次审阅，确认“3–5 + 边缘小国”的形态符合预
 
 #### 验收
 
-- 6 次 500 回合运行退出码 0。
+- 8 次 500 回合运行退出码 0。
 - 主基线 seed 12345 宗教关/开 >=30。
 - 多样性 seed 7 / 1 不低于阵营关闭的同 seed 结果。
 - golden 关闭时不变。
@@ -378,7 +400,7 @@ A2 结束后做一次审阅，确认“3–5 + 边缘小国”的形态符合预
 
 #### 验收
 
-- 6 次 500 回合通过。
+- 8 次 500 回合通过。
 - 主基线 >=30。
 - 多样性不退化。
 - golden 不变。
@@ -422,7 +444,7 @@ A2 结束后做一次审阅，确认“3–5 + 边缘小国”的形态符合预
 
 #### 验收
 
-- 6 次 500 回合通过。
+- 8 次 500 回合通过。
 - 主基线 >=30。
 - 多样性不退化。
 - 世界大战/战争总数不出现异常爆炸。
@@ -467,7 +489,7 @@ A2 结束后做一次审阅，确认“3–5 + 边缘小国”的形态符合预
 #### 验收
 
 - golden 关闭时不变。
-- 开启时 6 次运行输出完整、无崩溃、无重复事件刷屏。
+- 开启时 12 次运行输出完整、无崩溃、无重复事件刷屏。
 - 输出能回答：有哪些阵营、盟主是谁、成员是谁、何时成立/解散、做过什么共同行动。
 
 ---
@@ -488,14 +510,14 @@ A2 结束后做一次审阅，确认“3–5 + 边缘小国”的形态符合预
   - 同阵营不同宗教的外交惩罚减免 `25%`；
   - 只改 `diplomacyMatrix`；
   - 不改变国教、不改宗、不改变异端。
-- 两个开关默认关闭；必须单独跑 6 次验收。
+- 两个开关默认关闭；必须单独跑 12 次验收。
 
 #### 测试/验收
 
 - 关闭时与 A6 一致。
 - 开启文化：文化差异缓慢收敛，无跳变。
 - 开启宗教：好感修正有界，无改宗/国教变化。
-- 6 次 500 回合通过，多样性不退化。
+- 12 次 500 回合通过，多样性不退化。
 - 若 seed 退化，按 `CIV_FACTION_CULTURE` / `CIV_FACTION_RELIGION` bisect；不允许调阈值掩盖。
 
 ---
@@ -527,7 +549,7 @@ A2 结束后做一次审阅，确认“3–5 + 边缘小国”的形态符合预
 - 仍不自动拖入所有成员；
 - 必须有“拒绝/中立/单独和平”路径；
 - 需要新的战争合法性/疲惫机制；
-- 必须单独跑 6 次验收和长期稳定性；
+- 必须单独跑 12 次验收和长期稳定性；
 - 不得改变 A3 宗教路径。
 
 ---
@@ -570,7 +592,7 @@ A2 结束后做一次审阅，确认“3–5 + 边缘小国”的形态符合预
 
 - 目标带不是硬门槛；偏离时先诊断，不先调参。
 - 每次调整记录在 FR-6A 校准报告。
-- 所有 6 次验收重跑。
+- 所有阶段验收重跑。
 
 ---
 
@@ -618,22 +640,21 @@ CIV_FACTION_EVOLUTION=0/1
 
 ### 6.2 Schema
 
-当前 `kSnapshotSchemaVersion = 40`。阶段 A1 如果加入持久化：
+A1 已冻结持久化。`kSnapshotSchemaVersion` 从 `40` 升到 `41`：
 
-- 升到 `41`；
-- `FactionSerializer` 写入：
+- `FactionContextSerializer` 写入：
+  - `next_faction_id` / `next_faction_action_id`；
   - faction id/name/charter/status；
   - founded/dissolved turn；
   - leader id；
-  - members（kingdom id、role、joined turn、loyalty、contribution、cooldown）；
+  - members（kingdom id、role、joined turn、loyalty、contribution、last vote、cooldown）；
   - culture centroid、religion profile；
   - cohesion/legitimacy；
   - last eval/action turn；
   - active action id；
-  - dissolution reason。
-- `FactionActionSerializer` 写入行动状态。
-- `GameContext` 写 `next_faction_id` / `next_faction_action_id`。
-- 旧快照（schema 40）读取时：`factions` 为空，`next_faction_id=1`，不报错。
+  - dissolution reason；
+  - 行动（id、faction id、type、status、proposer、target、start/expire、support、cost、outcome）。
+- 旧快照（schema 40）读取时：`factions` / `faction_actions` 为空，计数器复位为 `1`，不报错。
 - 新快照（schema 41）旧代码不兼容时按现有版本规则拒绝/提示。
 
 ### 6.3 测试
@@ -679,7 +700,19 @@ CIV_FACTION_EVOLUTION=0/1
 
 ### 7.2 500 回合验收
 
-阶段 A 每一步完成后都跑：
+A1 只跑 `baseline.sh check`，不跑 500 回合矩阵。
+
+A2–A6 每阶段跑 8 次：
+
+```text
+map_seed = 12345
+sim_seed in [12345, 7, 1]
+turns = 500
+CIV_FACTIONS = 0 and 1          # 3 seeds × 2 = 6 次
+CIV_EMERGENT_RELIGIONS = 0 and 1 # 仅 seed 12345 额外 2 次
+```
+
+A6 完成后跑完整 12 次：
 
 ```text
 map_seed = 12345
@@ -688,11 +721,6 @@ turns = 500
 CIV_FACTIONS = 0 and 1
 CIV_EMERGENT_RELIGIONS = 0 and 1
 ```
-
-共 12 次（6 次阵营关 + 6 次阵营开），或至少：
-
-- 阵营关：现有 6 次验收（回归）；
-- 阵营开：6 次（新功能）。
 
 判定：
 
@@ -760,7 +788,7 @@ CIV_EMERGENT_RELIGIONS = 0 and 1
 | 阵营变成超级同盟 | 自动参战、战争扩大 | 阶段 A 不自动宣战；防御只按概率；不写 allianceMatrix |
 | 阵营吞并小国 | 只剩 1–2 个阵营 | 成员上限、边缘小国阈值、制衡锚点、最多 5 个 |
 | 宗教 bloc | 阵营按宗教分裂 | 宗教权重上限；经济/安全权重更高；阶段 A 只读 |
-| seed 退化 | 开启后存活下降 | 默认关闭；6 次验收；按子开关 bisect；不调阈值掩盖 |
+| seed 退化 | 开启后存活下降 | 默认关闭；按阶段验收；按子开关 bisect；不调阈值掩盖 |
 | golden 漂移 | 关闭时输出变化 | 关闭时早退；独立 RNG；不写矩阵；golden check |
 | 叙事刷屏 | world_history/legends 过长 | 事件上限/冷却/每纪元锚点上限 |
 | 存档不兼容 | 旧快照读取失败 | schema +1；旧 schema 空阵营迁移；roundtrip 测试 |
@@ -774,10 +802,10 @@ CIV_EMERGENT_RELIGIONS = 0 and 1
 
 | 门 | 内容 | 必须等待 |
 |---|---|---|
-| G0 | 本文档 + 设计文档 | 用户审阅；不得进入 A1 |
+| G0 | 本文档 + 设计文档 | 已通过，进入 A1 |
 | G1 | A1 数据模型/trace | 确认无 golden 变化 |
 | G2 | A2 形成/成员/盟主/解散 | 确认 3–5 + 边缘小国形态 |
-| G3 | A3 经济行动 | 确认 6 次验收 |
+| G3 | A3 经济行动 | 确认 8 次阶段验收 |
 | G4 | A4 制裁/调停 | 确认不自动战争 |
 | G5 | A5 防御磋商 | 确认战争不爆炸 |
 | G6 | A6 RPG 输出 | 确认输出可读 |
@@ -785,16 +813,20 @@ CIV_EMERGENT_RELIGIONS = 0 and 1
 
 ---
 
-## 11. 开放决策（需用户确认）
+## 11. 冻结决策（G0 已通过）
 
-1. 3–5 是目标带还是硬验收？本文建议目标带。
-2. 阶段 A 是否允许低概率共同防御参战？本文建议允许，但不自动。
-3. 附庸是否计入阵营规模？本文建议作为 `CLIENT` 计入，但无投票。
-4. 边缘小国是否允许 `OBSERVER`？本文建议阶段 A 不允许，阶段 B 再评估。
-5. 是否需要在 A1 就持久化阵营？本文建议需要，schema 41。
-6. 阵营名称是否使用数据文件？本文建议先生成，后续再加。
-7. 阶段 A 是否完全不碰宗教/文化？本文建议是。
-8. 是否允许阵营合并/分裂？本文建议阶段 B。
+| 决策 | 冻结结果 |
+|---|---|
+| 3–5 | 目标带；允许 2，不超过 5 |
+| 阶段 A 共同防御 | 允许低概率参战，最大 `0.85`，不自动；拒绝不宣战 |
+| 附庸 | `CLIENT`，计入规模，无投票 |
+| 边缘小国 `OBSERVER` | 阶段 B |
+| A1 持久化 | 是；schema `40 → 41` |
+| 阵营名称 | 阶段 A 生成器生成；数据文件后续再加 |
+| 阶段 A 宗教/文化 | 完全不碰，只读 |
+| 合并/分裂 | 阶段 B |
+
+无开放决策；后续如需改变，必须新开设计审阅，不得在代码里静默偏离。
 
 ---
 
@@ -805,7 +837,7 @@ CIV_EMERGENT_RELIGIONS = 0 and 1
 - [ ] A1–A6 代码和测试完成。
 - [ ] `make test` / `test-asan` 全绿。
 - [ ] `CIV_FACTIONS=0` golden 逐字节不变。
-- [ ] 6 次阵营关验收 + 6 次阵营开验收通过。
+- [ ] A2–A6 每阶段 8 次阶段验收通过；A6 后完整 12 次通过。
 - [ ] 期末活跃阵营 3–5（目标带）且 <=5。
 - [ ] 无自动宣战、无 allianceMatrix 直接改写、无宗教/文化改写。
 - [ ] `world_history.txt` / `legends.txt` / `faction_trace.csv` 可读。
