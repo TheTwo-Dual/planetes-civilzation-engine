@@ -1,7 +1,8 @@
 // ============================================================
 // Faction.h - FR-6A0 faction data model
 //
-// A1 scope: data only. No formation, no events, no simulation effects.
+// A1/A2 scope: data plus deterministic formation, membership, leadership,
+// and dissolution. No diplomacy or war state changes.
 // ============================================================
 #ifndef CIVILIZATION_FACTION_H
 #define CIVILIZATION_FACTION_H
@@ -61,6 +62,9 @@ struct FactionMember {
     double contribution = 0.0;
     int last_vote_turn = -999;
     int exit_cooldown_until = -1;
+    bool suspended = false;
+    int exit_eval_count = 0;
+    int challenge_eval_count = 0;
 };
 
 struct FactionCommonAction {
@@ -93,6 +97,8 @@ struct Faction {
     int last_eval_turn = -1;
     int last_action_turn = -999;
     int active_action_id = -1;
+    int dissolve_eval_count = 0;
+    std::vector<int> recent_exit_turns;
     std::string dissolution_reason;
 };
 

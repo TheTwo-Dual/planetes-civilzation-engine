@@ -394,7 +394,8 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
     initialize_first_kingdom(ctx, world, kingdoms);
     generate_ruins(ctx, world, 20);
     ReligionSystem::initialize(ctx, kingdoms, 0);
-    // FR-6A0 A1: trace header only. No faction formation or simulation effect.
+    // FR-6A0 A1/A2: trace header and deterministic faction politics.
+    ctx.faction_trace_dir = output_dir;
     FactionSystem::write_trace_header(output_dir);
 
     std::uniform_real_distribution<double> prob(0.0, 1.0);
@@ -588,6 +589,7 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
         CulturalWorkSystem::process_turn(ctx, kingdoms, turn);
         recover_control(ctx, kingdoms, turn);
         update_alliances(ctx, kingdoms, world, turn);
+        FactionSystem::process_politics(ctx, kingdoms, turn);
         process_international_events(ctx, kingdoms, turn);
         process_strong_aid(ctx, kingdoms, world, turn);
         propagate_tech_globally(ctx, kingdoms, turn);

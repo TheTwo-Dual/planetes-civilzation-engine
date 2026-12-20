@@ -209,6 +209,24 @@ inline Commander read_commander(SnapshotReader& in) {
     return c;
 }
 
+inline void write_int_int_map(SnapshotWriter& out,
+                              const std::map<int, int>& values) {
+    out.write_u32(static_cast<uint32_t>(values.size()));
+    for (const auto& entry : values) {
+        out.write_i64(entry.first);
+        out.write_i64(entry.second);
+    }
+}
+
+inline void read_int_int_map(SnapshotReader& in, std::map<int, int>& values) {
+    values.clear();
+    uint32_t count = in.read_u32();
+    for (uint32_t i = 0; i < count; ++i) {
+        int key = static_cast<int>(in.read_i64());
+        values[key] = static_cast<int>(in.read_i64());
+    }
+}
+
 inline void write_int_double_map(SnapshotWriter& out,
                                  const std::map<int, double>& values) {
     std::vector<std::pair<int, double>> sorted(values.begin(), values.end());
@@ -423,6 +441,9 @@ inline void write_faction_member(SnapshotWriter& out,
     out.write_double(member.contribution);
     out.write_i64(member.last_vote_turn);
     out.write_i64(member.exit_cooldown_until);
+    out.write_u32(member.suspended ? 1u : 0u);
+    out.write_i64(member.exit_eval_count);
+    out.write_i64(member.challenge_eval_count);
 }
 
 inline FactionMember read_faction_member(SnapshotReader& in) {
@@ -434,6 +455,9 @@ inline FactionMember read_faction_member(SnapshotReader& in) {
     member.contribution = in.read_double();
     member.last_vote_turn = static_cast<int>(in.read_i64());
     member.exit_cooldown_until = static_cast<int>(in.read_i64());
+    member.suspended = in.read_u32() != 0;
+    member.exit_eval_count = static_cast<int>(in.read_i64());
+    member.challenge_eval_count = static_cast<int>(in.read_i64());
     return member;
 }
 
@@ -456,6 +480,9 @@ inline void write_faction(SnapshotWriter& out, const Faction& faction) {
     out.write_i64(faction.last_eval_turn);
     out.write_i64(faction.last_action_turn);
     out.write_i64(faction.active_action_id);
+    out.write_i64(faction.dissolve_eval_count);
+    out.write_u32(static_cast<uint32_t>(faction.recent_exit_turns.size()));
+    for (int exit_turn : faction.recent_exit_turns) out.write_i64(exit_turn);
     out.write_string(faction.dissolution_reason);
 }
 
@@ -481,6 +508,12 @@ inline Faction read_faction(SnapshotReader& in) {
     faction.last_eval_turn = static_cast<int>(in.read_i64());
     faction.last_action_turn = static_cast<int>(in.read_i64());
     faction.active_action_id = static_cast<int>(in.read_i64());
+    faction.dissolve_eval_count = static_cast<int>(in.read_i64());
+    faction.recent_exit_turns.clear();
+    const uint32_t exit_count = in.read_u32();
+    for (uint32_t i = 0; i < exit_count; ++i) {
+        faction.recent_exit_turns.push_back(static_cast<int>(in.read_i64()));
+    }
     faction.dissolution_reason = in.read_string();
     return faction;
 }
@@ -1166,6 +1199,7 @@ public:
         for (const FactionCommonAction& action : state_.faction_actions) {
             snapshot_detail::write_faction_action(out, action);
         }
+        snapshot_detail::write_int_int_map(out, state_.faction_join_cooldown_until);
     }
 
     void deserialize_from(SnapshotReader& in) override {
@@ -1180,6 +1214,7 @@ public:
             state_.next_faction_id = 1;
             state_.faction_actions.clear();
             state_.next_faction_action_id = 1;
+            state_.faction_join_cooldown_until.clear();
             return;
         }
         state_.next_faction_id = static_cast<int>(in.read_i64());
@@ -1195,6 +1230,7 @@ public:
             state_.faction_actions.push_back(
                 snapshot_detail::read_faction_action(in));
         }
+        snapshot_detail::read_int_int_map(in, state_.faction_join_cooldown_until);
     }
 
 private:

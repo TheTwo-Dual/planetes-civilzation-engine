@@ -1,13 +1,18 @@
 // ============================================================
 // FactionSystem.h - FR-6A0 faction system entry points
 //
-// A1 scope: flags and trace header only. No faction formation,
-// no events, no simulation effects.
+// A1/A2 scope: deterministic formation, membership, leadership, and
+// dissolution. No alliance/war/diplomacy matrix writes, treaties, or war
+// declarations.
 // ============================================================
 #ifndef CIVILIZATION_FACTIONSYSTEM_H
 #define CIVILIZATION_FACTIONSYSTEM_H
 
 #include <string>
+#include <vector>
+
+#include "GameContext.h"
+#include "Kingdom.h"
 
 namespace FactionSystem {
 
@@ -22,6 +27,10 @@ bool trace_enabled();
 
 std::string trace_path(const std::string& output_dir);
 bool write_trace_header(const std::string& output_dir);
+
+// FR-6A0 A2: deterministic evaluation. Disabled means no state, event,
+// trace, or RNG activity at all.
+void process_politics(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn);
 
 }  // namespace FactionSystem
 

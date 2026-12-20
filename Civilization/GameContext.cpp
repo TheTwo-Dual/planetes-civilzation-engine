@@ -305,6 +305,8 @@ void GameContext::init_maps(int width, int height) {
     next_faction_id = 1;
     faction_actions.clear();
     next_faction_action_id = 1;
+    faction_join_cooldown_until.clear();
+    faction_trace_dir.clear();
 
     persons.clear();
     person_index.clear();

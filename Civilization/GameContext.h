@@ -170,11 +170,15 @@ struct GameContext {
     std::vector<ReligionInstance> religion_instances;
     int next_religion_id = 1;
 
-    // FR-6A0: 阵营状态。A1 只持久化，不形成、不写事件、不改模拟行为。
+    // FR-6A0: 阵营状态；A2 起由 FactionSystem 形成、维护并持久化。
     std::vector<Faction> factions;
     int next_faction_id = 1;
     std::vector<FactionCommonAction> faction_actions;
     int next_faction_action_id = 1;
+    // kingdom_id -> earliest turn it may join a faction again.
+    std::map<int, int> faction_join_cooldown_until;
+    // Output directory used by FactionSystem::process_politics() for trace rows.
+    std::string faction_trace_dir;
 
     std::uint64_t simulation_seed = SIMULATION_RANDOM_SEED;
     // 城市 -> (存活人物压力合计, 人数)，供城市压力查询复用。
