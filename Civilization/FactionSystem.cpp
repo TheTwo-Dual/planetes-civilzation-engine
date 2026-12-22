@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
@@ -47,6 +48,17 @@ constexpr int kReformCooldown = 20;
 constexpr int kExitCooldown = 20;
 constexpr int kMaxEventsPerTurn = 2;
 constexpr double kAnchorMergeAffinity = 0.70;
+constexpr int kActionCooldown = 20;
+constexpr int kDeclinedCooldown = 10;
+constexpr double kActionSupportMin = 0.50;
+constexpr int kActionDuration = 20;
+constexpr double kTradePactBonus = 0.05;
+constexpr double kTradePactCost = 2.0;
+constexpr double kConvoyCost = 2.0;
+constexpr double kConvoyProtection = 0.50;
+constexpr double kReliefGoldCap = 20.0;
+constexpr double kReliefFoodCap = 30.0;
+constexpr double kReliefStability = 5.0;
 // The five formation signals are sparse in the early world. Keep the
 // documented 0.60/0.55 thresholds and calibrate the raw affinity scale here.
 constexpr double kAffinityScale = 1.85;
@@ -411,6 +423,121 @@ double faction_power(const WorldView& world, const Faction& faction) {
     return total;
 }
 
+Faction* find_faction(GameContext& ctx, int id) {
+    for (Faction& faction : ctx.factions) {
+        if (faction.id == id) return &faction;
+    }
+    return nullptr;
+}
+
+const Faction* find_faction(const GameContext& ctx, int id) {
+    for (const Faction& faction : ctx.factions) {
+        if (faction.id == id) return &faction;
+    }
+    return nullptr;
+}
+
+FactionCommonAction* find_action(GameContext& ctx, int id) {
+    for (FactionCommonAction& action : ctx.faction_actions) {
+        if (action.id == id) return &action;
+    }
+    return nullptr;
+}
+
+const FactionCommonAction* find_action(const GameContext& ctx, int id) {
+    for (const FactionCommonAction& action : ctx.faction_actions) {
+        if (action.id == id) return &action;
+    }
+    return nullptr;
+}
+
+const FactionCommonAction* latest_action(const GameContext& ctx, int faction_id) {
+    const FactionCommonAction* latest = nullptr;
+    for (const FactionCommonAction& action : ctx.faction_actions) {
+        if (action.faction_id != faction_id) continue;
+        if (latest == nullptr || action.id > latest->id) latest = &action;
+    }
+    return latest;
+}
+
+double vote_weight(const WorldView& world, const Faction& faction,
+                   const FactionMember& member) {
+    const double total = faction_power(world, faction);
+    const Metrics* metrics = find_metrics(world, member.kingdom_id);
+    const double share = (total <= 1e-9 || metrics == nullptr)
+                             ? 0.0
+                             : metrics->power / total;
+    double weight = 0.05 + 0.20 * share;
+    weight = std::max(0.05, std::min(0.25, weight));
+    if (member.role == FactionRole::LEADER) weight *= 1.2;
+    return weight;
+}
+
+bool kingdom_in_distress(const Kingdom& kingdom) {
+    const int population = kingdom.total_population();
+    const bool famine =
+        population > 0 && kingdom.population.food < population;
+    return famine || kingdom.population.plague_timer > 0;
+}
+
+int member_lane_count(const GameContext& ctx, const Faction& faction) {
+    int count = 0;
+    for (const TradeLane& lane : ctx.trade.routes) {
+        if (lane.status != RouteStatus::Active) continue;
+        if (lane.from_kingdom == lane.to_kingdom) continue;
+        if (FactionUtil::has_member(faction, lane.from_kingdom) &&
+            FactionUtil::has_member(faction, lane.to_kingdom)) {
+            ++count;
+        }
+    }
+    return count;
+}
+
+bool member_war_threat(const GameContext& ctx, const Faction& faction) {
+    for (const FactionMember& member : faction.members) {
+        for (int other = 0;
+             other < static_cast<int>(ctx.warMatrix.size()); ++other) {
+            if (member.kingdom_id == other) continue;
+            if (at_war(ctx, member.kingdom_id, other)) return true;
+        }
+    }
+    for (const TradeLane& lane : ctx.trade.routes) {
+        if (lane.status != RouteStatus::Interrupted ||
+            lane.reason != InterruptReason::War) {
+            continue;
+        }
+        if (FactionUtil::has_member(faction, lane.from_kingdom) ||
+            FactionUtil::has_member(faction, lane.to_kingdom)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool choose_action_type(const GameContext& ctx, const WorldView& world,
+                        const Faction& faction, FactionActionType* type) {
+    if (type == nullptr || world.kingdoms == nullptr) return false;
+    int distressed = 0;
+    int healthy = 0;
+    for (const FactionMember& member : faction.members) {
+        const Kingdom* kingdom = find_kingdom(*world.kingdoms, member.kingdom_id);
+        if (kingdom == nullptr || !kingdom->alive) continue;
+        if (kingdom_in_distress(*kingdom)) {
+            ++distressed;
+        } else {
+            ++healthy;
+        }
+    }
+    if (distressed > 0 && healthy > 0) {
+        *type = FactionActionType::RELIEF;
+        return true;
+    }
+    if (member_lane_count(ctx, faction) <= 0) return false;
+    *type = member_war_threat(ctx, faction) ? FactionActionType::CONVOY
+                                            : FactionActionType::TRADE_PACT;
+    return true;
+}
+
 bool hard_blocked(const GameContext& ctx, const WorldView& world,
                   const Faction& faction, int applicant, int turn) {
     if (world.kingdoms == nullptr) return true;
@@ -447,9 +574,10 @@ bool hard_blocked(const GameContext& ctx, const WorldView& world,
 
 void emit_event(GameContext& ctx, EventBudget& budget, int turn, int faction_id,
                 const std::string& name, const std::string& text,
-                const std::vector<int>& involved) {
+                const std::vector<int>& involved,
+                EventType type = EventType::INTERNATIONAL) {
     if (budget.count >= kMaxEventsPerTurn) return;
-    EventRecord event(turn, format_time(turn), EventType::INTERNATIONAL,
+    EventRecord event(turn, format_time(turn), type,
                       involved.empty() ? -1 : involved.front(), text, true);
     event.name = name;
     event.involved_kingdom_ids = involved;
@@ -457,6 +585,307 @@ void emit_event(GameContext& ctx, EventBudget& budget, int turn, int faction_id,
     budget.last_by_faction[faction_id] = name;
     ++budget.count;
     std::cout << "[" << turn << "] " << text << std::endl;
+}
+
+void adjust_member_loyalty(FactionMember& member, double delta) {
+    member.loyalty = clamp01(member.loyalty + delta);
+}
+
+std::string kingdom_name(const std::vector<Kingdom>& kingdoms, int id);
+
+double pay_action_cost(std::vector<Kingdom>& kingdoms,
+                       const WorldView& world, Faction& faction,
+                       double total_cost,
+                       const std::set<int>* payers = nullptr) {
+    double nonleader_power = 0.0;
+    for (const FactionMember& member : faction.members) {
+        if (member.role == FactionRole::LEADER) continue;
+        if (payers != nullptr && payers->count(member.kingdom_id) == 0) continue;
+        const Metrics* metrics = find_metrics(world, member.kingdom_id);
+        if (metrics != nullptr) nonleader_power += metrics->power;
+    }
+    double paid = 0.0;
+    for (FactionMember& member : faction.members) {
+        if (payers != nullptr && payers->count(member.kingdom_id) == 0) continue;
+        double share = 0.0;
+        if (member.role == FactionRole::LEADER) {
+            share = 0.30;
+        } else if (nonleader_power > 1e-9) {
+            const Metrics* metrics = find_metrics(world, member.kingdom_id);
+            share = metrics == nullptr ? 0.0
+                                       : 0.70 * metrics->power / nonleader_power;
+        }
+        const double wanted = total_cost * share;
+        Kingdom* kingdom = find_kingdom(kingdoms, member.kingdom_id);
+        if (kingdom == nullptr || !kingdom->alive) {
+            adjust_member_loyalty(member, -0.05);
+            continue;
+        }
+        const double available = std::max(0.0, kingdom->economy.treasury);
+        const double contribution = std::min(wanted, available);
+        kingdom->economy.treasury = available - contribution;
+        paid += contribution;
+        if (contribution + 1e-9 < wanted) {
+            adjust_member_loyalty(member, -0.05);
+        }
+    }
+    return paid;
+}
+
+bool execute_trade_pact(GameContext& ctx, EventBudget& budget, int turn,
+                        std::vector<Kingdom>& kingdoms,
+                        const WorldView& world, Faction& faction,
+                        FactionCommonAction& action) {
+    if (member_lane_count(ctx, faction) <= 0) return false;
+    action.cost = pay_action_cost(kingdoms, world, faction, kTradePactCost);
+    emit_event(ctx, budget, turn, faction.id, "阵营贸易协定",
+               "【阵营贸易协定】" + faction.name + " 在第 " +
+                   std::to_string(turn) + " 回合生效；成员间贸易利润 +5%，"
+                   "持续 20 回合。",
+               {faction.leader_kingdom_id}, EventType::ECONOMIC);
+    action.outcome = "成员间贸易利润 +5%";
+    return true;
+}
+
+bool execute_convoy(GameContext& ctx, EventBudget& budget, int turn,
+                    std::vector<Kingdom>& kingdoms,
+                    const WorldView& world, Faction& faction,
+                    FactionCommonAction& action) {
+    if (member_lane_count(ctx, faction) <= 0) return false;
+    std::set<int> beneficiaries;
+    for (const TradeLane& lane : ctx.trade.routes) {
+        if (lane.status != RouteStatus::Active) continue;
+        if (FactionUtil::has_member(faction, lane.from_kingdom)) {
+            beneficiaries.insert(lane.from_kingdom);
+        }
+        if (FactionUtil::has_member(faction, lane.to_kingdom)) {
+            beneficiaries.insert(lane.to_kingdom);
+        }
+    }
+    if (beneficiaries.empty()) return false;
+    action.cost = pay_action_cost(kingdoms, world, faction, kConvoyCost,
+                                  &beneficiaries);
+    emit_event(ctx, budget, turn, faction.id, "阵营护航",
+               "【阵营护航】" + faction.name + " 在第 " +
+                   std::to_string(turn) + " 回合生效；成员商路被劫掠概率"
+                   " -50%，持续 20 回合。",
+               {faction.leader_kingdom_id}, EventType::ECONOMIC);
+    action.outcome = "成员商路被劫掠概率 -50%";
+    return true;
+}
+
+bool execute_relief(GameContext& ctx, EventBudget& budget, int turn,
+                    std::vector<Kingdom>& kingdoms, Faction& faction,
+                    FactionCommonAction& action) {
+    std::vector<int> recipients;
+    std::vector<int> donors;
+    for (const FactionMember& member : faction.members) {
+        Kingdom* kingdom = find_kingdom(kingdoms, member.kingdom_id);
+        if (kingdom == nullptr || !kingdom->alive) continue;
+        if (kingdom_in_distress(*kingdom)) {
+            recipients.push_back(member.kingdom_id);
+        } else {
+            donors.push_back(member.kingdom_id);
+        }
+    }
+    if (recipients.empty() || donors.empty()) return false;
+
+    const double gold_per_donor = kReliefGoldCap / donors.size();
+    const double food_per_donor = kReliefFoodCap / donors.size();
+    double gold_moved = 0.0;
+    double food_moved = 0.0;
+    for (int donor_id : donors) {
+        Kingdom* donor = find_kingdom(kingdoms, donor_id);
+        if (donor == nullptr || !donor->alive) continue;
+        const double gold = std::min(std::max(0.0, donor->economy.treasury),
+                                     gold_per_donor);
+        const double surplus = std::max(
+            0.0, donor->population.food - donor->total_population());
+        const double food = std::min(surplus, food_per_donor);
+        donor->economy.treasury -= gold;
+        donor->population.food -= food;
+        gold_moved += gold;
+        food_moved += food;
+    }
+    if (gold_moved <= 1e-9 && food_moved <= 1e-9) return false;
+
+    const double gold_each = gold_moved / recipients.size();
+    const double food_each = food_moved / recipients.size();
+    for (int recipient_id : recipients) {
+        Kingdom* recipient = find_kingdom(kingdoms, recipient_id);
+        if (recipient == nullptr || !recipient->alive) continue;
+        recipient->economy.treasury = std::min(
+            MAX_GOLD, recipient->economy.treasury + gold_each);
+        recipient->population.food += food_each;
+        recipient->politics.stability = std::min(
+            MAX_STABILITY, recipient->politics.stability + kReliefStability);
+    }
+    action.cost = gold_moved;
+    action.target_kingdom_id = recipients.front();
+    action.outcome = "粮食/国库转移，稳定 +5";
+    emit_event(ctx, budget, turn, faction.id, "阵营救济",
+               "【阵营救济】" + faction.name + " 在第 " +
+                   std::to_string(turn) + " 回合向 " +
+                   kingdom_name(kingdoms, recipients.front()) +
+                   " 等成员转移粮食/国库，稳定 +5。",
+               recipients, EventType::ECONOMIC);
+    return true;
+}
+
+bool execute_economic_action(GameContext& ctx, EventBudget& budget, int turn,
+                             std::vector<Kingdom>& kingdoms,
+                             const WorldView& world, Faction& faction,
+                             FactionCommonAction& action) {
+    switch (action.type) {
+        case FactionActionType::TRADE_PACT:
+            return execute_trade_pact(ctx, budget, turn, kingdoms, world,
+                                      faction, action);
+        case FactionActionType::CONVOY:
+            return execute_convoy(ctx, budget, turn, kingdoms, world, faction,
+                                  action);
+        case FactionActionType::RELIEF:
+            return execute_relief(ctx, budget, turn, kingdoms, faction, action);
+        default:
+            return false;
+    }
+}
+
+void fail_action(GameContext& ctx, EventBudget& budget, int turn,
+                 Faction& faction, FactionCommonAction& action,
+                 const std::string& reason) {
+    action.status = FactionActionStatus::FAILED;
+    action.outcome = reason;
+    faction.active_action_id = -1;
+    faction.legitimacy = clamp01(faction.legitimacy - 0.10);
+    for (FactionMember& member : faction.members) {
+        adjust_member_loyalty(member, -0.05);
+    }
+    emit_event(ctx, budget, turn, faction.id, "阵营行动失败",
+               "【阵营行动失败】" + faction.name + " 的 " +
+                   std::string(FactionUtil::action_type_name(action.type)) +
+                   " 未能执行；原因：" + reason + "。",
+               {faction.leader_kingdom_id}, EventType::ECONOMIC);
+}
+
+void expire_actions(GameContext& ctx, int turn) {
+    for (FactionCommonAction& action : ctx.faction_actions) {
+        if (action.status != FactionActionStatus::ACTIVE) continue;
+        if (turn < action.expire_turn) continue;
+        action.status = FactionActionStatus::EXPIRED;
+        action.outcome = "行动到期";
+        Faction* faction = find_faction(ctx, action.faction_id);
+        if (faction != nullptr && faction->active_action_id == action.id) {
+            faction->active_action_id = -1;
+        }
+    }
+}
+
+void maybe_propose_action(GameContext& ctx, EventBudget& budget, int turn,
+                          std::vector<Kingdom>& kingdoms,
+                          const WorldView& world, Faction& faction) {
+    if (faction.status != FactionStatus::ACTIVE) return;
+    if (faction.active_action_id >= 0) {
+        const FactionCommonAction* active =
+            find_action(ctx, faction.active_action_id);
+        if (active != nullptr && active->status == FactionActionStatus::ACTIVE &&
+            turn < active->expire_turn) {
+            return;
+        }
+        faction.active_action_id = -1;
+    }
+    if (faction.last_action_turn > -900) {
+        const FactionCommonAction* last =
+            latest_action(ctx, faction.id);
+        const int cooldown = (last != nullptr &&
+                              last->status == FactionActionStatus::DECLINED)
+                                 ? kDeclinedCooldown
+                                 : kActionCooldown;
+        if (turn < faction.last_action_turn + cooldown) return;
+    }
+
+    FactionActionType type = FactionActionType::TRADE_PACT;
+    if (!choose_action_type(ctx, world, faction, &type)) return;
+
+    FactionCommonAction action;
+    action.id = ctx.next_faction_action_id++;
+    action.faction_id = faction.id;
+    action.type = type;
+    action.status = FactionActionStatus::PROPOSED;
+    action.proposer_kingdom_id = faction.leader_kingdom_id;
+    action.target_kingdom_id = faction.leader_kingdom_id;
+    action.start_turn = turn;
+    action.expire_turn = turn + kActionDuration;
+    if (type == FactionActionType::RELIEF) {
+        for (const FactionMember& member : faction.members) {
+            const Kingdom* kingdom = find_kingdom(kingdoms, member.kingdom_id);
+            if (kingdom != nullptr && kingdom_in_distress(*kingdom)) {
+                action.target_kingdom_id = member.kingdom_id;
+                break;
+            }
+        }
+    }
+    ctx.faction_actions.push_back(action);
+    FactionCommonAction& stored = ctx.faction_actions.back();
+
+    double total_weight = 0.0;
+    double positive = 0.0;
+    for (FactionMember& member : faction.members) {
+        if (member.role != FactionRole::LEADER &&
+            member.role != FactionRole::CORE) {
+            continue;
+        }
+        const double weight = vote_weight(world, faction, member);
+        total_weight += weight;
+        int vote = 1;
+        if (member.role != FactionRole::LEADER) {
+            const double affinity = pair_affinity(
+                ctx, world, member.kingdom_id, faction.leader_kingdom_id, turn);
+            if (member.loyalty < 0.35 || affinity < kEdgeMin) {
+                vote = -1;
+            } else if (member.loyalty < 0.50 || affinity < kJoinMin) {
+                vote = 0;
+            }
+        }
+        positive += weight * member.loyalty * vote;
+        if (vote < 0) {
+            adjust_member_loyalty(member, -0.10);
+            emit_event(ctx, budget, turn, faction.id, "拒绝共同行动",
+                       "【拒绝共同行动】" +
+                           kingdom_name(kingdoms, member.kingdom_id) +
+                           " 拒绝 " + faction.name + " 的 " +
+                           std::string(FactionUtil::action_type_name(type)) +
+                           " 提案。",
+                       {member.kingdom_id, faction.leader_kingdom_id},
+                       EventType::ECONOMIC);
+        }
+    }
+    stored.support = total_weight <= 1e-9
+                         ? 0.0
+                         : std::max(0.0, positive) / total_weight;
+    faction.last_action_turn = turn;
+    if (stored.support < kActionSupportMin) {
+        stored.status = FactionActionStatus::DECLINED;
+        stored.outcome = "支持率不足";
+        faction.legitimacy = clamp01(faction.legitimacy - 0.05);
+        return;
+    }
+
+    stored.status = FactionActionStatus::ACTIVE;
+    faction.active_action_id = stored.id;
+    if (!execute_economic_action(ctx, budget, turn, kingdoms, world, faction,
+                                 stored)) {
+        fail_action(ctx, budget, turn, faction, stored, "没有可执行的贸易/救济对象");
+    }
+}
+
+void process_economic_actions(GameContext& ctx, EventBudget& budget, int turn,
+                              std::vector<Kingdom>& kingdoms,
+                              const WorldView& world) {
+    if (!econ_enabled()) return;
+    expire_actions(ctx, turn);
+    for (Faction& faction : ctx.factions) {
+        maybe_propose_action(ctx, budget, turn, kingdoms, world, faction);
+    }
 }
 
 std::string kingdom_name(const std::vector<Kingdom>& kingdoms, int id) {
@@ -1181,13 +1610,19 @@ void append_trace_rows(GameContext& ctx, const WorldView& world, int turn,
         auto event_it = budget.last_by_faction.find(faction.id);
         const std::string event =
             event_it == budget.last_by_faction.end() ? "" : event_it->second;
+        std::string active_action;
+        const FactionCommonAction* action =
+            find_action(ctx, faction.active_action_id);
+        if (action != nullptr && action->status == FactionActionStatus::ACTIVE) {
+            active_action = FactionUtil::action_type_name(action->type);
+        }
         out << turn << ',' << faction.id << ',' << faction.name << ','
             << FactionUtil::charter_name(faction.charter) << ','
             << faction.leader_kingdom_id << ','
             << (leader == nullptr ? "" : leader->name) << ','
             << faction.members.size() << ',' << core << ',' << clients << ','
             << std::fixed << std::setprecision(4) << faction.cohesion << ','
-            << faction.legitimacy << ',' << share << ',' << ""
+            << faction.legitimacy << ',' << share << ',' << active_action
             << ',' << event << "\n";
     }
 }
@@ -1321,6 +1756,46 @@ bool enabled() {
 
 bool trace_enabled() {
     return enabled() && optional_feature_enabled("CIV_FACTION_TRACE");
+}
+
+bool econ_enabled() {
+    if (!enabled()) return false;
+    const char* value = std::getenv("CIV_FACTION_ECON");
+    if (value == nullptr || value[0] == '\0') return true;
+    return std::string(value) != "0";
+}
+
+double trade_pact_multiplier(const GameContext& ctx, int a, int b, int turn) {
+    if (!econ_enabled() || a == b) return 1.0;
+    for (const FactionCommonAction& action : ctx.faction_actions) {
+        if (action.type != FactionActionType::TRADE_PACT) continue;
+        if (action.status != FactionActionStatus::ACTIVE) continue;
+        if (turn >= action.expire_turn) continue;
+        const Faction* faction = find_faction(ctx, action.faction_id);
+        if (faction == nullptr || faction->status != FactionStatus::ACTIVE) {
+            continue;
+        }
+        if (FactionUtil::has_member(*faction, a) &&
+            FactionUtil::has_member(*faction, b)) {
+            return 1.0 + kTradePactBonus;
+        }
+    }
+    return 1.0;
+}
+
+double convoy_raid_multiplier(const GameContext& ctx, int kingdom_id, int turn) {
+    if (!econ_enabled()) return 1.0;
+    for (const FactionCommonAction& action : ctx.faction_actions) {
+        if (action.type != FactionActionType::CONVOY) continue;
+        if (action.status != FactionActionStatus::ACTIVE) continue;
+        if (turn >= action.expire_turn) continue;
+        const Faction* faction = find_faction(ctx, action.faction_id);
+        if (faction != nullptr && faction->status == FactionStatus::ACTIVE &&
+            FactionUtil::has_member(*faction, kingdom_id)) {
+            return 1.0 - kConvoyProtection;
+        }
+    }
+    return 1.0;
 }
 
 std::string trace_path(const std::string& output_dir) {
@@ -1502,6 +1977,7 @@ void process_politics(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn
         }
     }
 
+    process_economic_actions(ctx, budget, turn, kingdoms, world);
     append_trace_rows(ctx, world, turn, budget);
 }
 

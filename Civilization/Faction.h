@@ -1,8 +1,8 @@
 // ============================================================
 // Faction.h - FR-6A0 faction data model
 //
-// A1/A2 scope: data plus deterministic formation, membership, leadership,
-// and dissolution. No diplomacy or war state changes.
+// A1/A2/A3 scope: data plus deterministic formation, membership, leadership,
+// dissolution, and bounded economic actions. No diplomacy or war state changes.
 // ============================================================
 #ifndef CIVILIZATION_FACTION_H
 #define CIVILIZATION_FACTION_H

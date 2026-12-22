@@ -1,4 +1,5 @@
 #include "TradeSystem.h"
+#include "FactionSystem.h"
 
 #include <algorithm>
 #include <cmath>
@@ -465,7 +466,10 @@ static void settle_active_routes(GameContext& ctx, std::vector<Kingdom>& kingdom
         route.last_active_turn = turn;
 
         const double raw_profit = route_profit(flow, ctx.trade);
-        double profit = raw_profit * route.profit_multiplier * cycle_mod;
+        const double faction_bonus = FactionSystem::trade_pact_multiplier(
+            ctx, from.kingdom_id, to.kingdom_id, turn);
+        double profit = raw_profit * route.profit_multiplier * cycle_mod *
+                        faction_bonus;
         payout[from.kingdom_id] += profit;
         if (to.kingdom_id != from.kingdom_id) payout[to.kingdom_id] += profit;
 

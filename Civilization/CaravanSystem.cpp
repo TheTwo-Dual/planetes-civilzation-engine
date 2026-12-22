@@ -12,6 +12,7 @@
 
 #include "Common.h"
 #include "Constants.h"
+#include "FactionSystem.h"
 #include "MemoryUtils.h"
 #include "DiplomacySystem.h"
 #include "NameGenerator.h"
@@ -394,10 +395,16 @@ void update_caravans(GameContext& ctx, std::vector<Kingdom>& kingdoms,
             }
         }
         if (raider != nullptr) {
-            const double raid_chance = treaty_partner
-                ? kTreatyPartnerRaidChance
-                : (rival_raider ? kBaseRaidChance
-                                : (in_war_zone ? kWarZoneRaidChance : kBaseRaidChance));
+            const double protection =
+                FactionSystem::convoy_raid_multiplier(ctx, owner->id, turn);
+            const double raid_chance =
+                (treaty_partner
+                     ? kTreatyPartnerRaidChance
+                     : (rival_raider
+                            ? kBaseRaidChance
+                            : (in_war_zone ? kWarZoneRaidChance
+                                           : kBaseRaidChance))) *
+                protection;
             if (chance(ctx.global_rng) < raid_chance) {
                 raid_caravan(ctx, kingdoms, caravan, *route, raider->id,
                              raider->name, turn);
@@ -411,7 +418,10 @@ void update_caravans(GameContext& ctx, std::vector<Kingdom>& kingdoms,
                 if (!person.dangerous_rebel || person.pressure < person.inertia) continue;
                 if (rebel == nullptr || person.pressure > rebel->pressure) rebel = &person;
             }
-            if (rebel != nullptr && chance(ctx.global_rng) < kRebelRaidChance) {
+            const double rebel_protection =
+                FactionSystem::convoy_raid_multiplier(ctx, owner->id, turn);
+            if (rebel != nullptr &&
+                chance(ctx.global_rng) < kRebelRaidChance * rebel_protection) {
                 raid_caravan(ctx, kingdoms, caravan, *route, -1,
                              rebel->name + "的叛军", turn);
                 ctx.active_caravans.erase(ctx.active_caravans.begin() + static_cast<std::ptrdiff_t>(i));
