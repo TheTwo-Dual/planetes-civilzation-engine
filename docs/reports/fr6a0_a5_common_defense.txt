@@ -1,0 +1,51 @@
+FR-6A0-A5 共同防御磋商：验收与观察
+=================================
+
+配置
+----
+- 代码：feature/micro-macro-integration，A5 实现提交前状态
+- 8 次验收：seed 12345/1/7，religion 0/1，factions 0/1，各 500 回合
+- A5 对照：CIV_FACTION_DEFENSE=1 / 0
+- 其他：CIV_FACTION_ECON=1，CIV_FACTION_DIPLO=1，CIV_EMERGENT_RELIGIONS 按列
+- 所有 16 次运行退出码均为 0
+
+存活数
+------
+配置                         A5 关闭   A5 开启   差值
+12345 / religion 0 / fac 0      39        39       0
+12345 / religion 0 / fac 1      35        35       0
+12345 / religion 1 / fac 0      44        44       0
+12345 / religion 1 / fac 1      40        40       0
+1 / religion 0 / fac 0          17        17       0
+1 / religion 0 / fac 1          17        17       0
+7 / religion 0 / fac 0           3         3       0
+7 / religion 0 / fac 1           3         3       0
+
+主基线：seed 12345 / religion 0 / fac 1 = 35，满足 >= 30。
+A5 在本次 8 组对照中没有改变最终存活数。
+
+A5 事件观察
+-----------
+A3/A4 同时开启时，A5 在 seed 12345 / religion 0 / fac 1 触发 3 次
+`阵营共同防御` 提案；在 seed 12345 / religion 1 / fac 1 触发 1 次。
+`阵营参战` 与 `拒绝共同防御` 没有出现在 chronicle 中。
+原因是全局每回合阵营行动事件上限为 2：A3/A4 的 `阵营救济`、`阵营制裁`
+等事件先占用事件槽，A5 提案后没有剩余槽位。动作本身仍会创建并出现在
+faction_trace.csv 的 active_action=COMMON_DEFENSE 列，战争状态仍通过正常
+WarSystem 入口变化。
+
+为了单独观察 A5，另外运行 seed 12345 / religion 0 / fac 1，
+并关闭 A3/A4（CIV_FACTION_ECON=0、CIV_FACTION_DIPLO=0）：
+- 存活数：39
+- `阵营共同防御`：6 次 / 500 回合
+- `阵营参战`：1 次 / 500 回合
+- `拒绝共同防御`：5 次 / 500 回合
+- 没有 `世界大战` 事件，也没有出现所有成员同时被拖入战争的情况。
+
+结论
+----
+- 8 次 500 回合验收全部通过，主基线 >=30。
+- A5 没有导致存活数下降；本次样本中 A5 开启/关闭的存活数差为 0。
+- 没有观察到世界大战或战争规模异常爆炸。
+- A5 的参战走 WarSystem 正常入口，不直接写 warMatrix/allianceMatrix，
+  不创建 ALLIANCE Treaty，不改变 WarType 或战争胜负公式。

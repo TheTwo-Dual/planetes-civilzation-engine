@@ -1,9 +1,10 @@
 // ============================================================
 // Faction.h - FR-6A0 faction data model
 //
-// A1/A2/A3/A4 scope: data plus deterministic formation, membership, leadership,
-// dissolution, bounded economic actions, and bounded sanctions/mediation.
-// No diplomacy or war state changes outside the A4 bounded modifiers.
+// A1/A2/A3/A4/A5 scope: data plus deterministic formation, membership, leadership,
+// dissolution, bounded economic actions, bounded sanctions/mediation, and
+// common-defense consultation. No diplomacy or war state changes outside the
+// A4 bounded modifiers and A5 normal WarSystem join calls.
 // ============================================================
 #ifndef CIVILIZATION_FACTION_H
 #define CIVILIZATION_FACTION_H

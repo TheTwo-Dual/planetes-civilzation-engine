@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <fstream>
+#include <functional>
 #include <iomanip>
 #include <iostream>
 #include <limits>
@@ -21,6 +22,7 @@
 #include "ReligionData.h"
 #include "ReligionSystem.h"
 #include "TradeState.h"
+#include "WarSystem.h"
 
 namespace FactionSystem {
 
@@ -66,6 +68,8 @@ constexpr double kMediationDiplo = 10.0;
 constexpr double kDiploSuccessLegitimacy = 0.10;
 constexpr double kPeaceWillingnessMin = 0.60;
 constexpr int kBetrayalSanctionWindow = 36;
+constexpr double kCommonDefenseMaxJoin = 0.85;
+constexpr std::uint64_t kCommonDefensePurpose = 0x434F4D4D4F4E4445ULL;
 // The five formation signals are sparse in the early world. Keep the
 // documented 0.60/0.55 thresholds and calibrate the raw affinity scale here.
 constexpr double kAffinityScale = 1.85;
@@ -734,6 +738,22 @@ bool hard_blocked(const GameContext& ctx, const WorldView& world,
     return false;
 }
 
+bool is_faction_event_name(const std::string& name) {
+    static const std::set<std::string> kNames = {
+        "阵营贸易协定", "阵营护航", "阵营救济", "阵营制裁", "阵营调停",
+        "阵营行动失败", "拒绝共同行动", "阵营共同防御", "阵营参战",
+        "拒绝共同防御"};
+    return kNames.count(name) != 0;
+}
+
+int faction_events_this_turn(const GameContext& ctx, int turn) {
+    int count = 0;
+    for (const EventRecord& event : ctx.globalEventLog) {
+        if (event.turn == turn && is_faction_event_name(event.name)) ++count;
+    }
+    return count;
+}
+
 void emit_event(GameContext& ctx, EventBudget& budget, int turn, int faction_id,
                 const std::string& name, const std::string& text,
                 const std::vector<int>& involved,
@@ -971,6 +991,7 @@ bool execute_mediation(GameContext& ctx, EventBudget& budget, int turn,
 }
 
 EventType action_event_type(FactionActionType type) {
+    if (type == FactionActionType::COMMON_DEFENSE) return EventType::WAR;
     return (type == FactionActionType::SANCTION ||
             type == FactionActionType::MEDIATION)
                ? EventType::INTERNATIONAL
@@ -2017,7 +2038,158 @@ WorldView build_world_view(const GameContext& ctx,
                        (kingdom != nullptr &&
                         kingdom->total_population() < 500);
     }
+
     return world;
+}
+
+double common_defense_join_probability(const GameContext& ctx,
+                                       const WorldView& world,
+                                       const Faction& faction, int member_id,
+                                       int defender_id, int attacker_id,
+                                       int turn) {
+    if (world.kingdoms == nullptr) return 0.0;
+    const FactionMember* member = FactionUtil::find_member(faction, member_id);
+    const Kingdom* member_kingdom =
+        find_kingdom(*world.kingdoms, member_id);
+    const Kingdom* defender = find_kingdom(*world.kingdoms, defender_id);
+    const Kingdom* attacker = find_kingdom(*world.kingdoms, attacker_id);
+    if (member == nullptr || member_kingdom == nullptr || defender == nullptr ||
+        attacker == nullptr) {
+        return 0.0;
+    }
+    const Metrics* attacker_metrics = find_metrics(world, attacker_id);
+    const Metrics* defender_metrics = find_metrics(world, defender_id);
+    const double attacker_power =
+        attacker_metrics != nullptr ? attacker_metrics->power
+                                    : attacker->military.army();
+    const double defender_power =
+        defender_metrics != nullptr ? defender_metrics->power
+                                    : defender->military.army();
+    const double threat = clamp01(
+        attacker_power / std::max(1.0, defender_power));
+    const double exhaustion =
+        clamp01(static_cast<double>(member_kingdom->war.timer) / 10.0);
+    const double affinity =
+        pair_affinity(ctx, world, member_id, defender_id, turn);
+    const double probability =
+        0.20 + 0.35 * member->loyalty + 0.25 * affinity +
+        0.20 * threat - 0.30 * exhaustion;
+    return std::max(0.0, std::min(kCommonDefenseMaxJoin, probability));
+}
+
+bool common_defense_roll(const GameContext& ctx, const Faction& faction,
+                         int member_id, int defender_id, int attacker_id,
+                         int turn, double probability) {
+    const std::uint64_t purpose =
+        kCommonDefensePurpose ^
+        (static_cast<std::uint64_t>(member_id) << 40) ^
+        (static_cast<std::uint64_t>(defender_id) << 20) ^
+        static_cast<std::uint64_t>(attacker_id);
+    FactionRng rng(faction_seed(ctx.simulation_seed, turn, faction.id,
+                                purpose));
+    return rng.next_double() < probability;
+}
+
+int common_defense_war_start(const GameContext& ctx, int attacker_id,
+                             int defender_id) {
+    if (attacker_id < 0 || defender_id < 0 ||
+        attacker_id >= static_cast<int>(ctx.warStateMatrix.size()) ||
+        defender_id >= static_cast<int>(ctx.warStateMatrix.size())) {
+        return -1;
+    }
+    if (defender_id >=
+        static_cast<int>(ctx.warStateMatrix[attacker_id].size())) {
+        return -1;
+    }
+    return ctx.warStateMatrix[attacker_id][defender_id].start_turn;
+}
+
+bool common_defense_already_seen(const GameContext& ctx,
+                                 const Faction& faction, int attacker_id,
+                                 int defender_id, int turn) {
+    const int war_start =
+        common_defense_war_start(ctx, attacker_id, defender_id);
+    (void)turn;
+    for (const FactionCommonAction& action : ctx.faction_actions) {
+        if (action.type != FactionActionType::COMMON_DEFENSE) continue;
+        if (action.faction_id != faction.id) continue;
+        if (action.target_kingdom_id != attacker_id) continue;
+        // The outcome prefix stores the defended member so this check does
+        // not require a new serialized action field.
+        const std::string prefix = "防御对象=";
+        if (action.outcome.rfind(prefix, 0) == 0) {
+            const std::string value =
+                action.outcome.substr(prefix.size());
+            const int stored_defender = std::atoi(value.c_str());
+            if (stored_defender != defender_id) continue;
+        }
+        if (war_start < 0 || action.start_turn >= war_start) return true;
+    }
+    return false;
+}
+
+bool find_common_defense_war(const GameContext& ctx, const WorldView& world,
+                             const Faction& faction, int* defender_id,
+                             int* attacker_id, int turn) {
+    if (defender_id == nullptr || attacker_id == nullptr ||
+        world.kingdoms == nullptr) {
+        return false;
+    }
+    for (int pass = 0; pass < 3; ++pass) {
+        for (const FactionMember& member : faction.members) {
+            if (pass == 0 && member.kingdom_id != faction.leader_kingdom_id) {
+                continue;
+            }
+            if (pass == 1 && (member.role != FactionRole::CORE ||
+                              member.kingdom_id ==
+                                  faction.leader_kingdom_id)) {
+                continue;
+            }
+            if (pass == 2 && member.role != FactionRole::CLIENT) continue;
+            const Kingdom* kingdom =
+                find_kingdom(*world.kingdoms, member.kingdom_id);
+            if (kingdom == nullptr || !kingdom->alive) continue;
+            for (const Kingdom& other : *world.kingdoms) {
+                if (!other.alive || other.id == member.kingdom_id) continue;
+                if (FactionUtil::has_member(faction, other.id)) continue;
+                if (!at_war(ctx, member.kingdom_id, other.id)) continue;
+                if (common_defense_already_seen(ctx, faction, other.id,
+                                                member.kingdom_id, turn)) {
+                    continue;
+                }
+                *defender_id = member.kingdom_id;
+                *attacker_id = other.id;
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+void common_defense_refuse(GameContext& ctx, EventBudget& budget, int turn,
+                           std::vector<Kingdom>& kingdoms, Faction& faction,
+                           int member_id, int attacker_id, int defender_id,
+                           bool leader) {
+    FactionMember* member = FactionUtil::find_member(faction, member_id);
+    if (member != nullptr) adjust_member_loyalty(*member, -0.10);
+    if (leader) {
+        faction.legitimacy = clamp01(faction.legitimacy - 0.10);
+    }
+    emit_event(ctx, budget, turn, faction.id, "拒绝共同防御",
+               "【拒绝共同防御】" + kingdom_name(kingdoms, member_id) +
+                   " 拒绝参与 " + faction.name + " 对 " +
+                   kingdom_name(kingdoms, attacker_id) +
+                   " 的共同防御磋商。",
+               {member_id, attacker_id, defender_id}, EventType::WAR);
+}
+
+bool common_defense_try_join(GameContext& ctx, std::vector<Kingdom>& kingdoms,
+                             int member_id, int attacker_id, int defender_id,
+                             int turn) {
+    Kingdom* ally = find_kingdom(kingdoms, member_id);
+    Kingdom* target = find_kingdom(kingdoms, attacker_id);
+    if (ally == nullptr || target == nullptr) return false;
+    return join_war_with_person(ctx, *ally, *target, turn, defender_id);
 }
 
 }  // namespace
@@ -2040,6 +2212,13 @@ bool econ_enabled() {
 bool diplo_enabled() {
     if (!enabled()) return false;
     const char* value = std::getenv("CIV_FACTION_DIPLO");
+    if (value == nullptr || value[0] == '\0') return true;
+    return std::string(value) != "0";
+}
+
+bool defense_enabled() {
+    if (!enabled()) return false;
+    const char* value = std::getenv("CIV_FACTION_DEFENSE");
     if (value == nullptr || value[0] == '\0') return true;
     return std::string(value) != "0";
 }
@@ -2273,6 +2452,190 @@ void process_politics(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn
 
     process_common_actions(ctx, budget, turn, kingdoms, world);
     append_trace_rows(ctx, world, turn, budget);
+}
+
+void process_common_defense(GameContext& ctx, std::vector<Kingdom>& kingdoms,
+                            int turn) {
+    if (!defense_enabled() || kingdoms.size() < 2) return;
+
+    WorldView world = build_world_view(ctx, kingdoms);
+    EventBudget budget;
+    budget.count = faction_events_this_turn(ctx, turn);
+    for (Faction& faction : ctx.factions) {
+        if (faction.status != FactionStatus::ACTIVE) continue;
+        if (faction.leader_kingdom_id < 0) continue;
+
+        int defender_id = -1;
+        int attacker_id = -1;
+        if (!find_common_defense_war(ctx, world, faction, &defender_id,
+                                     &attacker_id, turn)) {
+            continue;
+        }
+
+        bool overrode_active_action = false;
+        if (faction.active_action_id >= 0) {
+            FactionCommonAction* active =
+                find_action(ctx, faction.active_action_id);
+            if (active != nullptr &&
+                active->status == FactionActionStatus::ACTIVE &&
+                turn < active->expire_turn) {
+                if (active->type == FactionActionType::COMMON_DEFENSE) {
+                    continue;
+                }
+                // A member under attack takes precedence over an ongoing
+                // economic or diplomatic action.
+                active->status = FactionActionStatus::EXPIRED;
+                active->outcome = "被共同防御磋商取代";
+                overrode_active_action = true;
+            }
+            faction.active_action_id = -1;
+        }
+        if (!overrode_active_action && faction.last_action_turn > -900 &&
+            turn < faction.last_action_turn + kActionCooldown) {
+            continue;
+        }
+        Kingdom* defender = find_kingdom(kingdoms, defender_id);
+        Kingdom* attacker = find_kingdom(kingdoms, attacker_id);
+        Kingdom* leader = find_kingdom(kingdoms, faction.leader_kingdom_id);
+        if (defender == nullptr || attacker == nullptr || leader == nullptr ||
+            !defender->alive || !attacker->alive || !leader->alive) {
+            continue;
+        }
+
+        FactionCommonAction action;
+        action.id = ctx.next_faction_action_id++;
+        action.faction_id = faction.id;
+        action.type = FactionActionType::COMMON_DEFENSE;
+        action.status = FactionActionStatus::ACTIVE;
+        action.proposer_kingdom_id = faction.leader_kingdom_id;
+        action.target_kingdom_id = attacker_id;
+        action.start_turn = turn;
+        action.expire_turn = turn + kActionDuration;
+        action.support = 1.0;
+        action.cost = 0.0;
+        action.outcome = "防御对象=" + std::to_string(defender_id);
+        ctx.faction_actions.push_back(action);
+        FactionCommonAction& stored = ctx.faction_actions.back();
+        faction.active_action_id = stored.id;
+        faction.last_action_turn = turn;
+
+        emit_event(ctx, budget, turn, faction.id, "阵营共同防御",
+                   "【阵营共同防御】" + faction.name + " 就 " +
+                       kingdom_name(kingdoms, defender_id) + " 遭 " +
+                       kingdom_name(kingdoms, attacker_id) +
+                       " 攻击发起磋商；盟主 " +
+                       kingdom_name(kingdoms, faction.leader_kingdom_id) +
+                       "。",
+                   {faction.leader_kingdom_id, defender_id, attacker_id},
+                   EventType::WAR);
+
+        std::map<int, bool> decisions;
+        std::vector<int> core_order;
+        const FactionMember* leader_member =
+            FactionUtil::find_member(faction, faction.leader_kingdom_id);
+        if (leader_member != nullptr &&
+            (leader_member->role == FactionRole::LEADER ||
+             leader_member->role == FactionRole::CORE)) {
+            core_order.push_back(faction.leader_kingdom_id);
+        }
+        for (const FactionMember& member : faction.members) {
+            if (member.role != FactionRole::CORE) continue;
+            if (member.kingdom_id == faction.leader_kingdom_id) continue;
+            core_order.push_back(member.kingdom_id);
+        }
+
+        for (int member_id : core_order) {
+            const Kingdom* member_kingdom = find_kingdom(kingdoms, member_id);
+            if (member_kingdom == nullptr || !member_kingdom->alive) continue;
+            if (member_id == defender_id) continue;
+            if (at_war(ctx, member_id, attacker_id)) continue;
+            const double probability = common_defense_join_probability(
+                ctx, world, faction, member_id, defender_id, attacker_id,
+                turn);
+            decisions[member_id] =
+                common_defense_roll(ctx, faction, member_id, defender_id,
+                                    attacker_id, turn, probability);
+        }
+
+        int joined = 0;
+        std::vector<int> refused_members;
+        for (int member_id : core_order) {
+            auto decision = decisions.find(member_id);
+            if (decision == decisions.end()) continue;
+            bool join = decision->second;
+            if (join && !at_war(ctx, member_id, attacker_id)) {
+                join = common_defense_try_join(ctx, kingdoms, member_id,
+                                               attacker_id, defender_id, turn);
+                decision->second = join;
+            }
+            if (!join) {
+                refused_members.push_back(member_id);
+                continue;
+            }
+            ++joined;
+            emit_event(ctx, budget, turn, faction.id, "阵营参战",
+                       "【阵营参战】" + kingdom_name(kingdoms, member_id) +
+                           " 响应 " + faction.name + " 的共同防御磋商，对 " +
+                           kingdom_name(kingdoms, attacker_id) + " 参战。",
+                       {member_id, attacker_id, defender_id},
+                       EventType::WAR);
+        }
+
+        std::function<bool(int, int)> patron_joined =
+            [&](int kingdom_id, int depth) -> bool {
+            if (depth > 4) return false;
+            if (kingdom_id < 0) return false;
+            if (kingdom_id == defender_id) return true;
+            if (at_war(ctx, kingdom_id, attacker_id)) return true;
+            auto it = decisions.find(kingdom_id);
+            if (it != decisions.end()) return it->second;
+            const Kingdom* kingdom = find_kingdom(kingdoms, kingdom_id);
+            if (kingdom == nullptr || !kingdom->is_vassal ||
+                kingdom->overlord_kingdom_id < 0 ||
+                kingdom->overlord_kingdom_id == kingdom_id) {
+                return false;
+            }
+            return patron_joined(kingdom->overlord_kingdom_id, depth + 1);
+        };
+
+        for (const FactionMember& member : faction.members) {
+            if (member.role != FactionRole::CLIENT) continue;
+            const int member_id = member.kingdom_id;
+            const Kingdom* member_kingdom = find_kingdom(kingdoms, member_id);
+            if (member_kingdom == nullptr || !member_kingdom->alive) continue;
+            if (member_id == defender_id) continue;
+            if (at_war(ctx, member_id, attacker_id)) continue;
+            const int patron_id = member_kingdom->overlord_kingdom_id;
+            bool join = patron_joined(patron_id, 0);
+            if (join) {
+                join = common_defense_try_join(ctx, kingdoms, member_id,
+                                               attacker_id, defender_id, turn);
+            }
+            if (!join) {
+                refused_members.push_back(member_id);
+                continue;
+            }
+            ++joined;
+            emit_event(ctx, budget, turn, faction.id, "阵营参战",
+                       "【阵营参战】" + kingdom_name(kingdoms, member_id) +
+                           " 跟随宗主响应 " + faction.name +
+                           " 的共同防御磋商，对 " +
+                           kingdom_name(kingdoms, attacker_id) + " 参战。",
+                       {member_id, attacker_id, defender_id},
+                       EventType::WAR);
+        }
+
+        for (int member_id : refused_members) {
+            common_defense_refuse(ctx, budget, turn, kingdoms, faction,
+                                  member_id, attacker_id, defender_id,
+                                  member_id == faction.leader_kingdom_id);
+        }
+
+        stored.outcome = "防御对象=" + std::to_string(defender_id) +
+                         "；参战=" + std::to_string(joined) +
+                         "；拒绝=" +
+                         std::to_string(static_cast<int>(refused_members.size()));
+    }
 }
 
 }  // namespace FactionSystem

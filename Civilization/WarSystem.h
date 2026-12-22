@@ -48,6 +48,10 @@ void apply_surrender(GameContext& ctx, Kingdom& loser, Kingdom& winner, int turn
 void process_occupations(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn);
 std::string apply_surrender_diplomatic_penalty(GameContext& ctx, Kingdom& loser, Kingdom& winner, int turn);
 void ally_join_wars(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn);
+// Normal war-entry path used by faction common-defense rolls. It records the
+// declaration event and war state exactly like an alliance join.
+bool join_war_with_person(GameContext& ctx, Kingdom& ally, Kingdom& target,
+                          int turn, int related_kingdom_id = -1);
 void check_world_war(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn);
 
 #endif // CIVILIZATION_WARSYSTEM_H

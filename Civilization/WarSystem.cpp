@@ -2391,8 +2391,8 @@ void process_sieges(GameContext& ctx, std::vector<Kingdom>& kingdoms,
     }
 }
 
-static bool join_war_with_person(GameContext& ctx, Kingdom& ally, Kingdom& target,
-                                 int turn, int related_kingdom_id) {
+bool join_war_with_person(GameContext& ctx, Kingdom& ally, Kingdom& target,
+                          int turn, int related_kingdom_id) {
     PersonSystem::WarLeader instigator =
         PersonSystem::find_war_instigator(ctx, ally, target, turn);
     if (instigator.person_id < 0) return false;

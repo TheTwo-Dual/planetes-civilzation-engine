@@ -1,9 +1,10 @@
 // ============================================================
 // FactionSystem.h - FR-6A0 faction system entry points
 //
-// A1/A2/A3/A4 scope: deterministic formation, membership, leadership,
-// dissolution, bounded economic actions, and bounded sanctions/mediation.
-// No alliance/war matrix writes, forced treaties, or war declarations.
+// A1/A2/A3/A4/A5 scope: deterministic formation, membership, leadership,
+// dissolution, bounded economic actions, bounded sanctions/mediation, and
+// common-defense consultation. No alliance/war matrix writes, forced treaties,
+// or automatic war declarations.
 // ============================================================
 #ifndef CIVILIZATION_FACTIONSYSTEM_H
 #define CIVILIZATION_FACTIONSYSTEM_H
@@ -30,6 +31,9 @@ bool econ_enabled();
 // FR-6A0 A4: sanctions and mediation default on when factions are enabled; set
 // CIV_FACTION_DIPLO=0 to disable them without disabling formation.
 bool diplo_enabled();
+// FR-6A0 A5: common-defense consultation defaults on when factions are enabled;
+// set CIV_FACTION_DEFENSE=0 to disable it without disabling formation.
+bool defense_enabled();
 
 std::string trace_path(const std::string& output_dir);
 bool write_trace_header(const std::string& output_dir);
@@ -43,6 +47,10 @@ double sanction_trade_multiplier(const GameContext& ctx, int kingdom_id, int tur
 // FR-6A0 A2: deterministic evaluation. Disabled means no state, event,
 // trace, or RNG activity at all.
 void process_politics(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn);
+// FR-6A0 A5: run after ally_join_wars and before process_wars. Uses only the
+// normal WarSystem join entry; never writes war/alliance matrices directly.
+void process_common_defense(GameContext& ctx, std::vector<Kingdom>& kingdoms,
+                            int turn);
 
 }  // namespace FactionSystem
 

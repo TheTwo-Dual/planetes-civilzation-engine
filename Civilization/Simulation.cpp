@@ -594,6 +594,7 @@ void run_simulation(GameContext& ctx, const std::string& world_file, const std::
         process_strong_aid(ctx, kingdoms, world, turn);
         propagate_tech_globally(ctx, kingdoms, turn);
         ally_join_wars(ctx, kingdoms, turn);
+        FactionSystem::process_common_defense(ctx, kingdoms, turn);
         process_wars(ctx, kingdoms, world, turn);
         process_sieges(ctx, kingdoms, world, turn);
         process_occupations(ctx, kingdoms, turn);
