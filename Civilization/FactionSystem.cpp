@@ -13,6 +13,7 @@
 #include <string>
 #include <vector>
 
+#include "AIDecision.h"
 #include "Common.h"
 #include "Faction.h"
 #include "FactionNameGenerator.h"
@@ -59,6 +60,12 @@ constexpr double kConvoyProtection = 0.50;
 constexpr double kReliefGoldCap = 20.0;
 constexpr double kReliefFoodCap = 30.0;
 constexpr double kReliefStability = 5.0;
+constexpr double kSanctionDiplo = -15.0;
+constexpr double kSanctionTrade = -0.10;
+constexpr double kMediationDiplo = 10.0;
+constexpr double kDiploSuccessLegitimacy = 0.10;
+constexpr double kPeaceWillingnessMin = 0.60;
+constexpr int kBetrayalSanctionWindow = 36;
 // The five formation signals are sparse in the early world. Keep the
 // documented 0.60/0.55 thresholds and calibrate the raw affinity scale here.
 constexpr double kAffinityScale = 1.85;
@@ -514,6 +521,161 @@ bool member_war_threat(const GameContext& ctx, const Faction& faction) {
     return false;
 }
 
+void apply_diplomacy_delta(GameContext& ctx, int a, int b, double delta) {
+    if (a < 0 || b < 0 || a == b) return;
+    if (a >= static_cast<int>(ctx.diplomacyMatrix.size()) ||
+        b >= static_cast<int>(ctx.diplomacyMatrix.size())) {
+        return;
+    }
+    if (b >= static_cast<int>(ctx.diplomacyMatrix[a].size())) return;
+    const double value = std::max(
+        Balance::DIPLOMACY_MIN,
+        std::min(Balance::DIPLOMACY_MAX,
+                 ctx.diplomacyMatrix[a][b] + delta));
+    ctx.diplomacyMatrix[a][b] = value;
+    ctx.diplomacyMatrix[b][a] = value;
+}
+
+bool target_broke_treaty_with_member(const GameContext& ctx, int target,
+                                     const Faction& faction, int turn) {
+    for (const Treaty& treaty : ctx.betrayal_history) {
+        if (treaty.breaker_id != target || treaty.broken_turn < 0) continue;
+        if (turn - treaty.broken_turn > kBetrayalSanctionWindow) continue;
+        if (FactionUtil::has_member(faction, treaty.party_a) ||
+            FactionUtil::has_member(faction, treaty.party_b)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool sanction_target_valid(const GameContext& ctx, const WorldView& world,
+                           const Faction& faction, int target_id, int turn) {
+    if (target_id < 0 || FactionUtil::has_member(faction, target_id) ||
+        world.kingdoms == nullptr) {
+        return false;
+    }
+    const Kingdom* target = find_kingdom(*world.kingdoms, target_id);
+    if (target == nullptr || !target->alive) return false;
+    if (target->massacre_notoriety_until > turn) return true;
+    for (const FactionMember& member : faction.members) {
+        if (at_war(ctx, target_id, member.kingdom_id)) return true;
+    }
+    return target_broke_treaty_with_member(ctx, target_id, faction, turn);
+}
+
+bool peace_pair_ready(const GameContext& ctx, const WorldView& world, int a,
+                      int b) {
+    if (world.kingdoms == nullptr) return false;
+    const Kingdom* first = find_kingdom(*world.kingdoms, a);
+    const Kingdom* second = find_kingdom(*world.kingdoms, b);
+    if (first == nullptr || second == nullptr) return false;
+    double exhaustion = 0.0;
+    if (a >= 0 && b >= 0 &&
+        a < static_cast<int>(ctx.warStateMatrix.size()) &&
+        b < static_cast<int>(ctx.warStateMatrix[a].size())) {
+        exhaustion = (ctx.warStateMatrix[a][b].exhaustion +
+                      ctx.warStateMatrix[b][a].exhaustion) *
+                     0.5;
+    }
+    return AIDecision::peace_willingness(*first, *second, exhaustion) >=
+               kPeaceWillingnessMin &&
+           AIDecision::peace_willingness(*second, *first, exhaustion) >=
+               kPeaceWillingnessMin;
+}
+
+bool choose_mediation_pair(const GameContext& ctx, const WorldView& world,
+                           const Faction& faction, bool external,
+                           int* first, int* second) {
+    if (first == nullptr || second == nullptr || world.kingdoms == nullptr) {
+        return false;
+    }
+    if (!external) {
+        for (size_t i = 0; i < faction.members.size(); ++i) {
+            for (size_t j = i + 1; j < faction.members.size(); ++j) {
+                const int a = faction.members[i].kingdom_id;
+                const int b = faction.members[j].kingdom_id;
+                if (at_war(ctx, a, b)) {
+                    *first = a;
+                    *second = b;
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+    for (const FactionMember& member : faction.members) {
+        const int a = member.kingdom_id;
+        const Kingdom* kingdom = find_kingdom(*world.kingdoms, a);
+        if (kingdom == nullptr || !kingdom->alive) continue;
+        for (const Kingdom& other : *world.kingdoms) {
+            if (!other.alive || other.id == a) continue;
+            if (FactionUtil::has_member(faction, other.id)) continue;
+            if (at_war(ctx, a, other.id) &&
+                peace_pair_ready(ctx, world, a, other.id)) {
+                *first = a;
+                *second = other.id;
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+bool member_at_war_with(const GameContext& ctx, const Faction& faction,
+                        int external_id, int* member_id) {
+    for (const FactionMember& member : faction.members) {
+        if (at_war(ctx, member.kingdom_id, external_id)) {
+            if (member_id != nullptr) *member_id = member.kingdom_id;
+            return true;
+        }
+    }
+    return false;
+}
+
+bool choose_diplomatic_action(const GameContext& ctx, const WorldView& world,
+                              const Faction& faction, int turn,
+                              FactionActionType* type, int* proposer,
+                              int* target) {
+    if (type == nullptr || proposer == nullptr || target == nullptr ||
+        world.kingdoms == nullptr) {
+        return false;
+    }
+    int first = -1;
+    int second = -1;
+    if (choose_mediation_pair(ctx, world, faction, false, &first, &second)) {
+        *type = FactionActionType::MEDIATION;
+        *proposer = first;
+        *target = second;
+        return true;
+    }
+    for (const Kingdom& kingdom : *world.kingdoms) {
+        if (!kingdom.alive) continue;
+        if (!sanction_target_valid(ctx, world, faction, kingdom.id, turn)) {
+            continue;
+        }
+        int member_id = -1;
+        if (member_at_war_with(ctx, faction, kingdom.id, &member_id) &&
+            peace_pair_ready(ctx, world, member_id, kingdom.id)) {
+            *type = FactionActionType::MEDIATION;
+            *proposer = member_id;
+            *target = kingdom.id;
+            return true;
+        }
+        *type = FactionActionType::SANCTION;
+        *proposer = faction.leader_kingdom_id;
+        *target = kingdom.id;
+        return true;
+    }
+    if (choose_mediation_pair(ctx, world, faction, true, &first, &second)) {
+        *type = FactionActionType::MEDIATION;
+        *proposer = first;
+        *target = second;
+        return true;
+    }
+    return false;
+}
+
 bool choose_action_type(const GameContext& ctx, const WorldView& world,
                         const Faction& faction, FactionActionType* type) {
     if (type == nullptr || world.kingdoms == nullptr) return false;
@@ -732,10 +894,92 @@ bool execute_relief(GameContext& ctx, EventBudget& budget, int turn,
     return true;
 }
 
-bool execute_economic_action(GameContext& ctx, EventBudget& budget, int turn,
-                             std::vector<Kingdom>& kingdoms,
-                             const WorldView& world, Faction& faction,
-                             FactionCommonAction& action) {
+bool execute_sanction(GameContext& ctx, EventBudget& budget, int turn,
+                      std::vector<Kingdom>& kingdoms, const WorldView& world,
+                      Faction& faction, FactionCommonAction& action) {
+    if (!diplo_enabled()) return false;
+    if (world.kingdoms == nullptr) return false;
+    const int target_id = action.target_kingdom_id;
+    if (target_id < 0 || FactionUtil::has_member(faction, target_id)) {
+        return false;
+    }
+    const Kingdom* target = find_kingdom(*world.kingdoms, target_id);
+    if (target == nullptr || !target->alive) return false;
+    apply_diplomacy_delta(ctx, faction.leader_kingdom_id, target_id,
+                          kSanctionDiplo);
+    faction.legitimacy = clamp01(faction.legitimacy +
+                                 kDiploSuccessLegitimacy);
+    action.cost = 0.0;
+    action.outcome = "目标外交 -15；贸易 -10%；持续 20 回合";
+    emit_event(ctx, budget, turn, faction.id, "阵营制裁",
+               "【阵营制裁】" + faction.name + " 在第 " +
+                   std::to_string(turn) + " 回合集体制裁 " +
+                   kingdom_name(kingdoms, target_id) +
+                   "；目标外交 -15、贸易收益 -10%，持续 20 回合；不自动宣战。",
+               {faction.leader_kingdom_id, target_id},
+               EventType::INTERNATIONAL);
+    return true;
+}
+
+bool execute_mediation(GameContext& ctx, EventBudget& budget, int turn,
+                       std::vector<Kingdom>& kingdoms,
+                       const WorldView& world, Faction& faction,
+                       FactionCommonAction& action) {
+    if (!diplo_enabled()) return false;
+    if (world.kingdoms == nullptr) return false;
+    const int first_id = action.proposer_kingdom_id;
+    const int second_id = action.target_kingdom_id;
+    if (first_id < 0 || second_id < 0 || first_id == second_id) return false;
+    const bool first_member = FactionUtil::has_member(faction, first_id);
+    const bool second_member = FactionUtil::has_member(faction, second_id);
+    if (!first_member && !second_member) return false;
+    Kingdom* first = find_kingdom(kingdoms, first_id);
+    Kingdom* second = find_kingdom(kingdoms, second_id);
+    if (first == nullptr || second == nullptr || !first->alive ||
+        !second->alive) {
+        return false;
+    }
+
+    apply_diplomacy_delta(ctx, first_id, second_id, kMediationDiplo);
+
+    const bool at_war_now = at_war(ctx, first_id, second_id);
+    if (at_war_now && first_id < static_cast<int>(ctx.warStateMatrix.size()) &&
+        second_id < static_cast<int>(ctx.warStateMatrix[first_id].size())) {
+        // Only propose peace. The existing diplomacy/treaty flow decides
+        // whether a PEACE treaty is actually signed.
+        ctx.warStateMatrix[first_id][second_id].offered_peace = true;
+        ctx.warStateMatrix[first_id][second_id].peace_offer_turn = turn;
+        ctx.warStateMatrix[second_id][first_id].offered_peace = true;
+        ctx.warStateMatrix[second_id][first_id].peace_offer_turn = turn;
+    }
+
+    faction.legitimacy = clamp01(faction.legitimacy +
+                                 kDiploSuccessLegitimacy);
+    action.cost = 0.0;
+    action.outcome = at_war_now ? "双方外交 +10；已提出和平提议"
+                                : "双方外交 +10";
+    emit_event(ctx, budget, turn, faction.id, "阵营调停",
+               "【阵营调停】" + faction.name + " 在第 " +
+                   std::to_string(turn) + " 回合调停 " +
+                   kingdom_name(kingdoms, first_id) + " 与 " +
+                   kingdom_name(kingdoms, second_id) +
+                   "；双方外交 +10" +
+                   (at_war_now ? "，已提出和平提议，由现有条约流程决定是否签约。"
+                               : "。"),
+               {first_id, second_id}, EventType::INTERNATIONAL);
+    return true;
+}
+
+EventType action_event_type(FactionActionType type) {
+    return (type == FactionActionType::SANCTION ||
+            type == FactionActionType::MEDIATION)
+               ? EventType::INTERNATIONAL
+               : EventType::ECONOMIC;
+}
+
+bool execute_action(GameContext& ctx, EventBudget& budget, int turn,
+                    std::vector<Kingdom>& kingdoms, const WorldView& world,
+                    Faction& faction, FactionCommonAction& action) {
     switch (action.type) {
         case FactionActionType::TRADE_PACT:
             return execute_trade_pact(ctx, budget, turn, kingdoms, world,
@@ -745,6 +989,12 @@ bool execute_economic_action(GameContext& ctx, EventBudget& budget, int turn,
                                   action);
         case FactionActionType::RELIEF:
             return execute_relief(ctx, budget, turn, kingdoms, faction, action);
+        case FactionActionType::SANCTION:
+            return execute_sanction(ctx, budget, turn, kingdoms, world, faction,
+                                    action);
+        case FactionActionType::MEDIATION:
+            return execute_mediation(ctx, budget, turn, kingdoms, world,
+                                     faction, action);
         default:
             return false;
     }
@@ -764,7 +1014,7 @@ void fail_action(GameContext& ctx, EventBudget& budget, int turn,
                "【阵营行动失败】" + faction.name + " 的 " +
                    std::string(FactionUtil::action_type_name(action.type)) +
                    " 未能执行；原因：" + reason + "。",
-               {faction.leader_kingdom_id}, EventType::ECONOMIC);
+               {faction.leader_kingdom_id}, action_event_type(action.type));
 }
 
 void expire_actions(GameContext& ctx, int turn) {
@@ -804,15 +1054,37 @@ void maybe_propose_action(GameContext& ctx, EventBudget& budget, int turn,
     }
 
     FactionActionType type = FactionActionType::TRADE_PACT;
-    if (!choose_action_type(ctx, world, faction, &type)) return;
+    int proposer = faction.leader_kingdom_id;
+    int target = faction.leader_kingdom_id;
+    bool chosen = false;
+
+    // Famine relief is the highest-priority common action. Other economic
+    // actions yield to an active diplomatic trigger such as an external war.
+    FactionActionType economic_type = FactionActionType::TRADE_PACT;
+    const bool economic_available =
+        econ_enabled() && choose_action_type(ctx, world, faction, &economic_type);
+    if (economic_available && economic_type == FactionActionType::RELIEF) {
+        type = economic_type;
+        chosen = true;
+    }
+    if (!chosen && diplo_enabled() &&
+        choose_diplomatic_action(ctx, world, faction, turn, &type, &proposer,
+                                 &target)) {
+        chosen = true;
+    }
+    if (!chosen && economic_available) {
+        type = economic_type;
+        chosen = true;
+    }
+    if (!chosen) return;
 
     FactionCommonAction action;
     action.id = ctx.next_faction_action_id++;
     action.faction_id = faction.id;
     action.type = type;
     action.status = FactionActionStatus::PROPOSED;
-    action.proposer_kingdom_id = faction.leader_kingdom_id;
-    action.target_kingdom_id = faction.leader_kingdom_id;
+    action.proposer_kingdom_id = proposer;
+    action.target_kingdom_id = target;
     action.start_turn = turn;
     action.expire_turn = turn + kActionDuration;
     if (type == FactionActionType::RELIEF) {
@@ -856,7 +1128,7 @@ void maybe_propose_action(GameContext& ctx, EventBudget& budget, int turn,
                            std::string(FactionUtil::action_type_name(type)) +
                            " 提案。",
                        {member.kingdom_id, faction.leader_kingdom_id},
-                       EventType::ECONOMIC);
+                       action_event_type(type));
         }
     }
     stored.support = total_weight <= 1e-9
@@ -872,16 +1144,16 @@ void maybe_propose_action(GameContext& ctx, EventBudget& budget, int turn,
 
     stored.status = FactionActionStatus::ACTIVE;
     faction.active_action_id = stored.id;
-    if (!execute_economic_action(ctx, budget, turn, kingdoms, world, faction,
-                                 stored)) {
-        fail_action(ctx, budget, turn, faction, stored, "没有可执行的贸易/救济对象");
+    if (!execute_action(ctx, budget, turn, kingdoms, world, faction, stored)) {
+        fail_action(ctx, budget, turn, faction, stored,
+                    "没有可执行的共同行动目标");
     }
 }
 
-void process_economic_actions(GameContext& ctx, EventBudget& budget, int turn,
-                              std::vector<Kingdom>& kingdoms,
-                              const WorldView& world) {
-    if (!econ_enabled()) return;
+void process_common_actions(GameContext& ctx, EventBudget& budget, int turn,
+                            std::vector<Kingdom>& kingdoms,
+                            const WorldView& world) {
+    if (!econ_enabled() && !diplo_enabled()) return;
     expire_actions(ctx, turn);
     for (Faction& faction : ctx.factions) {
         maybe_propose_action(ctx, budget, turn, kingdoms, world, faction);
@@ -1765,6 +2037,13 @@ bool econ_enabled() {
     return std::string(value) != "0";
 }
 
+bool diplo_enabled() {
+    if (!enabled()) return false;
+    const char* value = std::getenv("CIV_FACTION_DIPLO");
+    if (value == nullptr || value[0] == '\0') return true;
+    return std::string(value) != "0";
+}
+
 double trade_pact_multiplier(const GameContext& ctx, int a, int b, int turn) {
     if (!econ_enabled() || a == b) return 1.0;
     for (const FactionCommonAction& action : ctx.faction_actions) {
@@ -1793,6 +2072,21 @@ double convoy_raid_multiplier(const GameContext& ctx, int kingdom_id, int turn) 
         if (faction != nullptr && faction->status == FactionStatus::ACTIVE &&
             FactionUtil::has_member(*faction, kingdom_id)) {
             return 1.0 - kConvoyProtection;
+        }
+    }
+    return 1.0;
+}
+
+double sanction_trade_multiplier(const GameContext& ctx, int kingdom_id, int turn) {
+    if (!diplo_enabled() || kingdom_id < 0) return 1.0;
+    for (const FactionCommonAction& action : ctx.faction_actions) {
+        if (action.type != FactionActionType::SANCTION) continue;
+        if (action.status != FactionActionStatus::ACTIVE) continue;
+        if (turn >= action.expire_turn) continue;
+        if (action.target_kingdom_id != kingdom_id) continue;
+        const Faction* faction = find_faction(ctx, action.faction_id);
+        if (faction != nullptr && faction->status == FactionStatus::ACTIVE) {
+            return 1.0 + kSanctionTrade;
         }
     }
     return 1.0;
@@ -1977,7 +2271,7 @@ void process_politics(GameContext& ctx, std::vector<Kingdom>& kingdoms, int turn
         }
     }
 
-    process_economic_actions(ctx, budget, turn, kingdoms, world);
+    process_common_actions(ctx, budget, turn, kingdoms, world);
     append_trace_rows(ctx, world, turn, budget);
 }
 

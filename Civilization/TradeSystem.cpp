@@ -468,8 +468,13 @@ static void settle_active_routes(GameContext& ctx, std::vector<Kingdom>& kingdom
         const double raw_profit = route_profit(flow, ctx.trade);
         const double faction_bonus = FactionSystem::trade_pact_multiplier(
             ctx, from.kingdom_id, to.kingdom_id, turn);
+        const double sanction_multiplier =
+            std::min(FactionSystem::sanction_trade_multiplier(
+                         ctx, from.kingdom_id, turn),
+                     FactionSystem::sanction_trade_multiplier(
+                         ctx, to.kingdom_id, turn));
         double profit = raw_profit * route.profit_multiplier * cycle_mod *
-                        faction_bonus;
+                        faction_bonus * sanction_multiplier;
         payout[from.kingdom_id] += profit;
         if (to.kingdom_id != from.kingdom_id) payout[to.kingdom_id] += profit;
 

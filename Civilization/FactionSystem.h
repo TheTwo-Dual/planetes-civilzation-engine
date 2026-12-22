@@ -1,9 +1,9 @@
 // ============================================================
 // FactionSystem.h - FR-6A0 faction system entry points
 //
-// A1/A2/A3 scope: deterministic formation, membership, leadership,
-// dissolution, and bounded economic actions. No alliance/war/diplomacy
-// matrix writes, treaties, or war declarations.
+// A1/A2/A3/A4 scope: deterministic formation, membership, leadership,
+// dissolution, bounded economic actions, and bounded sanctions/mediation.
+// No alliance/war matrix writes, forced treaties, or war declarations.
 // ============================================================
 #ifndef CIVILIZATION_FACTIONSYSTEM_H
 #define CIVILIZATION_FACTIONSYSTEM_H
@@ -27,6 +27,9 @@ bool trace_enabled();
 // FR-6A0 A3: economic actions default on when factions are enabled; set
 // CIV_FACTION_ECON=0 to disable them without disabling formation.
 bool econ_enabled();
+// FR-6A0 A4: sanctions and mediation default on when factions are enabled; set
+// CIV_FACTION_DIPLO=0 to disable them without disabling formation.
+bool diplo_enabled();
 
 std::string trace_path(const std::string& output_dir);
 bool write_trace_header(const std::string& output_dir);
@@ -35,6 +38,7 @@ bool write_trace_header(const std::string& output_dir);
 // exists. They only affect existing trade lanes; no route is created here.
 double trade_pact_multiplier(const GameContext& ctx, int a, int b, int turn);
 double convoy_raid_multiplier(const GameContext& ctx, int kingdom_id, int turn);
+double sanction_trade_multiplier(const GameContext& ctx, int kingdom_id, int turn);
 
 // FR-6A0 A2: deterministic evaluation. Disabled means no state, event,
 // trace, or RNG activity at all.
