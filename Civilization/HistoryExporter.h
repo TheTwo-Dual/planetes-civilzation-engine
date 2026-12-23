@@ -8,6 +8,8 @@
 #include <string>
 #include <vector>
 
+#include "Faction.h"
+
 struct GameContext;
 struct Kingdom;
 
@@ -53,10 +55,33 @@ struct KingdomHistoryState {
     std::string overlord_name;
 };
 
+struct FactionMemberHistoryState {
+    int kingdom_id = -1;
+    std::string name;
+    FactionRole role = FactionRole::CORE;
+    double loyalty = 0.0;
+    int joined_turn = -1;
+};
+
+struct FactionHistoryState {
+    int faction_id = -1;
+    std::string name;
+    FactionCharter charter = FactionCharter::MIXED;
+    FactionStatus status = FactionStatus::ACTIVE;
+    int founded_turn = -1;
+    int dissolved_turn = -1;
+    int leader_kingdom_id = -1;
+    std::string leader_name;
+    double cohesion = 0.0;
+    double legitimacy = 0.5;
+    std::vector<FactionMemberHistoryState> members;
+};
+
 struct TurnHistorySnapshot {
     int turn = -1;
     std::vector<KingdomHistoryState> kingdoms;
     std::vector<PersonHistoryState> persons;
+    std::vector<FactionHistoryState> factions;
 };
 
 void reset();

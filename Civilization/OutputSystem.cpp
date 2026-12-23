@@ -25,6 +25,7 @@
 #include "Enums.h"
 #include "Types.h"
 #include "Kingdom.h"
+#include "Faction.h"
 #include "WorldData.h"
 #include "OutputSystem.h"
 #include "CultureData.h"
@@ -845,9 +846,225 @@ void write_legends_file(GameContext& ctx, const std::vector<Kingdom>& kingdoms,
         return it == kingdom_names.end() ? ("敌国" + std::to_string(id)) : it->second;
     };
 
+    auto faction_charter = [](FactionCharter charter) -> std::string {
+        switch (charter) {
+            case FactionCharter::TRADE: return "商盟";
+            case FactionCharter::DEFENSE: return "防御盟约";
+            case FactionCharter::BALANCE: return "制衡";
+            case FactionCharter::CULTURE: return "文教";
+            case FactionCharter::MIXED: return "混合";
+        }
+        return "混合";
+    };
+    auto faction_role = [](FactionRole role) -> std::string {
+        switch (role) {
+            case FactionRole::LEADER: return "盟主";
+            case FactionRole::CORE: return "核心";
+            case FactionRole::CLIENT: return "附庸";
+            case FactionRole::OBSERVER: return "观察";
+        }
+        return "核心";
+    };
+    auto action_label = [](FactionActionType type) -> std::string {
+        switch (type) {
+            case FactionActionType::TRADE_PACT: return "贸易协定";
+            case FactionActionType::CONVOY: return "护航";
+            case FactionActionType::COMMON_DEFENSE: return "共同防御";
+            case FactionActionType::SANCTION: return "制裁";
+            case FactionActionType::MEDIATION: return "调停";
+            case FactionActionType::RELIEF: return "救济";
+            case FactionActionType::RECOGNITION: return "承认";
+        }
+        return "共同行动";
+    };
+    auto action_status = [](FactionActionStatus status) -> std::string {
+        switch (status) {
+            case FactionActionStatus::PROPOSED: return "提议中";
+            case FactionActionStatus::ACTIVE: return "进行中";
+            case FactionActionStatus::SUCCEEDED: return "成功";
+            case FactionActionStatus::DECLINED: return "被拒绝";
+            case FactionActionStatus::FAILED: return "失败";
+            case FactionActionStatus::EXPIRED: return "已到期";
+        }
+        return "未知";
+    };
+    auto text_between = [](const std::string& text, const std::string& begin,
+                           const std::string& end) -> std::string {
+        const size_t start = text.find(begin);
+        if (start == std::string::npos) return "";
+        const size_t value_start = start + begin.size();
+        const size_t value_end = text.find(end, value_start);
+        if (value_end == std::string::npos) return text.substr(value_start);
+        return text.substr(value_start, value_end - value_start);
+    };
+
+    int faction_last_turn = ctx.current_turn;
+    for (const EventRecord& event : ctx.globalEventLog) {
+        faction_last_turn = std::max(faction_last_turn, event.turn);
+    }
+    for (const Faction& faction : ctx.factions) {
+        faction_last_turn = std::max(faction_last_turn, faction.founded_turn);
+        faction_last_turn = std::max(faction_last_turn, faction.dissolved_turn);
+    }
+
+    struct FactionTag {
+        const Faction* faction = nullptr;
+        FactionRole role = FactionRole::CORE;
+    };
+    std::map<int, FactionTag> person_faction;
+    for (const Faction& faction : ctx.factions) {
+        if (faction.status != FactionStatus::ACTIVE) continue;
+        for (const FactionMember& member : faction.members) {
+            if (person_faction.count(member.kingdom_id) == 0) {
+                person_faction[member.kingdom_id] = {&faction, member.role};
+            }
+        }
+    }
+    for (const Faction& faction : ctx.factions) {
+        for (const FactionMember& member : faction.members) {
+            if (person_faction.count(member.kingdom_id) == 0) {
+                person_faction[member.kingdom_id] = {&faction, member.role};
+            }
+        }
+    }
+
+    if (!ctx.factions.empty()) {
+        std::vector<const Faction*> factions;
+        for (const Faction& faction : ctx.factions) {
+            if (faction.founded_turn >= 0) factions.push_back(&faction);
+        }
+        std::sort(factions.begin(), factions.end(),
+                  [](const Faction* a, const Faction* b) {
+                      if (a->founded_turn != b->founded_turn) {
+                          return a->founded_turn < b->founded_turn;
+                      }
+                      return a->id < b->id;
+                  });
+        out << "========================================\n";
+        out << "【阵营纪事】\n";
+        out << "========================================\n";
+        for (const Faction* faction : factions) {
+            const int end = faction->dissolved_turn >= 0
+                                ? faction->dissolved_turn : faction_last_turn;
+            out << "\n=== 阵营: " << faction->name << " ===\n";
+            out << "存续: 第 " << faction->founded_turn << " 回合 - 第 "
+                << end << " 回合\n";
+
+            std::string initial_leader = kingdom_name(faction->leader_kingdom_id);
+            for (const EventRecord& event : ctx.globalEventLog) {
+                if (event.name != "阵营成立") continue;
+                if (event.description.find("【阵营成立】" + faction->name) !=
+                    std::string::npos) {
+                    const std::string parsed =
+                        text_between(event.description, "盟主 ", "；");
+                    if (!parsed.empty()) initial_leader = parsed;
+                    break;
+                }
+            }
+            struct Tenure {
+                std::string name;
+                int start = -1;
+                int stop = -1;
+            };
+            std::vector<Tenure> tenures;
+            int tenure_start = faction->founded_turn;
+            for (const EventRecord& event : ctx.globalEventLog) {
+                if (event.name != "盟主更替") continue;
+                if (event.description.find("【盟主更替】" + faction->name) ==
+                    std::string::npos) {
+                    continue;
+                }
+                std::string next = text_between(event.description, "变为 ", "；");
+                if (next.empty()) next = kingdom_name(event.primary_kingdom_id);
+                tenures.push_back({initial_leader, tenure_start, event.turn});
+                initial_leader = next;
+                tenure_start = event.turn;
+            }
+            tenures.push_back({initial_leader, tenure_start, end});
+            out << "盟主: ";
+            for (size_t i = 0; i < tenures.size(); ++i) {
+                if (i > 0) out << "、";
+                out << tenures[i].name << "（第 " << tenures[i].start
+                    << " - " << tenures[i].stop << " 回合）";
+            }
+            out << "\n";
+            out << "纲领: " << faction_charter(faction->charter) << "\n";
+            out << "成员: ";
+            for (size_t i = 0; i < faction->members.size(); ++i) {
+                if (i > 0) out << "、";
+                out << kingdom_name(faction->members[i].kingdom_id);
+            }
+            if (faction->members.empty()) out << "无";
+            out << "\n";
+
+            std::vector<std::string> deeds;
+            deeds.push_back("成立");
+            for (const EventRecord& event : ctx.globalEventLog) {
+                if (event.description.find(faction->name) == std::string::npos) {
+                    continue;
+                }
+                if (event.name == "阵营加入") {
+                    const std::string member =
+                        text_between(event.description, "】", " 加入");
+                    if (!member.empty()) deeds.push_back("成员 " + member + " 加入");
+                } else if (event.name == "阵营退出") {
+                    const std::string member =
+                        text_between(event.description, "】", " 离开");
+                    if (!member.empty()) deeds.push_back("成员 " + member + " 退出");
+                } else if (event.name == "阵营叛逃") {
+                    const std::string member =
+                        text_between(event.description, "】", " 叛逃");
+                    if (!member.empty()) deeds.push_back("成员 " + member + " 叛逃");
+                } else if (event.name == "盟主更替") {
+                    const std::string next =
+                        text_between(event.description, "变为 ", "；");
+                    if (!next.empty()) deeds.push_back("盟主更替 " + next);
+                }
+            }
+            std::vector<const FactionCommonAction*> actions;
+            for (const FactionCommonAction& action : ctx.faction_actions) {
+                if (action.faction_id == faction->id) actions.push_back(&action);
+            }
+            std::sort(actions.begin(), actions.end(),
+                      [](const FactionCommonAction* a,
+                         const FactionCommonAction* b) {
+                          if (a->start_turn != b->start_turn) {
+                              return a->start_turn < b->start_turn;
+                          }
+                          return a->id < b->id;
+                      });
+            for (const FactionCommonAction* action : actions) {
+                std::string text = action_label(action->type);
+                if (action->target_kingdom_id >= 0) {
+                    text += " " + kingdom_name(action->target_kingdom_id);
+                } else {
+                    text += action_status(action->status);
+                }
+                deeds.push_back(text);
+            }
+            if (faction->dissolved_turn >= 0) deeds.push_back("解散");
+            if (deeds.size() > 12) {
+                deeds.resize(11);
+                deeds.push_back("等");
+                if (faction->dissolved_turn >= 0) deeds.push_back("解散");
+            }
+            out << "大事: ";
+            for (size_t i = 0; i < deeds.size(); ++i) {
+                if (i > 0) out << "；";
+                out << deeds[i];
+            }
+            out << "。\n";
+        }
+    }
+
     for (const Kingdom& k : kingdoms) {
         for (const Person& p : k.notable_people) {
             out << "=== 人物: " << p.name << " (王国 " << k.id << ") ===\n";
+            auto faction_it = person_faction.find(k.id);
+            if (faction_it != person_faction.end()) {
+                out << "阵营: " << faction_it->second.faction->name << "（"
+                    << faction_role(faction_it->second.role) << "）\n";
+            }
             if (p.is_commoner_representative) {
                 out << "身份: 平民代表 | 职业: " << p.occupation
                     << " | 代表人口: " << p.family_size

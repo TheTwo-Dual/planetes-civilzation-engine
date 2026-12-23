@@ -115,8 +115,131 @@ std::string person_label(const GameContext& ctx, int person_id) {
     return "未知人物";
 }
 
+std::string faction_charter_label(FactionCharter charter) {
+    switch (charter) {
+        case FactionCharter::TRADE: return "商盟";
+        case FactionCharter::DEFENSE: return "防御盟约";
+        case FactionCharter::BALANCE: return "制衡";
+        case FactionCharter::CULTURE: return "文教";
+        case FactionCharter::MIXED: return "混合";
+    }
+    return "混合";
+}
+
+std::string faction_action_label(FactionActionType type) {
+    switch (type) {
+        case FactionActionType::TRADE_PACT: return "贸易协定";
+        case FactionActionType::CONVOY: return "护航";
+        case FactionActionType::COMMON_DEFENSE: return "共同防御";
+        case FactionActionType::SANCTION: return "制裁";
+        case FactionActionType::MEDIATION: return "调停";
+        case FactionActionType::RELIEF: return "救济";
+        case FactionActionType::RECOGNITION: return "承认";
+    }
+    return "共同行动";
+}
+
+std::string faction_action_status_label(FactionActionStatus status) {
+    switch (status) {
+        case FactionActionStatus::PROPOSED: return "提议中";
+        case FactionActionStatus::ACTIVE: return "进行中";
+        case FactionActionStatus::SUCCEEDED: return "成功";
+        case FactionActionStatus::DECLINED: return "被拒绝";
+        case FactionActionStatus::FAILED: return "失败";
+        case FactionActionStatus::EXPIRED: return "已到期";
+    }
+    return "未知";
+}
+
+bool is_faction_action_event_name(const std::string& name) {
+    return name == "阵营贸易协定" || name == "阵营护航" ||
+           name == "阵营救济" || name == "阵营制裁" ||
+           name == "阵营调停" || name == "阵营共同防御" ||
+           name == "阵营参战" || name == "拒绝共同防御" ||
+           name == "拒绝共同行动" || name == "阵营行动失败";
+}
+
+bool is_faction_anchor_kind(const std::string& kind) {
+    return kind == "faction_founded" || kind == "faction_join" ||
+           kind == "faction_exit" || kind == "faction_leader" ||
+           kind == "faction_action" || kind == "faction_dissolve" ||
+           kind == "faction_defect";
+}
+
+std::string text_between(const std::string& text, const std::string& begin,
+                         const std::string& end) {
+    const size_t start = text.find(begin);
+    if (start == std::string::npos) return "";
+    const size_t value_start = start + begin.size();
+    const size_t value_end = text.find(end, value_start);
+    if (value_end == std::string::npos) return text.substr(value_start);
+    return text.substr(value_start, value_end - value_start);
+}
+
+std::string faction_name_from_event(const EventRecord& ev,
+                                    const std::string& kind) {
+    const std::string& desc = ev.description;
+    if (kind == "faction_founded" || kind == "faction_dissolve") {
+        return text_between(desc, "】", " 在");
+    }
+    if (kind == "faction_join") return text_between(desc, "】", " 加入");
+    if (kind == "faction_exit") return text_between(desc, "】", " 离开");
+    if (kind == "faction_leader") return text_between(desc, "】", " 的盟主");
+    if (kind == "faction_action") return text_between(desc, "】", " ");
+    return "";
+}
+
+std::string faction_action_summary(const std::vector<Kingdom>& kingdoms,
+                                   const FactionCommonAction& action,
+                                   int turn) {
+    const std::string label = faction_action_label(action.type);
+    const std::string status = faction_action_status_label(action.status);
+    std::string target;
+    if (action.target_kingdom_id >= 0) {
+        target = kingdom_label(kingdoms, action.target_kingdom_id, turn);
+    }
+    if (!target.empty()) return label + " " + target + "（" + status + "）";
+    return label + "（" + status + "）";
+}
+
+std::vector<std::string> faction_actions_for_epoch(
+    const GameContext& ctx, const std::vector<Kingdom>& kingdoms,
+    int faction_id, int start, int end) {
+    std::vector<const FactionCommonAction*> actions;
+    for (const FactionCommonAction& action : ctx.faction_actions) {
+        if (action.faction_id != faction_id) continue;
+        const bool started_here = action.start_turn >= start &&
+                                  action.start_turn <= end;
+        const bool active_at_end = action.status == FactionActionStatus::ACTIVE &&
+                                   action.start_turn <= end &&
+                                   action.expire_turn > end;
+        if (!started_here && !active_at_end) continue;
+        actions.push_back(&action);
+    }
+    std::sort(actions.begin(), actions.end(),
+              [](const FactionCommonAction* a, const FactionCommonAction* b) {
+                  if (a->start_turn != b->start_turn) {
+                      return a->start_turn < b->start_turn;
+                  }
+                  return a->id < b->id;
+              });
+    std::vector<std::string> result;
+    for (const FactionCommonAction* action : actions) {
+        result.push_back(faction_action_summary(kingdoms, *action, end));
+        if (result.size() >= 4) break;
+    }
+    return result;
+}
+
 std::string classify_event(const EventRecord& ev) {
     const std::string& desc = ev.description;
+    if (ev.name == "阵营成立") return "faction_founded";
+    if (ev.name == "阵营加入") return "faction_join";
+    if (ev.name == "阵营退出") return "faction_exit";
+    if (ev.name == "盟主更替") return "faction_leader";
+    if (ev.name == "阵营解散") return "faction_dissolve";
+    if (ev.name == "阵营叛逃") return "faction_defect";
+    if (is_faction_action_event_name(ev.name)) return "faction_action";
     if (ev.name.rfind("combo_", 0) == 0) return "action_combo";
     if (desc.find("[撕毁条约]") != std::string::npos) return "betrayal";
     if (desc.find("【背刺】") != std::string::npos) return "betrayal";
@@ -495,7 +618,36 @@ void write_anchor(std::ostream& out, const GameContext& ctx,
     else if (kind == "plague") title = name + "的瘟疫爆发";
     else if (kind == "famine") title = name + "的饥荒";
     else if (kind == "golden_age") title = name + "的黄金时代";
-    else title = name + "的结构性事件";
+    else if (kind == "faction_founded") {
+        title = "阵营成立：" + faction_name_from_event(ev, kind);
+    } else if (kind == "faction_join") {
+        title = "阵营加入：" + faction_name_from_event(ev, kind);
+    } else if (kind == "faction_exit") {
+        title = "阵营退出：" + faction_name_from_event(ev, kind);
+    } else if (kind == "faction_leader") {
+        title = "盟主更替：" + faction_name_from_event(ev, kind);
+    } else if (kind == "faction_action") {
+        title = "共同行动：" + ev.name;
+    } else if (kind == "faction_dissolve") {
+        title = "阵营解散：" + faction_name_from_event(ev, kind);
+    } else if (kind == "faction_defect") {
+        title = "阵营叛逃：" + faction_name_from_event(ev, kind);
+    } else title = name + "的结构性事件";
+
+    if (is_faction_anchor_kind(kind)) {
+        out << "\n【重大转折点：" << title << "】\n";
+        out << "触发时间：第 " << ev.turn << " 回合。\n";
+        out << "事件ID：" << (ev.event_id >= 0 ? ev.event_id : ev.id)
+            << "；父事件ID：" << ev.parent_event_id << "。\n";
+        if (ev.parent_event_id >= 0) {
+            const EventRecord* parent = ctx.find_event(ev.parent_event_id);
+            if (parent != nullptr) {
+                out << "因果父事件：" << parent->description << "\n";
+            }
+        }
+        out << "阵营事件：" << ev.description << "\n";
+        return;
+    }
 
     out << "\n【重大转折点：" << title << "】\n";
     out << "触发时间：第 " << ev.turn << " 回合。\n";
@@ -923,6 +1075,199 @@ void write_key_person_summary(std::ostream& out, const GameContext& ctx,
     }
 }
 
+bool has_faction_history(const GameContext& ctx) {
+    if (!ctx.factions.empty()) return true;
+    for (const HistoryExporter::TurnHistorySnapshot& snapshot : g_snapshots) {
+        if (!snapshot.factions.empty()) return true;
+    }
+    return false;
+}
+
+bool faction_formed_by(const GameContext& ctx, int end) {
+    for (const Faction& faction : ctx.factions) {
+        if (faction.founded_turn >= 0 && faction.founded_turn <= end) return true;
+    }
+    for (const HistoryExporter::TurnHistorySnapshot& snapshot : g_snapshots) {
+        for (const HistoryExporter::FactionHistoryState& faction :
+             snapshot.factions) {
+            if (faction.founded_turn >= 0 && faction.founded_turn <= end) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+std::string faction_member_names(
+    const HistoryExporter::FactionHistoryState& faction) {
+    std::ostringstream out;
+    bool first = true;
+    for (const HistoryExporter::FactionMemberHistoryState& member :
+         faction.members) {
+        if (!first) out << "、";
+        out << (member.name.empty() ? ("政权" + std::to_string(member.kingdom_id))
+                                    : member.name);
+        first = false;
+    }
+    return out.str();
+}
+
+void write_faction_epoch_section(
+    std::ostream& out, const GameContext& ctx,
+    const std::vector<Kingdom>& kingdoms, int start, int end) {
+    out << "\n【阵营格局】\n";
+    const HistoryExporter::TurnHistorySnapshot* snapshot = snapshot_at(end);
+    std::vector<const HistoryExporter::FactionHistoryState*> active;
+    if (snapshot != nullptr) {
+        for (const HistoryExporter::FactionHistoryState& faction :
+             snapshot->factions) {
+            if (faction.status != FactionStatus::DISSOLVED) {
+                active.push_back(&faction);
+            }
+        }
+    }
+    std::sort(active.begin(), active.end(),
+              [](const HistoryExporter::FactionHistoryState* a,
+                 const HistoryExporter::FactionHistoryState* b) {
+                  return a->faction_id < b->faction_id;
+              });
+
+    if (active.empty()) {
+        out << "（本纪元无活跃阵营）\n";
+    } else {
+        for (const HistoryExporter::FactionHistoryState* faction : active) {
+            out << faction->name << "（盟主："
+                << (faction->leader_name.empty() ? "未知"
+                                                 : faction->leader_name)
+                << "；成员：" << faction_member_names(*faction)
+                << "；凝聚力 " << fixed2(faction->cohesion)
+                << "；纲领：" << faction_charter_label(faction->charter)
+                << "）\n";
+            const std::vector<std::string> actions = faction_actions_for_epoch(
+                ctx, kingdoms, faction->faction_id, start, end);
+            if (!actions.empty()) {
+                out << "  共同行动：";
+                for (size_t i = 0; i < actions.size(); ++i) {
+                    if (i > 0) out << "、";
+                    out << actions[i];
+                }
+                out << "\n";
+            }
+        }
+    }
+
+    std::set<int> members;
+    for (const HistoryExporter::FactionHistoryState* faction : active) {
+        for (const HistoryExporter::FactionMemberHistoryState& member :
+             faction->members) {
+            members.insert(member.kingdom_id);
+        }
+    }
+    struct EdgeState {
+        int id = -1;
+        std::string name;
+        int population = 0;
+    };
+    std::vector<EdgeState> edges;
+    if (snapshot != nullptr) {
+        for (const HistoryExporter::KingdomHistoryState& kingdom :
+             snapshot->kingdoms) {
+            if (!kingdom.alive || members.count(kingdom.kingdom_id) != 0) {
+                continue;
+            }
+            edges.push_back({kingdom.kingdom_id, kingdom.name,
+                             kingdom.population});
+        }
+    }
+    std::sort(edges.begin(), edges.end(),
+              [](const EdgeState& a, const EdgeState& b) {
+                  if (a.population != b.population) {
+                      return a.population < b.population;
+                  }
+                  return a.id < b.id;
+              });
+    if (edges.empty()) {
+        out << "边缘政权：无\n";
+    } else {
+        out << "边缘政权：";
+        const size_t limit = std::min<size_t>(edges.size(), 8);
+        for (size_t i = 0; i < limit; ++i) {
+            if (i > 0) out << "、";
+            out << edges[i].name;
+        }
+        if (edges.size() > limit) out << "等";
+        out << "（未结盟）\n";
+    }
+}
+
+void write_faction_final_summary(std::ostream& out, const GameContext& ctx,
+                                 const std::vector<Kingdom>& kingdoms,
+                                 int last_turn) {
+    if (ctx.factions.empty()) return;
+
+    const Faction* longest = nullptr;
+    int longest_turns = -1;
+    for (const Faction& faction : ctx.factions) {
+        if (faction.founded_turn < 0) continue;
+        const int end = faction.dissolved_turn >= 0 ? faction.dissolved_turn
+                                                    : last_turn;
+        const int turns = std::max(0, end - faction.founded_turn);
+        if (turns > longest_turns) {
+            longest_turns = turns;
+            longest = &faction;
+        }
+    }
+    int leader_changes = 0;
+    for (const EventRecord& event : ctx.globalEventLog) {
+        if (event.name == "盟主更替") ++leader_changes;
+    }
+    int dissolved = 0;
+    std::set<int> active_members;
+    std::vector<std::string> active_names;
+    for (const Faction& faction : ctx.factions) {
+        if (faction.dissolved_turn >= 0 ||
+            faction.status == FactionStatus::DISSOLVED) {
+            ++dissolved;
+        }
+        if (faction.status == FactionStatus::DISSOLVED ||
+            faction.dissolved_turn >= 0) {
+            continue;
+        }
+        active_names.push_back(faction.name);
+        for (const FactionMember& member : faction.members) {
+            active_members.insert(member.kingdom_id);
+        }
+    }
+    std::sort(active_names.begin(), active_names.end());
+    int edge_count = 0;
+    for (const Kingdom& kingdom : kingdoms) {
+        if (kingdom.alive && active_members.count(kingdom.id) == 0) {
+            ++edge_count;
+        }
+    }
+
+    out << "\n【阵营兴亡】\n";
+    out << "本局共出现 " << ctx.factions.size() << " 个阵营；最长寿：";
+    if (longest != nullptr) {
+        out << longest->name << "（" << longest_turns << " 回合）";
+    } else {
+        out << "无（0 回合）";
+    }
+    out << "；\n";
+    out << "盟主更替 " << leader_changes << " 次；共同行动 "
+        << ctx.faction_actions.size() << " 次；解散 " << dissolved << " 个；\n";
+    out << "期末阵营：";
+    if (active_names.empty()) {
+        out << "无";
+    } else {
+        for (size_t i = 0; i < active_names.size(); ++i) {
+            if (i > 0) out << "、";
+            out << active_names[i];
+        }
+    }
+    out << "；边缘政权：" << edge_count << "。\n";
+}
+
 }  // namespace
 
 namespace HistoryExporter {
@@ -981,6 +1326,33 @@ void capture_turn(const GameContext& ctx, const std::vector<Kingdom>& kingdoms, 
             state.average_wealth_satisfaction = wealth_sum / count;
         }
         snapshot.kingdoms.push_back(state);
+    }
+
+    for (const Faction& faction : ctx.factions) {
+        HistoryExporter::FactionHistoryState state;
+        state.faction_id = faction.id;
+        state.name = faction.name;
+        state.charter = faction.charter;
+        state.status = faction.status;
+        state.founded_turn = faction.founded_turn;
+        state.dissolved_turn = faction.dissolved_turn;
+        state.leader_kingdom_id = faction.leader_kingdom_id;
+        state.cohesion = faction.cohesion;
+        state.legitimacy = faction.legitimacy;
+        const Kingdom* leader =
+            find_kingdom(kingdoms, faction.leader_kingdom_id);
+        if (leader != nullptr) state.leader_name = leader->name;
+        for (const FactionMember& member : faction.members) {
+            HistoryExporter::FactionMemberHistoryState member_state;
+            member_state.kingdom_id = member.kingdom_id;
+            member_state.role = member.role;
+            member_state.loyalty = member.loyalty;
+            member_state.joined_turn = member.joined_turn;
+            const Kingdom* kingdom = find_kingdom(kingdoms, member.kingdom_id);
+            if (kingdom != nullptr) member_state.name = kingdom->name;
+            state.members.push_back(member_state);
+        }
+        snapshot.factions.push_back(state);
     }
 
     std::map<int, double> max_same_kingdom_distance;
@@ -1091,6 +1463,9 @@ void write_world_history_file(const GameContext& ctx, const std::vector<Kingdom>
                           std::to_string(ev.primary_kingdom_id);
         if (kind == "battle") {
             key += "|" + std::to_string(ev.x) + "," + std::to_string(ev.y);
+        }
+        if (is_faction_anchor_kind(kind)) {
+            key += "|" + ev.name + "|" + ev.description;
         }
         if (!seen.insert(key).second) continue;
         Anchor anchor;
@@ -1255,9 +1630,18 @@ void write_world_history_file(const GameContext& ctx, const std::vector<Kingdom>
             }
         }
 
+        if (has_faction_history(ctx) && faction_formed_by(ctx, end)) {
+            write_faction_epoch_section(out, ctx, kingdoms, start, end);
+        }
+
         bool wrote_anchor = false;
+        int faction_anchors = 0;
         for (const Anchor& anchor : anchors) {
             if (anchor.event->turn < start || anchor.event->turn > end) continue;
+            if (is_faction_anchor_kind(anchor.kind)) {
+                if (faction_anchors >= 12) continue;
+                ++faction_anchors;
+            }
             write_anchor(out, ctx, kingdoms, *anchor.event, anchor.kind);
             wrote_anchor = true;
         }
@@ -1268,6 +1652,7 @@ void write_world_history_file(const GameContext& ctx, const std::vector<Kingdom>
     }
 
     write_final_summary(out, ctx, kingdoms);
+    write_faction_final_summary(out, ctx, kingdoms, last_turn);
     write_key_person_summary(out, ctx, kingdoms);
     out << "\n========================================\n";
     out << "快照结束。\n";

@@ -1884,6 +1884,17 @@ void enforce_single_membership(GameContext& ctx) {
     }
 }
 
+std::string csv_field(const std::string& value) {
+    if (value.find_first_of(",\"\n\r") == std::string::npos) return value;
+    std::string quoted = "\"";
+    for (char ch : value) {
+        if (ch == '\"') quoted += "\"\"";
+        else quoted += ch;
+    }
+    quoted += "\"";
+    return quoted;
+}
+
 void append_trace_rows(GameContext& ctx, const WorldView& world, int turn,
                        const EventBudget& budget) {
     if (!trace_enabled()) return;
@@ -1909,14 +1920,14 @@ void append_trace_rows(GameContext& ctx, const WorldView& world, int turn,
         if (action != nullptr && action->status == FactionActionStatus::ACTIVE) {
             active_action = FactionUtil::action_type_name(action->type);
         }
-        out << turn << ',' << faction.id << ',' << faction.name << ','
+        out << turn << ',' << faction.id << ',' << csv_field(faction.name) << ','
             << FactionUtil::charter_name(faction.charter) << ','
             << faction.leader_kingdom_id << ','
-            << (leader == nullptr ? "" : leader->name) << ','
+            << csv_field(leader == nullptr ? "" : leader->name) << ','
             << faction.members.size() << ',' << core << ',' << clients << ','
             << std::fixed << std::setprecision(4) << faction.cohesion << ','
-            << faction.legitimacy << ',' << share << ',' << active_action
-            << ',' << event << "\n";
+            << faction.legitimacy << ',' << share << ','
+            << csv_field(active_action) << ',' << csv_field(event) << "\n";
     }
 }
 
