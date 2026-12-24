@@ -85,6 +85,10 @@
 | `docs/reports/fr5a2a_post_fix_state.txt` | FR-5A2a 修复后状态与 2^3 消融 |
 | `docs/reports/fr5a2a_validation.txt` | FR-5A2a 六次验收与 A3 bisect |
 | `docs/reports/fr5a3_validation.txt` | FR-5A3 历史验证（后续状态见新报告） |
+| `docs/reports/fr6a0_a3_relief_attribution.txt` | A3 RELIEF 副作用归因 |
+| `docs/reports/fr6a0_a5_common_defense.txt` | A5 共同防御验收 |
+| `docs/reports/fr6a0_a6_rpg_output.txt` | A6 RPG 输出验收 |
+| `docs/handoff/` | 当前交接入口：审查、构建验证、功能矩阵、打包与接手清单 |
 | `docs/reports/mem_profile_1000.txt` | 1000 回合内存摘要 |
 | `docs/reports/mem_profile_1000_detail.txt` | 1000 回合内存明细 |
 

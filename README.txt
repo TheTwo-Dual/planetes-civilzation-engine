@@ -171,6 +171,7 @@ CI 固定 `ubuntu-24.04`。golden baseline 依赖 libstdc++ 的 `<random>` 实�
 | `docs/acceptance-criteria.md` | 当前验收标准：单基线 + 多样性 |
 | `docs/reports/fr5a2a_validation.txt` | FR-5A2a 六次验收、golden 与 A3 bisect |
 | `docs/workspace-layout.md` | 工作区布局、文件分类、生成物与归档报告 |
+| `docs/handoff/README.md` | 当前交接入口：审查、构建验证、功能矩阵、打包与接手清单 |
 | `docs/mods-tutorial.md` | 数据 mod 教程：建筑、科技、事件、叙事、脚本与动作组合 |
 | `mods/README.md` | 独立 mod 索引与约定 |
 | `mods/legend_of_the_unnamed/README.md` | 《无名者传说》五族内容包与 RPG 规则 |
