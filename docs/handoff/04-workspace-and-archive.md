@@ -202,12 +202,13 @@ Civilization/tools/gen_worldmap.sh Civilization/worldmap.bin
 
 输出目录：`/workspace/project/dist/`
 
-| 包 | 大小 | 校验 |
-|---|---:|---|
-| `planetes-civilzation-engine-3.4.0.0-handoff-20261224.tar.gz` | 34MB | 见同名 `.sha256` |
-| `planetes-civilzation-engine-3.4.0.0-workspace-20261224.tar.gz` | 53MB | 见同名 `.sha256` |
+| 包 | 校验 |
+|---|---|
+| `planetes-civilzation-engine-3.4.0.0-handoff-20261224.tar.gz` | 见同名 `.sha256` |
+| `planetes-civilzation-engine-3.4.0.0-workspace-20261224.tar.gz` | 见同名 `.sha256` |
 
-对应 `.sha256` 文件与包并列存放；包内容更新后哈希会变化，以外部 `.sha256` 为准。
+对应 `.sha256` 文件与包并列存放；包内容更新后哈希和大小会变化，以外部
+`.sha256` 和实际文件为准。
 
 验证记录：
 
