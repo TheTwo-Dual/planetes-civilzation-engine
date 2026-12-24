@@ -34,7 +34,8 @@
 交接时可以选择：
 
 - **handoff 包**：不包含 `runs/`，只保留源码、golden、地图和文档。
-- **workspace 快照**：包含 `runs/`、`output/`、`build/`，用于临时迁移/取证，体积较大。
+- **workspace 快照**：包含 `runs/` 和打包时存在的 `output/`、`build/` 等生成物，
+  用于临时迁移/取证，体积较大。
 
 ### 1.3 版本库元数据
 
@@ -216,7 +217,8 @@ Civilization/tools/gen_worldmap.sh Civilization/worldmap.bin
   `hash=c2b6a9e3721f49da`。
 - 两个包的 `.tar.gz.sha256` 均通过 `sha256sum -c`。
 - handoff 包不包含 `.git/`、`build/`、`output/`、`runs/`、`dist/`。
-- workspace 包不包含 `.git/`、`dist/`，包含 `build/`、`output/`、`runs/` 和地图。
+- workspace 包不包含 `.git/`、`dist/`，包含 `runs/`、地图以及打包时存在的
+  `build/`、`output/` 等生成物。
 
 handoff 包是推荐的交接/发布版本；workspace 包是临时全量快照，便于迁移当前机器
 状态，不建议对外分发。
