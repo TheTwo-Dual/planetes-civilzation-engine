@@ -173,6 +173,9 @@ Civilization/tools/gen_worldmap.sh Civilization/worldmap.bin
 - `mods/` 约 0.3MB
 - `docs/` 约 0.4MB
 
+本次整理已删除可重建的 `Civilization/build/` 和 `Civilization/output/`，工作区
+约 290MB（仍包含 `.git`、地图、golden 和 `runs/`）。
+
 因此**不要把整个目录直接压缩后当作发布包**；用本文的 handoff 模式得到可交接的
 干净版本，用 workspace 模式得到临时全量快照。
 
@@ -193,3 +196,27 @@ Civilization/tools/gen_worldmap.sh Civilization/worldmap.bin
 | `mem_profile_1000*.txt` | 1000 回合内存分析 |
 
 新增报告应继续放在 `docs/reports/`，不要在根目录堆积临时日志。
+
+## 8. 本次交接产物（2026-12-24）
+
+输出目录：`/workspace/project/dist/`
+
+| 包 | 大小 | 校验 |
+|---|---:|---|
+| `planetes-civilzation-engine-3.4.0.0-handoff-20261224.tar.gz` | 34MB | 见同名 `.sha256` |
+| `planetes-civilzation-engine-3.4.0.0-workspace-20261224.tar.gz` | 53MB | 见同名 `.sha256` |
+
+对应 `.sha256` 文件与包并列存放；包内容更新后哈希会变化，以外部 `.sha256` 为准。
+
+验证记录：
+
+- handoff 包解包后 `sha256sum -c SHA256SUMS`：通过。
+- handoff 包解包后 `make -C Civilization -j4 app test`：`15316 / 0 / 0`。
+- handoff 包解包后 `Civilization/tools/baseline.sh check`：50 文件全部 SAME，
+  `hash=c2b6a9e3721f49da`。
+- 两个包的 `.tar.gz.sha256` 均通过 `sha256sum -c`。
+- handoff 包不包含 `.git/`、`build/`、`output/`、`runs/`、`dist/`。
+- workspace 包不包含 `.git/`、`dist/`，包含 `build/`、`output/`、`runs/` 和地图。
+
+handoff 包是推荐的交接/发布版本；workspace 包是临时全量快照，便于迁移当前机器
+状态，不建议对外分发。
