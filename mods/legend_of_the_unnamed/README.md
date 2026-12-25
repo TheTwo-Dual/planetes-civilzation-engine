@@ -46,7 +46,11 @@ CIV_DEDUP_COURT_REPORTS=1
 CIV_EPIC_WAR_RECORDS=1
 CIV_EPIC_WORLD_RECORDS=1
 CIV_AGGREGATE_WAR_DECLARATIONS=1
+CIV_WAR_TYPES=1
 ```
+
+`CIV_WAR_TYPES=1` 只启用类型化宣战叙事文本（宗教战争、继承战争、贸易战争等），
+不改变战争判定或模拟行为。
 
 并进入 `Civilization/` 运行 `build/civsim`。脚本会自动创建 `output/`，并在缺少
 `worldmap.bin` 时调用 `Civilization/tools/gen_worldmap.sh` 生成地图。
@@ -57,7 +61,8 @@ CIV_AGGREGATE_WAR_DECLARATIONS=1
 世界编年史事件（原有 7 类 + 长和平/商业繁荣/大萧条/文化复兴/宗教分裂/帝国统一/
 军阀时代/人口爆炸/人口崩溃/城市革命/技术停滞/佣兵时代/气候灾变，以及 8 条后续链）、
 把同一王国同回合的多个宣战合并成一句。
-四者默认关闭，只有本 mod 的 `activate.sh` 显式开启，因此不会改变原版 golden。
+上述四个增强开关默认关闭；`CIV_WAR_TYPES` 仅控制宣战叙事文本。激活本 mod 后
+是独立内容分支，不应与未激活的核心 golden 逐字节比较。
 
 手动激活：
 
@@ -72,6 +77,7 @@ CIV_DEDUP_COURT_REPORTS=1 \
 CIV_EPIC_WAR_RECORDS=1 \
 CIV_EPIC_WORLD_RECORDS=1 \
 CIV_AGGREGATE_WAR_DECLARATIONS=1 \
+CIV_WAR_TYPES=1 \
 ./build/civsim 12345 500
 ```
 
@@ -131,7 +137,8 @@ mods/legend_of_the_unnamed/
 - 种族提供**倾向**，不是限制。兽人可以点智力成为法师，精灵可以穿重甲上前线。
 - 个体差异大于种族共性；自由属性点、职业、经历与选择优先。
 - 引擎层只负责生成“历史事实与文化氛围”，不负责角色卡结算。
-- 不修改核心 C++、不改变原版 golden 基线；所有内容通过数据文件激活。
+- 不修改核心 C++；未激活时核心 golden 不变；激活后是独立内容分支，不与
+  golden 逐字节比较。所有内容通过数据文件激活。
 - 所有文件使用 UTF-8 无 BOM + LF。
 
 ---
@@ -148,13 +155,15 @@ mods/legend_of_the_unnamed/
 - 宫廷战争报告去重、最高死亡战役“绞肉机”、首次世界大战命名、28 类世界编年史
   事件（含 8 条后续链）、同回合宣战合并是核心事件层的可选功能，由
   `CIV_DEDUP_COURT_REPORTS` / `CIV_EPIC_WAR_RECORDS` / `CIV_EPIC_WORLD_RECORDS` /
-  `CIV_AGGREGATE_WAR_DECLARATIONS` 开启；不设置时核心行为与 `3.0.0.0` golden
+  `CIV_AGGREGATE_WAR_DECLARATIONS` 开启；不设置时核心行为与 `3.4.0.0` golden
   完全一致。
 - 不包含 `buildings.txt` / `techs.txt` 覆盖，默认使用引擎原版。
 - 不包含脚本 Hook：引擎的 Hook 触发点是固定的，且没有 per-person 种族字段；
   强行写通用 Hook 会把种族效果错误地施加给所有人物。
 - 当前没有“种族出生点分配”机制；`homeland` 与 `initial_affinity` 是 RPG 层字段，
   引擎层不会按种族分配城市。
+- `data/names.txt` 与 `data/toponymy.txt` 是**五族风格精选替换表**，不是完整核心
+  表的追加副本；这会减少部分核心命名条目，属于内容取舍。
 
 ---
 
@@ -177,6 +186,7 @@ CIV_DEDUP_COURT_REPORTS=1 \
 CIV_EPIC_WAR_RECORDS=1 \
 CIV_EPIC_WORLD_RECORDS=1 \
 CIV_AGGREGATE_WAR_DECLARATIONS=1 \
+CIV_WAR_TYPES=1 \
 ./build/civsim 12345 1
 ```
 

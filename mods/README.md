@@ -1,6 +1,6 @@
 # Mods
 
-本目录用于存放独立 mod。每个 mod 一个子目录，自带 README、数据、工具和文档。
+本目录用于存放独立 mod。每个 mod 一个子目录，至少自带 README 和数据；工具、文档和 manifest 按 mod 类型可选。
 
 ## 已收录
 

@@ -29,7 +29,7 @@ CIV_CULTURES_PATH=<mod>/data/cultures.txt
 - 文化的 `food/gold/military/research/growth` 乘数和
   `diplomacy/culture_change` 加值会在 `Kingdom::update_cached_effects()` 中生效。
 - `kingdom_*.bin` 新增 `文化传统: ...` 行；文化作品列传新增作品原属文化。
-- 文化作品会记录 `origin_culture_key`，并随快照 schema 39 一起序列化。
+- 文化作品会记录 `origin_culture_key`；该字段自快照 schema 39 引入，当前快照 schema 为 41。
 
 未设置 `CIV_NAMED_CULTURES=1` 时，文化表即使被加载也不会参与模拟，核心 golden
 保持不变。
