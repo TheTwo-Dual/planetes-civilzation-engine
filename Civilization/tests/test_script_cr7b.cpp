@@ -77,6 +77,7 @@ bool has_event_name(const GameContext& ctx, const std::string& name) {
 }  // namespace
 
 TEST_CASE(cr7b_script_var_persists_and_cooldown_hook) {
+    use_example_hooks_for_test();
     GameContext ctx;
     ctx.current_turn = 3;
     Person person;

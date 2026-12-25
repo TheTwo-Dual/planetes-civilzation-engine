@@ -13,6 +13,7 @@
 #include "Types.h"
 
 TEST_CASE(script_hooks_missing_file_is_safe_noop) {
+    use_example_hooks_for_test();
     GameContext context;
     Person person;
     Kingdom kingdom;
@@ -22,7 +23,17 @@ TEST_CASE(script_hooks_missing_file_is_safe_noop) {
     CHECK(context.globalEventLog.empty());
 }
 
+TEST_CASE(script_hooks_examples_are_opt_in) {
+    unsetenv("CIV_HOOKS_PATH");
+    GameContext context;
+    Person person;
+    Kingdom kingdom;
+    ScriptHooks::trigger_hook("hook_king_death", context, &person, &kingdom);
+    CHECK(context.globalEventLog.empty());
+}
+
 TEST_CASE(script_hooks_king_death_loads_external_script) {
+    use_example_hooks_for_test();
     GameContext context;
     context.current_turn = 42;
 
@@ -43,6 +54,7 @@ TEST_CASE(script_hooks_king_death_loads_external_script) {
 }
 
 TEST_CASE(script_hooks_battle_end_writes_pressure_and_event) {
+    use_example_hooks_for_test();
     GameContext context;
     Person person;
     person.martial = 90.0;
@@ -60,6 +72,7 @@ TEST_CASE(script_hooks_battle_end_writes_pressure_and_event) {
 }
 
 TEST_CASE(script_hooks_king_death_system_flow) {
+    use_example_hooks_for_test();
     init_data_registry();
     GameContext context;
     context.init_maps(WORLD_WIDTH, WORLD_HEIGHT);

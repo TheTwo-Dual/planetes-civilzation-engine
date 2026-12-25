@@ -1,10 +1,34 @@
 #include "ScriptHooks.h"
 
+#include <cstdlib>
 #include <fstream>
 #include <string>
+#include <vector>
 
+#include "Common.h"
 #include "GameContext.h"
 #include "ScriptEngine.h"
+
+namespace {
+
+std::vector<std::string> hook_candidate_paths(const std::string& hook_name) {
+    std::vector<std::string> paths;
+    const char* env_dir = std::getenv("CIV_HOOKS_PATH");
+    if (env_dir != nullptr && env_dir[0] != '\0') {
+        paths.push_back(std::string(env_dir) + "/" + hook_name + ".txt");
+    }
+    paths.push_back("data/scripts/hooks/" + hook_name + ".txt");
+    paths.push_back("Civilization/data/scripts/hooks/" + hook_name + ".txt");
+
+    const std::string exe_dir = executable_directory();
+    if (!exe_dir.empty()) {
+        paths.push_back(exe_dir + "/data/scripts/hooks/" + hook_name + ".txt");
+        paths.push_back(exe_dir + "/../data/scripts/hooks/" + hook_name + ".txt");
+    }
+    return paths;
+}
+
+}  // namespace
 
 void ScriptHooks::trigger_hook(const std::string& hook_name, GameContext& ctx,
                                Person* person, Kingdom* kingdom) {
@@ -13,15 +37,15 @@ void ScriptHooks::trigger_hook(const std::string& hook_name, GameContext& ctx,
         return;
     }
 
-    std::string path = "data/scripts/hooks/" + hook_name + ".txt";
-    std::ifstream input(path);
-    if (!input.good()) {
-        input.clear();
-        path = "Civilization/data/scripts/hooks/" + hook_name + ".txt";
-        input.open(path);
+    std::string path;
+    for (const std::string& candidate : hook_candidate_paths(hook_name)) {
+        std::ifstream input(candidate);
+        if (input.good()) {
+            path = candidate;
+            break;
+        }
     }
-    if (!input.good()) return;
-    input.close();
+    if (path.empty()) return;
 
     try {
         ScriptEngine engine(&ctx);

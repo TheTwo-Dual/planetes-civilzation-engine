@@ -193,6 +193,15 @@ def main() -> int:
         check(os.access(script, os.X_OK), f"{script}: not executable")
         check((mode & 0o444) == 0o444, f"{script}: not readable by all users")
 
+    hook_dir = CORE / "scripts" / "hooks"
+    hook_examples = hook_dir / "examples"
+    check(hook_dir.is_dir(), "missing Civilization/data/scripts/hooks")
+    check(hook_examples.is_dir(), "missing Civilization/data/scripts/hooks/examples")
+    check(not list(hook_dir.glob("*.txt")),
+          "example hooks must not be in the auto-loaded hook directory")
+    check(len(list(hook_examples.glob("*.txt"))) >= 7,
+          "expected at least 7 example hook files")
+
     activation = read_utf8(LEGEND / "activate.sh")
     for variable in [
         "CIV_EVENTS_PATH", "CIV_EVENT_TEMPLATES_PATH", "CIV_NAMES_PATH",

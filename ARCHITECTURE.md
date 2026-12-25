@@ -357,8 +357,11 @@ Top 1，避免把次要动作升级为额外战争。
 脚本 Hook：
 
 ```text
-Civilization/data/scripts/hooks/hook_action_score.txt
+Civilization/data/scripts/hooks/examples/hook_action_score.txt
 ```
+
+仓库内置的是示例 Hook，放在 `Civilization/data/scripts/hooks/examples/`，
+默认不加载；用 `CIV_HOOKS_PATH` 指向示例目录，或把文件复制到发现目录后启用。
 
 脚本可读取：
 

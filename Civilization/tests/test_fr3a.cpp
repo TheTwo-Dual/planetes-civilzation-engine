@@ -12,6 +12,7 @@
 #include "contracts/StateSerializers.h"
 
 TEST_CASE(fr3a_action_score_hook_script_var_persists) {
+    use_example_hooks_for_test();
     GameContext ctx;
     ctx.init_maps(8, 8);
 

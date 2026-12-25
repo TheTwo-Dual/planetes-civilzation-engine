@@ -6,11 +6,13 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <ctime>
 #include <iostream>
 #include <map>
 #include <set>
 #include <string>
+#include <vector>
 #include <sys/stat.h>
 
 #include "Common.h"
@@ -180,19 +182,29 @@ ActionScoreHookCache& action_score_hook() {
 }
 
 bool ensure_action_score_hook(ActionScoreHookCache& cache) {
-    const char* paths[] = {
-        "data/scripts/hooks/hook_action_score.txt",
-        "Civilization/data/scripts/hooks/hook_action_score.txt"
-    };
-    const char* found = nullptr;
+    std::vector<std::string> paths;
+    const char* env_dir = std::getenv("CIV_HOOKS_PATH");
+    if (env_dir != nullptr && env_dir[0] != '\0') {
+        paths.push_back(std::string(env_dir) + "/hook_action_score.txt");
+    }
+    paths.push_back("data/scripts/hooks/hook_action_score.txt");
+    paths.push_back("Civilization/data/scripts/hooks/hook_action_score.txt");
+
+    const std::string exe_dir = executable_directory();
+    if (!exe_dir.empty()) {
+        paths.push_back(exe_dir + "/data/scripts/hooks/hook_action_score.txt");
+        paths.push_back(exe_dir + "/../data/scripts/hooks/hook_action_score.txt");
+    }
+
+    std::string found;
     struct stat info;
-    for (const char* path : paths) {
-        if (stat(path, &info) == 0) {
+    for (const std::string& path : paths) {
+        if (stat(path.c_str(), &info) == 0) {
             found = path;
             break;
         }
     }
-    if (found == nullptr) {
+    if (found.empty()) {
         cache.initialized = true;
         cache.available = false;
         return false;

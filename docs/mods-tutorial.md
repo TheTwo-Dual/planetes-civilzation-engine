@@ -629,6 +629,19 @@ Hook 是 C++ 在固定事件点调用的脚本文件：
 Civilization/data/scripts/hooks/<hook_name>.txt
 ```
 
+该目录默认不包含内置 Hook。仓库自带的示例放在：
+
+```text
+Civilization/data/scripts/hooks/examples/
+```
+
+示例不会被自动加载；要启用某个 Hook，把文件复制到上面的发现目录，或设置：
+
+```bash
+cd Civilization
+CIV_HOOKS_PATH=data/scripts/hooks/examples ./build/civsim 12345 500
+```
+
 当前可用的 Hook：
 
 | Hook | 典型上下文 |
@@ -644,6 +657,7 @@ Civilization/data/scripts/hooks/<hook_name>.txt
 | `hook_caravan_raid` | 商队被劫，人物上下文 |
 
 Hook 名由 C++ 固定，不能只靠新建文件新增触发点。没有对应文件时是 no-op。
+`CIV_HOOKS_PATH` 指向包含 Hook 文件的目录；显式路径优先于默认发现目录。
 
 ### 11.1 语法
 
@@ -876,13 +890,14 @@ mods/my_mod/
     └── hook_scholar_death.txt
 ```
 
-`hooks/` 不会被自动发现；当前没有 `CIV_HOOKS_PATH`。要启用 Hook，把文件复制到：
+`hooks/` 不会被自动发现；使用 `CIV_HOOKS_PATH` 指向该目录，或把文件复制到：
 
 ```text
 Civilization/data/scripts/hooks/
 ```
 
-并备份原文件。建议 mod 的 `README.md` 写清楚：
+并备份原文件。内置示例位于 `Civilization/data/scripts/hooks/examples/`，
+默认不加载。建议 mod 的 `README.md` 写清楚：
 
 ```text
 目标版本：3.2.0.0
@@ -905,7 +920,7 @@ Civilization/data/scripts/hooks/
 | `HAS_BUILDING` 永远 false | 用了 `value_str=FARM` | 改用 `value_num` 枚举序号 |
 | 剧情事件不触发 | `min_turn` 未到、每 10 回合才扫描、冷却未过 | 调低 `min_turn`，检查回合数和 cooldown |
 | 中文乱码 | 文件是 GBK 或带 BOM | 另存为 UTF-8 无 BOM |
-| Hook 没反应 | 文件名不是固定 Hook 名，或放错目录 | 用固定 Hook 名，放 `data/scripts/hooks/` |
+| Hook 没反应 | 文件名不是固定 Hook 名、放错目录，或没有设置 `CIV_HOOKS_PATH` | 用固定 Hook 名；放 `data/scripts/hooks/` 或设置 `CIV_HOOKS_PATH` |
 | 动作组合不执行 | 动作 ID 不存在、目标类型不兼容、战争动作被保护 | 用已注册动作，必要时 `allow_war_combo=true` |
 | 改完要重编译吗 | 内容表只在启动时加载 | 重启 `civsim`；`action_combos.txt` 例外，热加载 |
 

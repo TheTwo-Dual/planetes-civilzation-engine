@@ -1,6 +1,7 @@
 #ifndef CIVILIZATION_TEST_FRAMEWORK_H
 #define CIVILIZATION_TEST_FRAMEWORK_H
 
+#include <cstdlib>
 #include <functional>
 #include <iostream>
 #include <sstream>
@@ -16,6 +17,10 @@ std::vector<TestCase>& test_registry();
 int& test_checks();
 int& test_failures();
 void report_failure(const char* file, int line, const std::string& expr);
+
+inline void use_example_hooks_for_test() {
+    setenv("CIV_HOOKS_PATH", "data/scripts/hooks/examples", 1);
+}
 
 struct TestRegistrar {
     TestRegistrar(const std::string& name, std::function<void()> fn) {

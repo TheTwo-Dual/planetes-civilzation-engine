@@ -10,6 +10,7 @@
 #include <cfloat>
 #include <climits>
 #include <cstdlib>
+#include <unistd.h>
 #include <limits>
 #include <queue>
 #include <unordered_set>
@@ -35,6 +36,16 @@
 
 int linear_index(int x, int y, int width) {
     return y * width + x;
+}
+
+std::string executable_directory() {
+    char buffer[4096];
+    const ssize_t length = readlink("/proc/self/exe", buffer, sizeof(buffer) - 1);
+    if (length <= 0) return "";
+    buffer[length] = '\0';
+    const std::string path(buffer);
+    const size_t slash = path.find_last_of('/');
+    return slash == std::string::npos ? "" : path.substr(0, slash);
 }
 std::pair<int, int> unlinear_index(int idx, int width) {
     return {idx % width, idx / width};

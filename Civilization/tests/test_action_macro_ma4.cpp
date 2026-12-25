@@ -66,6 +66,7 @@ TEST_CASE(ma4_registry_replaces_macros_with_atomic_actions) {
 }
 
 TEST_CASE(ma4_script_hook_injects_declare_war_score) {
+    use_example_hooks_for_test();
     GameContext ctx;
     ctx.init_maps(8, 8);
     Kingdom kingdom = make_atomic_kingdom(0, "好战国", 100.0);

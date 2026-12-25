@@ -188,6 +188,7 @@ TEST_CASE(os4_scholar_exile_moves_knowledge_to_tolerant_neighbor) {
 }
 
 TEST_CASE(os4_religious_persecution_can_kill_scholar_and_trigger_knowledge_gap) {
+    use_example_hooks_for_test();
     GameContext ctx;
     ctx.init_maps(WORLD_WIDTH, WORLD_HEIGHT);
     ctx.resize_matrices(1);

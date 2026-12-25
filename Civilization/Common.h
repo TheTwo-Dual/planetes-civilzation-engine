@@ -26,6 +26,7 @@ bool evaluate_condition(const Kingdom& k, const Condition& cond, int turn = -1,
 std::string format_time(int turn);
 std::string building_name(BuildingType type);
 bool optional_feature_enabled(const char* name);
+std::string executable_directory();
 
 #endif // CIVILIZATION_COMMON_H
 
