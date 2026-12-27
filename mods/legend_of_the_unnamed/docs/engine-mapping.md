@@ -6,7 +6,7 @@
 
 | 层 | 消费内容 | 负责什么 |
 |---|---|---|
-| civsim 历史引擎 | `data/names.txt`、`data/toponymy.txt`、`data/events.txt`、`data/event_templates.txt`、`data/narrative.txt` | 生成五族混合的名字、地名、历史事件与文化氛围；叙事表提供因果/并列/递进/转折/结果连接词池 |
+| civsim 历史引擎 | `data/names.txt`、`data/toponymy.txt`、`data/events.txt`、`data/event_templates.txt`、`data/narrative.txt` | 在完整核心名字/词根池上追加五族精选，生成混合名字、地名、历史事件与文化氛围；叙事表提供因果/并列/递进/转折/结果连接词池 |
 | 下游 RPG / 角色系统 | `races.txt`、`tools/race_calc.py` | 六属性修正、自由点、天赋、寿命、出生点、初始好感 |
 
 `civsim` 的 `Person` 结构没有 `strength` / `dexterity` / `constitution` /

@@ -1,0 +1,16 @@
+scenario	seed	survivors	population	files	status
+no_mod	1	17	2426	28	OK
+legend	1	5	1490	16	OK
+custom_culture	1	5	824	16	OK
+no_mod	7	3	238	14	OK
+legend	7	24	4522	35	OK
+custom_culture	7	1	88	12	OK
+no_mod	42	45	4950	56	OK
+legend	42	13	2191	24	OK
+custom_culture	42	4	472	15	OK
+no_mod	12345	39	8506	50	OK
+legend	12345	39	10872	50	OK
+custom_culture	12345	5	817	16	OK
+no_mod	2024	64	18777	75	OK
+legend	2024	64	15771	75	OK
+custom_culture	2024	64	13446	75	OK

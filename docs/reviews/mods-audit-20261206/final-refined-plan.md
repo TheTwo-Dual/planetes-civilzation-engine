@@ -148,3 +148,11 @@ D-1…D-4 决策
 - mod 数据有自动回归保护。
 - 多 seed 能区分随机分支与系统性回归。
 - 全程未修改 FR-5A0 文档，未引入 A3 禁止的模拟行为改动。
+
+## 执行结果（2026-12-06）
+
+- R-01 采用 B2：示例 Hook opt-in，默认发现目录不再自动加载 Hook。
+- R-08 采用“完整核心池 + 五族精选追加”，并增加 validator 条目覆盖检查。
+- R-12 接受内容 mod 独立分支，不修改 EventSystem RNG 隔离；见 `decisions.md`。
+- R-13 完成 3 场景 × 5 seed 验收；见 `multi-seed-report.md`。
+- R-06 CI workflow 接线仍待一个有 `workflow` scope 的凭证；本地 validator 已完成。

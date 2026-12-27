@@ -68,13 +68,20 @@ def block_field(path: Path, field: str) -> set[str]:
     return values
 
 
-def block_sections(path: Path) -> set[str]:
-    sections: set[str] = set()
+def section_entries(path: Path) -> dict[str, set[str]]:
+    entries: dict[str, set[str]] = {}
+    current: str | None = None
     for line in read_utf8(path).splitlines():
         stripped = line.strip()
+        if not stripped or stripped.startswith(("#", ";")):
+            continue
         if stripped.startswith("[") and stripped.endswith("]"):
-            sections.add(stripped[1:-1].strip())
-    return sections
+            current = stripped[1:-1].strip()
+            entries.setdefault(current, set())
+            continue
+        if current is not None:
+            entries[current].add(stripped)
+    return entries
 
 
 def narrative_keys(path: Path) -> set[str]:
@@ -165,10 +172,18 @@ def main() -> int:
            "grammar.conj.progress", "grammar.conj.result"} <= mod_narrative,
           "legend narrative is missing grammar.conj.* keys")
 
-    check(block_sections(CORE / "names.txt") <= block_sections(LEGEND / "data" / "names.txt"),
-          "legend names.txt is missing core sections")
-    check(block_sections(CORE / "toponymy.txt") <= block_sections(LEGEND / "data" / "toponymy.txt"),
-          "legend toponymy.txt is missing core sections")
+    core_names = section_entries(CORE / "names.txt")
+    legend_names = section_entries(LEGEND / "data" / "names.txt")
+    for section, values in core_names.items():
+        missing = sorted(values - legend_names.get(section, set()))
+        check(not missing,
+              f"legend names.txt [{section}] is missing {len(missing)} core entries")
+    core_toponymy = section_entries(CORE / "toponymy.txt")
+    legend_toponymy = section_entries(LEGEND / "data" / "toponymy.txt")
+    for section, values in core_toponymy.items():
+        missing = sorted(values - legend_toponymy.get(section, set()))
+        check(not missing,
+              f"legend toponymy.txt [{section}] is missing {len(missing)} core entries")
 
     required_races = {"human", "mountain_dwarf", "grey_elf", "northern_orc", "halfling"}
     race_ids = block_field(LEGEND / "races.txt", "id")

@@ -17,7 +17,10 @@ docs/reviews/mods-audit-20261206/
 ├── issues.md                  # 13 个问题、证据、影响、验收标准
 ├── plans.md                   # 按 R-01…R-13 逐个列出的计划
 ├── reflections.md             # 每个计划对应的反思
-└── final-refined-plan.md      # 汇总全部反思后的完善计划
+├── final-refined-plan.md      # 汇总全部反思后的完善计划
+├── decisions.md               # R-01/R-08/R-12/R-13 的最终决策
+├── multi-seed-results.tsv     # 多 seed 原始结果
+└── multi-seed-report.md       # 多 seed 验收报告
 ```
 
 ## 结论摘要
@@ -47,3 +50,12 @@ docs/reviews/mods-audit-20261206/
 - 涉及 C++ 加载路径、RNG、golden 的改动必须先经过决策门，因为可能改变基线。
 - 文档修复不能覆盖 FR-5A0 冻结文档。
 - 编码检查结果：mod 文件实际为 UTF-8 无 BOM + LF；如果下游需要 GBK，只能在导出层转码。
+
+## 实施状态（2026-12-06 追加）
+
+- R-01：已按 B2 实现。示例 Hook 移到 `Civilization/data/scripts/hooks/examples/`，默认不加载；新增 `CIV_HOOKS_PATH`；默认 golden 保持 39 / 8506。`make -C Civilization hooks-smoke` 可回归 29 / 5159 的 Hook 分支。
+- R-02、R-03、R-04、R-05、R-07、R-09、R-10、R-11：已完成文档/元数据修复。
+- R-06：`mods/validate_mods.py` 已完成；CI workflow 接线仍因当前 PAT 缺少 `workflow` scope 而未提交。
+- R-08：已保留五族精选池并追加完整核心 names/toponymy 条目。
+- R-12：已决策接受内容 mod 独立分支，详见 `decisions.md`。
+- R-13：多 seed 结果见 `multi-seed-results.tsv` 和 `multi-seed-report.md`。

@@ -13,7 +13,7 @@ TEST_SRCS := $(wildcard tests/*.cpp)
 TEST_OBJS := $(patsubst %.cpp,$(BUILD_DIR)/%.o,$(TEST_SRCS))
 DEPS := $(APP_OBJS:.o=.d) $(TEST_OBJS:.o=.d)
 
-.PHONY: all app test test-asan benchmark clean
+.PHONY: all app test test-asan benchmark hooks-smoke clean
 
 all: app
 
@@ -26,6 +26,9 @@ test: $(LIB_OBJS) $(TEST_OBJS)
 
 benchmark: app
 	tools/benchmark.sh 1000
+
+hooks-smoke: app
+	tools/hooks_smoke.sh
 
 # Clean rebuild under AddressSanitizer + UndefinedBehaviorSanitizer.
 test-asan:

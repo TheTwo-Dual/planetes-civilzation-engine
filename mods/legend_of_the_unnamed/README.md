@@ -102,8 +102,8 @@ mods/legend_of_the_unnamed/
 ├── races.txt                 # 五族规则表（RPG 层）
 ├── activate.sh               # 引擎内容包启动脚本
 ├── data/
-│   ├── names.txt             # 五族混合名字池 + RPG 分族名字池
-│   ├── toponymy.txt          # 五族地名词根
+│   ├── names.txt             # 完整核心名字池 + 五族精选 + RPG 分族名字池
+│   ├── toponymy.txt          # 完整核心词根 + 五族精选地名词根
 │   ├── events.txt            # 原剧情事件 + 五条种族文化事件
 │   ├── event_templates.txt   # 原事件模板 + 五条族群事件（ID 9001-9005）
 │   └── narrative.txt         # 完整叙事表 + 因果/并列/递进/转折/结果连接词池
@@ -162,8 +162,8 @@ mods/legend_of_the_unnamed/
   强行写通用 Hook 会把种族效果错误地施加给所有人物。
 - 当前没有“种族出生点分配”机制；`homeland` 与 `initial_affinity` 是 RPG 层字段，
   引擎层不会按种族分配城市。
-- `data/names.txt` 与 `data/toponymy.txt` 是**五族风格精选替换表**，不是完整核心
-  表的追加副本；这会减少部分核心命名条目，属于内容取舍。
+- `data/names.txt` 与 `data/toponymy.txt` 保留五族精选条目，并追加完整的核心
+  名字/词根池；重复项去重，五族条目仍排在前面。
 
 ---
 
