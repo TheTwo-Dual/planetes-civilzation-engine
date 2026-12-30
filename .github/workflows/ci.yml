@@ -40,6 +40,10 @@ jobs:
           sha256sum worldmap.bin worldmap_rivers.bin
           exit $rc
 
+      - name: Validate bundled mods
+        working-directory: .
+        run: python3 mods/validate_mods.py
+
   sanitizers:
     name: ASan + UBSan tests
     runs-on: ubuntu-24.04
